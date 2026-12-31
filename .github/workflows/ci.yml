@@ -39,6 +39,21 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
+      # Đường chạy thật: máy chủ Rust đứng trước Python phải qua đúng bộ test mà Python qua.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: cargo build --release --locked -p thinkos-server
+      - name: Test hợp đồng qua máy chủ Rust
+        working-directory: .
+        env:
+          PYTHONUTF8: "1"
+          THINKOS_CONTRACT_SERVER_CMD: "${{ github.workspace }}/rust/target/release/thinkos-server --port {port} --app-root ${{ github.workspace }}"
+        run: |
+          pip install -r requirements.txt pytest
+          THINKOS_CONTRACT_SERVER_CMD="$THINKOS_CONTRACT_SERVER_CMD --python $(command -v python)" \
+            python -m pytest -q tests/contract
 
   python-nhanh:
     name: Python nhanh
