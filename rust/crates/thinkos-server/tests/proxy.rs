@@ -548,6 +548,33 @@ async fn a_connection_to_python_is_used_again() {
     assert_eq!(caller.read(1).await, b"2");
 }
 
+/// Python closes a connection after an error of its own, a moment later and without saying so.
+#[tokio::test]
+async fn a_connection_is_not_used_again_after_an_error_of_python() {
+    let rig = Rig::new().await;
+    for body in ["", "no"] {
+        let mut caller = rig.call(GET).await;
+        let mut python = rig.accept().await;
+        python.read_head().await;
+        let length = body.len();
+        python
+            .send(format!(
+                "HTTP/1.1 500 Internal Server Error\r\ncontent-length: {length}\r\n\r\n{body}"
+            ))
+            .await;
+        assert_eq!(caller.read_head().await.status(), 500);
+        caller.read(length).await;
+        sleep(QUIET).await;
+        let mut next = rig.call(GET).await;
+        let mut other = rig.accept().await;
+        other.read_head().await;
+        other
+            .send("HTTP/1.1 500 Internal Server Error\r\ncontent-length: 0\r\n\r\n")
+            .await;
+        assert_eq!(next.read_head().await.status(), 500);
+    }
+}
+
 #[tokio::test]
 async fn a_kept_connection_that_python_closed_is_not_used() {
     let rig = Rig::new().await;
