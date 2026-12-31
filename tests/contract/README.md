@@ -13,8 +13,8 @@ pip install -r requirements.txt pytest
 python -m pytest tests/contract
 ```
 
-Test tự mở máy chủ ở một cổng trống, chờ sẵn sàng, rồi luôn tắt cả cây tiến trình và xoá thư mục tạm. Cả bộ mất một đến
-hai phút (gồm bốn lần khởi động máy chủ).
+Test tự mở máy chủ ở một cổng trống, chờ sẵn sàng, rồi luôn tắt cả cây tiến trình và xoá thư mục tạm. Cả bộ mất hai đến
+ba phút (gồm tám lần khởi động máy chủ).
 
 `tests/run.py` **không** chạy thư mục này: nó chỉ quét `tests/python/test_*.py` và `tests/js/`. Muốn chạy trong CI thì thêm
 một bước riêng với lệnh ở trên.
@@ -77,6 +77,9 @@ chạy lại nhiều lần trong 15 phút trên cùng một máy chủ có thể
 | `test_static_files.py` | Tệp tĩnh và header cache |
 | `test_route_surface.py`, `route_inventory.json` | Danh sách mọi route |
 | `test_golden_data.py`, `golden/` | Dữ liệu mẫu do Python ghi |
+| `test_read_parity.py` | Các route đọc chuyển sang Rust: so từng câu trả lời với Python, đọc thấy ngay thứ vừa ghi, đọc trong lúc ghi, quay lại Python |
+| `parity.py`, `parity_requests.py`, `parity_data.py` | Cách so, danh sách yêu cầu, dữ liệu có ca khó của tệp trên |
+| `bench_reads.py` | Đo tốc độ các route đọc, không phải test |
 
 ### Người gọi không phải máy này
 
@@ -95,6 +98,23 @@ WebSocket được gọi. POST, PUT, DELETE, PATCH, HEAD và hai GET có tác d�
 bao giờ được gọi. `public` không có nghĩa là hở: nhiều route tự kiểm chữ ký hay mã riêng.
 
 Khi cố ý đổi route: cập nhật `route_table.json` như thường lệ, rồi chạy `python tests/contract/route_inventory.py`.
+
+### So sánh các route đọc
+
+`test_read_parity.py` mở Python một mình, hỏi khoảng 1.800 câu, tắt, trả thư mục trạng thái về như cũ, mở máy chủ của
+`THINKOS_CONTRACT_SERVER_CMD` **ở đúng đường dẫn đó** rồi hỏi lại. Phải giống mã, thân sau khi giải nén và mọi header, trừ
+`date`, `server`, `server-timing`, `content-length`. Giá trị `etag` được phép khác, nhưng `If-None-Match` phải ra cùng kết quả.
+Không đặt biến thì phần so được bỏ qua, các test còn lại chạy với Python.
+
+- Test không biết câu nào do Rust tự trả, câu nào Rust chuyển cho Python. Muốn biết thì xem tốc độ bằng `bench_reads.py`.
+- Đổi danh sách yêu cầu hay dữ liệu xong thì so Python với chính nó trước, để chắc phép so ổn định:
+  `THINKOS_CONTRACT_SERVER_CMD="python -m uvicorn main:app --app-dir <repo>/server --host 127.0.0.1 --port {port}"`.
+- Python trả 500 ở vài câu (số quá 64 bit, `NaN` trong JSON đã lưu, byte 0 trong đường dẫn). Đó là hành vi hôm nay, được so
+  như mọi câu khác, không phải điều mong muốn.
+
+```
+THINKOS_CONTRACT_SERVER_CMD="..." python tests/contract/bench_reads.py    # bản release, máy đang rảnh
+```
 
 ### Dữ liệu mẫu
 
