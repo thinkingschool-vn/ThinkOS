@@ -124,6 +124,7 @@ import antigravity_cli   # bộ não thứ 10: Antigravity CLI (`agy`) - bản G
 import grok_cli          # bộ não thứ 11: Grok Build CLI (`grok`) - gói SuperGrok / X Premium+
 import engine_grants     # D8: Grok Build's and Antigravity's own tools for an account the owner chose
 import secret_guard       # the tripwire on Javis's secret files (the granted Grok turn judges step arguments with it)
+import sign_in_verdict  # a password check the Rust server made, used only when it matches what is read here
 import totp            # xác thực 2 lớp (TOTP) cho cổng đăng nhập - thuần toán, không đụng cấu hình
 import claude_auth     # gói Claude Code xác thực bằng gì: phiên subscription hay API key
 import claude_setup_token   # 2026-11-22: `claude setup-token` run from the Models card (a one-year token)
@@ -2490,7 +2491,9 @@ async def auth_login(request: Request, username: str = Form(...), password: str 
                                _new_login_session(request, username.strip(), "temporary password" if _first
                                                   else "password", keep, account=_account),
                                request, remember=keep)
-    if not cfgmod.username_matches(username, cfg) or not cfgmod.verify_password(password, cfg):
+    # The Rust server may have checked already (sign_in_verdict.py). None without it, or when it does not match.
+    _checked = sign_in_verdict.confirmed(request.scope.get(sign_in_verdict.SCOPE_KEY), cfg, password, code)
+    if not cfgmod.username_matches(username, cfg) or not (_checked or cfgmod.verify_password(password, cfg)):
         _sec(request, "login_fail", user=username,
              detail="unknown username" if not cfgmod.username_matches(username, cfg) else "wrong password")
         _login_fail(ip, username)
@@ -2525,8 +2528,10 @@ async def auth_login(request: Request, username: str = Form(...), password: str 
                                            if _tfa_hong else localefmt.chu("Nhập mã xác thực 2 lớp.",
                                                                            "Enter your two-factor code."))},
                                 status_code=401)
-        buoc = totp.kiem(cfgmod.totp_secret(cfg), ma,
-                         buoc_da_dung=cfgmod.totp_last_step(cfg))
+        buoc = sign_in_verdict.fresh_step(_checked, cfgmod.totp_last_step(cfg))
+        if buoc is None:
+            buoc = totp.kiem(cfgmod.totp_secret(cfg), ma,
+                             buoc_da_dung=cfgmod.totp_last_step(cfg))
         if buoc is not None:
             cfgmod.totp_ghi_buoc(buoc)
         elif cfgmod.totp_dung_ma_khoi_phuc(ma):
