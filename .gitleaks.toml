@@ -29,4 +29,4 @@ description = "Khoá bịa trong test giả mạo header của cầu nối: máy
 condition = "AND"
 regexTarget = "line"
 paths = ['''^tests/contract/bridge_forgery\.py$''']
-regexes = ['''^MADE_UP_KEY = "0123456789abcdef" \* 4$''']
+regexes = ['''MADE_UP_KEY = "0123456789abcdef"''']
