@@ -47,7 +47,9 @@ def code_required():
     was the step new owners on a VPS could not get past. The cost is known and accepted: until the first account
     exists, whoever opens the link first becomes the owner. Two things stay closed whatever this says: a server that
     has had an owner and lost the password (config.setup_locked, the 2026-11-22 incident) only opens on the machine
-    itself, and JAVIS_ADMIN_PASSWORD makes the account at start. JAVIS_REQUIRE_SETUP_CODE=1 brings the code back."""
+    itself, and JAVIS_ADMIN_PASSWORD makes the account at start. JAVIS_REQUIRE_SETUP_CODE=1 brings the code back.
+    Since 2026-12-31 the code is also asked, whatever this says, under a host name the server does not know
+    (main._setup_code_needed)."""
     return (os.getenv("JAVIS_REQUIRE_SETUP_CODE", "") or "").strip().lower() in ("1", "true", "yes", "on")
 
 
@@ -99,10 +101,10 @@ def announce():
     """At server start, when the first account still needs a code: put a fresh one in the server's log.
 
     A new owner on a VPS panel (Hostinger's Docker Manager, for one) opens the Logs of Javis with one click and copies
-    the code, with no terminal and no command to remember. Only with JAVIS_REQUIRE_SETUP_CODE on (code_required); the
-    server already has an owner, is locked, or takes its password from JAVIS_ADMIN_PASSWORD: nothing is printed.
+    the code, with no terminal and no command to remember. Only on a server other devices can reach (config.require_login)
+    or with JAVIS_REQUIRE_SETUP_CODE on; the server already has an owner, is locked, or takes its password from JAVIS_ADMIN_PASSWORD: nothing is printed.
     Returns the code, or None."""
-    if not code_required():
+    if not (code_required() or config.require_login()):
         return None
     try:
         code = issue(START_LIFETIME)
@@ -110,8 +112,8 @@ def announce():
         return None
     bar = "=" * 60
     print(f"\n{bar}\n  {LOG_LABEL}: {code}\n  " + localefmt.chu(
-        "Nhập mã này ở trang Tạo tài khoản, trong 24 giờ. Khởi động lại ThinkOS để có mã mới.",
-        "Enter it on the Create account page within 24 hours. Restart ThinkOS for a new one.") + f"\n{bar}\n",
+        "Trang Tạo tài khoản có hỏi mã thì nhập mã này, trong 24 giờ. Khởi động lại ThinkOS để có mã mới.",
+        "Enter it if the Create account page asks for a code, within 24 hours. Restart ThinkOS for a new one.") + f"\n{bar}\n",
         flush=True)
     return code
 

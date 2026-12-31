@@ -37,7 +37,7 @@ On the Hostinger VPS go to **Docker Manager → Compose**, paste the content of
    - **Way A (recommended):** in the Hostinger compose, fill the two existing fields
      `JAVIS_ADMIN_USER` + `JAVIS_ADMIN_PASSWORD`, and the admin is created at startup so opening
      the app takes you **straight to sign-in**.
-   - **Way B.** Leave them empty, open the Javis link and create the account **right after installing** (no code). Before an account exists, whoever opens the link first becomes the owner. If a stranger got there first, set `JAVIS_ADMIN_PASSWORD` and `JAVIS_RESET_2FA=1` and Redeploy. To require a code: `JAVIS_REQUIRE_SETUP_CODE=1`; the code is in the logs on the line `JAVIS ACTIVATION CODE`.
+   - **Way B.** Leave them empty, open the Javis link and create the account **right after installing** (no code under the IP or the name in `DOMAIN_NAME`; under any other name the page asks for the code in the logs, line `ThinkOS ACTIVATION CODE`). Before an account exists, whoever opens the link first becomes the owner. If a stranger got there first, set `JAVIS_ADMIN_PASSWORD` and `JAVIS_RESET_2FA=1` and Redeploy. To require a code: `JAVIS_REQUIRE_SETUP_CODE=1`; the code is in the logs on the line `ThinkOS ACTIVATION CODE`.
    - Once inside, **turn on 2FA** (the **Account** page) to protect the account.
 3. **Sign Claude in (the brain) once:** open the **App terminal** and run:
    `claude auth login --claudeai`, open the link, paste the code. (The token lives in a volume and

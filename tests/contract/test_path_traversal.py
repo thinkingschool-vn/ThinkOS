@@ -5,7 +5,6 @@ from urllib.parse import quote
 import pytest
 
 from harness import raw_request
-from known_issues import known_issue
 
 CANARY = "canary-outside-the-brain"
 READS = ("read", "raw", "download", "view", "list", "zip", "resolve")
@@ -69,19 +68,15 @@ def test_static_folder_has_no_way_out(server, path):
     assert raw_request(server, "GET", path).status == 404
 
 
-OUTSIDE = ("the `brain` parameter takes any folder of the machine, and the file area is then that folder. "
-           "JAVIS_FILES_ROOT=brain (the default on a public address) does not hold it")
-
-
-@known_issue(OUTSIDE + ". The owner's session reads settings.json with the password hash, and could read .secret_key")
 def test_brain_parameter_does_not_open_the_state_folder(owner, launched):
     response = owner.get("/files/read", params={"brain": str(launched.state_dir), "path": "settings.json"})
+    assert response.status_code == 400
     assert "password_hash" not in response.text
 
 
-@known_issue(OUTSIDE + ". Writing works too")
 def test_brain_parameter_does_not_allow_writes_elsewhere(owner, launched):
     outside = Path(launched.state_dir).parent / "not-a-brain"
     outside.mkdir(exist_ok=True)
-    owner.post("/files/write", data={"brain": str(outside), "path": "planted.md", "content": "x"})
+    response = owner.post("/files/write", data={"brain": str(outside), "path": "planted.md", "content": "x"})
+    assert response.status_code == 400
     assert not (outside / "planted.md").exists()

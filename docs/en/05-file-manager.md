@@ -24,7 +24,7 @@ The default entry point is always the root of the selected brain. But the **brow
 |---|---|---|
 | Locally, without a login gate (localhost) | **The disk holding the brain** | You can browse and edit files outside the brain, because the machine is yours |
 | Public bind / login required (Docker, VPS) | The brain folder | Locked inside the brain, so the disk is never exposed to the web |
-| `JAVIS_FILES_ROOT=brain` (or `vault`) | The brain folder | Locked inside the brain even when running locally |
+| `JAVIS_FILES_ROOT=brain` (or `vault`) | The brain folder | Locked inside the brain even when running locally. Only brains of the list are accepted |
 | `JAVIS_FILES_ROOT=drive` (or `root`) | The disk holding the brain | Forces the wider scope |
 | `JAVIS_FILES_ROOT=<path>` | Exactly that folder | A custom ceiling, which must contain the brain |
 

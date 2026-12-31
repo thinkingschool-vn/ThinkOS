@@ -2252,7 +2252,7 @@ async def auth_status(request: Request):
     owner = authed and _status_user(request, authed) == identity.OWNER_ID
     return {"needs_setup": not enabled, "auth_required": enabled or require,
             "require_login": require, "authed": authed,
-            "activation_required": not enabled and not _on_this_machine(request) and admin_setup.code_required(),
+            "activation_required": not enabled and _setup_code_needed(request),
             # The wizard's "This device is verified" line: only true for a browser on the machine itself.
             "this_device": _on_this_machine(request),
             "setup_step": cfg.get("setup_step", 0) if owner and not cfg.get("setup_done") else 0,
@@ -2327,6 +2327,16 @@ def _setup_profile(cfg, raw):
     return True
 
 
+def _setup_code_needed(request) -> bool:
+    """Must the first account come with the code of the server's log? Asked by JAVIS_REQUIRE_SETUP_CODE, and always
+    under a host name this server does not know (2026-12-31): a web page can point its own name at the owner's machine
+    (DNS rebinding) and fill in the form from the owner's browser. It can fake a forwarding header, not the Host. An
+    address, localhost, DOMAIN_NAME and JAVIS_ALLOWED_HOSTS need no code."""
+    if _on_this_machine(request):
+        return False
+    return admin_setup.code_required() or not web_security.known_host(request.headers.get("host"))
+
+
 def _create_admin(request, username, password, setup_token, onboarding, db, cfg, profile=""):
     if not cfgmod.auth_enabled(cfg) and cfgmod.restore_admin_from_env():
         cfg = cfgmod.read_settings()
@@ -2349,14 +2359,14 @@ def _create_admin(request, username, password, setup_token, onboarding, db, cfg,
             "here. The owner gets back in either way: set JAVIS_ADMIN_PASSWORD (the VPS Environment or the .env "
             "file) and restart ThinkOS, or run python tools/reset_auth.py on the server and set a new password "
             "within 24 hours.")}, status_code=403)
-    password = cfgmod.clean_password(password)
-    if len(password) < 8:
-        return JSONResponse({"ok": False, "error": localefmt.chu("Mật khẩu tối thiểu 8 ký tự", "Password must be at least 8 characters")}, status_code=400)
     # A first install needs no code since 2026-12-14 (admin_setup.code_required); the locked case above stays closed.
-    if not _on_this_machine(request) and admin_setup.code_required() and not admin_setup.verify(db, setup_token):
+    if _setup_code_needed(request) and not admin_setup.verify(db, setup_token):
         return JSONResponse({"ok": False, "activation_required": True, "error": localefmt.chu(
             "Mã không đúng hoặc đã hết hạn. Hãy lấy mã mới trên máy chủ.",
             "Incorrect or expired code. Get a new code on the server.")}, status_code=403)
+    password = cfgmod.clean_password(password)
+    if len(password) < 8:
+        return JSONResponse({"ok": False, "error": localefmt.chu("Mật khẩu tối thiểu 8 ký tự", "Password must be at least 8 characters")}, status_code=400)
     db.execute("DELETE FROM activation")
     if onboarding == "1" and not cfg.get("setup_done") and not cfgmod.owner_known(cfg):
         # Step 1 of the wizard (language, timezone, names) came with the form: go on to the AI step. A page from before
@@ -12388,7 +12398,8 @@ async def health(request: Request):
     out = {"status": "ok", "claude_cli_available": cli is not None}
     # 2026-11-10: the probe is public (watchdog, uptime checks, the CLI). The two absolute paths, which usually give
     # away the OS user and the install folder, go only to the owner's signed-in session or to this machine itself.
-    if (not cfgmod.gate_active() or _direct_local_request(request)
+    # 2026-12-31: before there is an account, a page that rebinds its name to this machine is not this machine.
+    if (not (cfgmod.gate_active() or _network_request(request)) or _on_this_machine(request)
             or cfgmod.session_user(request.cookies.get("javis_session", "")) == identity.OWNER_ID):
         out["claude_cli"] = cli or "NOT FOUND"
         out["cwd"] = CLAUDE_CWD
@@ -15290,6 +15301,28 @@ _TEXT_EXTS = {".md", ".txt", ".json", ".yaml", ".yml", ".csv", ".js", ".ts", ".p
               ".html", ".css", ".toml", ".ini", ".log", ".sh", ".bat", ".xml", ".svg", ".env"}
 
 
+class BrainOutsideFileArea(ValueError):
+    """The `brain` of a file request is a folder the file area does not hold (see `_files_ceiling`)."""
+
+
+@app.exception_handler(BrainOutsideFileArea)
+async def _brain_outside_file_area(_request: Request, exc: BrainOutsideFileArea):
+    return JSONResponse({"error": str(exc)}, status_code=400)
+
+
+def _check_brain_in_file_area(broot: Path, ceiling: Path = None) -> None:
+    """Security fix 2026-12-31: with the file area locked, `brain` could name any folder of the machine, and that folder
+    became the area (the state folder with settings.json and .secret_key, for one). Allowed: a brain of the list, the
+    default brain, or a folder inside the ceiling the operator set. Refused out loud, never swapped for the default
+    brain: a save would land in a brain nobody named."""
+    if brain_scope.listed(broot, BRAINS_DIR) or broot == Path(_default_brain_dir()).resolve():
+        return
+    if ceiling is not None and (broot == ceiling or ceiling in broot.parents):
+        return
+    raise BrainOutsideFileArea(localefmt.chu("Thư mục này không phải brain trong danh sách",
+                                             "This folder is not a brain in the list"))
+
+
 def _files_ceiling(brain: str) -> Path:
     """Ranh giới trên của File Manager (không cho 'Lên' quá đây). Brain LUÔN nằm trong trần.
     JAVIS_FILES_ROOT: `brain`/`vault` = khoá trong brain | `drive`/`root` = ổ đĩa chứa brain |
@@ -15308,10 +15341,13 @@ def _files_ceiling(brain: str) -> Path:
             cand = Path(env).expanduser()
             if cand.is_dir():
                 ceil = cand.resolve()
+                _check_brain_in_file_area(broot, ceil)
     elif not cfgmod.require_login():
         ceil = Path(broot.anchor or broot)      # localhost = chủ máy → tới ổ đĩa
     if ceil is None:
         ceil = broot                            # public / cấu hình lạ → khoá brain
+    if ceil == broot:
+        _check_brain_in_file_area(broot)
     try:
         broot.relative_to(ceil)                 # brain phải trong trần, else fallback brain
     except ValueError:

@@ -90,7 +90,7 @@ check("a wrong code is still refused while the logged one is live",
       logged == "0" * 9 or attempt("0" * 9).status_code == 403)
 code = admin_setup.issue()
 # ---- 2. Rào mật khẩu vẫn đứng (thử TRƯỚC khi tạo admin) ----
-r = client.post("/auth/setup", data={"username": "quy", "password": "ngan"})
+r = client.post("/auth/setup", data={"username": "quy", "password": "ngan", "setup_token": code})
 check("mật khẩu dưới 8 ký tự vẫn bị chặn", r.status_code == 400 and not cfgmod.auth_enabled(), r.text)
 
 with ThreadPoolExecutor(max_workers=2) as pool:
@@ -171,19 +171,39 @@ check("a bad timezone or language does not block the account and is not stored",
 check("the log code is announced at server start", "admin_setup.announce()" in _main)
 
 # ---- 6. Default since 2026-12-14: a first install needs no code, a lost-password server stays closed ----
+# Since 2026-12-31 that holds under an address or a name this server knows. Under any other name the code is asked: a web
+# page can point its own name at this server (DNS rebinding) and fill in the form from the owner's browser.
 os.environ.pop("JAVIS_REQUIRE_SETUP_CODE", None)
 s = cfgmod.read_settings()
 for k in ("auth", "setup_step", "setup_done", "setup_names"):
     s.pop(k, None)
 cfgmod.write_settings(s, clear_account=True); cfgmod.release_owner()
-fresh = TestClient(app, client=("192.0.2.9", 50009), base_url="https://example.org")
+stranger = TestClient(app, client=("192.0.2.9", 50008), base_url="https://example.org")
+for headers in ({}, {"X-Forwarded-For": "192.0.2.9"}):
+    check("an unknown name asks for the code", stranger.get("/auth/status", headers=headers).json()["activation_required"])
+    check("and makes no account without it", stranger.post(route, data=form, headers=headers).status_code == 403
+          and not cfgmod.auth_enabled())
+page = TestClient(app, client=("127.0.0.1", 50007), base_url="http://rebound.example.org:7777")
+check("a page that rebinds its name to this machine gets no form, forged proxy header or not", all(
+    page.post(route, data=form, headers=h).status_code == 403 for h in ({}, {"X-Forwarded-For": "127.0.0.1"})))
+import web_security  # noqa: E402
+os.environ["DOMAIN_NAME"] = "ai.example.com"
+check("names that need no code", all(web_security.known_host(h) for h in (
+    "192.0.2.5:7777", "localhost:7777", "[::1]:7777", "ai.example.com", "javis.srv1.hstgr.cloud", "a-b.trycloudflare.com")))
+check("names that do", not any(web_security.known_host(h) for h in (
+    "example.org", "ai.example.com.evil.org", "hstgr.cloud.evil.org", "evilhstgr.cloud", "localhost.evil.org")))
+os.environ.pop("DOMAIN_NAME")
+fresh = TestClient(app, client=("192.0.2.9", 50009), base_url="https://192.0.2.5")
 status = fresh.get("/auth/status").json()
 check("a first install asks no code from another device", status["needs_setup"] and not status["activation_required"])
 check("another device is not called verified", status["this_device"] is False
       and local.get("/auth/status").json()["this_device"] is True)
 _log = io.StringIO()
 with contextlib.redirect_stdout(_log):
-    check("no code printed to the log by default", admin_setup.announce() is None and "ACTIVATION" not in _log.getvalue())
+    check("a server other devices reach prints a code, for an unknown name", bool(admin_setup.announce()))
+    os.environ["JAVIS_REQUIRE_LOGIN"] = "0"
+    check("a local install prints none", admin_setup.announce() is None and _log.getvalue().count("ACTIVATION") == 1)
+    os.environ["JAVIS_REQUIRE_LOGIN"] = "1"
 r = fresh.post(route, data=dict(form, username="moi"))
 check("the first account is made from another device without a code", r.status_code == 200 and r.json().get("ok"), r.text)
 check("and only once", fresh.post(route, data=dict(form, username="ke-la")).status_code == 400

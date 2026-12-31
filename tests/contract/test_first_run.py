@@ -2,7 +2,6 @@
 import pytest
 
 from conftest import SESSION_COOKIE, WEBSOCKET_PATHS
-from known_issues import known_issue
 
 pytestmark = pytest.mark.first_run
 
@@ -54,12 +53,9 @@ def test_second_setup_is_refused(fresh):
     assert "set-cookie" not in fresh["second_setup"].headers
 
 
-@known_issue("DNS rebinding: a page on another host name that points at 127.0.0.1 reaches the account form of a fresh "
-             "local install, because a foreign Host counts as a network request and that switches the Host check off")
 def test_setup_through_a_foreign_host_name_is_refused(fresh):
     assert fresh["rebound_host"].status in (401, 403, 421)
 
 
-@known_issue("Same cause: before setup, GET /health under a foreign Host name shows local folder paths")
 def test_health_hides_local_paths_from_a_foreign_host_name(fresh):
     assert "cwd" not in fresh["health_foreign_host"].text

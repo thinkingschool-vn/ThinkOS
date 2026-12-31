@@ -163,6 +163,21 @@ def invalidate():
     _cache["hosts"] = None
 
 
+# Names whose DNS records only the provider can write, so nobody can point one at a loopback or LAN address.
+_FIXED_DNS = (".hstgr.cloud", ".trycloudflare.com")
+
+
+def known_host(host_header) -> bool:
+    """Is the Host one that a DNS-rebinding page cannot carry? An address, localhost, the owner's own names (Settings,
+    JAVIS_ALLOWED_HOSTS, DOMAIN_NAME), or a name under a provider that fixes its DNS. A browser always sends the Host
+    of the page and no script can change it, unlike X-Forwarded-For."""
+    host = host_only(host_header).rstrip(".")
+    if not host or _is_ip(host) or host in allowed_web_hosts():
+        return True
+    own = {host_only(n) for n in (os.getenv("DOMAIN_NAME", "") or "").split(",")} - {""}
+    return host in own or host.endswith(_FIXED_DNS)
+
+
 def started_elsewhere(sec_fetch_site) -> bool:
     """True when another page started this request: Sec-Fetch-Site "cross-site" or "same-site" (any other value but
     "none" and "same-origin"). Missing is a client that is not a browser (curl, a CLI), "none" a typed address or a

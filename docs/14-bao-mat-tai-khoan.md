@@ -57,7 +57,7 @@ Nguyên tắc an toàn (fail-closed): nếu server nghe địa chỉ **không ph
 
 ### A. Tạo tài khoản admin lần đầu trên VPS/public
 
-Từ bản này, lần cài đầu không cần mã kích hoạt: ai mở link Javis trước khi có tài khoản sẽ tạo được tài khoản chủ, nên hãy mở link và tạo tài khoản ngay sau khi cài (hoặc đặt sẵn `JAVIS_ADMIN_PASSWORD`). Lỡ người lạ tạo trước: điền `JAVIS_ADMIN_PASSWORD` và `JAVIS_RESET_2FA=1` trong cấu hình deploy (Hostinger: ô Environment) rồi Redeploy, Javis đặt lại tài khoản theo mật khẩu của bạn và đăng xuất mọi phiên. Khởi động lại thôi thì chưa đủ. Người đó đã có toàn quyền trên Javis, nên máy mới cài, chưa có dữ liệu gì thì chắc nhất là xoá cả dữ liệu (volume) rồi cài lại; máy đã có dữ liệu thì xem lại danh sách tài khoản, kết nối, plugin và việc hẹn giờ.
+Từ bản này, lần cài đầu không cần mã kích hoạt khi mở bằng IP, `localhost` hoặc tên miền đã khai ở `DOMAIN_NAME` (mở bằng tên khác thì trang hỏi mã, in trong Logs ở dòng `ThinkOS ACTIVATION CODE`): ai mở link Javis trước khi có tài khoản sẽ tạo được tài khoản chủ, nên hãy mở link và tạo tài khoản ngay sau khi cài (hoặc đặt sẵn `JAVIS_ADMIN_PASSWORD`). Lỡ người lạ tạo trước: điền `JAVIS_ADMIN_PASSWORD` và `JAVIS_RESET_2FA=1` trong cấu hình deploy (Hostinger: ô Environment) rồi Redeploy, Javis đặt lại tài khoản theo mật khẩu của bạn và đăng xuất mọi phiên. Khởi động lại thôi thì chưa đủ. Người đó đã có toàn quyền trên Javis, nên máy mới cài, chưa có dữ liệu gì thì chắc nhất là xoá cả dữ liệu (volume) rồi cài lại; máy đã có dữ liệu thì xem lại danh sách tài khoản, kết nối, plugin và việc hẹn giờ.
 
 **Cách 1 - Đặt sẵn admin bằng biến môi trường (khuyến nghị):**
 
@@ -67,9 +67,9 @@ Từ bản này, lần cài đầu không cần mã kích hoạt: ai mở link J
 2. Khởi động Javis. Lúc boot, Javis tự tạo admin từ 2 biến này và **đóng luôn** màn tạo tài khoản. Bạn mở app là vào thẳng màn đăng nhập.
 3. Đăng nhập bằng đúng user/password vừa đặt.
 
-**Cách 2. Dùng mã kích hoạt (chỉ khi đặt `JAVIS_REQUIRE_SETUP_CODE=1`)**
+**Cách 2. Dùng mã kích hoạt (khi đặt `JAVIS_REQUIRE_SETUP_CODE=1`, hoặc mở bằng tên miền máy chủ chưa biết)**
 
-1. Mã nằm sẵn trong nhật ký (Logs) ở dòng `JAVIS ACTIVATION CODE`, dùng được 24 giờ. Hoặc chạy `python server/admin_setup.py` trong thư mục cài Javis trên máy chủ. Với Docker Compose, chạy `docker compose exec javis python server/admin_setup.py`. Dùng cùng môi trường và thư mục trạng thái với Javis.
+1. Mã nằm sẵn trong nhật ký (Logs) ở dòng `ThinkOS ACTIVATION CODE`, dùng được 24 giờ. Hoặc chạy `python server/admin_setup.py` trong thư mục cài Javis trên máy chủ. Với Docker Compose, chạy `docker compose exec javis python server/admin_setup.py`. Dùng cùng môi trường và thư mục trạng thái với Javis.
 2. Mở dashboard qua HTTPS, nhập mã 9 chữ số, tên đăng nhập và mật khẩu ít nhất 8 ký tự. Nhập lại mật khẩu và bấm **Tiếp tục**.
 3. Mã chỉ dùng một lần, hết hạn sau 15 phút hoặc 5 lần nhập sai. Chạy lại lệnh để thay mã. Giữ kín mã này.
 
