@@ -2,7 +2,7 @@
 
 Ngày: 2026-12-31. Đặc tả: [dot-2-dac-ta.md](dot-2-dac-ta.md). Phương án: [ke-hoach-team-agent.md](ke-hoach-team-agent.md).
 
-## Kết luận: đủ điều kiện xét Cổng 2, chờ trưởng kỹ thuật duyệt
+## Kết luận: Cổng 2 đạt, trưởng kỹ thuật duyệt ngày 2026-12-31
 
 Cổng 0 không còn chặn: các PR của Đợt 0 và bản vá bảo mật (PR 7) đã gộp vào `main`.
 
