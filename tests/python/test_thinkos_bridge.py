@@ -359,6 +359,10 @@ def test_the_key_is_not_in_the_environment_or_the_command_line(stub):
     assert KEY not in "\n".join(stub.output)
 
 
+def test_the_app_is_told_that_it_runs_behind_rust(stub):
+    assert stub.get("/").json()["environ"]["THINKOS_BEHIND_RUST"] == "1"   # test_update_behind_rust.py has the rest
+
+
 def test_every_path_is_closed_without_the_key(stub):
     for path in ("/", "/health", "/static/app.js"):
         assert stub.get(path, headers=[]).status_code == 403

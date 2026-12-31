@@ -242,6 +242,9 @@ def server_config(app, key: bytes) -> uvicorn.Config:
                           timeout_graceful_shutdown=GRACEFUL_STOP_S)
 
 
+BEHIND_RUST = "THINKOS_BEHIND_RUST"   # tells main.py that another process holds the public port
+
+
 def run(load=_load_main) -> int:
     """Serve until told to stop. `load` returns the app and its state folder. Returns the exit code."""
     if sys.stdin is not None and sys.stdin.isatty():
@@ -257,6 +260,7 @@ def run(load=_load_main) -> int:
     threading.Thread(target=_watch, args=(pipe, gone), name="thinkos-bridge-stdin", daemon=True).start()
     with listen() as listener:
         hold(listener)
+        os.environ[BEHIND_RUST] = "1"
         announce(port=listener.getsockname()[1])
         heed_env_file(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env"))
         app, state_dir = load()

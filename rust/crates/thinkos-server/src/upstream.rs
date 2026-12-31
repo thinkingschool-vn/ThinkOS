@@ -1,21 +1,35 @@
 //! The HTTP client that talks to one run of the Python side.
 
-use std::{net::Ipv4Addr, time::Duration};
+use std::{
+    fmt,
+    future::Future,
+    io,
+    net::Ipv4Addr,
+    pin::Pin,
+    task::{Context, Poll},
+    time::Duration,
+};
 
 use hyper::{
     Request, Response, Uri,
     body::Incoming,
-    header::{HeaderValue, InvalidHeaderValue},
+    header::{HeaderValue, InvalidHeaderValue, UPGRADE},
     http::{
         request,
         uri::{Authority, PathAndQuery, Scheme},
     },
+    rt::{Read, ReadBufCursor, Write},
 };
 use hyper_util::{
-    client::legacy::{Client, Error, connect::HttpConnector},
-    rt::{TokioExecutor, TokioTimer},
+    client::legacy::{
+        Client, Error,
+        connect::{Connected, Connection},
+    },
+    rt::{TokioExecutor, TokioIo, TokioTimer},
 };
 use thinkos_config::SettingsReader;
+use tokio::{net::TcpStream, time::timeout};
+use tower_service::Service;
 
 use crate::body::RequestBody;
 
@@ -24,12 +38,21 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 const POOL_IDLE_TIMEOUT: Duration = Duration::from_secs(60);
 
 /// One run of the Python side that is ready for requests.
-#[derive(Debug)]
 pub struct Upstream {
     authority: Authority,
     key: HeaderValue,
     settings: SettingsReader,
-    client: Client<HttpConnector, RequestBody>,
+    client: Client<Connector, RequestBody>,
+    /// For WebSockets, which end in order: one side can be done before the other.
+    tunnels: Client<Connector, RequestBody>,
+}
+
+impl fmt::Debug for Upstream {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Upstream")
+            .field("authority", &self.authority)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Upstream {
@@ -37,17 +60,20 @@ impl Upstream {
     pub fn new(port: u16, key: &str, settings: SettingsReader) -> Result<Self, InvalidHeaderValue> {
         let mut key = HeaderValue::from_str(key)?;
         key.set_sensitive(true);
-        let client = Client::builder(TokioExecutor::new())
-            .pool_timer(TokioTimer::new())
-            .pool_idle_timeout(POOL_IDLE_TIMEOUT)
-            .http1_preserve_header_case(true)
-            .set_host(false)
-            .build(connector());
+        let client = |orderly| {
+            Client::builder(TokioExecutor::new())
+                .pool_timer(TokioTimer::new())
+                .pool_idle_timeout(POOL_IDLE_TIMEOUT)
+                .http1_preserve_header_case(true)
+                .set_host(false)
+                .build(Connector { port, orderly })
+        };
         Ok(Self {
             authority: local_authority(port),
             key,
             settings,
-            client,
+            client: client(false),
+            tunnels: client(true),
         })
     }
 
@@ -71,7 +97,12 @@ impl Upstream {
         body: RequestBody,
     ) -> Result<Response<Incoming>, Error> {
         head.uri = self.uri(target);
-        self.client.request(Request::from_parts(head, body)).await
+        let client = if head.headers.contains_key(UPGRADE) {
+            &self.tunnels
+        } else {
+            &self.client
+        };
+        client.request(Request::from_parts(head, body)).await
     }
 
     fn uri(&self, target: PathAndQuery) -> Uri {
@@ -84,11 +115,93 @@ impl Upstream {
     }
 }
 
-fn connector() -> HttpConnector {
-    let mut http = HttpConnector::new();
-    http.set_connect_timeout(Some(CONNECT_TIMEOUT));
-    http.set_nodelay(true);
-    http
+/// Opens connections to the one port of Python, whatever the address says.
+#[derive(Debug, Clone, Copy)]
+struct Connector {
+    port: u16,
+    orderly: bool,
+}
+
+/// A connection to Python. Unless it is `orderly` it is never shut down, only dropped, which resets it: closed the usual
+/// way, each would keep one port of this machine busy for minutes, and callers who hang up could use up all of them.
+/// The client lets go of a connection only when the exchange is over or nobody wants it any more.
+struct Link {
+    stream: TokioIo<TcpStream>,
+    orderly: bool,
+}
+
+impl Connection for Link {
+    fn connected(&self) -> Connected {
+        self.stream.connected()
+    }
+}
+
+impl Read for Link {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buffer: ReadBufCursor<'_>,
+    ) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.stream).poll_read(cx, buffer)
+    }
+}
+
+impl Write for Link {
+    fn poll_write(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        bytes: &[u8],
+    ) -> Poll<io::Result<usize>> {
+        Pin::new(&mut self.stream).poll_write(cx, bytes)
+    }
+
+    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Pin::new(&mut self.stream).poll_flush(cx)
+    }
+
+    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        if self.orderly {
+            Pin::new(&mut self.stream).poll_shutdown(cx)
+        } else {
+            Poll::Ready(Ok(()))
+        }
+    }
+
+    fn is_write_vectored(&self) -> bool {
+        self.stream.is_write_vectored()
+    }
+
+    fn poll_write_vectored(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        parts: &[io::IoSlice<'_>],
+    ) -> Poll<io::Result<usize>> {
+        Pin::new(&mut self.stream).poll_write_vectored(cx, parts)
+    }
+}
+
+impl Service<Uri> for Connector {
+    type Response = Link;
+    type Error = io::Error;
+    type Future = Pin<Box<dyn Future<Output = io::Result<Link>> + Send>>;
+
+    fn poll_ready(&mut self, _cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        Poll::Ready(Ok(()))
+    }
+
+    fn call(&mut self, _address: Uri) -> Self::Future {
+        let orderly = self.orderly;
+        let connecting = TcpStream::connect((Ipv4Addr::LOCALHOST, self.port));
+        Box::pin(async move {
+            let stream = timeout(CONNECT_TIMEOUT, connecting).await??;
+            stream.set_nodelay(true)?;
+            stream.set_zero_linger()?;
+            Ok(Link {
+                stream: TokioIo::new(stream),
+                orderly,
+            })
+        })
+    }
 }
 
 fn local_authority(port: u16) -> Authority {
@@ -100,6 +213,12 @@ fn local_authority(port: u16) -> Authority {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_key_never_shows_in_debug_output() {
+        let upstream = Upstream::new(1, "marker", SettingsReader::new("no-such-folder")).unwrap();
+        assert!(!format!("{upstream:?} {:?}", upstream.key()).contains("marker"));
+    }
 
     #[test]
     fn idle_connections_end_here_before_python_closes_them() {

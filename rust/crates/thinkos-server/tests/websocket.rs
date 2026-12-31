@@ -96,6 +96,18 @@ async fn the_end_of_one_side_ends_the_other() {
 }
 
 #[tokio::test]
+async fn an_open_socket_keeps_its_place() {
+    let rig = Rig::with(|app| app.with_room_for(1, 1), Duration::from_secs(30)).await;
+    let (caller, python) = open(&rig).await;
+    let other = "GET /x HTTP/1.1\r\nHost: a\r\n\r\n";
+    assert_eq!(rig.call(other).await.read_head().await.status(), 503);
+    drop((caller, python));
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    let _next = rig.call(other).await;
+    rig.accept().await.read_head().await;
+}
+
+#[tokio::test]
 async fn a_half_close_still_lets_the_last_message_through() {
     let rig = Rig::new().await;
     let (mut caller, mut python) = open(&rig).await;

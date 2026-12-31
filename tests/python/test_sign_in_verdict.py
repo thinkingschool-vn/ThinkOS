@@ -14,10 +14,12 @@ os.environ["JAVIS_STATE_DIR"] = tempfile.mkdtemp(prefix="thinkos-verdict-test-")
 os.environ["JAVIS_REQUIRE_LOGIN"] = "1"
 
 import pytest  # noqa: E402
+from cryptography.fernet import Fernet  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 import config as cfgmod  # noqa: E402
 import main  # noqa: E402
+import secrets_store  # noqa: E402
 import sign_in_verdict as siv  # noqa: E402
 import totp  # noqa: E402
 
@@ -64,6 +66,36 @@ def sign_in(monkeypatch, header, code="", password=PASSWORD, username="admin"):
     answer = TestClient(app).post("/auth/login", data={"username": username, "password": password, "code": code})
     monkeypatch.setattr(cfgmod, "hash_password", real)
     return answer, len(runs)
+
+
+def machine_key(text):
+    """What secrets_store holds for a key file: False when there is none it can use."""
+    try:
+        return Fernet(text or "")
+    except ValueError:
+        return False
+
+
+def test_python_takes_what_the_rust_check_says(monkeypatch):
+    """parity.json holds, for each made-up account, the verdict that the Rust crate is tested to give. Python must accept
+    every yes among them against settings it reads itself, and nothing else: otherwise the Rust check is never used."""
+    path = ROOT / "rust/crates/thinkos-config/tests/fixtures/parity.json"
+    used = 0
+    for case in json.loads(path.read_text(encoding="utf-8"))["cases"]:
+        monkeypatch.setattr(secrets_store, "_fernet", machine_key(case["key_file"]))
+        cfg = cfgmod._transform_secret_fields(json.loads(json.dumps(case["settings"])), secrets_store.decrypt)
+        for attempt in case["attempts"]:
+            said = attempt["expected"]
+            if said is None:
+                continue
+            took = siv.confirmed(siv.parse(json.dumps(said).encode()), cfg, attempt["password"], attempt["code"])
+            assert (took is not None) == said["password_ok"], (case["name"], attempt["name"])
+            used += took is not None
+    assert used > 20
+
+
+def test_the_digests_do_not_show_in_debug_output():
+    assert sha(PASSWORD) not in repr(siv.parse(line()))
 
 
 def test_the_digest_is_the_one_the_specification_describes():

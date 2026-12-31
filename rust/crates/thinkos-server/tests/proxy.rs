@@ -3,10 +3,13 @@
 
 mod common;
 
-use std::time::Duration;
+use std::{io::ErrorKind, time::Duration};
 
 use common::{KEY, PATIENCE, QUIET, Rig};
-use tokio::time::{Instant, sleep, timeout};
+use tokio::{
+    io::{AsyncReadExt, AsyncWriteExt},
+    time::{Instant, sleep, timeout},
+};
 
 const GET: &str = "GET /x HTTP/1.1\r\nHost: a\r\n\r\n";
 
@@ -611,6 +614,166 @@ async fn an_answer_that_is_not_http_is_a_bad_gateway() {
     python.read_head().await;
     python.send("nonsense\r\n\r\n").await;
     assert_eq!(caller.read_head().await.status(), 502);
+}
+
+// --- callers who misbehave ---
+
+#[tokio::test]
+async fn a_body_that_is_not_valid_is_the_fault_of_the_caller() {
+    let rig = Rig::new().await;
+    let mut caller = rig
+        .call("POST /x HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n")
+        .await;
+    let mut python = rig.accept().await;
+    python.read_head().await;
+    caller.send("nonsense\r\n").await;
+    assert_eq!(caller.read_head().await.status(), 400);
+}
+
+#[tokio::test]
+async fn a_body_that_stops_arriving_is_given_up() {
+    let patience = Duration::from_millis(300);
+    let rig = Rig::with(
+        |app| app.with_body_patience(patience),
+        Duration::from_secs(30),
+    )
+    .await;
+    let mut caller = rig
+        .call("POST /x HTTP/1.1\r\nHost: a\r\nContent-Length: 6\r\n\r\nabc")
+        .await;
+    let mut python = rig.accept().await;
+    python.read_head().await;
+    assert_eq!(caller.read_head().await.status(), 400);
+    python.read_to_end().await;
+}
+
+#[tokio::test]
+async fn a_body_that_only_trickles_is_given_up() {
+    let patience = Duration::from_millis(300);
+    let rig = Rig::with(
+        |app| app.with_body_patience(patience),
+        Duration::from_secs(30),
+    )
+    .await;
+    let mut caller = rig
+        .call("POST /x HTTP/1.1\r\nHost: a\r\nContent-Length: 900\r\n\r\n")
+        .await;
+    let mut python = rig.accept().await;
+    python.read_head().await;
+    let start = Instant::now();
+    // Each byte is in time, and yet it would take most of a minute.
+    let trickle = async {
+        while caller.stream.write_all(b"x").await.is_ok() && start.elapsed() < 10 * patience {
+            sleep(patience / 5).await;
+        }
+    };
+    tokio::join!(trickle, python.read_to_end());
+    assert!(start.elapsed() < 10 * patience);
+}
+
+#[tokio::test]
+async fn a_slow_but_steady_upload_arrives() {
+    let patience = Duration::from_millis(300);
+    let rig = Rig::with(
+        |app| app.with_body_patience(patience),
+        Duration::from_secs(30),
+    )
+    .await;
+    let mut caller = rig
+        .call("POST /x HTTP/1.1\r\nHost: a\r\nContent-Length: 1000\r\n\r\n")
+        .await;
+    let mut python = rig.accept().await;
+    python.read_head().await;
+    for _ in 0..10 {
+        sleep(patience / 5).await;
+        caller.send("x".repeat(100)).await;
+    }
+    assert_eq!(python.read(1000).await.len(), 1000);
+    python.answer("ok").await;
+    assert_eq!(caller.read_head().await.status(), 200);
+}
+
+#[tokio::test]
+async fn a_full_server_still_says_that_it_is_alive() {
+    let rig = Rig::with(|app| app.with_room_for(1, 1), Duration::from_secs(30)).await;
+    let _first = rig.call(GET).await;
+    let _busy = rig.accept().await;
+    assert_eq!(rig.call(GET).await.read_head().await.status(), 503);
+    let mut health = rig.call("GET /health HTTP/1.1\r\nHost: a\r\n\r\n").await;
+    let mut python = rig.accept().await;
+    python.read_head().await;
+    python.answer("ok").await;
+    assert_eq!(health.read_head().await.status(), 200);
+}
+
+#[tokio::test]
+async fn a_request_nobody_waits_for_is_reset() {
+    let rig = Rig::new().await;
+    for started in [false, true] {
+        let mut caller = rig.call(GET).await;
+        let mut python = rig.accept().await;
+        python.read_head().await;
+        if started {
+            python
+                .send("HTTP/1.1 200 OK\r\ntransfer-encoding: chunked\r\n\r\n1\r\na\r\n")
+                .await;
+            caller.read_head().await;
+        }
+        drop(caller);
+        // An orderly end would leave the port of this side taken for minutes.
+        let end = timeout(PATIENCE, python.stream.read(&mut [0; 8])).await;
+        let reset = matches!(&end, Ok(Err(e)) if e.kind() == ErrorKind::ConnectionReset);
+        assert!(reset, "answer started: {started}, {end:?}");
+    }
+}
+
+#[tokio::test]
+async fn a_python_slower_than_the_patience_does_no_harm() {
+    let patience = Duration::from_millis(100);
+    let rig = Rig::with(
+        |app| app.with_body_patience(patience),
+        Duration::from_secs(30),
+    )
+    .await;
+    let mut caller = rig
+        .call("POST /x HTTP/1.1\r\nHost: a\r\nContent-Length: 3\r\n\r\nabc")
+        .await;
+    let mut python = rig.accept().await;
+    python.read_head().await;
+    sleep(4 * patience).await;
+    python.answer("ok").await;
+    assert_eq!(caller.read_head().await.status(), 200);
+}
+
+#[tokio::test]
+async fn without_room_a_caller_is_told_to_come_back() {
+    let rig = Rig::with(|app| app.with_room_for(2, 2), Duration::from_secs(30)).await;
+    let mut first = rig.call(GET).await;
+    let mut python = rig.accept().await;
+    let second = rig.call(GET).await;
+    let _second_python = rig.accept().await;
+    let mut third = rig.call(GET).await;
+    let head = third.read_head().await;
+    assert_eq!((head.status(), head.one("retry-after")), (503, "1".into()));
+
+    // The place is taken until the last byte has gone out.
+    python.read_head().await;
+    python
+        .send("HTTP/1.1 200 OK\r\ncontent-length: 2\r\n\r\na")
+        .await;
+    first.read_head().await;
+    first.read(1).await;
+    assert_eq!(rig.call(GET).await.read_head().await.status(), 503);
+    python.send("b").await;
+    first.read(1).await;
+    sleep(QUIET).await;
+    let _fourth = rig.call(GET).await;
+    python.read_head().await;
+    // A caller who hangs up gives the place back.
+    drop(second);
+    sleep(QUIET).await;
+    let _fifth = rig.call(GET).await;
+    rig.accept().await.read_head().await;
 }
 
 // --- without Python ---

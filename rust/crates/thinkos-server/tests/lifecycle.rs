@@ -70,6 +70,10 @@ fn main() -> ExitCode {
             a_process_left_behind_does_not_block_the_restart,
         ),
         trial(
+            "a_dead_python_is_forgotten_before_its_last_output",
+            a_dead_python_is_forgotten_before_its_last_output,
+        ),
+        trial(
             "a_stop_closes_stdin_and_waits",
             a_stop_closes_stdin_and_waits,
         ),
@@ -112,18 +116,14 @@ mod fake {
                 return ExitCode::SUCCESS;
             }
             "orphan" => {
-                // Keeps our stdout open after we are gone.
-                Command::new(env::current_exe().unwrap())
-                    .arg("thinkos_bridge.py")
-                    .env(MODE, "left-behind")
-                    .stdin(Stdio::piped())
-                    .spawn()
-                    .unwrap()
-                    .stdin
-                    .take()
-                    .unwrap()
-                    .write_all(line.as_bytes())
-                    .unwrap();
+                leave_a_process_behind(&line);
+                return ExitCode::FAILURE;
+            }
+            "ready-orphan" => {
+                say(r#"THINKOS-BRIDGE {"v":1,"port":1}"#);
+                say(r#"THINKOS-BRIDGE {"v":1,"ready":true,"state_dir":"no-such-folder"}"#);
+                thread::sleep(Duration::from_millis(200));
+                leave_a_process_behind(&line);
                 return ExitCode::FAILURE;
             }
             "left-behind" => {
@@ -154,6 +154,21 @@ mod fake {
             std::fs::write(file, "stdin closed").unwrap();
         }
         ExitCode::SUCCESS
+    }
+
+    /// It keeps our stdout open after we are gone.
+    fn leave_a_process_behind(hello: &str) {
+        Command::new(env::current_exe().unwrap())
+            .arg("thinkos_bridge.py")
+            .env(MODE, "left-behind")
+            .stdin(Stdio::piped())
+            .spawn()
+            .unwrap()
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(hello.as_bytes())
+            .unwrap();
     }
 
     fn say(line: &str) {
@@ -496,6 +511,23 @@ fn a_process_left_behind_does_not_block_the_restart() {
         "{outcome:?}"
     );
     assert!(start.elapsed() < Duration::from_millis(2900));
+}
+
+fn a_dead_python_is_forgotten_before_its_last_output() {
+    let policy = RestartPolicy {
+        crashes: 1,
+        first_delay: Duration::from_secs(60),
+        longest_delay: Duration::from_secs(60),
+        ..quick()
+    };
+    let (outcome, _) = supervised("ready-orphan", &policy, async |mut seen| {
+        ready(seen.clone()).await;
+        let start = Instant::now();
+        seen.wait_for(Option::is_none).await.unwrap();
+        // 200 ms until it dies. Its output stays open for half a second more, and another program could take the port.
+        assert!(start.elapsed() < Duration::from_millis(550));
+    });
+    assert!(outcome.is_ok(), "{outcome:?}");
 }
 
 fn a_stop_closes_stdin_and_waits() {
