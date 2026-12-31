@@ -1,6 +1,6 @@
 # ThinkOS: phương án team agent viết lại bằng Rust
 
-Ngày: 2026-12-31. Trạng thái: chờ anh Việt duyệt. Số liệu nền: [phan-tich-viet-lai-rust.md](phan-tich-viet-lai-rust.md).
+Ngày: 2026-12-31. Trạng thái: đã duyệt Đợt 0; Cổng 1 đã duyệt đi tiếp có điều kiện (mục 9). Số liệu nền: [phan-tich-viet-lai-rust.md](phan-tich-viet-lai-rust.md).
 
 ```
 Đợt 0        Đợt 1           Đợt 2         Đợt 3          Đợt 4         Đợt 5            Đợt 6
@@ -19,8 +19,10 @@ Mỗi đợt kết thúc bằng một cổng. Chưa qua cổng thì team agent k
 | 3 | Rust đứng trước, Python phục vụ phần chưa chuyển, thay dần | Luôn có bản chạy được và có đường quay lại |
 | 4 | Giữ dashboard JavaScript, không viết lại giao diện | Khoảng 105 nghìn dòng đang chạy, viết lại không giúp mục tiêu Rust |
 | 5 | Không chuyển nhóm tự cải tiến (`improvement_*`, `resonance*`) | Khoảng 56 nghìn dòng. Chỉ 11 tệp server ngoài nhóm có import tới, chưa tính plugin |
-| 6 | Plugin Python chạy trong tiến trình riêng, plugin mới là MCP server | Rust không nạp trực tiếp plugin Python |
+| 6 | Chỉ tách ra tiến trình riêng 5 plugin dùng được ngay và plugin người dùng tự cài. 26 plugin còn lại ở server Python, chuyển từng cái khi Rust sở hữu dữ liệu của nó. Plugin mới là MCP server | Đợt 1 đo: 17 plugin cần cầu nối, nhiều cái sai mà không báo lỗi; 9 plugin không chạy được ngoài server |
 | 7 | Không đọc token đăng nhập của Claude, chỉ chạy binary `claude` | Giữ nguyên ràng buộc ghi trong `server/claude_auth.py` |
+| 8 | Chỉ Python ghi `settings.json`. Rust đọc và gửi yêu cầu ghi sang Python | Đợt 1 đo: hai bên cùng ghi thì mất thay đổi |
+| 9 | Plugin gác cổng hỏng nhiều lần thì khóa mọi công cụ tới khi chủ máy bật lại hoặc tắt plugin đó | An toàn hơn, chấp nhận một plugin hỏng có thể làm dừng app |
 
 ## 2. Đổi tên và giao diện sang TKS
 
@@ -127,6 +129,8 @@ Khảo sát -> Đặc tả + mẫu kết quả từ Python -> Test đỏ -> Mã 
 
 Crate `thinkos-types`, `thinkos-config`, `thinkos-server`: đăng nhập, 2FA, tệp tĩnh, proxy HTTP và WebSocket.
 
+Theo quyết định 8, mọi thao tác lưu của đăng nhập, 2FA và cấu hình vẫn gọi sang Python trong đợt này.
+
 **Cổng 2:** dashboard chạy đủ qua Rust; rà soát bảo mật không còn lỗi nặng; Python chỉ nghe nội bộ và chỉ nhận yêu cầu có khóa dùng chung với Rust; các đường chỉ dành cho máy nội bộ như `/hub/mcp` không gọi được từ ngoài qua proxy.
 
 ### Đợt 3: dữ liệu và brain
@@ -136,6 +140,8 @@ Crate `thinkos-store`, `thinkos-brain`: phiên chat, tìm kiếm, tệp, bộ nh
 **Cổng 3:** kết quả khớp Python trên brain mẫu; mỗi cơ sở dữ liệu chỉ có một bên ghi; quay lại Python không mất dữ liệu.
 
 ### Đợt 4: lõi chat
+
+**Trước khi bắt đầu:** chạy lại thử nghiệm 1.1 trên Linux. Ghim khoảng phiên bản `claude` đã thử và thử lại mỗi khi nâng.
 
 Crate `thinkos-engine`, `thinkos-hub`: engine API trước, MCP Hub và 3 mức quyền, sau đó Claude Code và Codex, cuối cùng là `/ws`.
 
@@ -180,3 +186,16 @@ Bỏ mã đã thay, làm bộ cài Windows và Docker, viết hướng dẫn chu
 | 2 | Tạo `main` từ bản đóng băng, đặt làm nhánh mặc định, bật bảo vệ | Tắt Actions trước, tạo `main`, gộp 0.2, rồi bật lại |
 | 3 | Cài Rust trên máy này | Đồng ý, dùng bộ cài rustup chính thức. Công cụ biên dịch C++ của Microsoft đã có |
 | 4 | Ai là chủ sản phẩm (CSP) | Anh Việt là trưởng kỹ thuật (TKT). Quy trình yêu cầu CSP là người khác |
+
+## 9. Cổng 1: đi tiếp, có điều kiện (anh Việt duyệt 2026-12-31)
+
+Rust điều khiển được `claude` trên Windows và dùng được SQLite cũ. Báo cáo đầy đủ là `docs/dev/rust/dot-1-ket-qua.md` trên nhánh `claude/thinkos-dot-1-6ae727`.
+
+| Điều kiện | Hạn | Trạng thái |
+|---|---|---|
+| Chốt bên ghi `settings.json` | Trước Đợt 2 | Đã chốt, quyết định 8 |
+| Mỗi cơ sở dữ liệu chỉ một bên ghi | Trước Đợt 3 | Mở |
+| Chạy lại 1.1 trên Linux | Trước Đợt 4 | Mở |
+| Sửa quyết định 6 về plugin | Ngay | Đã sửa |
+
+Đợt 2 chỉ bắt đầu khi Cổng 0 cũng đạt.
