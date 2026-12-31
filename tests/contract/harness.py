@@ -32,6 +32,9 @@ STOP_TIMEOUT_S = 15
 START_ATTEMPTS = 3
 HTTP_TIMEOUT_S = 30
 WS_TIMEOUT_S = 15
+# Another address of this same machine. The server's rules know 127.0.0.1 and ::1 only, so a caller at this one is
+# treated as a caller from the network, without a second machine and without listening on a public address.
+NEIGHBOUR = "127.0.0.2"
 
 # The operating system variables a process needs. Everything else (keys, tokens, JAVIS_*, CLAUDE_*) stays behind.
 _OS_VARS = ("SYSTEMROOT", "WINDIR", "SYSTEMDRIVE", "COMSPEC", "PATHEXT", "NUMBER_OF_PROCESSORS", "OS",
@@ -118,6 +121,7 @@ class Server:
     base_url: str
     state_dir: Path | None = None
     brains_dir: Path | None = None
+    pid: int | None = None
 
     @property
     def launched(self) -> bool:
@@ -153,7 +157,8 @@ class ServerProcess:
                     self._prepare(self.root / "state", self.root / "brains")
                 self._spawn(port, env)
                 if self._wait_ready(f"http://127.0.0.1:{port}"):
-                    self.server = Server(f"http://127.0.0.1:{port}", self.root / "state", self.root / "brains")
+                    self.server = Server(f"http://127.0.0.1:{port}", self.root / "state", self.root / "brains",
+                                         self._process.pid)
                     return self.server
                 self._kill_tree()   # it exited by itself: most likely the port was taken in between
             raise RuntimeError(f"the server exited during start-up, {START_ATTEMPTS} times:\n{self.log_tail()}")
@@ -229,11 +234,13 @@ class RawResponse:
 
 
 def raw_request(server: Server, method: str, target: str, headers: dict | None = None, host: str | None = None,
-                body: bytes | None = None) -> RawResponse:
-    """One request whose target and Host go out exactly as given. httpx tidies "/../" away, an attacker does not."""
+                body: bytes | None = None, source: str | None = None) -> RawResponse:
+    """One request whose target and Host go out exactly as given. httpx tidies "/../" away, an attacker does not.
+
+    `source` is the address of this machine the call is made from."""
     url = urlsplit(server.base_url)
     kind = http.client.HTTPSConnection if url.scheme == "https" else http.client.HTTPConnection
-    connection = kind(url.hostname, url.port, timeout=HTTP_TIMEOUT_S)
+    connection = kind(url.hostname, url.port, timeout=HTTP_TIMEOUT_S, source_address=_bind(source))
     try:
         connection.putrequest(method, target, skip_host=True, skip_accept_encoding=True)
         connection.putheader("Host", url.netloc if host is None else host)
@@ -248,14 +255,39 @@ def raw_request(server: Server, method: str, target: str, headers: dict | None =
         connection.close()
 
 
-def websocket_refusal(server: Server, path: str, headers: dict | None = None, origin: str | None = None) -> int | None:
+def raw_exchange(server: Server, request: bytes, source: str | None = None) -> RawResponse:
+    """Send these exact bytes and read one answer: for requests no client library agrees to write."""
+    url = urlsplit(server.base_url)
+    with socket.create_connection((url.hostname, url.port), HTTP_TIMEOUT_S, _bind(source)) as connection:
+        connection.sendall(request)
+        response = http.client.HTTPResponse(connection, method=request.split(b" ", 1)[0].decode("ascii"))
+        response.begin()
+        return RawResponse(response.status, {k.lower(): v for k, v in response.getheaders()}, response.read())
+
+
+def _bind(source: str | None) -> tuple | None:
+    return (source, 0) if source else None
+
+
+def neighbour_can_call(server: Server) -> bool:
+    """False on a system without 127.0.0.2 (macOS), or for a server that is not reached over IPv4 loopback."""
+    url = urlsplit(server.base_url)
+    try:
+        socket.create_connection((url.hostname, url.port), 5, _bind(NEIGHBOUR)).close()
+    except OSError:
+        return False
+    return True
+
+
+def websocket_refusal(server: Server, path: str, headers: dict | None = None, origin: str | None = None,
+                      source: str | None = None) -> int | None:
     """The HTTP status that refused the handshake, or None when the socket opened.
 
     A socket that opens and closes again without a word also counts as open: the handshake is the contract."""
     url = "ws" + server.base_url[len("http"):] + path
     try:
         with ws_connect(url, additional_headers=headers or {}, origin=origin, open_timeout=WS_TIMEOUT_S,
-                        close_timeout=1, compression=None):
+                        close_timeout=1, compression=None, source_address=_bind(source)):
             return None
     except InvalidStatus as refused:
         return refused.response.status_code
