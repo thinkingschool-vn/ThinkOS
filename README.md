@@ -25,6 +25,8 @@ Cần Git. Script tự cài Python, Node và các CLI còn thiếu.
 
 Mở http://localhost:7777, tạo tài khoản rồi kết nối mô hình ở trang **Models**. Cài thêm một CLI khi ThinkOS đang chạy thì khởi động lại ThinkOS.
 
+Trên Windows, lần sau bấm đúp `JAVIS OS.bat` để mở; `javis-autostart.bat` bật tự chạy cùng máy.
+
 Các cách cài khác: [QUICKSTART.md](QUICKSTART.md). Biến môi trường: [docs/16-cau-hinh-env.md](docs/16-cau-hinh-env.md).
 
 ## Tài liệu

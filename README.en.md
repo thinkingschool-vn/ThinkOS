@@ -25,6 +25,8 @@ You need Git. The script installs the Python, Node and CLIs that are missing.
 
 Open http://localhost:7777, create your account and connect a model on the **Models** page. If you install another CLI while ThinkOS is running, restart ThinkOS.
 
+On Windows, double-click `JAVIS OS.bat` to open it later; `javis-autostart.bat` starts it with the computer.
+
 Other ways to install: [QUICKSTART.en.md](QUICKSTART.en.md). Environment variables: [docs/en/16-env-configuration.md](docs/en/16-env-configuration.md).
 
 ## Documentation
