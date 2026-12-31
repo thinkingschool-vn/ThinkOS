@@ -105,14 +105,32 @@ def free_port() -> int:
         return probe.getsockname()[1]
 
 
+def python_command(port: int) -> list:
+    """The Python server alone: the reference, whatever server the run is about."""
+    return [sys.executable, "-m", "uvicorn", "main:app", "--app-dir", str(SERVER_DIR),
+            "--host", "127.0.0.1", "--port", str(port), "--log-level", "warning"]
+
+
 def server_command(port: int) -> list:
     """The Python server, or whatever THINKOS_CONTRACT_SERVER_CMD says ("{port}" is replaced)."""
     template = os.environ.get("THINKOS_CONTRACT_SERVER_CMD", "").strip()
     if template:
         parts = [p.strip('"') for p in shlex.split(template, posix=os.name != "nt")]
         return [p.replace("{port}", str(port)) for p in parts]
-    return [sys.executable, "-m", "uvicorn", "main:app", "--app-dir", str(SERVER_DIR),
-            "--host", "127.0.0.1", "--port", str(port), "--log-level", "warning"]
+    return python_command(port)
+
+
+def temp_root() -> Path:
+    # realpath: a short 8.3 name on Windows or the /var link on macOS would not match the paths the server reports.
+    return Path(os.path.realpath(tempfile.mkdtemp(prefix="thinkos-contract-")))
+
+
+def remove_root(root: Path) -> None:
+    for _ in range(10):   # Windows lets go of the SQLite files a moment after the process ends
+        shutil.rmtree(root, ignore_errors=True)
+        if not root.exists():
+            break
+        time.sleep(0.3)
 
 
 @dataclass
@@ -137,12 +155,16 @@ class Server:
 
 
 class ServerProcess:
-    """One server process and its temp folder. `stop` is safe to call twice and also runs at interpreter exit."""
+    """One server process and its temp folder. `stop` is safe to call twice and also runs at interpreter exit.
 
-    def __init__(self, prepare=None):
-        # realpath: a short 8.3 name on Windows or the /var link on macOS would not match the paths the server reports.
-        self.root = Path(os.path.realpath(tempfile.mkdtemp(prefix="thinkos-contract-")))
+    `root`: a folder of the caller, kept after `stop`, so that several servers can run on the same data one after the
+    other. `command`: port -> command line, when it must not be the server THINKOS_CONTRACT_SERVER_CMD names."""
+
+    def __init__(self, prepare=None, root: Path | None = None, command=None):
+        self._keep_root = root is not None
+        self.root = root or temp_root()
         self._prepare = prepare
+        self._command = command or server_command
         self._process = None
         self._log = None
         self.server = None
@@ -170,7 +192,7 @@ class ServerProcess:
         self._log = open(self.root / "server.log", "ab")
         group = ({"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW}
                  if os.name == "nt" else {"start_new_session": True})
-        self._process = subprocess.Popen(server_command(port), cwd=str(self.root), env=env, stdin=subprocess.DEVNULL,
+        self._process = subprocess.Popen(self._command(port), cwd=str(self.root), env=env, stdin=subprocess.DEVNULL,
                                          stdout=self._log, stderr=subprocess.STDOUT, **group)
 
     def _wait_ready(self, base_url: str) -> bool:
@@ -214,11 +236,8 @@ class ServerProcess:
 
     def stop(self) -> None:
         self._kill_tree()
-        for _ in range(10):   # Windows lets go of the SQLite files a moment after the process ends
-            shutil.rmtree(self.root, ignore_errors=True)
-            if not self.root.exists():
-                break
-            time.sleep(0.3)
+        if not self._keep_root:
+            remove_root(self.root)
         atexit.unregister(self.stop)
 
 
