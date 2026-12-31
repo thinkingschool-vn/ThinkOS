@@ -1,0 +1,15 @@
+[package]
+name = "thinkos-types"
+description = "Data types shared by the ThinkOS crates"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

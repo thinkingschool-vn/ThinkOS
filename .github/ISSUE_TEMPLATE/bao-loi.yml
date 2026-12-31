@@ -1,0 +1,45 @@
+name: Báo lỗi
+description: ThinkOS chạy sai hoặc không chạy.
+title: "[Lỗi] "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: Chuyện gì xảy ra?
+      description: Anh chị đã làm gì, mong thấy gì, và thực tế thấy gì.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Các bước để gặp lại lỗi
+      placeholder: |
+        1. Mở trang ...
+        2. Bấm ...
+        3. Thấy lỗi ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Phiên bản hoặc commit
+      description: Xem ở file VERSION hoặc bằng lệnh git rev-parse --short HEAD.
+    validations:
+      required: true
+  - type: dropdown
+    id: risk
+    attributes:
+      label: Mức ảnh hưởng
+      options:
+        - thấp
+        - vừa
+        - cao
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Nhật ký hoặc ảnh chụp
+      description: Xoá khoá API, token, mật khẩu và dữ liệu học viên trước khi dán.
+      render: text

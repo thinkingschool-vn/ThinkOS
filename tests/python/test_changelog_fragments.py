@@ -1,11 +1,11 @@
-"""Release numbering from changelog.d/ fragments (tools/release.py, .github/workflows/release.yml).
+"""Release numbering from changelog.d/ fragments (tools/release.py).
 
     python tests/run.py changelog_fragments
 
 Why: parallel sessions used to pick version numbers inside their PRs and kept taking the same one.
-Now a PR adds changelog.d/<slug>.md and the Release workflow numbers it after the merge. This file
-checks the fragments in the repo, the numbering on a real throwaway git repo, the PR gate, and
-that the workflows stay wired the way release.yml's header explains.
+Now a PR adds changelog.d/<slug>.md and tools/release.py numbers it after the merge. This file
+checks the fragments in the repo, the numbering on a real throwaway git repo, and the PR gate.
+ThinkOS has no release workflow (test_ci_policy.py): the tool runs by hand.
 """
 from _paths import ROOT, SERVER  # noqa: E402,F401
 import importlib.util
@@ -185,27 +185,9 @@ check("gate: docs-only change needs no fragment", gate({"docs/x.md": "y\n", "REA
 check("gate: old-style VERSION bump still passes", gate({"server/a.py": "x=4\n", "VERSION": "0.462.0\n"}) == 0)
 check("gate: broken fragment fails", gate({"server/a.py": "x=5\n", "changelog.d/b.md": GOOD.replace("## en", "")}) == 1)
 
-# ---- 6. Workflow wiring ----
-wf = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
-dp = (ROOT / ".github/workflows/docker-publish.yml").read_text(encoding="utf-8")
-ci = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
-check("release runs on push to main, one numbering run at a time",
-      "branches: [main]" in wf and "group: release-version" in wf and "cancel-in-progress: false" in wf)
-check("release lands through a PR merged with the owner token (ruleset on main)",
-      "secrets.RELEASE_TOKEN" in wf and "gh pr merge" in wf and "--admin" in wf and "--rebase" in wf)
-check("release skips numbers claimed in open PR titles", "gh pr list" in wf and "--reserved" in wf)
-check("release only numbers versions: GitHub builds no image (the cloud machine does)",
-      "docker-publish.yml" not in wf.split("\njobs:", 1)[1] and "packages: write" not in wf
-      and "\n  publish:" not in wf)
-check("the ghcr.io image build only runs by hand (on push it would carry the old VERSION)",
-      "workflow_dispatch:" in dp and "\n  push:" not in dp and "ref: ${{ inputs.ref || github.sha }}" in dp)
-di = (ROOT / ".github/workflows/desktop-installers.yml").read_text(encoding="utf-8")
-check("a merge to main does not rebuild or republish the desktop installers",
-      "branches: [ 'claude/**' ]" in di and "branches: [ main" not in di)
-check("CI gates PRs on the fragment and the `test` check waits for it",
-      "release.py pr-check" in ci and "needs: [python, chung, changelog" in ci)   # more jobs may follow
-for name, text in (("release.yml", wf), ("release.py", (ROOT / "tools/release.py").read_text(encoding="utf-8"))):
-    check(f"{name}: no em dash / en dash", "\u2014" not in text and "\u2013" not in text)
+# ---- 6. The tool itself ----
+_tool = (ROOT / "tools/release.py").read_text(encoding="utf-8")
+check("release.py: no em dash / en dash", "\u2014" not in _tool and "\u2013" not in _tool)
 
 print()
 if _fails:
