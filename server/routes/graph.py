@@ -24,7 +24,8 @@ from fastapi import APIRouter, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import Response
 
 import config as cfgmod
-from graph_builder import graph_with_etag, _color_for, _top_folder, doc_wikilink
+import thinkos_plans
+from graph_builder import DRAW_MAX, SCAN_MAX, graph_with_etag, _color_for, _top_folder, doc_wikilink
 
 
 @dataclass
@@ -255,8 +256,11 @@ def _make_router() -> APIRouter:
         0.225.0: kèm ETag theo chữ ký vault. Trình duyệt hỏi lại với If-None-Match (`Cache-Control: no-cache`) và nhận 304
         trống khi không note nào đổi: quay lại một bộ não vừa xem không phải tải lại cả đồ thị. JSON viết gọn, và gzip ở
         middleware `nen_phan_hoi`."""
-        etag, data = await asyncio.to_thread(graph_with_etag, _resolve_graph_roots(source, path),
-                                             include_orphans=bool(orphans))
+        roots = _resolve_graph_roots(source, path)
+        plan = thinkos_plans.graph(request, roots, bool(orphans), SCAN_MAX, DRAW_MAX)
+        if plan is not None:
+            return plan
+        etag, data = await asyncio.to_thread(graph_with_etag, roots, include_orphans=bool(orphans))
         tag = f'"g-{etag}"'
         hdr = {"ETag": tag, "Cache-Control": "no-cache"}
         if tag in (request.headers.get("if-none-match") or ""):

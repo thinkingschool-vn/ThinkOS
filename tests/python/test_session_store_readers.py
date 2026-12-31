@@ -167,7 +167,8 @@ class ReaderTests(unittest.TestCase):
 
     def test_endpoints_pass_tools_through(self):
         src = (Path(SERVER) / "main.py").read_text(encoding="utf-8")
-        self.assertIn("def sessions_get(session_id: str, limit: int = Query(0), tools: int = Query(1)):", src)
+        self.assertIn("def sessions_get(session_id: str, limit: int = Query(0), tools: int = Query(1), request: Request = None):",
+                      src)
         self.assertIn("store.get_messages_page(session_id, limit=limit, with_tools=bool(tools))", src)
         self.assertIn("with_tools=bool(tools))   # tools=0: see sessions_get", src)
 

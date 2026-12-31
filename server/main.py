@@ -124,6 +124,7 @@ import antigravity_cli   # bộ não thứ 10: Antigravity CLI (`agy`) - bản G
 import grok_cli          # bộ não thứ 11: Grok Build CLI (`grok`) - gói SuperGrok / X Premium+
 import engine_grants     # D8: Grok Build's and Antigravity's own tools for an account the owner chose
 import secret_guard       # the tripwire on Javis's secret files (the granted Grok turn judges step arguments with it)
+import thinkos_plans   # reads handed to the Rust server, only when it asked for them
 import sign_in_verdict  # a password check the Rust server made, used only when it matches what is read here
 import totp            # xác thực 2 lớp (TOTP) cho cổng đăng nhập - thuần toán, không đụng cấu hình
 import claude_auth     # gói Claude Code xác thực bằng gì: phiên subscription hay API key
@@ -15541,7 +15542,8 @@ def _fold_accents(s: str) -> str:
 
 @app.get("/files/search")
 async def files_search(brain: str = Query("brain"), q: str = Query(""), limit: int = Query(50),
-                       mode: str = Query("all"), include_dirs: bool = False, only_dirs: bool = False):
+                       mode: str = Query("all"), include_dirs: bool = False, only_dirs: bool = False,
+                       request: Request = None):
     """Tìm note trong GỐC BRAIN (KHÔNG phải trần duyệt - tránh quét cả ổ đĩa trên localhost).
     `mode=name` khớp TÊN file (mọi loại, không phân biệt dấu tiếng Việt), `mode=content` tìm
     trong NỘI DUNG file text, còn `mode=all` giữ hành vi cũ là tìm cả hai; bỏ file >1MB
@@ -15562,6 +15564,10 @@ async def files_search(brain: str = Query("brain"), q: str = Query(""), limit: i
         limit = max(1, min(int(limit), 200))
     except (TypeError, ValueError):
         limit = 50
+    plan = thinkos_plans.answer(request, thinkos_plans.FILES_SEARCH, root=str(broot), ceiling=str(root), q=q,
+                                limit=limit, mode=mode, include_dirs=include_dirs, only_dirs=only_dirs)
+    if plan is not None:
+        return plan
     SKIP_DIRS = {".git", "node_modules", "__pycache__", ".obsidian", ".trash", ".venv", ".pytest_cache"}
     # 2026-11-12: several words match a name that holds all of them, in any order and with anything between: typing
     # "bảng giá" finds `bang-gia-dich-vu.md`. One word, or the words as typed, match as before.
@@ -31504,7 +31510,7 @@ async def terminal_ws(ws: WebSocket, session: str = Query(""), brain: str = Quer
 @app.get("/sessions")
 def sessions_list(brain: str = Query(None), limit: int = Query(50),
                         project: str = Query(""), channel: str = Query(""), bots: int = Query(0),
-                        archived: int = Query(0), unread_first: int = Query(0)):
+                        archived: int = Query(0), unread_first: int = Query(0), request: Request = None):
     """project: bỏ trống = mọi hội thoại; "none" = cuộc chưa xếp nhóm; còn lại = id project.
     channel: bỏ trống = loại các kênh cộng sự (agent:/workflow:); có giá trị = đúng kênh đó
     (trang Cộng sự mở một trợ lý/quy trình).
@@ -31517,6 +31523,11 @@ def sessions_list(brain: str = Query(None), limit: int = Query(50),
     keys = _brain_keys(brain)
     also = _agent_history_channels(brain, channel) if bots else []
     store = get_store()
+    plan = thinkos_plans.from_store(request, thinkos_plans.SESSIONS_LIST, store, limit=limit, brain=keys or None,
+                                    project=project or None, channel=channel or None, also_channels=also,
+                                    archived_only=bool(archived), unread_first=bool(unread_first))
+    if plan is not None:
+        return plan
     return {"sessions": store.list_sessions(limit=limit, brain=keys, project=project or None, channel=channel or None,
                                             also_channels=also, archived_only=bool(archived),
                                             unread_first=bool(unread_first)),
@@ -31638,15 +31649,21 @@ def _sessions_new(brain: str, channel: str):
 
 @app.get("/sessions/search")
 def sessions_search(q: str = Query(...), brain: str = Query(None), limit: int = Query(30),
-                    channel: str = Query(""), bots: int = Query(0)):
+                    channel: str = Query(""), bots: int = Query(0), request: Request = None):
     """Performance (2026-11-05): a plain `def`, so FastAPI runs the full-text search in its thread pool; as `async def`
     it ran on the event loop and every request waited for it.
 
     channel: bỏ trống = tìm mọi kênh (thanh tìm trang Trò chuyện); có giá trị = chỉ kênh đó
     (ô tìm ở cột lịch sử của một trợ lý / quy trình trên trang Cộng sự)."""
-    return {"results": get_store().search(q, limit=limit, brain=_brain_keys(brain),
-                                          channel=channel or None,
-                                          also_channels=_agent_history_channels(brain, channel) if bots else [])}
+    store = get_store()
+    keys = _brain_keys(brain)
+    also = _agent_history_channels(brain, channel) if bots else []
+    if q.strip():   # a blank one finds nothing, and no plan may hold it
+        plan = thinkos_plans.from_store(request, thinkos_plans.SESSIONS_SEARCH, store, query=q.strip(), limit=limit,
+                                        brain=keys or None, channel=channel or None, also_channels=also)
+        if plan is not None:
+            return plan
+    return {"results": store.search(q, limit=limit, brain=keys, channel=channel or None, also_channels=also)}
 
 
 def _unread_skip(skip: str) -> list:
@@ -31695,7 +31712,7 @@ def _partner_unread(brain, skip=None) -> dict:
 
 
 @app.get("/sessions/{session_id}")
-def sessions_get(session_id: str, limit: int = Query(0), tools: int = Query(1)):
+def sessions_get(session_id: str, limit: int = Query(0), tools: int = Query(1), request: Request = None):
     """`limit=0` (mặc định) trả CẢ hội thoại - khuôn cũ, mọi chỗ gọi cũ giữ nguyên hành vi.
 
     `limit=N` trả N tin CUỐI kèm `has_more` + `total`: khung chat mở hội thoại dài thì chỉ
@@ -31709,6 +31726,22 @@ def sessions_get(session_id: str, limit: int = Query(0), tools: int = Query(1)):
     sess = store.get_session(session_id)
     if not sess:
         return JSONResponse({"error": "not found"}, status_code=404)
+    # 0.188.0: which brain this chat belongs to, in the picker's terms, so the dashboard can say so (and switch).
+    where = {}
+    if sess.get("brain"):
+        where["brain_ui"] = _brain_ui_value(sess["brain"])
+        try:
+            where["brain_name"] = brain_label.display(_brain_root(sess["brain"]))
+        except Exception:
+            where["brain_name"] = ""
+    handed_over = thinkos_plans.worth_handing_over(limit) and thinkos_plans.asked(request, thinkos_plans.SESSIONS_GET)
+    agent_name = _dm_planned_agent_name(store, sess) if handed_over else None
+    if agent_name:
+        plan = thinkos_plans.from_store(request, thinkos_plans.SESSIONS_GET, store, session_id=session_id, limit=limit,
+                                        tools=bool(tools), brain_ui=where.get("brain_ui"),
+                                        brain_name=where.get("brain_name"), agent_name=agent_name)
+        if plan is not None:
+            return plan
     if limit and limit > 0:
         khuc = store.get_messages_page(session_id, limit=limit, with_tools=bool(tools))
         sess["messages"] = khuc["messages"]
@@ -31717,14 +31750,7 @@ def sessions_get(session_id: str, limit: int = Query(0), tools: int = Query(1)):
     else:
         sess["messages"] = store.get_messages(session_id)
     _gan_reaction(store, session_id, sess["messages"])
-    # 0.188.0: which brain this chat belongs to, in the picker's terms, so the dashboard can say so (and switch).
-    if sess.get("brain"):
-        sess["brain_ui"] = _brain_ui_value(sess["brain"])
-        try:
-            sess["brain_name"] = brain_label.display(_brain_root(sess["brain"]))
-        except Exception:
-            sess["brain_name"] = ""
-    return sess
+    return {**sess, **where}   # `where` last: its keys follow the messages
 
 
 @app.get("/sessions/{session_id}/messages")
@@ -31754,6 +31780,23 @@ def _dm_agent_name(brain, slug) -> str:
         return str(meta.get("name") or slug).strip() or slug
     except Exception:  # noqa: BLE001
         return slug
+
+
+def _dm_chat_agent_name(sess) -> str:
+    """The name shown with the emoji of this chat's assistant, "?" when the chat has none."""
+    persona = workflow_chat.persona_cua_phien(sess)
+    name = _dm_agent_name(sess.get("brain") or "brain", persona[1]) if persona and persona[0] == "agent" else ""
+    return name or "?"
+
+
+def _dm_planned_agent_name(store, sess):
+    """The same for a plan, None when the emoji cannot be read. The assistant's file is read only when there is an emoji
+    to show, as in _gan_reaction: looking for it also creates the brain's agents folder."""
+    try:
+        return _dm_chat_agent_name(sess) if store.has_agent_reactions(sess["id"]) else "?"
+    except Exception as _e:   # noqa: BLE001 - the full answer leaves the emoji out
+        print(f"[dm agent reactions] {type(_e).__name__}: {_e}", file=sys.stderr)
+        return None
 
 
 def _dm_agent_reactions_view(rows, name) -> list:
@@ -31816,13 +31859,11 @@ def _gan_reaction(store, session_id, msgs) -> None:
         print(f"[dm agent reactions] {type(_e).__name__}: {_e}", file=sys.stderr)
         agents = {}
     if agents:
-        sess = store.get_session(session_id) or {}
-        persona = workflow_chat.persona_cua_phien(sess)
-        name = _dm_agent_name(sess.get("brain") or "brain", persona[1]) if persona and persona[0] == "agent" else ""
+        name = _dm_chat_agent_name(store.get_session(session_id) or {})
         for m in msgs:
             rows = agents.get(int(m["id"])) if m.get("role") == "user" and m.get("id") is not None else None
             if rows:
-                m["agent_reactions"] = _dm_agent_reactions_view(rows, name or "?")
+                m["agent_reactions"] = _dm_agent_reactions_view(rows, name)
 
 
 @app.get("/sessions/{session_id}/pins")

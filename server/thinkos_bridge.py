@@ -1,6 +1,7 @@
 """ThinkOS behind the Rust server: the same main.app, on a private loopback port, for one caller only.
 
-    started by thinkos-server, never by hand. Contract: docs/dev/rust/dot-2-dac-ta.md, sections 2.1 to 2.3
+    started by thinkos-server, never by hand. Contract: docs/dev/rust/dot-2-dac-ta.md, sections 2.1 to 2.3,
+    and dot-3-dac-ta.md, section 3
 
 - The Rust server writes one line to stdin with a key. Every request must carry it: any program on this machine can
   reach the port, and main.app trusts a caller on 127.0.0.1.
@@ -25,6 +26,7 @@ import uvicorn
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 import sign_in_verdict
+import thinkos_plans
 
 VERSION = 1
 ANNOUNCEMENT_PREFIX = "THINKOS-BRIDGE "
@@ -32,6 +34,7 @@ HEADER_PREFIX = b"x-thinkos-"
 KEY_HEADER = b"x-thinkos-key"
 PEER_HEADER = b"x-thinkos-peer"
 SIGN_IN_HEADER = b"x-thinkos-sign-in"
+CAN_HEADER = b"x-thinkos-can"
 
 MAX_HELLO_BYTES = 1024
 KEEP_ALIVE_S = 75          # longer than the 60 s after which the Rust server drops an idle connection
@@ -81,11 +84,12 @@ class KeyGate:
         peer = self._caller(scope["headers"])
         if peer is None:
             return await _refuse(kind, receive, send)
-        checks = _values(scope["headers"], SIGN_IN_HEADER)
+        checks, offers = _values(scope["headers"], SIGN_IN_HEADER), _values(scope["headers"], CAN_HEADER)
         # In place, as uvicorn's own proxy middleware does: its access log reads this same dict.
         scope["client"] = peer
         scope["headers"] = [pair for pair in scope["headers"] if not pair[0].startswith(HEADER_PREFIX)]
         scope[sign_in_verdict.SCOPE_KEY] = sign_in_verdict.parse(checks[0]) if len(checks) == 1 else None
+        scope[thinkos_plans.SCOPE_KEY] = thinkos_plans.parse(offers[0]) if len(offers) == 1 else None
         return await self._app(scope, receive, send)
 
     def _caller(self, headers):

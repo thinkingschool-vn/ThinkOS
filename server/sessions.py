@@ -705,6 +705,7 @@ class SessionStore:
 
     def __init__(self, db_path: Path = DB_PATH):
         self.db_path = Path(db_path)
+        self._real_path = os.path.realpath(self.db_path)   # now: a relative path follows the working folder
         self._lock = threading.Lock()
         self._fts_enabled = False
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
@@ -947,6 +948,11 @@ class SessionStore:
             return bool(row) and str(row[0]).lower() == "wal" and str(self.db_path) != ":memory:"
         except sqlite3.Error:
             return False
+
+    def shared_path(self) -> Optional[str]:
+        """The absolute path of the file when another process may read it beside this one (the Rust server), else None.
+        Without WAL a reader and the writer block each other. Without FTS5 here a search answers in another way."""
+        return self._real_path if self._wal and self._fts_enabled and not self._closed else None
 
     def _read_conn(self) -> Optional[sqlite3.Connection]:
         """This thread's read-only connection, or None to fall back to the shared one.
@@ -1663,6 +1669,11 @@ class SessionStore:
                             f"({','.join('?' * len(ids))}) ORDER BY updated_at", tuple([session_id] + ids)):
             out.setdefault(int(r["message_id"]), []).append(self._dm_reaction(r))
         return out
+
+    def has_agent_reactions(self, session_id: str) -> bool:
+        """Whether the chat's assistant put an emoji on any message of this chat."""
+        return bool(self._read("SELECT 1 FROM dm_reactions WHERE session_id = ? AND reactor LIKE 'agent:%' LIMIT 1",
+                               (session_id,)))
 
     def last_user_message_id(self, session_id: str, before_id: Optional[int] = None) -> Optional[int]:
         """Id of the owner's latest message in the chat (before `before_id` when given), None when there is none."""
