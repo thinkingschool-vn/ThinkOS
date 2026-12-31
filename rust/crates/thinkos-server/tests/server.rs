@@ -67,7 +67,15 @@ async fn answers_then_stops_when_asked() {
 
     stop.send(()).unwrap();
     server.await.unwrap().unwrap();
-    assert!(TcpStream::connect(address).is_err());
+    // The tests of this file run side by side, and one of them may be listening on the freed port by now. So the check
+    // is that this server no longer answers there, not that nobody does.
+    let after = tokio::task::spawn_blocking(move || request(address))
+        .await
+        .unwrap();
+    assert!(
+        !after.is_ok_and(|answer| answer.starts_with("HTTP/1.1 200")),
+        "still answering after the stop"
+    );
 }
 
 #[tokio::test]
