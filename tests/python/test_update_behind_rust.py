@@ -10,7 +10,8 @@ import os
 import sys
 import tempfile
 
-os.environ["THINKOS_BEHIND_RUST"] = "1"   # as thinkos_bridge.py does before it loads the app
+if "main" not in sys.modules:   # run as a script, pytest imports this file a second time
+    os.environ["THINKOS_BEHIND_RUST"] = "1"   # as thinkos_bridge.py does before it loads the app
 os.environ["JAVIS_STATE_DIR"] = tempfile.mkdtemp(prefix="thinkos-update-test-")
 
 import pytest  # noqa: E402
