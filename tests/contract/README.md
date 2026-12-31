@@ -1,0 +1,115 @@
+# Test hợp đồng (hộp đen)
+
+Bộ test này nói chuyện với máy chủ ThinkOS **chỉ qua HTTP và WebSocket**. Hôm nay nó ghi lại hành vi thật của máy chủ
+Python (bản 0.817.0). Sau này nó chấm máy chủ Rust bằng đúng những câu hỏi đó.
+
+Không test nào nạp mô-đun trong `server/`. Chỉ `golden/generate.py` được làm vậy, vì việc của nó là chụp dữ liệu do mã
+Python ghi ra.
+
+## Chạy với máy chủ Python
+
+```
+pip install -r requirements.txt pytest
+python -m pytest tests/contract
+```
+
+Test tự mở máy chủ ở một cổng trống, chờ sẵn sàng, rồi luôn tắt cả cây tiến trình và xoá thư mục tạm. Cả bộ mất khoảng
+một phút (gồm hai lần khởi động máy chủ).
+
+`tests/run.py` **không** chạy thư mục này: nó chỉ quét `tests/python/test_*.py` và `tests/js/`. Muốn chạy trong CI thì thêm
+một bước riêng với lệnh ở trên.
+
+## Chạy với máy chủ Rust
+
+**Cách 1, nên dùng: để test tự mở máy chủ.** `{port}` được thay bằng số cổng. Cách này chạy đủ mọi test, kể cả lần cài
+đầu tiên và dữ liệu mẫu.
+
+```
+THINKOS_CONTRACT_SERVER_CMD="target/release/thinkos --port {port}" python -m pytest tests/contract
+```
+
+Dùng đường dẫn tuyệt đối tới file chạy: máy chủ được mở trong một thư mục tạm, không phải trong repo. Nó nhận cùng các
+biến môi trường như bản Python: `JAVIS_STATE_DIR`, `BRAINS_DIR`, `JAVIS_HOST`, `JAVIS_PORT`, `JAVIS_FILES_ROOT=brain`... (danh
+sách đủ ở `build_env` trong `harness.py`). Máy chủ được coi là sẵn sàng khi `GET /health` trả 200.
+
+**Cách 2: trỏ vào máy chủ đang chạy.** Test sẽ không mở hay tắt gì.
+
+```
+THINKOS_CONTRACT_BASE_URL=http://127.0.0.1:7777 python -m pytest tests/contract
+```
+
+> **Đừng trỏ vào máy đang dùng thật.** Test tạo và xoá brain, hội thoại, tệp, và ghi đè khoá OpenRouter trong Cài đặt.
+> Địa chỉ không phải máy này sẽ bị từ chối, trừ khi đặt `THINKOS_CONTRACT_ALLOW_REMOTE=1`.
+
+| Biến | Dùng khi |
+|---|---|
+| `THINKOS_CONTRACT_USERNAME`, `THINKOS_CONTRACT_PASSWORD` | Máy chủ ở cách 2 đã có tài khoản. Máy chủ mới thì test tự tạo tài khoản với mật khẩu ngẫu nhiên. |
+| `THINKOS_CONTRACT_HUB_TOKEN` | Cách 2, muốn kiểm cả ca `/hub/mcp` nhận đúng token. |
+| `THINKOS_CONTRACT_READY_TIMEOUT` | Máy chậm: số giây chờ máy chủ sẵn sàng (mặc định 180). |
+
+Ở cách 2, máy chủ phải chạy với `JAVIS_FILES_ROOT=brain`, nếu không các test đi ra ngoài brain sẽ đỏ: bản chạy tại máy mặc
+định cho chủ máy duyệt cả ổ đĩa. Test nào cần thư mục dữ liệu hay cần máy chủ mới tinh thì tự bỏ qua và nói lý do. Chạy đi
+chạy lại nhiều lần trong 15 phút trên cùng một máy chủ có thể chạm ngưỡng chống dò mật khẩu.
+
+## Đọc kết quả
+
+- **passed**: giống máy chủ Python.
+- **failed**: khác. Hoặc máy chủ mới sai, hoặc hợp đồng cần sửa có chủ ý.
+- **xfailed / xpassed**: các lỗi đã biết, đánh dấu `known_issue`. Test khẳng định cách làm **an toàn**, nên bản Python trượt
+  (xfailed) và bản làm đúng sẽ đậu (xpassed). Rust phải ra **xpassed** ở nhóm này, đừng chép lại lỗi:
+  `python -m pytest tests/contract -m known_issue`.
+
+## Có gì trong thư mục
+
+| Tệp | Nội dung |
+|---|---|
+| `test_first_run.py` | Máy chưa có tài khoản, tạo tài khoản chủ |
+| `test_sign_in.py` | Đăng nhập, đăng xuất, cờ cookie, khoá khi sai mật khẩu nhiều lần |
+| `test_request_guards.py` | Chặn khi chưa đăng nhập, chặn trang khác gọi vào, Host méo, 5 WebSocket, token của hub |
+| `test_health_and_version.py` | `/health`, phiên bản, chặn bot |
+| `test_settings.py` | Ghi và đọc Cài đặt, khoá bí mật không bao giờ đi ra |
+| `test_sessions_brains_files.py` | Hội thoại, brain, tệp |
+| `test_path_traversal.py` | Không đường dẫn nào ra khỏi brain |
+| `test_static_files.py` | Tệp tĩnh và header cache |
+| `test_route_surface.py`, `route_inventory.json` | Danh sách mọi route |
+| `test_golden_data.py`, `golden/` | Dữ liệu mẫu do Python ghi |
+
+### Danh sách route
+
+`route_inventory.json` sinh từ `tests/python/route_table.json`. Mỗi route có phương thức, đường dẫn và lớp quyền đo được khi
+gọi **không đăng nhập**: `sign_in` (bị chặn), `public` (có trả lời), `not_probed` (chưa bao giờ gọi). Chỉ GET an toàn và bắt tay
+WebSocket được gọi. POST, PUT, DELETE, PATCH, HEAD và hai GET có tác dụng phụ (`/workflows/run`, `/workflows/resume`) không
+bao giờ được gọi. `public` không có nghĩa là hở: nhiều route tự kiểm chữ ký hay mã riêng.
+
+Khi cố ý đổi route: cập nhật `route_table.json` như thường lệ, rồi chạy `python tests/contract/route_inventory.py`.
+
+### Dữ liệu mẫu
+
+`golden/` do `golden/generate.py` sinh ra, mọi khoá và mật khẩu trong đó đều là giả:
+
+- `state/settings.json` và `state/secret_key.txt`: cài đặt có trường mã hoá Fernet (`enc:`) và khoá dùng một lần để mở.
+- `state/conversations.db`: hội thoại tiếng Việt kèm chỉ mục tìm kiếm FTS5.
+- `brain/`: một brain nhỏ, có tên tệp tiếng Việt, một tệp xuống dòng kiểu Windows.
+- `expected.json`: thứ phải đọc ra được, gồm mẫu mã hoá, mã băm từng tệp, và câu trả lời HTTP của máy chủ Python.
+
+```
+python tests/contract/golden/generate.py --check   # dữ liệu còn khớp với mã Python không
+python tests/contract/golden/generate.py           # sinh lại, chỉ khi cố ý đổi định dạng
+```
+
+Ba điều bản Rust dễ làm khác mà dữ liệu này bắt được:
+
+1. Tìm `tieng viet` **không** ra `tiếng Việt` gõ dựng sẵn, chỉ ra bản gõ tổ hợp (dấu rời). Ngược lại cũng vậy. Đây là cách
+   FTS5 bỏ dấu, không phải ý muốn: muốn cải thiện thì làm có chủ ý và sửa `expected.json`.
+2. Câu tìm không hợp cú pháp FTS5 (`50%`, `a-b`) chuyển sang tìm chuỗi thường, đoạn trích khi đó không có `>>>` `<<<`.
+3. `status: off` trong YAML là `false`, nhưng `/workflows` trả chữ `"off"`.
+
+## Chưa kiểm
+
+- Lượt chat thật, gọi model, luồng trả lời qua `/ws`, terminal, giọng nói, trình duyệt: chỉ kiểm việc mở kết nối.
+- Tài khoản phụ và quyền của họ, API token hợp lệ, xác thực 2 lớp, đổi hay tắt mật khẩu, thu hồi thiết bị.
+- Mọi POST ngoài những cái test gọi đích danh. Danh sách route không cho biết POST nào mở công khai.
+- Webhook và OAuth của các kênh, link chia sẻ, plugin, cửa hàng, việc nền, nhắc hẹn, Kanban, nhóm chat, sao lưu.
+- Danh sách công cụ của `/hub/mcp`: chỉ kiểm token và lời chào.
+- Các kho SQLite khác ngoài `conversations.db`.
+- Chạy sau reverse proxy thật, HTTPS, cookie `Secure`, máy chủ nghe ở `0.0.0.0`.
