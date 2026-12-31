@@ -217,7 +217,7 @@ check("a normal user running update.sh: unchanged", "AS_OWNER=[]" in owner("1000
 check("an owner with no account entry: unchanged", "AS_OWNER=[]" in owner("0", "ghost", "ghost", "ghost"))
 check("the pull and the pip install go through the owner",
       "$AS_OWNER git fetch " in UPDATE and "$AS_OWNER git merge --ff-only FETCH_HEAD" in UPDATE and "$AS_OWNER ./.venv/bin/pip install -r requirements.txt" in UPDATE)
-check("the restart of the service itself stays with root", '$SUDO systemctl restart "$NAME"' in UPDATE)
+check("the restart of the service itself stays with root", '$SUDO systemctl restart "$SERVICE"' in UPDATE)
 
 # ---- 4. the docs say it ----
 for name in ("DEPLOY.md", "DEPLOY.en.md"):
