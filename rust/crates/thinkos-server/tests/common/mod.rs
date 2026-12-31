@@ -9,7 +9,7 @@
 use std::{net::SocketAddr, sync::Arc, time::Duration};
 
 use thinkos_config::SettingsReader;
-use thinkos_server::{App, Upstream, serve_with};
+use thinkos_server::{App, Upstream, reads::Worker, serve_with};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::{TcpListener, TcpSocket, TcpStream},
@@ -38,10 +38,39 @@ impl Rig {
     }
 
     pub async fn with(change: impl FnOnce(App) -> App, header_read_timeout: Duration) -> Self {
+        Self::build(change, |upstream| upstream, header_read_timeout).await
+    }
+
+    /// A server whose reads are over after `longest`.
+    pub async fn with_worker_for(worker: Arc<dyn Worker>, longest: Duration) -> Self {
+        let patience = Duration::from_secs(30);
+        let change = |app: App| app.with_longest_read(longest);
+        Self::build(change, |upstream| upstream.with_worker(worker), patience).await
+    }
+
+    /// Puts another run of Python, with another key, in the place of this one. It listens on the same port.
+    pub fn restart_python(&self, key: &str) {
+        let port = self.python.local_addr().unwrap().port();
+        let settings = SettingsReader::new("no-such-folder");
+        let ready = Arc::new(Upstream::new(port, key, settings).unwrap());
+        self.upstream.send_replace(Some(ready));
+    }
+
+    /// `worker` does what the plans of Python ask for.
+    pub async fn with_worker(worker: Arc<dyn Worker>) -> Self {
+        let patience = Duration::from_secs(30);
+        Self::build(|app| app, |upstream| upstream.with_worker(worker), patience).await
+    }
+
+    async fn build(
+        change: impl FnOnce(App) -> App,
+        change_upstream: impl FnOnce(Upstream) -> Upstream,
+        header_read_timeout: Duration,
+    ) -> Self {
         let python = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let port = python.local_addr().unwrap().port();
         let settings = SettingsReader::new("no-such-folder");
-        let ready = Arc::new(Upstream::new(port, KEY, settings).unwrap());
+        let ready = Arc::new(change_upstream(Upstream::new(port, KEY, settings).unwrap()));
         let (upstream, current) = watch::channel(Some(ready));
         let app = change(App::new(current, "no-such-folder"));
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();

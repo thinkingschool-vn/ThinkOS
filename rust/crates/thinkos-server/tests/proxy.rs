@@ -755,6 +755,19 @@ async fn a_request_nobody_waits_for_is_reset() {
 }
 
 #[tokio::test]
+async fn a_read_keeps_its_place_until_it_is_answered() {
+    let rig = Rig::with(|app| app.with_room_for(1, 1), Duration::from_secs(30)).await;
+    let _first = rig.call("GET /graph HTTP/1.1\r\nHost: a\r\n\r\n").await;
+    let mut python = rig.accept().await;
+    python.read_head().await;
+    python
+        .send("HTTP/1.1 200 OK\r\ncontent-length: 2\r\n\r\na")
+        .await;
+    sleep(QUIET).await;
+    assert_eq!(rig.call(GET).await.read_head().await.status(), 503);
+}
+
+#[tokio::test]
 async fn a_python_slower_than_the_patience_does_no_harm() {
     let patience = Duration::from_millis(100);
     let rig = Rig::with(

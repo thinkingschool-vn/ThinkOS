@@ -6,6 +6,7 @@ use std::{
     io,
     net::Ipv4Addr,
     pin::Pin,
+    sync::Arc,
     task::{Context, Poll},
     time::Duration,
 };
@@ -31,7 +32,10 @@ use thinkos_config::SettingsReader;
 use tokio::{net::TcpStream, time::timeout};
 use tower_service::Service;
 
-use crate::body::RequestBody;
+use crate::{
+    body::RequestBody,
+    reads::{Readers, Worker},
+};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 /// Shorter than the 75 seconds of the Python side, so that no request goes out on a connection it is closing.
@@ -45,6 +49,7 @@ pub struct Upstream {
     client: Client<Connector, RequestBody>,
     /// For WebSockets, which end in order: one side can be done before the other.
     tunnels: Client<Connector, RequestBody>,
+    worker: Arc<dyn Worker>,
 }
 
 impl fmt::Debug for Upstream {
@@ -74,7 +79,24 @@ impl Upstream {
             settings,
             client: client(false),
             tunnels: client(true),
+            worker: Arc::new(Readers::default()),
         })
+    }
+
+    /// Replaces what carries out the plans of this run.
+    pub fn with_worker(self, worker: Arc<dyn Worker>) -> Self {
+        Self { worker, ..self }
+    }
+
+    pub(crate) fn worker(&self) -> Arc<dyn Worker> {
+        Arc::clone(&self.worker)
+    }
+
+    /// This run of Python is over: its databases are let go, also when a request still holds on to this value.
+    pub fn retire(&self) {
+        let worker = self.worker();
+        // Closing a database can block.
+        tokio::task::spawn_blocking(move || worker.close());
     }
 
     pub fn key(&self) -> &HeaderValue {

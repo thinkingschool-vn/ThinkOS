@@ -189,13 +189,14 @@ pub async fn run(
     listeners: Listeners,
     python: PythonSide,
     app_root: &std::path::Path,
+    rust_reads: bool,
     shutdown: impl Future<Output = ()>,
 ) -> Result<(), ServeError> {
     let (current, upstream) = watch::channel(None);
     let (stop, stopping) = watch::channel(false);
     let server = tokio::spawn(serve(
         listeners,
-        App::new(upstream, app_root),
+        App::new(upstream, app_root).with_rust_reads(rust_reads),
         until(stopping.clone()),
     ));
     let policy = RestartPolicy::default();

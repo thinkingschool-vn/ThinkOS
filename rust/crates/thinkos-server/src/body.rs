@@ -37,6 +37,13 @@ pub fn empty() -> ResponseBody {
         .boxed_unsync()
 }
 
+/// The body of a request without one.
+pub fn no_request_body() -> RequestBody {
+    Empty::new()
+        .map_err(|never: Infallible| match never {})
+        .boxed_unsync()
+}
+
 /// Whether a request body broke off on the side of the caller.
 #[derive(Debug, Clone, Default)]
 pub struct Broken(Arc<AtomicBool>);

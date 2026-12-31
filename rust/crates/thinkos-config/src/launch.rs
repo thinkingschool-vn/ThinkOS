@@ -24,6 +24,7 @@ Usage: thinkos-server [options]
   -h, --help          show this text
 
 A value can also be written as --port=8000. A flag wins over its variable.
+THINKOS_RUST_READS=0 leaves every read to Python.
 ";
 
 /// Where the server listens.
@@ -35,6 +36,8 @@ pub struct Config {
     pub python: PathBuf,
     /// The folder that holds `server/` and `dashboard/`.
     pub app_root: PathBuf,
+    /// Whether this server does the reads that Python hands over. Off, Python does them all.
+    pub rust_reads: bool,
 }
 
 /// What the command line asked for.
@@ -183,7 +186,13 @@ fn build(flags: Flags, around: &Surroundings) -> Result<Config, ConfigError> {
         port,
         python,
         app_root,
+        rust_reads: !is_off((around.env)("THINKOS_RUST_READS")),
     })
+}
+
+fn is_off(switch: Option<OsString>) -> bool {
+    let switch = switch.unwrap_or_default().to_string_lossy().to_lowercase();
+    matches!(switch.trim(), "0" | "false" | "no" | "off")
 }
 
 /// The nearest folder with the bridge script, above the current folder first and then above the executable.
@@ -348,6 +357,15 @@ mod tests {
         assert_eq!((config.host.as_str(), config.port), ("::1", 9000));
         assert_eq!(config.python, PathBuf::from("from-flag"));
         assert_eq!(config.app_root, PathBuf::from("flag-root"));
+    }
+
+    #[test]
+    fn reads_are_done_here_unless_switched_off() {
+        assert!(run(&[], &[]).unwrap().rust_reads);
+        for (value, expected) in [("0", false), (" Off ", false), ("1", true), ("", true)] {
+            let config = run(&[], &[("THINKOS_RUST_READS", value)]).unwrap();
+            assert_eq!(config.rust_reads, expected, "{value:?}");
+        }
     }
 
     #[test]

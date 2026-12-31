@@ -16,6 +16,7 @@ fn local(port: u16) -> Config {
         port,
         python: Default::default(),
         app_root: Default::default(),
+        rust_reads: true,
     }
 }
 
