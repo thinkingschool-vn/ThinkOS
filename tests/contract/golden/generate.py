@@ -6,7 +6,7 @@
 This is the one file here that imports server modules (config, sessions): the point is to capture what THEY write.
 Keys, salts and times are fixed, but two builds are not the same byte for byte: every encryption uses a new random
 vector, and the bytes of an SQLite file depend on the SQLite version. So --check opens the encrypted values first and
-compares conversations.db row by row.
+compares golden_chats.db row by row.
 
 Every secret below is made up. The encryption key is thrown away: it opens nothing but this test data.
 """
@@ -138,11 +138,11 @@ def _build_state(work: Path, out: Path) -> dict:
         store.close()
 
     out.mkdir(parents=True)
-    shutil.copyfile(state / "settings.json", out / "settings.json")
+    shutil.copyfile(state / "settings.json", out / "golden_settings.json")
     (out / "secret_key.txt").write_bytes(TEST_KEY + b"\n")
     source = sqlite3.connect(state / "conversations.db")
     try:   # one self-contained file: no -wal beside it
-        source.execute("VACUUM INTO ?", (str(out / "conversations.db"),))
+        source.execute("VACUUM INTO ?", (str(out / "golden_chats.db"),))
     finally:
         source.close()
     return {"samples": samples}
@@ -218,11 +218,11 @@ def check(built: Path) -> list:
     for part in ("state", "brain"):
         new, old = _files(built / part), _files(HERE / part)
         problems += [f"{part}/{name}" for name in sorted(new.keys() | old.keys())
-                     if new.get(name) != old.get(name) and name != "settings.json"]
-    problems += [name for name in ("state/settings.json", "expected.json")
+                     if new.get(name) != old.get(name) and name != "golden_settings.json"]
+    problems += [name for name in ("state/golden_settings.json", "expected.json")
                  if _opened_json(built / name) != _opened_json(HERE / name)]
-    if _database_rows(built / "state/conversations.db") != _database_rows(HERE / "state/conversations.db"):
-        problems.append("state/conversations.db")
+    if _database_rows(built / "state/golden_chats.db") != _database_rows(HERE / "state/golden_chats.db"):
+        problems.append("state/golden_chats.db")
     return problems
 
 

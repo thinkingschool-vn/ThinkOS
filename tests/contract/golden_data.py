@@ -31,9 +31,9 @@ def load_expected() -> dict:
 
 def install(state_dir: Path, brains_dir: Path) -> None:
     """Copy the golden data into the empty folders of a server that has not started yet."""
-    shutil.copyfile(STATE_DIR / "settings.json", state_dir / "settings.json")
+    shutil.copyfile(STATE_DIR / "golden_settings.json", state_dir / "settings.json")
     shutil.copyfile(STATE_DIR / "secret_key.txt", state_dir / ".secret_key")
-    shutil.copyfile(STATE_DIR / "conversations.db", state_dir / "conversations.db")
+    shutil.copyfile(STATE_DIR / "golden_chats.db", state_dir / "conversations.db")
     shutil.copytree(BRAIN_DIR, brains_dir / DEFAULT_BRAIN)
 
 

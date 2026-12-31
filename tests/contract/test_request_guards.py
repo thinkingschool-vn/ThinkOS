@@ -32,6 +32,14 @@ def test_made_up_api_token_is_refused(stranger):
     assert stranger.get("/settings", headers={"Authorization": "Bearer not-a-token"}).status_code == 401
 
 
+@pytest.mark.parametrize("sign", [{"X-Forwarded-For": "203.0.113.7"}, {"Origin": "http://127.0.0.1"},
+                                  {"Sec-Fetch-Site": "same-origin"}, {"Host": "other.example"}])
+def test_reminders_open_without_a_session_only_to_a_tool_on_this_machine(stranger, sign):
+    """/reminders answers a local tool that has no cookie. A proxy, a browser page or a foreign Host is not one."""
+    assert stranger.get("/reminders").status_code == 200
+    assert stranger.get("/reminders", headers=sign).status_code == 401
+
+
 @pytest.mark.parametrize("origin", [FOREIGN_ORIGIN, "https://evil.example", "http://localhost:1", "null"])
 def test_cross_origin_write_is_refused_even_when_signed_in(owner, origin):
     response = owner.post("/sessions/new", data={"channel": "not a channel"}, headers={"Origin": origin})

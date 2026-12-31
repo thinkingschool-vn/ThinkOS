@@ -87,8 +87,8 @@ Khi cố ý đổi route: cập nhật `route_table.json` như thường lệ, r
 
 `golden/` do `golden/generate.py` sinh ra, mọi khoá và mật khẩu trong đó đều là giả:
 
-- `state/settings.json` và `state/secret_key.txt`: cài đặt có trường mã hoá Fernet (`enc:`) và khoá dùng một lần để mở.
-- `state/conversations.db`: hội thoại tiếng Việt kèm chỉ mục tìm kiếm FTS5.
+- `state/golden_settings.json` và `state/secret_key.txt`: cài đặt có trường mã hoá Fernet (`enc:`) và khoá dùng một lần để mở. Tên tệp khác tên thật vì repo cấm theo dõi `settings.json` và `conversations.db`; `golden_data.install` đặt lại tên đúng.
+- `state/golden_chats.db`: `conversations.db` với hội thoại tiếng Việt kèm chỉ mục tìm kiếm FTS5.
 - `brain/`: một brain nhỏ, có tên tệp tiếng Việt, một tệp xuống dòng kiểu Windows.
 - `expected.json`: thứ phải đọc ra được, gồm mẫu mã hoá, mã băm từng tệp, và câu trả lời HTTP của máy chủ Python.
 
