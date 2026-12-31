@@ -2,8 +2,8 @@
 Run: python tests/run.py mirror_r2
 
 2026-12-02: GitHub came back as the home of the code after the lock, and the backup on Cloudflare R2 had to stop
-depending on GitLab copies nobody updates any more. .github/workflows/mirror-r2.yml now runs tools/mirror/sync_r2.py
-after each push to main and every 10 minutes.
+depending on GitLab copies nobody updates any more. tools/mirror/sync_r2.py makes that copy.
+No workflow runs it in ThinkOS (test_ci_policy.py).
 
 No network: three local repositories stand in for GitHub (file:// URLs), a dict stands in for R2 with the rules of
 the javisos-registry Worker (archives and packs written once, a listed pack never deleted), and git clones the copy
@@ -21,8 +21,6 @@ import tempfile
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-
-import yaml
 
 FAIL = []
 
@@ -297,18 +295,6 @@ packs = sync_r2.parse_packs(r2.data["javis-os.git/objects/info/packs"])
 check("too many packs become one", len(packs) <= 2 and any("full repack" in line for line in reports), (packs, reports))
 main, tags, ok, err = clone(r2, "javis-os")
 check("and the folded copy clones at main", main == gh_main("javis-os") and ok, err)
-
-# 8. The workflow: after each push to main and on a timer, with an OIDC token and no stored secret.
-text = (ROOT / ".github/workflows/mirror-r2.yml").read_text(encoding="utf-8")
-wf = yaml.safe_load(text)
-on, job = wf[True], wf["jobs"]["mirror"]
-check("runs after pushes to main and every 10 minutes", on["push"]["branches"] == ["main"]
-      and on["schedule"][0]["cron"] == "*/10 * * * *")
-check("asks for an OIDC token and nothing more", job["permissions"] == {"contents": "read", "id-token": "write"})
-check("uses the OIDC token, no secret", "JAVIS_PUSH_OIDC" in text and "secrets." not in text)
-check("only on main of this repository (the Worker trusts only that)", "refs/heads/main" in job["if"]
-      and "blogminhquy/javis-os" in job["if"])
-check("runs never overlap", wf["concurrency"]["cancel-in-progress"] is False)
 
 server.shutdown()
 shutil.rmtree(TMP, ignore_errors=True)

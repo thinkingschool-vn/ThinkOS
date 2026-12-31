@@ -1,23 +1,20 @@
-"""After a release, publish-image.yml asks the registry to drop old images, and a failed cleanup never fails the release.
+"""tools/image/cleanup.py asks the registry to drop old images and says plainly what happened.
 Run: python tests/run.py image_cleanup
 
 What may be deleted is decided in tools/image/registry_cleanup.mjs (tests/js/test_registry_cleanup.mjs). Here: the
-request tools/image/cleanup.py sends, what it says for each answer, and the workflow step. No network: a local HTTP
-server stands in for git.javisos.com.
+request tools/image/cleanup.py sends and what it says for each answer. No network: a local HTTP server stands in for
+git.javisos.com. No workflow runs it in ThinkOS (test_ci_policy.py).
 """
 from _paths import ROOT  # noqa: E402,F401
 import contextlib
 import io
 import json
 import os
-import re
 import sys
 import tempfile
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
-
-import yaml
 
 FAIL = []
 
@@ -96,20 +93,6 @@ for reply in ((500, {"errors": [{"code": "UNKNOWN", "message": "unknown kind of 
 
 code, out = run((200, {**DONE, "missing_blobs": ["a" * 64]}))
 check("a kept image with a missing file is an error with its name", code == 1 and "::error::" in out and "a" * 64 in out, out)
-
-workflow = yaml.safe_load((ROOT / ".github/workflows/publish-image.yml").read_text(encoding="utf-8"))
-job = workflow["jobs"]["publish"]
-steps = job["steps"]
-step = steps[-1]
-check("the cleanup is the last step, after both copies are published", "tools/image/cleanup.py" in step["run"]
-      and "docker push" in steps[-2]["run"])
-check("it can not fail or hold up the release", step["continue-on-error"] is True and step["timeout-minutes"] <= 5)
-keep = int(re.search(r"--keep (\d+)", step["run"]).group(1))
-floor = int(re.search(r"MIN_KEEP = (\d+)", (ROOT / "tools/image/registry_cleanup.mjs").read_text(encoding="utf-8")).group(1))
-check("it keeps 10 versions, a number the registry accepts", keep == 10 and keep >= floor, (keep, floor))
-check("it uses the run's OIDC token, no stored secret", step["env"] == {"JAVIS_PUSH_OIDC": "1"}
-      and job["permissions"]["id-token"] == "write")
-check("runs of this workflow never overlap", workflow["concurrency"]["group"] == "publish-image")
 
 server.shutdown()
 server.server_close()

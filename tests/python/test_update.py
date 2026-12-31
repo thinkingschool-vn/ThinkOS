@@ -201,9 +201,9 @@ finally:
     else:
         os.environ["JAVIS_IMAGE_SOURCE"] = _old_src
 src_df = open(os.path.join(str(ROOT), "Dockerfile"), encoding="utf-8").read()
-src_wf = open(os.path.join(str(ROOT), ".github", "workflows", "docker-publish.yml"), encoding="utf-8").read()
-check("the release workflow stamps the official image, the Dockerfile carries it into the container",
-      "JAVIS_IMAGE_SOURCE=${{ env.IMAGE }}" in src_wf and 'ARG JAVIS_IMAGE_SOURCE=""' in src_df
+src_build = open(os.path.join(str(ROOT), "tools", "image", "build.sh"), encoding="utf-8").read()
+check("the image build script stamps the official image, the Dockerfile carries it into the container",
+      '--build-arg "JAVIS_IMAGE_SOURCE=$IMAGE"' in src_build and 'ARG JAVIS_IMAGE_SOURCE=""' in src_df
       and "ENV JAVIS_IMAGE_SOURCE=${JAVIS_IMAGE_SOURCE}" in src_df
       and src_df.index("ARG JAVIS_IMAGE_SOURCE") > src_df.index("ENV JAVIS_CODEX_SANDBOX"))
 
