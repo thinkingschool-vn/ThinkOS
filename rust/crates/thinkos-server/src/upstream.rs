@@ -24,7 +24,7 @@ use hyper::{
 use hyper_util::{
     client::legacy::{
         Client, Error,
-        connect::{Connected, Connection},
+        connect::{Connected, Connection, capture_connection},
     },
     rt::{TokioExecutor, TokioIo, TokioTimer},
 };
@@ -124,7 +124,16 @@ impl Upstream {
         } else {
             &self.client
         };
-        client.request(Request::from_parts(head, body)).await
+        let mut request = Request::from_parts(head, body);
+        let connection = capture_connection(&mut request);
+        let answer = client.request(request).await?;
+        // After an error in a route uvicorn closes the connection without saying so. The next request on it could be lost.
+        if answer.status().is_server_error()
+            && let Some(connection) = connection.connection_metadata().as_ref()
+        {
+            connection.poison();
+        }
+        Ok(answer)
     }
 
     fn uri(&self, target: PathAndQuery) -> Uri {
