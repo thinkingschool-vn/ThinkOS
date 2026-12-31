@@ -79,8 +79,8 @@ def test_the_reason_comes_first_and_the_traceback_after(job):
     (message,), (card,) = job()
     first = message.splitlines()[0]
     assert "watch.py" in first and first.endswith("RuntimeError: the shop key expired")
-    assert "Javis itself is running fine" in message.splitlines()[2]
-    assert message.index("Javis itself") < message.index("```") < message.index("Traceback")
+    assert "ThinkOS itself is running fine" in message.splitlines()[2]
+    assert message.index("ThinkOS itself") < message.index("```") < message.index("Traceback")
     assert "the shop key expired" in card["body"][:120] and card["summary"] == "RuntimeError: the shop key expired"
     assert job.stored()["error"] == "RuntimeError: the shop key expired"
 
@@ -254,7 +254,7 @@ def test_what_the_wall_between_brains_says_is_not_folded_away(job, monkeypatch):
     monkeypatch.setattr(reminders.RemindersFeature, "_run_script", walled)
     (message,), _ = job()
     assert hint and message.index("ShopError: closed") < message.index(hint) < message.index("Technical details:")
-    assert "Javis itself" not in message
+    assert "ThinkOS itself" not in message
 
 
 def test_what_javis_itself_says_is_not_blamed_on_the_script(monkeypatch):
@@ -263,7 +263,7 @@ def test_what_javis_itself_says_is_not_blamed_on_the_script(monkeypatch):
     assert message == "⚠ Script a.py failed: script exceeded 120s -> killed" and cause in message and not details
     walled, cause, details, _ = run_failures.script_message(
         "a.py", "", "It may only open this brain.\n\nTraceback\nPermissionError: no", 1, "It may only open this brain.")
-    assert cause == "PermissionError: no" and "It may only open" in walled and "Javis itself" not in walled
+    assert cause == "PermissionError: no" and "It may only open" in walled and "ThinkOS itself" not in walled
     assert "Traceback" in details and "It may only open" not in details
     long = run_failures.script_message("a.py", "", "x" * 900, 1)
     assert len(long[1]) == 300 and "x" * 900 in long[2]

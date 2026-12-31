@@ -78,9 +78,9 @@ def notice_text(label: str, expires_at: float, now: float = None) -> tuple:
         n = max(1, int(left + 0.999))
         title = localefmt.chu(f"Đăng nhập {name} sắp hết hạn", f"{name} sign-in expires soon")
         body = localefmt.chu(
-            f"Phiên đăng nhập của {name} sẽ hết hạn sau {n} ngày ({day}) và Javis không tự gia hạn được. "
+            f"Phiên đăng nhập của {name} sẽ hết hạn sau {n} ngày ({day}) và ThinkOS không tự gia hạn được. "
             "Mở trang Ứng dụng, bấm Kết nối lại trên thẻ này trước ngày đó để không bị gián đoạn.",
-            f"The {name} sign-in expires in {n} days ({day}) and Javis cannot renew it on its own. "
+            f"The {name} sign-in expires in {n} days ({day}) and ThinkOS cannot renew it on its own. "
             "Open the Apps page and click Reconnect on its card before then to avoid a gap.")
     return title, body
 

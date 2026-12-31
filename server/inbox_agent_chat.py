@@ -319,7 +319,7 @@ def action_fields(body: str) -> dict:
 # ---------------------------------------------------------------- what the agent reads each turn
 
 _HOW_TO_ANSWER = (
-    "You are talking with your owner (the shop owner), NOT with the customer, in a side panel of the Javis inbox "
+    "You are talking with your owner (the shop owner), NOT with the customer, in a side panel of the ThinkOS inbox "
     "next to this customer's chat. Nobody but the owner sees this panel. Help the owner handle this customer: read "
     "the chat, explain, advise, and take what the owner teaches you.\n"
     "- In this panel you only read: your files, your documents and read-only tools. You do not send messages, write "
@@ -354,7 +354,7 @@ def _clip(text: Any, n: int) -> str:
 
 def _who(m: dict, conv: dict, bot_name: str) -> str:
     if conversations.is_tool_message(m):
-        return "Javis (AI)"
+        return "ThinkOS (AI)"
     t = m.get("sender_type")
     if t == "customer":
         return "Customer" + (f" ({_clip(m.get('sender_name'), 60)})" if m.get("sender_name") else "")

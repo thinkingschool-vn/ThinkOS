@@ -119,7 +119,7 @@ msgs = muse.gateway_messages([
                                                          "function": {"name": "javis_read_file",
                                                                       "arguments": "{\"path\": \"a.md\"}"}}]},
     {"role": "tool", "tool_call_id": "c1", "content": "hello"},
-    {"role": "system", "content": "Note from Javis"},
+    {"role": "system", "content": "Note from ThinkOS"},
 ], TOOLS_OAI, None)
 check("tools prompt goes first", msgs[0]["role"] == "system" and "TOOLS" in msgs[0]["content"])
 check("no tool role reaches the gateway", all(m["role"] in ("system", "user", "assistant") for m in msgs))
@@ -129,7 +129,7 @@ check("a result is a user message naming the tool", any(m["role"] == "user" and
                                                         m["content"].startswith("[tool result: javis_read_file]")
                                                         for m in msgs))
 check("the last message is the user's (trailing note folded in)", msgs[-1]["role"] == "user"
-      and "Note from Javis" in msgs[-1]["content"])
+      and "Note from ThinkOS" in msgs[-1]["content"])
 check("a lone system message still ends with a user one", muse.gateway_messages([{"role": "system", "content": "x"}])[-1]["role"] == "user")
 
 before, calls = muse.parse_tool_calls('Ok.\n<tool_calls>\n[{"name": "javis_read_file", "arguments": {"path": "b.md"}}]\n</tool_calls>', NAMES)

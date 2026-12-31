@@ -98,7 +98,7 @@ def pick_connection(conns: List[dict], connection_id: str = "") -> Tuple[Optiona
 def check() -> Optional[str]:
     """Lý do CHƯA dùng được (người đọc hiểu và làm theo), hoặc None nếu ổn."""
     if not shutil.which("npx"):
-        return ("Máy chạy Javis chưa có Node.js 20+ (lệnh npx) nên chưa dùng được tính năng này. "
+        return ("Máy chạy ThinkOS chưa có Node.js 20+ (lệnh npx) nên chưa dùng được tính năng này. "
                 "Cài tại nodejs.org rồi thử lại.")
     if not connections():
         return ("Chưa đấu tài khoản Zalo nào. Vào trang Ứng dụng, chọn 'Zalo Agent MCP', "
@@ -456,7 +456,7 @@ async def send_files(conn_id: str, home: str, thread_id: str, files: List[Path],
         except Exception as e:      # noqa: BLE001 - lỗi nào cũng phải thành câu người đọc hiểu
             why = re.sub(r"^\s*Error:\s*", "", str(e)).strip() or type(e).__name__
             if _old_mcp(why):
-                return False, None, ("kết nối Zalo đang chạy bản javis-zalo cũ chưa có tool gửi file. Cập nhật Javis rồi "
+                return False, None, ("kết nối Zalo đang chạy bản javis-zalo cũ chưa có tool gửi file. Cập nhật ThinkOS rồi "
                                      "tắt-bật lại kết nối Zalo ở trang Ứng dụng (không phải quét QR lại).")
             return False, None, why
         if not isinstance(data, dict) or not data.get("success"):

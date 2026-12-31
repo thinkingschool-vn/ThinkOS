@@ -52,14 +52,14 @@ const on = ctx.foot({ install_count_available: true, install_ping: true });
 const off = ctx.foot({ install_count_available: true });
 const none = ctx.foot({ install_ping: true });
 check("no counter configured: no switch and no explanation, the version stays",
-  !/role="switch"/.test(none) && !none.includes("settings.install_count") && none.includes("Javis OS v0.758.0"));
+  !/role="switch"/.test(none) && !none.includes("settings.install_count") && none.includes("ThinkOS v0.758.0"));
 check("install_ping true draws the switch on", /role="switch" aria-checked="true"/.test(on));
 check("missing key draws it off", /role="switch" aria-checked="false"/.test(off));
 check("the label is the i18n key, the switch is named by it",
   on.includes("[settings.install_count]") && /aria-labelledby="setInstallCountLbl"/.test(on) && /id="setInstallCountLbl"/.test(on));
 check("the explanation is behind a closed (i)", on.includes('class="info-i"')
   && on.includes('<div class="info-body" hidden>[settings.install_count_info]</div>'));
-check("the version sits next to it", on.includes("Javis OS v0.758.0"));
+check("the version sits next to it", on.includes("ThinkOS v0.758.0"));
 check("it belongs to the General tab only", /class="settings-foot" data-settings-section="general"/.test(on));
 check("no Vietnamese typed into the code (strings go through i18n)", !/[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/i.test(fn("installCountFoot")));
 

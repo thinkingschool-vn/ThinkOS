@@ -780,8 +780,8 @@ class ZaloOABot(HangLuot):
                     f"[The user sent an image on Zalo OA but Zalo returned an empty file, so nobody can see it yet. "
                     f"Ask them to send it again: {url}]")
             if atype == "image":
-                return localefmt.chu(f"[Người dùng gửi ảnh qua Zalo OA nhưng Javis chưa tải được ({e}): {url}]",
-                                     f"[The user sent an image on Zalo OA but Javis could not download it ({e}): {url}]")
+                return localefmt.chu(f"[Người dùng gửi ảnh qua Zalo OA nhưng ThinkOS chưa tải được ({e}): {url}]",
+                                     f"[The user sent an image on Zalo OA but ThinkOS could not download it ({e}): {url}]")
             return f"[{atype}: {type(e).__name__}: {e}: {url}]"
         if atype in ("audio", "voice"):
             if not self.stt_fn:
@@ -849,7 +849,7 @@ class ZaloOABot(HangLuot):
         }
         if self.chat_ids and chat not in self.chat_ids:
             await self._send(client, chat, localefmt.chu(
-                "Bạn không có quyền dùng bot Javis này.", "You are not allowed to use this Javis bot."))
+                "Bạn không có quyền dùng bot ThinkOS này.", "You are not allowed to use this ThinkOS bot."))
             return
         text = await self._event_text(client, ev, chat)
         if not text:
@@ -1096,8 +1096,8 @@ _WINDOW = ("khách đã lâu không nhắn cho OA nên Zalo không cho gửi tin
            "the customer has not written to the OA for too long, so Zalo no longer allows a consultation "
            "message. The window reopens when they write again")
 _ERRORS = {
-    -216: ("access token Zalo OA không hợp lệ. Javis đã thử làm mới; nếu vẫn lỗi, tạo refresh token mới rồi dán lại",
-           "the Zalo OA access token is invalid. Javis tried to refresh it; if it still fails, create a new "
+    -216: ("access token Zalo OA không hợp lệ. ThinkOS đã thử làm mới; nếu vẫn lỗi, tạo refresh token mới rồi dán lại",
+           "the Zalo OA access token is invalid. ThinkOS tried to refresh it; if it still fails, create a new "
            "refresh token and paste it again"),
     -124: ("access token Zalo OA đã hết hạn", "the Zalo OA access token has expired"),
     -213: ("người này chưa quan tâm OA hoặc đã bỏ quan tâm", "this person does not follow the OA (or unfollowed it)"),

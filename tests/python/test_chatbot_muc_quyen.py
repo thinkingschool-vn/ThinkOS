@@ -345,7 +345,7 @@ _g = _goi[-1] if _goi else {}
 check("#2264 Toàn quyền: tin của khách mang nhãn tin khách",
       (main.chatbot_runtime.customer_label() + "\nXin chào") in str(_g.get("hoi")))
 check("#2264 Toàn quyền: prompt mở đầu bằng danh tính của bot, không phải Javis",
-      str(_g.get("prompt") or "").startswith(main.BOT_FULL_HEAD) and "You are not Javis here" in main.BOT_FULL_HEAD)
+      str(_g.get("prompt") or "").startswith(main.BOT_FULL_HEAD) and "You are not ThinkOS here" in main.BOT_FULL_HEAD)
 
 # A group is one engine thread, and Claude Code and Antigravity keep the system prompt of its first turn: who sent a
 # message has to ride with the message on EVERY engine, and the prompt must not name whoever wrote first.

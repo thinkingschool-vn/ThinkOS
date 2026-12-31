@@ -26,7 +26,7 @@ Hỏng thì hỏng cho tử tế
 -----------------------
 Ba trạng thái, không cái nào là một cục lỗi ném vào mặt người dùng: còn cache thì vẫn vẽ được
 lưới kèm một dòng nói số liệu đã cũ; không cache thì trạng thái rỗng kèm lời nhắc vẫn cài được
-từ tệp; `format_version` lạ thì nói thẳng là kho cần bản Javis mới hơn, chứ không đọc nửa vời
+từ tệp; `format_version` lạ thì nói thẳng là kho cần bản ThinkOS mới hơn, chứ không đọc nửa vời
 rồi hiện sai.
 """
 from __future__ import annotations
@@ -261,12 +261,12 @@ async def lay(lam_moi: bool = False) -> dict:
         if not isinstance(d, dict):
             raise ValueError(localefmt.chu("gốc phải là object", "the root must be an object"))
         if str(d.get("format")) != FORMAT:
-            raise ValueError(localefmt.chu("tệp này không phải danh mục gói của Javis", "this file is not a Javis pack catalog"))
+            raise ValueError(localefmt.chu("tệp này không phải danh mục gói của ThinkOS", "this file is not a ThinkOS pack catalog"))
         fv = int(d.get("format_version") or 0)
         if fv > FORMAT_VERSION:
             # Đọc nửa vời một định dạng mới hơn là cách chắc chắn để hiện sai. Nói thẳng.
-            raise ValueError(localefmt.chu(f"kho này cần bản Javis mới hơn (định dạng v{fv})",
-                                           f"this store needs a newer Javis (format v{fv})"))
+            raise ValueError(localefmt.chu(f"kho này cần bản ThinkOS mới hơn (định dạng v{fv})",
+                                           f"this store needs a newer ThinkOS (format v{fv})"))
         goi = [_lam_sach(x) for x in (d.get("packs") or [])[:MAX_GOI] if isinstance(x, dict)]
         # Mục thiếu id hoặc thiếu chỗ tải thì bỏ: hiện một thẻ bấm vào không cài được thì tệ
         # hơn là không hiện.

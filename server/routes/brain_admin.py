@@ -407,8 +407,8 @@ def register(app, deps: BrainAdminDeps) -> None:
         token = str(token or "").strip()
         if not token or len(token) > 4000 or any(ch.isspace() and ch != " " for ch in token):
             raise Refused(400, localefmt.chu("Dán token của bot vào.", "Paste the bot's token."), "missing")
-        used = Refused(409, localefmt.chu("Bot này đã nối vào Javis ở chỗ khác. Tạo một bot mới, hoặc nhờ chủ máy.",
-                                          "This bot is already connected to Javis elsewhere. Make a new bot, or ask the "
+        used = Refused(409, localefmt.chu("Bot này đã nối vào ThinkOS ở chỗ khác. Tạo một bot mới, hoặc nhờ chủ máy.",
+                                          "This bot is already connected to ThinkOS elsewhere. Make a new bot, or ask the "
                                           "owner."), "taken")
         main_bots = channel_routes._DEPS
         if channel == "telegram" and main_bots and main_bots.main_bot_token() == token \
@@ -451,8 +451,8 @@ def register(app, deps: BrainAdminDeps) -> None:
                     "label": brain_admin.clean_label(body.get("label")) or got["name"], "brain": fresh.root,
                     made_by.KEY: made_by.stamp(at.uid)})
             if err:
-                raise Refused(409, localefmt.chu("Bot này đã nối vào Javis ở chỗ khác.",
-                                                 "This bot is already connected to Javis elsewhere."), "taken")
+                raise Refused(409, localefmt.chu("Bot này đã nối vào ThinkOS ở chỗ khác.",
+                                                 "This bot is already connected to ThinkOS elsewhere."), "taken")
             return aid
         aid = await asyncio.to_thread(save)
         note(at.uid, f"bot account {aid} ({channel}) added to {place.name}")

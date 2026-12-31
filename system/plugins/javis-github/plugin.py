@@ -31,7 +31,7 @@ NOT_OWNER = ("ERROR: only the person's own live chat may do this. This run is no
              "webhook event or a chatbot), so nothing was changed. Say in the result what the person may want to do.")
 
 
-BUSY = ("ERROR: a background job is running in this brain, so Javis cannot tell whether this call is the person's own. "
+BUSY = ("ERROR: a background job is running in this brain, so ThinkOS cannot tell whether this call is the person's own. "
         "Nothing was changed. Tell them to ask again when that job is done, or from a chat on another model.")
 
 
@@ -123,7 +123,7 @@ def _chay(args, ctx) -> str:
         except ValueError as e:
             return f"ERROR: {e}"
         return (f"Đã xếp việc kế tiếp #{out['id']}. Khi mọi PR của khung chat này đã merge và kiểm tra sau merge "
-                "qua, Javis tự mở một lượt mới để làm việc này. Nói với người dùng đúng như vậy, đừng hứa tự báo.")
+                "qua, ThinkOS tự mở một lượt mới để làm việc này. Nói với người dùng đúng như vậy, đừng hứa tự báo.")
     if op in ("review", "review_skip", "rerun"):
         repo = _repo(sid, str((args or {}).get("repo") or "").strip())
         if repo.startswith("ERROR"):
@@ -165,7 +165,7 @@ async def _review(sid: str, repo: str, provider: str) -> str:
     except github_repos.RepoError as e:
         return f"ERROR: {e}"
     return (f"Đã bắt đầu review chéo {repo} bằng {out['reviewer']}. Chạy nền, kết quả tự hiện trong khung chat này, "
-            "Javis chưa merge cho tới khi có kết quả. Nói với người dùng đúng như vậy, đừng hứa tự báo.")
+            "ThinkOS chưa merge cho tới khi có kết quả. Nói với người dùng đúng như vậy, đừng hứa tự báo.")
 
 
 async def _rerun(sid: str, repo: str) -> str:
@@ -175,7 +175,7 @@ async def _rerun(sid: str, repo: str) -> str:
         out = await github_work.rerun_ci(sid, repo)
     except github_repos.RepoError as e:
         return f"ERROR: {e}"
-    return (f"Đã chạy lại CI của {repo}: {', '.join(out['rerun'])}. Javis theo dõi kết quả, xanh thì merge theo cài đặt "
+    return (f"Đã chạy lại CI của {repo}: {', '.join(out['rerun'])}. ThinkOS theo dõi kết quả, xanh thì merge theo cài đặt "
             "của repo, đỏ thì mở lượt sửa như thường. Nói với người dùng đúng như vậy, đừng hứa tự báo.")
 
 
@@ -188,16 +188,16 @@ async def _skip(sid: str, repo: str) -> str:
         return f"ERROR: {e}"
     integ = ((out or {}).get("row") or {}).get("integ")
     return ("Đã bỏ qua các phát hiện và merge." if integ == "merged" else
-            "Đã bỏ qua các phát hiện. PR chưa merge (CI chưa xanh hoặc repo chưa cho merge), Javis merge khi đủ điều kiện.")
+            "Đã bỏ qua các phát hiện. PR chưa merge (CI chưa xanh hoặc repo chưa cho merge), ThinkOS merge khi đủ điều kiện.")
 
 
 def register(ctx):
     ctx.register_tool(
         "javis_github",
-        "GitHub của khung chat này. Sau mỗi lượt có sửa code, Javis TỰ kiểm tra, commit, đẩy lên, mở PR, theo dõi CI "
+        "GitHub của khung chat này. Sau mỗi lượt có sửa code, ThinkOS TỰ kiểm tra, commit, đẩy lên, mở PR, theo dõi CI "
         "và merge theo cài đặt của repo, bạn không làm mấy việc đó và không hứa 'xong em báo'. "
         "op=status: trạng thái nhánh, PR, CI, merge, lý do kẹt. op=next text=...: xếp MỘT việc người dùng đã giao để "
-        "Javis tự làm khi PR hiện tại đã merge xong (chỉ việc người dùng yêu cầu, không phải kế hoạch bạn tự nghĩ). "
+        "ThinkOS tự làm khi PR hiện tại đã merge xong (chỉ việc người dùng yêu cầu, không phải kế hoạch bạn tự nghĩ). "
         "op=cancel id=...: bỏ một việc đang chờ. "
         "op=review [repo] [provider]: CHỈ khi người dùng bảo review chéo PR, chạy nền, mặc định bằng chính engine đang "
         "chat. op=review_skip [repo]: người dùng chọn bỏ qua các phát hiện review và merge. Người dùng bảo sửa các "

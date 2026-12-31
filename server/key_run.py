@@ -141,7 +141,7 @@ def _still_running(job, brain_root: str, chat_id: str) -> str:
                                                       keep_text=True) or ""
         except Exception:  # noqa: BLE001 - without the watch the model can still ask for the state itself
             job.job_id = ""
-        told = " Javis reports in this chat when it ends." if job.job_id else ""
+        told = " ThinkOS reports in this chat when it ends." if job.job_id else ""
     return (f"Still running as {job.id}.{told} See its output with op=job action=log process_id={job.id}, wait for it "
             f"with action=wait, stop it with action=kill.\n{terminal._duoi_log(job, 40)}")
 

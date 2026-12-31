@@ -93,10 +93,10 @@ body.in-console .hud-actions { display: none; }
 /* Chữ hiệu: cùng kiểu với .brand-text trên thanh trên (đậm, giãn chữ) để hai chỗ là một
    thương hiệu chứ không phải hai. "OS" nhạt hơn, đúng như thanh trên vẫn vẽ. */
 .rail-brand-text {
-  font-family: var(--font); font-size: 14px; font-weight: 700; letter-spacing: 2.5px;
-  color: var(--text); white-space: nowrap; filter: none;
+  font-family: var(--font); font-size: 19px; font-weight: 800; letter-spacing: -.3px;
+  color: var(--text); white-space: nowrap;
 }
-.rail-brand-text i { font-style: normal; font-weight: 400; color: var(--text3); }
+.rail-brand-text i { font-style: normal; color: var(--accent); }
 .rail-item {
   /* width 100% (19/11/2026): on a phone the rail's item list is a block, where a <button> shrinks to its text; the row
      must span the drawer like on a computer so the unread dot lines up on the right edge. */

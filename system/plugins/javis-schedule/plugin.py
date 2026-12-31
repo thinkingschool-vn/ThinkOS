@@ -318,7 +318,7 @@ def _list_loops(vault_root: str) -> list:
 
 # Words that hand a job back to Javis itself instead of an assistant. Javis Core's own file (agents/javis-core.md)
 # counts too: a job with no assistant already runs as Javis Core.
-_AGENT_BACK_TO_JAVIS = {"javis", "javis-core", "core", "none", "-"}
+_AGENT_BACK_TO_JAVIS = {"javis", "javis-core", "javis core", "thinkos", "thinkos-core", "thinkos core", "core", "none", "-"}
 _AGENT_CLEAR = "-"        # reminders.AGENT_CLEAR, the value /reminders/update reads as "back to Javis"
 # The slug shape both runners accept (reminders.agent_slug, self_improve._agent_slug). A file stem outside it would be
 # stored and then dropped at run time, so the job would quietly run as Javis.
@@ -380,7 +380,7 @@ def _resolve_agent(vault_root: str, value: str, agents=None) -> tuple:
         return "", (f"ERROR: {len(by_name)} assistants are named '{raw}': " + ", ".join(sorted(by_name))
                     + ". Ask the owner which one and pass its slug. Nothing was changed.")
     return "", (f"ERROR: no assistant '{raw}' in this brain. Assistants: {known}. Pass 'javis' to give the job back "
-                "to Javis. Nothing was changed.")
+                "to ThinkOS. Nothing was changed.")
 
 
 def _cancel_loop_file(vault_root: str, slug: str) -> str:
@@ -470,8 +470,8 @@ async def _post_reminder(payload: dict, brain_name: str = "") -> str:
     if data.get("speak"):
         ra += " Kết quả sẽ kèm tin thoại đọc thành tiếng."
     if data.get("call"):
-        ra += (" Tới giờ Javis sẽ GỌI ĐẾN trên trang Javis đang mở: bấm Nghe là vào cuộc gọi và Javis đọc"
-               " kết quả; không mở Javis thì kết quả vẫn tới như tin nhắn thường.")
+        ra += (" Tới giờ ThinkOS sẽ GỌI ĐẾN trên trang ThinkOS đang mở: bấm Nghe là vào cuộc gọi và ThinkOS đọc"
+               " kết quả; không mở ThinkOS thì kết quả vẫn tới như tin nhắn thường.")
     return ra
 
 
@@ -744,7 +744,7 @@ def _agent_note(agent, mode: str = "") -> str:
     if not agent:
         return ""
     if agent == _AGENT_CLEAR:
-        return " From the next run the job runs as Javis itself, under no assistant."
+        return " From the next run the job runs as ThinkOS itself, under no assistant."
     if mode in ("notify", "script"):
         return (f" The job is now filed under assistant '{agent}' on the Tasks page. It runs no model, so nothing "
                 "else changes; results go to the same recipient as before.")
@@ -859,7 +859,7 @@ async def _do_list(vault_root: str) -> str:
             trang = "bật" if lp["enabled"] else "tắt"
             lines.append(f"- [{lp['id']}] {lp['name']} - mỗi {lp['interval_min']} phút, "
                          f"đang {trang}, mode {lp['mode']}"
-                         + (f", assistant {lp['agent']}" if lp.get("agent") else ", runs as Javis")
+                         + (f", assistant {lp['agent']}" if lp.get("agent") else ", runs as ThinkOS")
                          + _recipient_note(lp.get("owner_chat")))
     rem = await _get_reminders(vault_root)
     pending = rem.get("pending") or []
@@ -872,7 +872,7 @@ async def _do_list(vault_root: str) -> str:
                      if r.get("cron") else "")
             if r.get("mode") == "script" and r.get("script"):
                 extra += f" (script {r.get('script')})"
-            extra += f", assistant {r.get('agent')}" if r.get("agent") else ", runs as Javis"
+            extra += f", assistant {r.get('agent')}" if r.get("agent") else ", runs as ThinkOS"
             extra += _recipient_note(r.get("chat_id"))
             if int(r.get("missed_total") or 0):
                 # issue 1480: runs skipped because an earlier one was late or long
@@ -1066,7 +1066,7 @@ def register(ctx) -> None:
             "ĐỦ ĐIỀU KIỆN MỚI TẠO: trước khi op=create, tự hỏi việc này tới giờ chạy có ĐỦ thứ "
             "cần không (nguồn dữ liệu đã đấu chưa, kênh báo kết quả đã có chưa). Thiếu thì NÓI "
             "THẲNG thiếu gì và hỏi user, KHÔNG tạo trước rồi im lặng để nó chạy thất bại mỗi ngày. "
-            "CHỈ GỌI khi user ra lệnh rõ ràng với lịch tự động của Javis; KHÔNG gọi chỉ vì câu có "
+            "CHỈ GỌI khi user ra lệnh rõ ràng với lịch tự động của ThinkOS; KHÔNG gọi chỉ vì câu có "
             "'đặt lịch', booking, tư vấn 1-1, cuộc hẹn, hoặc đang bàn về sản phẩm/UX/marketing. "
             "Trong các trường hợp đó phải trả lời hội thoại bình thường, không op=list/create/cancel. "
             "Tool TỰ CHỌN kho: lịch "
@@ -1119,8 +1119,8 @@ def register(ctx) -> None:
                 "speak": {"type": "boolean",
                           "description": "true = tới giờ gửi kèm TIN THOẠI đọc kết quả thành tiếng (user muốn nghe)."},
                 "call": {"type": "boolean",
-                         "description": ("true = tới giờ Javis GỌI ĐẾN như cuộc gọi trên trang Javis đang mở, user bấm "
-                                         "Nghe thì Javis đọc kết quả và nói chuyện tiếp (\"7h gọi đọc báo cáo cho anh\").")},
+                         "description": ("true = tới giờ ThinkOS GỌI ĐẾN như cuộc gọi trên trang ThinkOS đang mở, user bấm "
+                                         "Nghe thì ThinkOS đọc kết quả và nói chuyện tiếp (\"7h gọi đọc báo cáo cho anh\").")},
                 "remember_last": {"type": "boolean",
                                   "description": ("true = mỗi lần chạy nhận lại kết quả lần trước (theo dõi, "
                                                   "báo cái mới). Chỉ cho nhắc hẹn tự làm, không cho loop.")},
@@ -1139,7 +1139,7 @@ def register(ctx) -> None:
                 "agent": {"type": "string",
                           "description": ("op=update: hand the job to another assistant from the Partners page, by "
                                           "slug (agents/<slug>.md) or by its name when only one assistant has it; "
-                                          "'javis' gives it back to Javis. From the next run the job runs as that "
+                                          "'javis' gives it back to ThinkOS. From the next run the job runs as that "
                                           "assistant (its prompt, memory and rules) and the Tasks page files it "
                                           "under it. op=list shows who runs each job. One call per job id.")},
                 "id": {"type": "string",

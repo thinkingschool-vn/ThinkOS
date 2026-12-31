@@ -189,7 +189,7 @@ async def _look(url: str, dest: Path, msg_id: str, transcribe: Optional[Transcri
         res["why"] = "tin video không kèm link tải"
         return res
     if not available():
-        res["why"] = "máy chủ Javis chưa cài ffmpeg"
+        res["why"] = "máy chủ ThinkOS chưa cài ffmpeg"
         return res
     import image_vision
     import zalo_attachments
@@ -214,7 +214,7 @@ async def look_file(path, dest: Path, msg_id: str, transcribe: Optional[Transcri
         res["why"] = "không thấy file video đã tải về"
         return res
     if not available():
-        res["why"] = "máy chủ Javis chưa cài ffmpeg"
+        res["why"] = "máy chủ ThinkOS chưa cài ffmpeg"
         return res
     import image_vision
     stem = "video_" + (image_vision.SAFE_PART.sub("_", str(msg_id or ""))[:40] or str(int(time.time())))

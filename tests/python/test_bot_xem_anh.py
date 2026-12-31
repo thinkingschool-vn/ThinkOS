@@ -49,7 +49,7 @@ URL = "https://f21-zpc.zdn.vn/jpg/7316/abc.jpg"
 # 1. The link survives normalization (real MCP shape)
 # ============================================================
 conn = {"id": "zalo-1", "label": "Javis Vũ"}
-ten = {"G1": {"name": "Zoom | Javis OS", "type": "group"}}
+ten = {"G1": {"name": "Zoom | ThinkOS", "type": "group"}}
 anh = {"id": "m1", "threadId": "G1", "threadType": "group", "senderId": "777", "senderName": "Minh Quý", "type": "chat.photo",
        "text": "@Javis Vũ đây em", "timestamp": int(time.time() * 1000),
        "attachment": {"type": "chat.photo", "url": URL, "description": "@Javis Vũ đây em"}}

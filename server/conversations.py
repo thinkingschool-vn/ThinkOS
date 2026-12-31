@@ -167,7 +167,7 @@ CREATE TABLE IF NOT EXISTS conversation_tags(
 );
 CREATE INDEX IF NOT EXISTS ix_conv_tag ON conversation_tags(tag_id, conversation_id);
 -- Zalo label sync (zalo_label_sync.py): what both sides had after the last sync. `name`/`color` as Zalo had them,
--- `tag_name`/`tag_color` as Javis had them; per chat the tag of its Zalo label (0 = none) and all its tags ("3,7").
+-- `tag_name`/`tag_color` as ThinkOS had them; per chat the tag of its Zalo label (0 = none) and all its tags ("3,7").
 CREATE TABLE IF NOT EXISTS zalo_label_links(
     account_id TEXT NOT NULL,
     label_id INTEGER NOT NULL,
@@ -3349,7 +3349,7 @@ def inbox_message(row: dict) -> dict:
     send in the chat turn of an account that is not the owner keeps that person's stored name (C6): a staff member
     asked for it, and the inbox says who."""
     if is_tool_message(row) and not sent_by_account(row):
-        return dict(row, sender_type="ai", sender_name="Javis")
+        return dict(row, sender_type="ai", sender_name="ThinkOS")
     return row
 
 

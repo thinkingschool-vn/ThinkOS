@@ -284,23 +284,23 @@ def _probe_reason(code: str, hostinger: bool) -> str:
         return localefmt.chu("DNS đã tới máy chủ nhưng proxy phía trước chưa có đường cho tên miền này.",
                              "DNS reaches the server but the proxy in front has no route for this domain.")
     if code == "cert_pending":
-        return localefmt.chu("Đường đã thông tới Javis nhưng chứng chỉ chưa cấp xong. Đợi vài phút rồi Kiểm tra lại; "
+        return localefmt.chu("Đường đã thông tới ThinkOS nhưng chứng chỉ chưa cấp xong. Đợi vài phút rồi Kiểm tra lại; "
                              "lâu hơn 10 phút thì xem cổng 80 có mở cho Let's Encrypt không.",
-                             "The route reaches Javis but the certificate is not issued yet. Wait a few minutes and "
+                             "The route reaches ThinkOS but the certificate is not issued yet. Wait a few minutes and "
                              "check again; after 10 minutes, check that port 80 is open for Let's Encrypt.")
     if code == "bad_gateway":
-        return localefmt.chu("Proxy đã nhận tên miền nhưng không gọi được Javis (502). Kiểm tra container Javis đang "
+        return localefmt.chu("Proxy đã nhận tên miền nhưng không gọi được ThinkOS (502). Kiểm tra container ThinkOS đang "
                              "chạy và nhãn loadbalancer.server.port=7777.",
-                             "The proxy knows the domain but cannot reach Javis (502). Check that the Javis "
+                             "The proxy knows the domain but cannot reach ThinkOS (502). Check that the ThinkOS "
                              "container is running and loadbalancer.server.port=7777.")
     if code == "other_javis":
-        return localefmt.chu("Tên miền này đang mở một bản Javis KHÁC (ví dụ stack thứ hai trên cùng VPS). Kiểm tra "
+        return localefmt.chu("Tên miền này đang mở một bản ThinkOS KHÁC (ví dụ stack thứ hai trên cùng VPS). Kiểm tra "
                              "DOMAIN_NAME của từng stack.",
-                             "This domain opens a DIFFERENT Javis (for example a second stack on the same VPS). "
+                             "This domain opens a DIFFERENT ThinkOS (for example a second stack on the same VPS). "
                              "Check each stack's DOMAIN_NAME.")
     if code in ("other_site", "cert_invalid"):
-        return localefmt.chu("Tên miền đang mở một trang khác, không phải Javis này. Kiểm tra bản ghi DNS và cấu hình "
-                             "proxy.", "The domain opens another site, not this Javis. Check the DNS record and the "
+        return localefmt.chu("Tên miền đang mở một trang khác, không phải ThinkOS này. Kiểm tra bản ghi DNS và cấu hình "
+                             "proxy.", "The domain opens another site, not this ThinkOS. Check the DNS record and the "
                              "proxy setup.")
     if hostinger:
         return localefmt.chu("Không kết nối được cổng 443 của VPS.", "Cannot connect to the VPS on port 443.")
@@ -449,11 +449,11 @@ def _make_router() -> APIRouter:
             return JSONResponse({
                 "ok": False,
                 "error": localefmt.chu(
-                    "Hostinger quản lý HTTPS bằng Traefik. Hãy đặt DOMAIN_NAME trong Docker Manager rồi Redeploy; Javis không thể sửa route của hPanel từ bên trong container.",
-                    "Hostinger manages HTTPS with Traefik. Set DOMAIN_NAME in Docker Manager and Redeploy; Javis cannot change hPanel routes from inside the container."),
+                    "Hostinger quản lý HTTPS bằng Traefik. Hãy đặt DOMAIN_NAME trong Docker Manager rồi Redeploy; ThinkOS không thể sửa route của hPanel từ bên trong container.",
+                    "Hostinger manages HTTPS with Traefik. Set DOMAIN_NAME in Docker Manager and Redeploy; ThinkOS cannot change hPanel routes from inside the container."),
                 "hostinger": True,
                 "domain": custom,
-                "docs": "https://git.javisos.com/javis-os/blob/docs/15-thuong-hieu-ten-mien.md",
+                "docs": "https://github.com/thinkingschool-vn/ThinkOS/blob/main/docs/15-thuong-hieu-ten-mien.md",
             }, status_code=409)
         cfg["domain"]["ssl_enabled"] = on
         cfgmod.write_settings(cfg)

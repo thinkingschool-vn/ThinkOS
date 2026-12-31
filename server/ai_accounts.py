@@ -669,8 +669,8 @@ def signed_in(provider, account, who=OWNER, choice=None, new=False) -> dict:
             remove(provider, account)
             import localefmt
             return {"ok": False, "error": localefmt.chu(
-                "Chưa thêm được tài khoản này cho bạn, nên Javis đã gỡ nó ra. Nhờ chủ máy kiểm tra quyền của bạn.",
-                "This account could not be added for you, so Javis removed it. Ask the owner to check your rights.")}
+                "Chưa thêm được tài khoản này cho bạn, nên ThinkOS đã gỡ nó ra. Nhờ chủ máy kiểm tra quyền của bạn.",
+                "This account could not be added for you, so ThinkOS removed it. Ask the owner to check your rights.")}
     return {"ok": True, "added_at": got["added_at"]}
 
 

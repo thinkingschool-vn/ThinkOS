@@ -256,7 +256,7 @@ def test_phase8_small_base_does_not_wrap_full_claude_prompt(tmp_path, monkeypatc
     fake_claude.write_text("FULL_CLAUDE_MARKER_MUST_NOT_LOAD", encoding="utf-8")
     monkeypatch.setattr(main, "CLAUDE_MD_PATH", fake_claude)
     prompt = main.build_adaptive_source_prompt(str(brain), False, False)
-    assert "# Javis adaptive source contract" in prompt
+    assert "# ThinkOS adaptive source contract" in prompt
     assert "FULL_CLAUDE_MARKER_MUST_NOT_LOAD" not in prompt
 
 

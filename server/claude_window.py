@@ -100,7 +100,7 @@ def wider(window, context):
 
 # The request itself is not repeated here: Claude Code's summary carries it, and a customer's words taken out of the
 # original prompt would lose what marks them as a customer's.
-GO_ON = ("[Javis] Your context filled up in the middle of this turn and the run stopped. You have more room now. Go on "
+GO_ON = ("[ThinkOS] Your context filled up in the middle of this turn and the run stopped. You have more room now. Go on "
          "from where you stopped and finish what was asked. Do not repeat a step that already went through (a message "
          "sent, an order created, a file written): when unsure, look at its result first. Read large data in smaller "
          "parts from here: filter it, or take a few items at a time.")

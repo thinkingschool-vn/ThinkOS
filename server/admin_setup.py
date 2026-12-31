@@ -21,7 +21,7 @@ LIFETIME = 15 * 60
 START_LIFETIME = 24 * 60 * 60
 ATTEMPTS = 5
 # A fixed English label, whatever the language, so the help in the dashboard can name the line to look for in the log.
-LOG_LABEL = "JAVIS ACTIVATION CODE"
+LOG_LABEL = "ThinkOS ACTIVATION CODE"
 
 
 @contextmanager
@@ -110,14 +110,14 @@ def announce():
         return None
     bar = "=" * 60
     print(f"\n{bar}\n  {LOG_LABEL}: {code}\n  " + localefmt.chu(
-        "Nhập mã này ở trang Tạo tài khoản, trong 24 giờ. Khởi động lại Javis để có mã mới.",
-        "Enter it on the Create account page within 24 hours. Restart Javis for a new one.") + f"\n{bar}\n",
+        "Nhập mã này ở trang Tạo tài khoản, trong 24 giờ. Khởi động lại ThinkOS để có mã mới.",
+        "Enter it on the Create account page within 24 hours. Restart ThinkOS for a new one.") + f"\n{bar}\n",
         flush=True)
     return code
 
 
 if __name__ == "__main__":
     try:
-        print(localefmt.chu("Mã Javis OS (15 phút)", "Javis OS code (15 min)"), issue())
+        print(localefmt.chu("Mã ThinkOS (15 phút)", "ThinkOS code (15 min)"), issue())
     except ValueError as exc:
         raise SystemExit(str(exc)) from None

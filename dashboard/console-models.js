@@ -639,7 +639,7 @@
     const MUSE_IC = { ready: "circle-check", rest: "circle-alert", off: "pause" };
     // The Muse guide (docs/37-muse.md, issue #1960): both routes, where the gateway is looked for, a busy port 8080.
     // Vietnamese UI opens the Vietnamese page, every other language the English one.
-    const museGuide = () => `<a class="prov-doc" href="https://git.javisos.com/javis-os/blob/docs/${
+    const museGuide = () => `<a class="prov-doc" href="https://github.com/thinkingschool-vn/ThinkOS/blob/main/docs/${
       (window.JavisI18n && window.JavisI18n.lang() === "vi") ? "" : "en/"}37-muse.md" target="_blank" rel="noopener">${
       ic("book-open")}${esc(t("models.muse_guide"))} ↗</a>`;
     const museRows = (p) => ((p.muse || {}).accounts || []).map(a => {

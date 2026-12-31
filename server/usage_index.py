@@ -1242,10 +1242,10 @@ def insights(period: str = "this_month", today: date = None) -> list:
         out.append({"code": "cache_cold", "level": "warn",
                     "title": localefmt.chu("Cache nguội ngốn %.0f%% token vào Claude", "Cold cache took %.0f%% of Claude input tokens")
                     % cold["pct"],
-                    "detail": localefmt.chu("%d lần quay lại chat sau hơn 1 giờ nghỉ phải đọc lại cả mạch (%s token). Javis tự mở mạch mới "
+                    "detail": localefmt.chu("%d lần quay lại chat sau hơn 1 giờ nghỉ phải đọc lại cả mạch (%s token). ThinkOS tự mở mạch mới "
                                             "cho chat dài sau khi nghỉ; muốn giữ mạch thì bật Giữ ấm bộ nhớ đệm trong Đặt ngân sách.",
                                             "%d times a chat was resumed after more than an hour and re-read its whole thread (%s tokens). "
-                                            "Javis opens a fresh thread for long chats after a break; to keep the thread, switch on cache keep-warm under Set a budget.")
+                                            "ThinkOS opens a fresh thread for long chats after a break; to keep the thread, switch on cache keep-warm under Set a budget.")
                     % (cold.get("count") or 0, _fmt_tok(cold.get("tokens") or 0))})
     switch = w.get("model_switch") or {}
     if (switch.get("pct") or 0) >= SWITCH_WASTE_PCT:

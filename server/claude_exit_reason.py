@@ -59,21 +59,21 @@ def explain(text, stderr_lines=()):
     tail = _tail(stderr_lines)
     seen = " ".join(tail).lower()
     if "cannot be used with root/sudo" in seen:
-        vi = ("Claude Code từ chối chạy vì Javis đang chạy bằng tài khoản root: ở mức Toàn quyền nó không cho bỏ qua "
-              "bước hỏi quyền dưới root. Chạy Javis bằng một tài khoản thường; hoặc nếu máy này dành riêng cho Javis "
-              "(VPS, container) thì thêm dòng IS_SANDBOX=1 vào file .env của Javis rồi khởi động lại.")
-        en = ("Claude Code refused to run because Javis runs as root: at Full access it will not skip permission "
-              "prompts under root. Run Javis as a regular user; or, if this machine is dedicated to Javis (a VPS, a "
-              "container), add the line IS_SANDBOX=1 to Javis' .env file and restart.")
+        vi = ("Claude Code từ chối chạy vì ThinkOS đang chạy bằng tài khoản root: ở mức Toàn quyền nó không cho bỏ qua "
+              "bước hỏi quyền dưới root. Chạy ThinkOS bằng một tài khoản thường; hoặc nếu máy này dành riêng cho ThinkOS "
+              "(VPS, container) thì thêm dòng IS_SANDBOX=1 vào file .env của ThinkOS rồi khởi động lại.")
+        en = ("Claude Code refused to run because ThinkOS runs as root: at Full access it will not skip permission "
+              "prompts under root. Run ThinkOS as a regular user; or, if this machine is dedicated to ThinkOS (a VPS, a "
+              "container), add the line IS_SANDBOX=1 to ThinkOS' .env file and restart.")
     elif "invalid mcp configuration" in seen:
         vi = ("Claude Code không khởi động được vì cấu hình nguồn dữ liệu (MCP) gửi cho nó không hợp lệ. Mở trang "
               "Ứng dụng, xem lại nguồn vừa thêm hoặc vừa sửa rồi gửi lại tin nhắn.")
         en = ("Claude Code could not start because the data source (MCP) configuration it was given is invalid. "
               "Open the Apps page, review the source just added or edited, then send the message again.")
     elif "unknown option" in seen:
-        vi = ("Claude Code trên máy không hiểu một tuỳ chọn Javis gửi, thường vì bản đang cài đã cũ. Cập nhật "
+        vi = ("Claude Code trên máy không hiểu một tuỳ chọn ThinkOS gửi, thường vì bản đang cài đã cũ. Cập nhật "
               "Claude Code (lệnh `claude update`) rồi gửi lại tin nhắn.")
-        en = ("The Claude Code on this machine does not know an option Javis passed, usually because the installed "
+        en = ("The Claude Code on this machine does not know an option ThinkOS passed, usually because the installed "
               "version is old. Update Claude Code (`claude update`), then send the message again.")
     else:
         vi = f"Claude Code dừng với mã thoát {code} trước khi trả lời."
@@ -83,9 +83,9 @@ def explain(text, stderr_lines=()):
         vi += f' Claude Code in ra: "{quoted}"'
         en += f' Claude Code printed: "{quoted}"'
     else:
-        vi += (" Nó không in ra lý do nào. Chạy thử lệnh `claude` trong terminal của máy đang chạy Javis để xem "
+        vi += (" Nó không in ra lý do nào. Chạy thử lệnh `claude` trong terminal của máy đang chạy ThinkOS để xem "
                "lỗi, hoặc gửi log của server cho người hỗ trợ.")
-        en += (" It printed no reason. Run `claude` in a terminal on the machine running Javis to see the error, "
+        en += (" It printed no reason. Run `claude` in a terminal on the machine running ThinkOS to see the error, "
                "or send the server log to support.")
     return localefmt.chu(vi, en)
 

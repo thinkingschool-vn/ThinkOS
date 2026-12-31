@@ -88,7 +88,7 @@ roles = [m["role"] for m in msgs]
 check("stored as prompt/answer pairs", roles == ["user", "assistant", "user", "assistant"], roles)
 check("the prompt carries the Gate block, so the dashboard shows 'from Claude Code'",
       CB.nguon_cua(msgs[0]["content"]) == "Claude Code", msgs[0]["content"][:80])
-check("the block says the reply was the outside agent's, not Javis's", "not by Javis" in msgs[0]["content"])
+check("the block says the reply was the outside agent's, not Javis's", "not by ThinkOS" in msgs[0]["content"])
 check("the answer is the agent's own text", msgs[1]["content"] == "Đã sửa, lỗi ở session cookie.")
 check("an API key in a prompt is masked before it is stored",
       "ABCDEFGHIJKLMNOPQRSTUVWXYZ012345" not in msgs[2]["content"] and "sk-ant" in msgs[2]["content"], msgs[2]["content"])
@@ -398,7 +398,7 @@ check("this server hands out that script, unchanged and without a session", _got
       and _got.content == (ROOT / "tools" / "javis-sync" / "javis_sync.py").read_bytes(), _got.status_code)
 tok = cmd.split("--token ")[-1].strip()
 check("the token is a sync token named after the outside AI", [t["name"] for t in main.cfgmod.list_api_tokens()
-                                                               if t.get("scope") == "sync"] == ["Javis Sync (Claude Code)"])
+                                                               if t.get("scope") == "sync"] == ["ThinkOS Sync (Claude Code)"])
 check("a sync token reaches /chat/external", bool(main.cfgmod.verify_api_token(tok, "/chat/external")))
 for path in ("/chat", "/chat/jobs", "/sessions", "/sessions/x", "/chat/external/x", "/auth/tokens"):
     check(f"a sync token does NOT reach {path}", not main.cfgmod.verify_api_token(tok, path))

@@ -45,7 +45,7 @@ RETRIES = 5  # looks at the log that fail for the same reason
 # (there is none when Claude read them in time), and for one that is still on its way or being answered.
 SETTLE, ARRIVE = 5, 60
 
-RULES = """This session was started by Javis, the owner's own assistant, from a chat about the repository {repo}. Every user message is typed by the owner in that chat.
+RULES = """This session was started by ThinkOS, the owner's own assistant, from a chat about the repository {repo}. Every user message is typed by the owner in that chat.
 
 - Work from the branch {ref}. The checkout can be a detached HEAD at its newest commit.
 - Answer in the language of the request. The owner reads only the final message of each turn. Put the whole answer there, and any question you have, in plain words.
@@ -60,10 +60,10 @@ RULES = """This session was started by Javis, the owner's own assistant, from a 
 DENIED = ("AskUserQuestion", "ExitPlanMode", "mcp__claude-code-remote__subscribe_pr_activity")
 
 # Goes with the first message into a session of a linked project, which was never told so (see RULES).
-FINISH = ("\n\n(Note from Javis: from now on finish all work before you answer, also what runs in the background. Nobody "
+FINISH = ("\n\n(Note from ThinkOS: from now on finish all work before you answer, also what runs in the background. Nobody "
           "reads a message that comes later on its own.)")
 
-STOP = ("The owner pressed Stop in Javis. Stop the current work now: end every command and helper that still runs, "
+STOP = ("The owner pressed Stop in ThinkOS. Stop the current work now: end every command and helper that still runs, "
         "start nothing new and change nothing more. Reply with one short sentence and wait for the next message.")
 
 
@@ -282,7 +282,7 @@ def _environment_of(task):
 
 # In the saved prompt of a task that was made to link a project by hand. The environment of such a task lets the hooks
 # of the project report to Javis. When they cannot reach it, they hold back the end of each turn for ten minutes.
-LINKED = "started by Javis, the owner's own assistant, each time the owner opens a new chat"
+LINKED = "started by ThinkOS, the owner's own assistant, each time the owner opens a new chat"
 
 
 async def environment(api, process, binary, env, cwd, repo):
@@ -339,7 +339,7 @@ def body(pick, prompt, where, images=(), remote="", effort=""):
     message = {"uuid": str(uuid.uuid4()), "session_id": "", "type": "user", "parent_tool_use_id": None,
                "message": {"role": "user", "content": content if images else prompt}}
     title = " ".join(prompt.split())
-    return {"name": f"Javis · {repo.partition('/')[2]} · {title[:50].strip()}", "enabled": True,
+    return {"name": f"ThinkOS · {repo.partition('/')[2]} · {title[:50].strip()}", "enabled": True,
             "clear_mcp_connections": True,
             **({"persist_session": True, "persistent_session_id": remote} if remote else {}),
             "job_config": {"ccr": {"environment_id": where, "product_surface": "PRODUCT_SURFACE_CODE_REMOTE",

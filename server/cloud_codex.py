@@ -27,8 +27,8 @@ def answer(value):
     if len(text) <= ANSWER_LIMIT:
         return text
     import localefmt
-    cut = localefmt.chu("[Câu trả lời quá dài nên Javis lược phần giữa. Mở phiên trên cloud để xem đủ.]",
-                        "[The answer is too long, so Javis left out the middle. Open the cloud session to read it all.]")
+    cut = localefmt.chu("[Câu trả lời quá dài nên ThinkOS lược phần giữa. Mở phiên trên cloud để xem đủ.]",
+                        "[The answer is too long, so ThinkOS left out the middle. Open the cloud session to read it all.]")
     return text[:ANSWER_LIMIT - ANSWER_END] + "\n\n" + cut + "\n\n" + text[-ANSWER_END:]
 
 

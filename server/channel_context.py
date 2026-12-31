@@ -58,7 +58,7 @@ _CHAT_APPS = {
     "whatsapp": ("WhatsApp", "a WhatsApp group", (
         "- A CAP of about 4000 characters per message. Write tight from the start; do not let the gateway "
         "cut it for you.",
-        "- WhatsApp lets Javis message first only within 24 HOURS of this person's last message. Background "
+        "- WhatsApp lets ThinkOS message first only within 24 HOURS of this person's last message. Background "
         "work that runs longer than that may never deliver its result: say so plainly when you hand off "
         "long-running work over WhatsApp.")),
     "discord": ("Discord", "a Discord channel", (
@@ -139,7 +139,7 @@ def build_channel_block(source: str, meta: dict = None, telegram_running: bool =
     # The brain key-value pair for the curl JSON body (empty when the brain is unknown, the old behavior).
     # json.dumps so a path with SPACES ("My Bullet Journal") is still a valid JSON string.
     brain_kv = f'"brain":{json.dumps(brain_root)},' if brain_root else ""
-    platforms = ["local (files on the machine running Javis)", "web dashboard"]
+    platforms = ["local (files on the machine running ThinkOS)", "web dashboard"]
     if telegram_running or source == "telegram":
         platforms.append("Telegram bot")
     if source == "zalo":
@@ -155,10 +155,10 @@ def build_channel_block(source: str, meta: dict = None, telegram_running: bool =
 
     lines = [
         "", "",
-        "# === KÊNH HỘI THOẠI HIỆN TẠI (current chat channel, inserted by the Javis gateway: real data, not a "
+        "# === KÊNH HỘI THOẠI HIỆN TẠI (current chat channel, inserted by the ThinkOS gateway: real data, not a "
         "guess) ===",
         "- A user message may come from SPEECH RECOGNITION (mic, voice note): words from another language, "
-        "proper names and tool names are often written down as similar-sounding words (Javis becomes "
+        "proper names and tool names are often written down as similar-sounding words (ThinkOS becomes "
         "David/Jarvis). Read the sentence through the context of the conversation and do what they meant; "
         "do not cling to the literal misheard word and do not comment on it. Ask back only when a wrong "
         "guess would do harm (numbers, recipients, outside actions).",
@@ -177,7 +177,7 @@ def build_channel_block(source: str, meta: dict = None, telegram_running: bool =
         "result to. If something is missing, SAY exactly what and ask whether the user wants to connect "
         "it first or create it anyway; NEVER create it just to be done and then stay silent while it "
         "fails every day without the user knowing.",
-        "- Call `javis_schedule` ONLY on a clear command to read/create/edit/delete Javis's own automatic "
+        "- Call `javis_schedule` ONLY on a clear command to read/create/edit/delete ThinkOS's own automatic "
         "schedules or to notify a named assistant on the owner's explicit request (notify_agent, op=notify "
         "for a message now or create/update for scheduled results). If the user merely mentions "
         "\"scheduling\", a booking, a one-to-one consultation or an "
@@ -216,7 +216,7 @@ def build_channel_block(source: str, meta: dict = None, telegram_running: bool =
         "an MCP URL or echo a secret. Ask for a missing key with tool `javis_key`, never in the chat, and write it as "
         "{{key:NAME}}. Use url for an actual MCP server. Never use `claude mcp add` / "
         "`codex mcp add` or edit config files. Report the Apps page entry, on/off state and permission.",
-        "- A Javis tool that Codex refuses (\"requires approval\") is fixed in Javis, not by you: never write a "
+        "- A ThinkOS tool that Codex refuses (\"requires approval\") is fixed in ThinkOS, not by you: never write a "
         "`mcp_servers.javis` entry into `~/.codex/config.toml`; one without `url` stops Codex from loading.",
     ]
     if source == "telegram":
@@ -242,9 +242,9 @@ def build_channel_block(source: str, meta: dict = None, telegram_running: bool =
             "## Sending files to the user via Telegram (2 ways)",
             "1. AUTOMATIC (preferred - always reaches the RIGHT person asking): a file you create with the "
             "Write tool in this turn, a file whose ABSOLUTE PATH is in your final answer, OR an image/file "
-            "in the vault embedded as markdown ![](attachments/...) (e.g. an IMAGE Javis just made) - Javis "
+            "in the vault embedded as markdown ![](attachments/...) (e.g. an IMAGE ThinkOS just made) - ThinkOS "
             "attaches each of them to Telegram right after the answer (at most "
-            f"{MAX_FILES_PER_TURN} files per turn, each under {MAX_FILE_MB}MB). Files Javis runs on (memory/, "
+            f"{MAX_FILES_PER_TURN} files per turn, each under {MAX_FILE_MB}MB). Files ThinkOS runs on (memory/, "
             "skills/, agents/, workflows/, plugins/, Javis/ and CLAUDE.md in the brain) are NOT attached because you "
             "wrote or mentioned them: only when you link one as `[name](path)`, so link one only when the user "
             "asks for that file. For an image you just made, "
@@ -261,7 +261,7 @@ def build_channel_block(source: str, meta: dict = None, telegram_running: bool =
             "- Files the user sends on Telegram are already downloaded by the gateway - the path is right "
             "in the message.",
             "",
-            "## Setting a reminder (Javis wakes up BY ITSELF and sends it later - use when the user wants "
+            "## Setting a reminder (ThinkOS wakes up BY ITSELF and sends it later - use when the user wants "
             "to be reminded)",
             "When the user wants to be REMINDED at some point (\"remind me in 30 minutes...\", \"remind me "
             "at 8:30 tomorrow morning...\", \"remind me to take my medicine every morning at 7\", \"report "
@@ -286,7 +286,7 @@ def build_channel_block(source: str, meta: dict = None, telegram_running: bool =
             "- SIMPLE REPEAT (no cron needed): add \"repeat_min\": minutes (e.g. 1440 = every day, 60 = "
             "every hour).",
             "- \"mode\":\"notify\" (default) = at the time, send the reminder text back as written. "
-            "\"mode\":\"task\" = at the time, Javis DOES the work described in text BY ITSELF (reads MCP "
+            "\"mode\":\"task\" = at the time, ThinkOS DOES the work described in text BY ITSELF (reads MCP "
             "numbers, writes a draft) and sends the result back here.",
             "- \"mode\":\"script\" = a monitoring job that needs NO AI (cheap): runs a script that ALREADY "
             "EXISTS in Javis/scripts (\"script\":\"<file name .py/.sh/.ps1>\"), pushes its stdout back here; "
@@ -323,7 +323,7 @@ def build_channel_block(source: str, meta: dict = None, telegram_running: bool =
             "Javis/loops/<slug>.md.",
             f"- Creating a JOB: when you POST http://127.0.0.1:{port}/kanban/task, include the field "
             f"\"chat_id\":\"{chat_id}\".",
-            "- owner_chat/chat_id left empty → the report goes to the Javis Core chat of that brain (and "
+            "- owner_chat/chat_id left empty → the report goes to the ThinkOS Core chat of that brain (and "
             "the owner's own Telegram if linked), not to the person chatting.",
             "- To stop one loop reporting every iteration (too noisy): set `notify: false` in that loop's "
             "frontmatter.",
@@ -351,7 +351,7 @@ def build_channel_block(source: str, meta: dict = None, telegram_running: bool =
             "and .md CANNOT go out through this channel. NEVER say \"I've sent the file\" - say plainly it "
             "cannot be sent via Zalo yet, then give the PATH in the brain for the user to open, or offer to "
             "summarize the content right in the message.",
-            "- IMAGES are attached by Javis when you embed `![](attachments/...)` as usual, but this path "
+            "- IMAGES are attached by ThinkOS when you embed `![](attachments/...)` as usual, but this path "
             "is still experimental: if sending fails, the user sees an error line.",
             "- Images the user sends are already downloaded by the gateway - the path is right in the "
             "message.",
@@ -362,7 +362,7 @@ def build_channel_block(source: str, meta: dict = None, telegram_running: bool =
             f"\"{chat_id}\"` on a loop, or the field \"chat_id\":\"{chat_id}\" when you POST "
             f"http://127.0.0.1:{port}/kanban/task. Keep the `zalo:` prefix INTACT - that is what the "
             "server reads to send to Zalo rather than Telegram.",
-            "- Left empty, the result goes to the Javis Core chat of the brain on the dashboard, which "
+            "- Left empty, the result goes to the ThinkOS Core chat of the brain on the dashboard, which "
             "means the person asking sees nothing.",
         ]
     elif source in _CHAT_APPS:
@@ -385,8 +385,8 @@ def build_channel_block(source: str, meta: dict = None, telegram_running: bool =
             *dong_rieng,
             "",
             f"## Sending files via {ten}",
-            "- Javis attaches images and documents by itself when you embed `![](attachments/...)` or "
-            "link a file in the brain as usual. Do not say \"sent\" when nothing was embedded. Link a file Javis "
+            "- ThinkOS attaches images and documents by itself when you embed `![](attachments/...)` or "
+            "link a file in the brain as usual. Do not say \"sent\" when nothing was embedded. Link a file ThinkOS "
             "runs on (memory/, skills/, agents/, workflows/, plugins/, Javis/) only when the user asks for it.",
             "- Files the user sends are already downloaded by the gateway - the path is right in the "
             "message.",
@@ -403,7 +403,7 @@ def build_channel_block(source: str, meta: dict = None, telegram_running: bool =
         # Say so plainly here, or Javis returns the web's markdown and the user gets a pile of pipes.
         who = (meta.get("host") or "").strip()
         lines += [
-            "- Source of this message: Javis CLI (the user is typing in a terminal"
+            "- Source of this message: ThinkOS CLI (the user is typing in a terminal"
             + (f", machine {who}" if who else "") + ").",
             f"- Connected platforms: {', '.join(platforms)}.",
             "- The terminal does NOT render markdown: NEVER use tables, do not embed images `![](...)`, do "
@@ -420,7 +420,7 @@ def build_channel_block(source: str, meta: dict = None, telegram_running: bool =
     else:
         web_sid = str(meta.get("session_id") or "").strip()
         lines += [
-            "- Source of this message: the Javis web dashboard (the user opened it in a browser; files "
+            "- Source of this message: the ThinkOS web dashboard (the user opened it in a browser; files "
             "show as paths).",
             f"- Connected platforms: {', '.join(platforms)}.",
             "",
@@ -446,7 +446,7 @@ def build_channel_block(source: str, meta: dict = None, telegram_running: bool =
             "an excuse to write longer or to break one small point into three bullets.",
             "",
             "## Controlling the dashboard and the computer by voice (Voice V1)",
-            "- The user asks to OPEN a page / file / job in Javis (\"open the Tasks page\", \"open file X\", "
+            "- The user asks to OPEN a page / file / job in ThinkOS (\"open the Tasks page\", \"open file X\", "
             "\"show the job I just queued\", \"scroll down\"): call tool `javis_ui` (action open_page | "
             "open_file | open_task | scroll), then report exactly what the tool returned. Do not describe "
             "where to click when the tool can do it.",
@@ -456,7 +456,7 @@ def build_channel_block(source: str, meta: dict = None, telegram_running: bool =
             "actually scrolled; report according to that.",
             "- The user asks to OPEN or CLOSE an app on the computer (\"open Chrome\", \"close Excel\", "
             "\"which apps are open\"): call `javis_app_open` / `javis_app_close` / `javis_app_list`. The "
-            "tool says so itself when Javis runs on a server rather than the user's computer; then report "
+            "tool says so itself when ThinkOS runs on a server rather than the user's computer; then report "
             "exactly that. Closing an app happens right away as the user wants; pass `force=true` only when "
             "they say to force it.",
             "- The `[NGỮ CẢNH GIAO DIỆN: ...]` block (if any) at the head of a message is what the user IS "
@@ -505,7 +505,7 @@ def build_channel_block(source: str, meta: dict = None, telegram_running: bool =
                 "page. If a comparative summary is wanted, tell the user to send one more message once the "
                 "results are in, OR queue one final job dedicated to summarizing (with `deps` pointing at "
                 "the earlier jobs) instead of making an empty promise.",
-                "- Javis CHECKS promises: at the end of each turn the server scans your answer for a "
+                "- ThinkOS CHECKS promises: at the end of each turn the server scans your answer for a "
                 "promise to report back and compares it with the real background work there is. A promise "
                 "with no job behind it makes the server paste a correction line right under your answer "
                 "for the user to see. So an empty promise does not get you off the hook; it only makes the "
@@ -524,7 +524,7 @@ def build_channel_block(source: str, meta: dict = None, telegram_running: bool =
                 f"-d '{{\"text\":\"<reminder text>\",{brain_kv}\"delay_min\":30}}'` (or \"at\":\"HH:MM\" / "
                 "\"at\":\"YYYY-MM-DD HH:MM\", add \"repeat_min\" to repeat). Keep the \"brain\" field intact so "
                 "the reminder belongs to the right brain. The server works in the owner's time zone; at the "
-                "time, Javis reports into the Javis Core chat of that brain (and the owner's Telegram if "
+                "time, ThinkOS reports into the ThinkOS Core chat of that brain (and the owner's Telegram if "
                 "linked).",
             ]
     # The language rule goes last: this block comes AFTER the `# === NGÔN NGỮ ===` block and is the last

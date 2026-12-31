@@ -196,11 +196,11 @@ def _tu_choi():
     # say a sign-in password must be set first and send the user to Account instead of "Sign in".
     no_password = not cfgmod.auth_enabled()
     return JSONResponse({"ok": False, "need_password": no_password,
-                         "error": localefmt.chu("Javis Store cần mật khẩu đăng nhập. Đặt mật khẩu ở trang Tài khoản rồi đăng nhập.",
-                                                "Javis Store needs a sign-in password. Set one on the Account page, then sign in.")
+                         "error": localefmt.chu("ThinkOS Store cần mật khẩu đăng nhập. Đặt mật khẩu ở trang Tài khoản rồi đăng nhập.",
+                                                "ThinkOS Store needs a sign-in password. Set one on the Account page, then sign in.")
                          if no_password else
-                         localefmt.chu("Cần đăng nhập vào Javis để quản lý gói.",
-                                       "Sign in to Javis to manage packs.")},
+                         localefmt.chu("Cần đăng nhập vào ThinkOS để quản lý gói.",
+                                       "Sign in to ThinkOS to manage packs.")},
                         status_code=401)
 
 

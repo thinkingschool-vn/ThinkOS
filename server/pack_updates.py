@@ -139,9 +139,9 @@ def notify(updates: List[dict]) -> Optional[dict]:
     if n > MAX_LINES:
         lines.append(localefmt.chu(f"- và {n - MAX_LINES} gói khác", f"- and {n - MAX_LINES} more"))
     body = "\n".join(lines) + "\n\n" + localefmt.chu(
-        "Bấm để mở Javis Store, cập nhật từng gói hoặc tất cả một lần. Javis không tự cập nhật: bạn vẫn là người "
+        "Bấm để mở ThinkOS Store, cập nhật từng gói hoặc tất cả một lần. ThinkOS không tự cập nhật: bạn vẫn là người "
         "bấm xác nhận.",
-        "Press to open the Javis Store and update one pack or all of them at once. Javis never updates on its own: "
+        "Press to open the ThinkOS Store and update one pack or all of them at once. ThinkOS never updates on its own: "
         "you still press confirm.")
     # 0.403.0: a notice of the group "update"; Javis Core's rules decide if it rings (see LEVEL).
     import notify_policy
@@ -150,7 +150,7 @@ def notify(updates: List[dict]) -> Optional[dict]:
         told.update({u["id"]: u["to"] for u in fresh})
         _save(told)
         return None
-    item = inbox.add(body, kind="system", title=title, label="Javis Store", source="store", channel=CHANNEL,
+    item = inbox.add(body, kind="system", title=title, label="ThinkOS Store", source="store", channel=CHANNEL,
                      dedup=DEDUP + ",".join(sorted(f"{u['id']}@{u['to']}" for u in fresh)),
                      group=dec["group"], level=dec["level"], sig=dec["sig"], filtered=dec["verdict"] != "loud",
                      why=dec["why"])

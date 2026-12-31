@@ -79,7 +79,7 @@ BOT_COMMANDS = [
     {"command": "notes", "description": "Lưu tin nhắn (kèm ảnh) vào Sources của brain"},
     {"command": "agents", "description": "Liệt kê agent + việc đang chạy"},
     # Pick the agent (partner) that answers this chat; `@<agent name> ...` does it for one message.
-    {"command": "agent", "description": "Chọn cộng sự trả lời chat này (/agent off: về Javis)"},
+    {"command": "agent", "description": "Chọn cộng sự trả lời chat này (/agent off: về ThinkOS)"},
     {"command": "workflows", "description": "Liệt kê workflow"},
     {"command": "model", "description": "Xem hoặc đổi model"},
     {"command": "brain", "description": "Xem hoặc đổi brain (vault) của phiên này"},
@@ -90,8 +90,8 @@ BOT_COMMANDS = [
     {"command": "plan", "description": "Chỉ lập kế hoạch, chưa làm gì ra ngoài"},
     {"command": "stop", "description": "Dừng câu đang trả lời"},
     {"command": "reset", "description": "Bắt đầu hội thoại mới"},
-    {"command": "cli", "description": "Engine Claude Code (MCP Javis + lệnh máy)"},
-    {"command": "or", "description": "Engine OpenRouter (MCP Javis, không lệnh máy)"},
+    {"command": "cli", "description": "Engine Claude Code (MCP ThinkOS + lệnh máy)"},
+    {"command": "or", "description": "Engine OpenRouter (MCP ThinkOS, không lệnh máy)"},
 ]
 
 IMG_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
@@ -1045,7 +1045,7 @@ class TelegramBot(HangLuot):
         fsize = media.get("file_size") or 0
         if fsize and fsize > MAX_DOWNLOAD_MB * 1024 * 1024:
             return _with_cap(f"[Người dùng gửi video ({fsize // (1024 * 1024)}MB) nhưng Telegram bot chỉ cho tải file "
-                             f"dưới {MAX_DOWNLOAD_MB}MB, Javis không xem được. Hãy nhờ người dùng gửi đoạn ngắn hơn hoặc "
+                             f"dưới {MAX_DOWNLOAD_MB}MB, ThinkOS không xem được. Hãy nhờ người dùng gửi đoạn ngắn hơn hoặc "
                              "tả lại bằng chữ.]")
         data, loi = await self._tai_ve_ram(client, media.get("file_id"))
         if loi:
@@ -1085,7 +1085,7 @@ class TelegramBot(HangLuot):
         if quiet_status:
             giu = asyncio.create_task(self._giu_typing(client, chat, thread))
         else:
-            status_mid = await self._send_status(client, chat, "🤔 Javis đang xử lý…", thread, quote)
+            status_mid = await self._send_status(client, chat, "🤔 ThinkOS đang xử lý…", thread, quote)
         _last = [0.0]
         t0 = time.monotonic()
         tools = []          # tên công cụ đã gọi trong lượt, giữ thứ tự, không trùng
@@ -1225,13 +1225,13 @@ class TelegramBot(HangLuot):
                             text = (msg.get("text") or "").strip()
                             if not text:
                                 await self._send(client, chat, localefmt.chu(
-                                    "Ở chat của tài khoản thành viên, Javis chỉ nhận tin chữ.",
-                                    "In an account's linked chat, Javis takes text messages only."))
+                                    "Ở chat của tài khoản thành viên, ThinkOS chỉ nhận tin chữ.",
+                                    "In an account's linked chat, ThinkOS takes text messages only."))
                                 continue
                             await self._dispatch(client, chat, text, self._build_meta(msg))
                             continue
                         if not self.admits(chat):
-                            reply = "Bạn không có quyền dùng bot Javis này."
+                            reply = "Bạn không có quyền dùng bot ThinkOS này."
                             if self.stranger_fn:
                                 try:
                                     reply = self.stranger_fn(self._stranger_meta(msg, chat))

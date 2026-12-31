@@ -129,9 +129,9 @@ def build(spec: dict, base: Any, tag: str, settings: Optional[dict] = None) -> A
         import agy_acp
         if not agy_acp.available():
             raise TeamEngineUnavailable(localefmt.chu(
-                "bản Antigravity CLI trên máy chưa có lệnh `agy acp`, thứ Javis cần để chạy lượt nhóm chỉ chữ mà không "
+                "bản Antigravity CLI trên máy chưa có lệnh `agy acp`, thứ ThinkOS cần để chạy lượt nhóm chỉ chữ mà không "
                 "đụng công cụ và cấu hình MCP của máy. Cập nhật agy (cài lại bằng lệnh trên trang Models)",
-                "this Antigravity CLI has no `agy acp` command, which Javis needs to run a text-only team turn without "
+                "this Antigravity CLI has no `agy acp` command, which ThinkOS needs to run a text-only team turn without "
                 "touching the machine's own tools and MCP config. Update agy (reinstall with the command on the Models "
                 "page)"), prov)
         return AntigravityTextOnly(tag=tag, model=model or None, instructions=getattr(base, "system_prompt", None))

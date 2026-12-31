@@ -53,7 +53,7 @@ IMAGE_CONFIG = {   # what the old image itself sets (Dockerfile ENV, CMD, VOLUME
     "Cmd": ["sh", "-c", "python -m uvicorn main:app"],
     "Entrypoint": ["/usr/bin/tini", "--", "/app/docker/entrypoint.sh"],
     "WorkingDir": "/app", "User": "javis",
-    "Labels": {"org.opencontainers.image.title": "Javis OS", "org.opencontainers.image.version": "0.556.2"},
+    "Labels": {"org.opencontainers.image.title": "ThinkOS", "org.opencontainers.image.version": "0.556.2"},
     "Volumes": {"/data": {}, "/brains": {}, "/home/javis/.claude": {}, "/home/javis/.codex": {}},
     "ExposedPorts": {"7777/tcp": {}},
     "Healthcheck": {"Test": ["CMD-SHELL", "python -c probe || exit 1"]},

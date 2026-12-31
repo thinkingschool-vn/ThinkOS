@@ -102,9 +102,9 @@ check("she changes her own name on the platform: Javis follows", conv(p)["title"
       conv(p)["customer_name"] == "Lan Shop", (conv(p)["title"], conv(p)["customer_name"]))
 
 # ---- 3. Group names read in bulk ----
-conversations.rename_conversation(g, "Đổi trong Javis")
+conversations.rename_conversation(g, "Đổi trong ThinkOS")
 changed = conversations.sync_group_titles("zalo_personal", "zalo-1", {"g1": "Nhóm C", "nope": "X", "old-g": "?"})
-check("bulk: the list repeating the platform's name changes nothing", changed == [] and conv(g)["title"] == "Đổi trong Javis",
+check("bulk: the list repeating the platform's name changes nothing", changed == [] and conv(g)["title"] == "Đổi trong ThinkOS",
       (changed, conv(g)["title"]))
 changed = conversations.sync_group_titles("zalo_personal", "zalo-1", {"g1": "Đổi trên Zalo"})
 check("bulk: a new name renames the group", changed == [g] and conv(g)["title"] == "Đổi trên Zalo" and

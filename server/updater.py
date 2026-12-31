@@ -274,8 +274,8 @@ def start_server(mode, port=""):
         # agent was switched off), Javis must not stay down until someone opens it by hand. A copy outside launchd
         # is still better than none, and port_guard hands the port back to launchd once its own copy starts.
         if not _wait_for_listener(port or "7777", LAUNCHD_RESPAWN_WAIT_S):
-            log(_chu("launchd không bật lại Javis: khởi động trực tiếp để Javis không nằm chết.",
-                     "launchd did not bring Javis back: starting it directly so it does not stay down."))
+            log(_chu("launchd không bật lại ThinkOS: khởi động trực tiếp để ThinkOS không nằm chết.",
+                     "launchd did not bring ThinkOS back: starting it directly so it does not stay down."))
             _start_nohup(port)
     else:  # nohup: chạy lại uvicorn nền y như install.sh (fallback không systemd)
         _start_nohup(port)
@@ -786,8 +786,8 @@ def _launch_systemd_worker(a):
             f"&& sudo systemctl restart {service_name}. Để nút Cập nhật chạy được: sudo loginctl enable-linger {user}.",
             f" Update by hand: cd {ROOT} && git fetch {remote} {branch} && git merge --ff-only FETCH_HEAD && .venv/bin/python -m pip install -r requirements.txt "
             f"&& sudo systemctl restart {service_name}. To make the Update button work: sudo loginctl enable-linger {user}.")
-    reason = _chu("Không chạy được updater độc lập; Javis vẫn được giữ nguyên. ",
-                  "Could not start an independent updater; Javis has been left running. ")
+    reason = _chu("Không chạy được updater độc lập; ThinkOS vẫn được giữ nguyên. ",
+                  "Could not start an independent updater; ThinkOS has been left running. ")
     if error:
         reason += error[:400]
     reason += hint
@@ -806,7 +806,7 @@ def main():
     ap.add_argument("--server-pid", type=int, default=0,
                     help="PID server đang chạy (để chế độ nohup kill đúng tiến trình)")
     ap.add_argument("--systemd-worker", action="store_true",
-                    help="Updater đã được tách khỏi cgroup của Javis")
+                    help="Updater đã được tách khỏi cgroup của ThinkOS")
     ap.add_argument("--restart-by-signal", action="store_true",
                     help="Worker under the user's systemd: restart the service by signal, not systemctl")
     ap.add_argument("--dry-run", action="store_true")
@@ -895,8 +895,8 @@ def main():
         # Merge đã hủy hoặc fetch thất bại; xác nhận server cũ thật sự lên lại.
         start_server(mode, a.port)
         them = "" if poll_health(a.port, 60) else _chu(
-            " Server cũ CŨNG chưa lên lại - mở Javis bằng tay để chạy tiếp.",
-            " The old server has NOT come back up either - start Javis by hand to continue.")
+            " Server cũ CŨNG chưa lên lại - mở ThinkOS bằng tay để chạy tiếp.",
+            " The old server has NOT come back up either - start ThinkOS by hand to continue.")
         ly_do = chan_doan_pull_hong(git_error, merge_aborted=tree_safe)
         log("Chẩn đoán: " + (ly_do or "(không nhận ra nguyên nhân quen thuộc)"))
         tho = (git_error or _chu("Không hợp nhất được bản phát hành", "Could not merge the release")).strip()
@@ -1039,10 +1039,10 @@ def main():
             return 1
         us.write_state({"phase": "done", "result": "rolled_back",
                         "error": (_chu(f"Bản mới không khởi động được ({cause}), đã tự quay về bản cũ.",
-                                       f"The new version did not start ({cause}), so Javis rolled back to the old one.")
+                                       f"The new version did not start ({cause}), so ThinkOS rolled back to the old one.")
                                   if cause else
                                   _chu("Bản mới lỗi, đã tự quay về bản cũ.",
-                                       "The new version failed, so Javis rolled back to the old one.")),
+                                       "The new version failed, so ThinkOS rolled back to the old one.")),
                         "finished_at": _now()})
         return 0
 

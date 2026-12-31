@@ -584,7 +584,7 @@ async def gui(kenh: str, tk: dict, chat_id: str, text: str, chat_type: str = "pr
     if not s or not m:
         return False, f"kênh '{kenh}' không có trong sổ đăng ký"
     if not s.nl("tra_loi_tu_javis"):
-        return False, f"{s.nhan} chưa gửi được tin từ Javis"
+        return False, f"{s.nhan} chưa gửi được tin từ ThinkOS"
     try:
         kq = await m.gui(tk, str(chat_id), str(text or ""), chat_type or "private", **extra)
     except Exception as e:
@@ -611,8 +611,8 @@ async def send_file(kenh: str, tk: dict, chat_id: str, path: str, caption: str =
     if not s or not m:
         return False, localefmt.chu(f"kênh '{kenh}' không có trong sổ đăng ký", f"channel '{kenh}' is not in the registry")
     if not can_send_file(kenh):
-        return False, localefmt.chu(f"{s.nhan} chưa gửi được ảnh hay file từ Javis",
-                                    f"{s.nhan} cannot send images or files from Javis yet")
+        return False, localefmt.chu(f"{s.nhan} chưa gửi được ảnh hay file từ ThinkOS",
+                                    f"{s.nhan} cannot send images or files from ThinkOS yet")
     try:
         kq = await m.send_file(tk, str(chat_id), str(path), str(caption or ""), chat_type or "private")
     except Exception as e:
@@ -677,7 +677,7 @@ async def rename(kenh: str, tk: dict, chat_id: str, name: str, chat_type: str = 
     """Rename a chat on its platform. `(ok, error)`; `(False, reason)` when the channel cannot."""
     import localefmt
     if not rename_kind(kenh, chat_type):
-        return False, localefmt.chu("kênh này không cho đổi tên qua Javis", "this channel does not allow renaming from Javis")
+        return False, localefmt.chu("kênh này không cho đổi tên qua ThinkOS", "this channel does not allow renaming from ThinkOS")
     try:
         kq = await module(kenh).rename(tk, str(chat_id), str(name), chat_type or "private")
     except Exception as e:

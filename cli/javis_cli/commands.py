@@ -88,7 +88,7 @@ def _in_ket_qua(d: dict) -> int:
 def chat(args) -> int:
     """Phiên tương tác. Giữ NGUYÊN một mã phiên cho cả phiên terminal, nên Javis nhớ mạch."""
     sid = getattr(args, "session", "") or "t" + uuid.uuid4().hex[:8]
-    r.tieu_de("Javis - gõ câu hỏi, Ctrl+D hoặc /thoat để ra. Phiên: " + sid)
+    r.tieu_de("ThinkOS - gõ câu hỏi, Ctrl+D hoặc /thoat để ra. Phiên: " + sid)
     while True:
         try:
             cau = input("› ").strip()
@@ -123,7 +123,7 @@ def login(args) -> int:
     d = c.get("/version")           # thử thật, không lưu một cấu hình chưa bao giờ chạy được
     ten = args.name or "mac-dinh"
     cfgmod.luu(ten, url, token, args.brain or "")
-    r.tieu_de(f"Đã lưu hồ sơ '{ten}' -> {url} (Javis v{d.get('current', '?')})")
+    r.tieu_de(f"Đã lưu hồ sơ '{ten}' -> {url} (ThinkOS v{d.get('current', '?')})")
     r.trang_thai("Cấu hình: " + str(cfgmod.DUONG_DAN))
     return 0
 
@@ -131,7 +131,7 @@ def login(args) -> int:
 def status(args) -> int:
     c = _client(args)
     v = c.get("/version")
-    r.tieu_de(f"Javis v{v.get('current', '?')} · {v.get('mode', '?')}")
+    r.tieu_de(f"ThinkOS v{v.get('current', '?')} · {v.get('mode', '?')}")
     if v.get("update_available"):
         r.nhac(f"Có bản mới: v{v.get('latest')}")
     try:
@@ -261,18 +261,18 @@ def up(args) -> int:
     """
     url = (getattr(args, "url", "") or "http://127.0.0.1:7777").rstrip("/")
     if _dang_chay(url):
-        r.tieu_de("Javis đã chạy sẵn ở " + url)
+        r.tieu_de("ThinkOS đã chạy sẵn ở " + url)
     else:
         goc = _tim_javis()
         if not goc:
-            r.loi("Không thấy bản cài Javis trên máy này.\n"
-                  "javis up chỉ khởi động Javis đã cài sẵn - nó KHÔNG chứa server bên trong.\n"
-                  "Cách xử lý: đặt JAVIS_HOME trỏ tới thư mục Javis, hoặc chạy lệnh này từ trong "
-                  "thư mục đó, hoặc dùng `javis login <địa-chỉ>` để nối tới một Javis đang chạy "
+            r.loi("Không thấy bản cài ThinkOS trên máy này.\n"
+                  "javis up chỉ khởi động ThinkOS đã cài sẵn - nó KHÔNG chứa server bên trong.\n"
+                  "Cách xử lý: đặt JAVIS_HOME trỏ tới thư mục ThinkOS, hoặc chạy lệnh này từ trong "
+                  "thư mục đó, hoặc dùng `javis login <địa-chỉ>` để nối tới một ThinkOS đang chạy "
                   "ở nơi khác.")
             return 1
         py = shutil.which("python3") or shutil.which("python") or sys.executable
-        r.tieu_de(f"Đang bật Javis từ {goc} ...")
+        r.tieu_de(f"Đang bật ThinkOS từ {goc} ...")
         try:
             subprocess.Popen(
                 [py, "-m", "uvicorn", "main:app", "--app-dir", "server",
@@ -287,9 +287,9 @@ def up(args) -> int:
                 break
             time.sleep(0.5)
         else:
-            r.loi("Bật rồi nhưng máy chủ chưa trả lời sau 30 giây. Xem log trong thư mục Javis.")
+            r.loi("Bật rồi nhưng máy chủ chưa trả lời sau 30 giây. Xem log trong thư mục ThinkOS.")
             return 1
-        r.tieu_de("Javis đã sẵn sàng ở " + url)
+        r.tieu_de("ThinkOS đã sẵn sàng ở " + url)
 
     # Lưu hồ sơ localhost nếu chưa có, để lần sau `javis "..."` là chạy luôn.
     p = cfgmod.ho_so()

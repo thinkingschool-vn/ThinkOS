@@ -97,7 +97,7 @@ class AppServer:
                 return
             self._spawn()
             await self.request("initialize", {
-                "clientInfo": {"name": "javis_os", "title": "Javis OS", "version": "1.0"},
+                "clientInfo": {"name": "javis_os", "title": "ThinkOS", "version": "1.0"},
                 "capabilities": {"experimentalApi": True},
             }, timeout=INIT_TIMEOUT)
             self._write({"method": "initialized", "params": {}})
@@ -200,7 +200,7 @@ class AppServer:
                     # Yêu cầu từ server (duyệt lệnh, duyệt file, gọi tool động): luôn từ chối.
                     try:
                         self._write({"id": msg["id"], "error": {"code": -32000,
-                                     "message": "Javis không cho phiên realtime tự làm việc trên máy."}})
+                                     "message": "ThinkOS không cho phiên realtime tự làm việc trên máy."}})
                     except AppServerError:
                         pass
                     continue

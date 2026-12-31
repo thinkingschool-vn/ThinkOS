@@ -191,10 +191,10 @@ class MetaClock:
         vi_n, en_n = (f"{mins} phút", f"{mins} minutes") if mins < 120 else (f"{round(mins / 60)} tiếng",
                                                                              f"{round(mins / 60)} hours")
         return localefmt.chu(
-            f"Đồng hồ máy chủ đang {'nhanh' if off > 0 else 'chậm'} hơn giờ của Meta khoảng {vi_n}. Javis đã tự bù "
+            f"Đồng hồ máy chủ đang {'nhanh' if off > 0 else 'chậm'} hơn giờ của Meta khoảng {vi_n}. ThinkOS đã tự bù "
             "để bot vẫn trả lời khách, nhưng giờ trong Hộp thư và lịch nhắc có thể lệch: hãy bật tự đồng bộ giờ "
             "(NTP) trên máy chủ.",
-            f"The server clock is about {en_n} {'ahead of' if off > 0 else 'behind'} Meta's. Javis makes up for it "
+            f"The server clock is about {en_n} {'ahead of' if off > 0 else 'behind'} Meta's. ThinkOS makes up for it "
             "so the bot still answers customers, but times in the inbox and reminders may be off: turn on automatic "
             "time sync (NTP) on the server.")
 
@@ -907,10 +907,10 @@ class MessengerBot(HangLuot):
             self.delivery.warn()
             n = len(silent)
             self.delivery_warning = localefmt.chu(
-                f"Trong 24 giờ qua Page đã nhắn cho {n} người mà Javis chưa nhận được tin nào của họ. Có thể Meta chỉ "
+                f"Trong 24 giờ qua Page đã nhắn cho {n} người mà ThinkOS chưa nhận được tin nào của họ. Có thể Meta chỉ "
                 "chuyển tin của người có vai trò trong app hoặc Page: xin quyền nâng cao (Advanced Access) cho "
                 "pages_messaging, xem hướng dẫn Messenger phần 5.3.",
-                f"In the last 24 hours the Page wrote to {n} people whose messages never reached Javis. Meta may be "
+                f"In the last 24 hours the Page wrote to {n} people whose messages never reached ThinkOS. Meta may be "
                 "delivering only messages from people with a role on the app or Page: request Advanced Access for "
                 "pages_messaging, see part 5.3 of the Messenger guide.")
             self._show_notes()
@@ -1514,12 +1514,12 @@ class MessengerBot(HangLuot):
         """A customer's message came as `standby`: show on the bot card that another app holds some chats."""
         self.standby_at = time.time() if now is None else now
         self.standby_warning = localefmt.chu(
-            "Có khách nhắn mà một app khác hoặc Hộp thư Trang đang giữ quyền trả lời. Javis vẫn ghi tin vào Hộp thư "
+            "Có khách nhắn mà một app khác hoặc Hộp thư Trang đang giữ quyền trả lời. ThinkOS vẫn ghi tin vào Hộp thư "
             "nhưng bot không trả lời những chat đó. Muốn bot trả lời: trong Meta Business Suite, Cài đặt, Tin nhắn "
-            "nâng cao, chọn app của Javis là app nhận tin.",
-            "A customer wrote in a chat another app or the Page inbox controls. Javis files the messages in the inbox "
+            "nâng cao, chọn app của ThinkOS là app nhận tin.",
+            "A customer wrote in a chat another app or the Page inbox controls. ThinkOS files the messages in the inbox "
             "but the bot does not answer those chats. For the bot to answer: in Meta Business Suite, Settings, "
-            "Advanced messaging, make the Javis app the one that receives messages.")
+            "Advanced messaging, make the ThinkOS app the one that receives messages.")
         self._show_notes()
 
     async def _on_event(self, ev, instagram: bool = False, standby: bool = False, filed_only: bool = False):
@@ -1594,7 +1594,7 @@ class MessengerBot(HangLuot):
             meta["instagram"] = True
         if self.chat_ids and chat not in self.chat_ids and not (standby or late or filed_only):
             await self._send(client, chat, localefmt.chu(
-                "Bạn không có quyền dùng bot Javis này.", "You are not allowed to use this Javis bot."))
+                "Bạn không có quyền dùng bot ThinkOS này.", "You are not allowed to use this ThinkOS bot."))
             return
         found = {}
         text = await self._event_text(client, ev, chat, found)
@@ -2052,9 +2052,9 @@ class MessengerBot(HangLuot):
         # Subscribing needs pages_manage_metadata, which many Page tokens lack. A Page subscribed by
         # hand in the Meta app still delivers, so a failed subscribe is a warning, not a dead bot.
         self._subscribe_note = "" if sub.get("ok") else localefmt.chu(
-            "Javis chưa tự gắn được Page vào webhook (" + sub.get("error", "") + "). Nếu Page đã được gắn tay "
+            "ThinkOS chưa tự gắn được Page vào webhook (" + sub.get("error", "") + "). Nếu Page đã được gắn tay "
             "trong app Meta (Messenger, Webhooks, Add Subscriptions) thì bot vẫn nghe; chưa thì gắn tay ở đó.",
-            "Javis could not subscribe the Page to the webhook (" + sub.get("error", "") + "). If the Page was "
+            "ThinkOS could not subscribe the Page to the webhook (" + sub.get("error", "") + "). If the Page was "
             "subscribed by hand in the Meta app (Messenger, Webhooks, Add Subscriptions) the bot still hears; "
             "otherwise subscribe it there.")
         self._show_notes()
@@ -2264,9 +2264,9 @@ _ERRORS = {
     1545041: _WINDOW,
     2018278: _WINDOW,
     2018300: ("một app khác hoặc Hộp thư Trang đang giữ quyền trả lời chat này nên Meta không cho bot gửi. Muốn bot trả "
-              "lời: trong Meta Business Suite, Cài đặt, Tin nhắn nâng cao, chọn app của Javis là app nhận tin",
+              "lời: trong Meta Business Suite, Cài đặt, Tin nhắn nâng cao, chọn app của ThinkOS là app nhận tin",
               "another app or the Page inbox controls this chat, so Meta does not let the bot send. For the bot to "
-              "answer: in Meta Business Suite, Settings, Advanced messaging, make the Javis app the one that receives "
+              "answer: in Meta Business Suite, Settings, Advanced messaging, make the ThinkOS app the one that receives "
               "messages"),
     551: ("người này hiện không nhận được tin (đã chặn Page hoặc tài khoản không còn)",
           "this person cannot receive messages right now (blocked the Page or the account is gone)"),

@@ -146,7 +146,7 @@ def render_capability_summary(c: dict, latest_workflow_line: str = "") -> str:
     """Render already observed capabilities; never discover or load plugins here."""
     if not any(c.values()):
         return ""
-    parts = ["\n\n# === NĂNG LỰC JAVIS HIỆN CÓ (current capabilities: details and triggers in `Javis/index.md`) ==="]
+    parts = ["\n\n# === NĂNG LỰC ThinkOS HIỆN CÓ (current capabilities: details and triggers in `Javis/index.md`) ==="]
     if c["agents"]:
         parts.append("Agents: " + ", ".join(a["name"] for a in c["agents"][:30]))
     if c["skills"]:
@@ -209,7 +209,7 @@ def render_skill_router(visible_metas: list, *, skills_dir, hidden_count: int = 
     if cut > 0:
         lines.append(f"…(+{cut} more skills not named here; `javis_use_skill(find=...)` finds them)")
     lines.append(
-        "HOW TO USE: a turn may open with \"[Skills that may fit this request...\": the skills Javis ranked best for "
+        "HOW TO USE: a turn may open with \"[Skills that may fit this request...\": the skills ThinkOS ranked best for "
         "it, with their whole description. When the request MATCHES a skill (there, or by its name here), LOAD it "
         "and FOLLOW it - call tool `javis_use_skill(name=<slug>)` if the engine has it; otherwise open "
         f"`{sk_dir}/<slug>/SKILL.md` with a file-reading tool and follow its instructions. To find a skill for a job "
@@ -229,9 +229,9 @@ def render_usage_block(today_total: dict) -> str:
     _t = today_total
     if _t.get("in") or _t.get("out"):
         _c = f", ~${_t.get('cost', 0):.4f}" if _t.get("cost") else ""
-        return (f"\n\n# === MỨC DÙNG HÔM NAY (today's usage, measured by Javis) ===\n"
+        return (f"\n\n# === MỨC DÙNG HÔM NAY (today's usage, measured by ThinkOS) ===\n"
                 f"{_t.get('in', 0):,} tokens in + {_t.get('out', 0):,} tokens out over "
-                f"{_t.get('turns', 0)} turns{_c}. Javis MEASURES these tokens ITSELF; they are NOT the "
+                f"{_t.get('turns', 0)} turns{_c}. ThinkOS MEASURES these tokens ITSELF; they are NOT the "
                 f"subscription plan's quota (most providers do not expose account quotas through the "
                 f"API). Per-provider detail is in the 'Usage' panel of the dashboard.")
     return ""

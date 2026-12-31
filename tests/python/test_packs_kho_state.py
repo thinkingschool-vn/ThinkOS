@@ -176,7 +176,7 @@ with tempfile.TemporaryDirectory() as td:
             ("spec lạ", "format: javis-pack\nspec: 99\nid: acme.x\n", "spec"),
             ("YAML hỏng", "format: javis-pack\nspec: 1\n  id: [khong dong\n", "lỗi"),
             ("compat không khớp",
-             "format: javis-pack\nspec: 1\nid: acme.x\ncompat: {app: '>=99.0.0'}\n", "cần Javis"),
+             "format: javis-pack\nspec: 1\nid: acme.x\ncompat: {app: '>=99.0.0'}\n", "cần ThinkOS"),
             ("id khai lệch tên thư mục",
              "format: javis-pack\nspec: 1\nid: khac-han\n", "khác tên thư mục"),
         ):

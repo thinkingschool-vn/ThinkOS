@@ -172,7 +172,7 @@ def _title_from_text(text: str) -> str:
         if s:
             return s[:MAX_TITLE]
     import localefmt
-    return localefmt.chu("Javis vừa gửi một tin", "Javis just sent a message")
+    return localefmt.chu("ThinkOS vừa gửi một tin", "ThinkOS just sent a message")
 
 
 def _same_line(a: str, b: str) -> bool:

@@ -284,13 +284,13 @@ check("10. ... never through an emoji", body.encode("utf-16-le").decode("utf-16-
       and all(ord(ch) < 0xD800 or ord(ch) > 0xDFFF for ch in body))
 check("10. ... and a lone surrogate from model output is counted, not raised on",
       invite_delivery._units("a\ud83d", "telegram") == 2)
-check("10. the note is in the recipient's language", body.endswith("(more, read the full text in the Javis bell)"),
+check("10. the note is in the recipient's language", body.endswith("(more, read the full text in the ThinkOS bell)"),
       body[-60:])
 user_prefs.update("lan", {"ui_lang": "vi"})
 SENT.clear()
 invite_delivery.send_text("zalo", "zlan", "b" * 5000, "lan")
 check("10. Zalo: cut to 1900 characters, note in Vietnamese", SENT and len(SENT[-1][2]) <= 1900
-      and SENT[-1][2].endswith("(còn nữa, xem đầy đủ trong chuông của Javis)"), SENT[-1][2][-60:] if SENT else "")
+      and SENT[-1][2].endswith("(còn nữa, xem đầy đủ trong chuông của ThinkOS)"), SENT[-1][2][-60:] if SENT else "")
 SENT.clear()
 invite_delivery.send_text("telegram", "700", "ngắn thôi", "lan")
 check("10. a short text goes as it is", SENT and SENT[-1][2] == "ngắn thôi", SENT)

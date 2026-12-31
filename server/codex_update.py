@@ -218,8 +218,8 @@ def _install_cmds(cli: str | None) -> tuple:
     npm = _npm_command()
     if not npm:
         return [], localefmt.chu(
-            "Máy chưa có npm (Node.js) nên Javis không tự cập nhật Codex được.",
-            "This machine has no npm (Node.js), so Javis cannot update Codex by itself.")
+            "Máy chưa có npm (Node.js) nên ThinkOS không tự cập nhật Codex được.",
+            "This machine has no npm (Node.js), so ThinkOS cannot update Codex by itself.")
     pkg = f"{PACKAGE}@latest"
     local = npm + ["install", "-g", "--prefix", str(user_prefix()), pkg]
     if deploy_info.deploy_mode() == "docker":
@@ -265,17 +265,17 @@ def update(reason: str = "manual", target: str = "") -> dict:
         res["manual"] = manual_command(cli)
         if _busy(out):
             res["error"] = localefmt.chu(
-                "Codex đang chạy (một lượt chat hoặc cuộc gọi) nên chưa thay được. Javis sẽ thử lại sau, hoặc bấm "
+                "Codex đang chạy (một lượt chat hoặc cuộc gọi) nên chưa thay được. ThinkOS sẽ thử lại sau, hoặc bấm "
                 "Cập nhật khi Codex rảnh.",
-                "Codex is running right now (a chat turn or a call), so it cannot be replaced yet. Javis tries again "
+                "Codex is running right now (a chat turn or a call), so it cannot be replaced yet. ThinkOS tries again "
                 "later, or press Update once Codex is idle.")
             res["for_latest"] = ""   # in use is not a lasting failure: the page-open check may try this version again
     elif target and not res["changed"] and claude_update.older_than(after, target):
         # The install worked but the Codex Javis runs is still the old one: another copy comes first on this machine.
         res["ok"] = False
         res["error"] = localefmt.chu(
-            f"Đã cài Codex mới nhưng Javis vẫn thấy bản {after} ở {cli_after}.",
-            f"The new Codex was installed, but Javis still finds version {after} at {cli_after}.")
+            f"Đã cài Codex mới nhưng ThinkOS vẫn thấy bản {after} ở {cli_after}.",
+            f"The new Codex was installed, but ThinkOS still finds version {after} at {cli_after}.")
         res["manual"] = manual_command(cli)
     _write_state(res)
     return res

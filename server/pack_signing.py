@@ -229,7 +229,7 @@ def refusal_text(reason: str) -> str:
     """The message shown when a store pack is refused for its signature."""
     why = {
         "no_signature": localefmt.chu("kho không kèm chữ ký cho gói này", "the store lists no signature for it"),
-        "unknown_key": localefmt.chu("gói được ký bằng một khoá Javis không tin", "it was signed with a key this Javis does not trust"),
+        "unknown_key": localefmt.chu("gói được ký bằng một khoá ThinkOS không tin", "it was signed with a key this ThinkOS does not trust"),
         "bad_signature": localefmt.chu("chữ ký không khớp với tệp", "the signature does not match the file"),
         "other_file": localefmt.chu("tệp tải về không phải tệp kho đã ký", "the downloaded file is not the one the store signed"),
         "other_version": localefmt.chu("phiên bản trong gói khác phiên bản kho công bố", "the version inside differs from the one the store lists"),
@@ -237,5 +237,5 @@ def refusal_text(reason: str) -> str:
         "not_listed": localefmt.chu("kho không có gói này", "the store does not list this pack"),
         "no_crypto": localefmt.chu("máy này thiếu thư viện cryptography để kiểm chữ ký", "this machine lacks the cryptography library to check signatures"),
     }.get(reason) or str(reason or "")
-    return localefmt.chu("Gói này không có chữ ký hợp lệ của Javis nên không được cài: {why}.",
-                         "This pack has no valid Javis signature, so it was not installed: {why}.", why=why)
+    return localefmt.chu("Gói này không có chữ ký hợp lệ của ThinkOS nên không được cài: {why}.",
+                         "This pack has no valid ThinkOS signature, so it was not installed: {why}.", why=why)

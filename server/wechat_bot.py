@@ -344,10 +344,10 @@ def _bot_for_plain(original_id: str):
         return None, "no account"
     for b in unknown:
         b.last_error = localefmt.chu(
-            "Có nhiều tài khoản WeChat nên Javis không biết tin này của tài khoản nào. Thêm ID gốc "
+            "Có nhiều tài khoản WeChat nên ThinkOS không biết tin này của tài khoản nào. Thêm ID gốc "
             "(gh_...) vào cuối thông tin đăng nhập của từng tài khoản, hoặc bật Chế độ an toàn kèm "
             "EncodingAESKey.",
-            "Several WeChat accounts run here, so Javis cannot tell which one this message is for. Add "
+            "Several WeChat accounts run here, so ThinkOS cannot tell which one this message is for. Add "
             "the Original ID (gh_...) at the end of each account's credentials, or turn on Safe mode "
             "with an EncodingAESKey.")
     return None, "ambiguous"
@@ -391,9 +391,9 @@ async def handle_webhook(raw: bytes, query: dict, token: str) -> tuple:
                 if b.original_id in ("", to):
                     b.last_error = _key_mismatch() if b.aes_key else localefmt.chu(
                         "WeChat đang gửi tin đã mã hoá (Chế độ an toàn) nhưng tài khoản này chưa có "
-                        "EncodingAESKey trong Javis. Sửa kênh, dán thêm EncodingAESKey.",
+                        "EncodingAESKey trong ThinkOS. Sửa kênh, dán thêm EncodingAESKey.",
                         "WeChat is sending encrypted messages (Safe mode) but this account has no "
-                        "EncodingAESKey in Javis. Edit the channel and add the EncodingAESKey.")
+                        "EncodingAESKey in ThinkOS. Edit the channel and add the EncodingAESKey.")
             print(f"[wechat] encrypted message for {to} but no running account has the EncodingAESKey "
                   "that opens it", file=sys.stderr)
             return 200, "success"
@@ -424,9 +424,9 @@ async def handle_webhook(raw: bytes, query: dict, token: str) -> tuple:
 
 def _key_mismatch() -> str:
     return localefmt.chu(
-        "EncodingAESKey trong Javis không mở được tin WeChat gửi tới. Chép lại đúng EncodingAESKey ở "
+        "EncodingAESKey trong ThinkOS không mở được tin WeChat gửi tới. Chép lại đúng EncodingAESKey ở "
         "cấu hình máy chủ của WeChat rồi sửa kênh.",
-        "The EncodingAESKey in Javis does not open the messages WeChat sends. Copy the EncodingAESKey "
+        "The EncodingAESKey in ThinkOS does not open the messages WeChat sends. Copy the EncodingAESKey "
         "from WeChat's server configuration again and edit the channel.")
 
 
@@ -732,7 +732,7 @@ class WeChatBot(HangLuot):
         }
         if self.chat_ids and chat not in self.chat_ids:
             await self._send(client, chat, localefmt.chu(
-                "Bạn không có quyền dùng bot Javis này.", "You are not allowed to use this Javis bot."))
+                "Bạn không có quyền dùng bot ThinkOS này.", "You are not allowed to use this ThinkOS bot."))
             return
         text = await self._message_text(client, msg, chat)
         if not text:
@@ -879,9 +879,9 @@ async def check_credentials(raw: str) -> dict:
 
 # Error codes the owner can act on. Unknown codes keep WeChat's own message.
 _ERRORS = {
-    40164: ("địa chỉ IP của máy chạy Javis chưa nằm trong danh sách IP được phép (IP whitelist) của "
+    40164: ("địa chỉ IP của máy chạy ThinkOS chưa nằm trong danh sách IP được phép (IP whitelist) của "
             "tài khoản. Vào Cài đặt và Phát triển, Cấu hình cơ bản, thêm IP nêu trong lỗi",
-            "the IP address of the machine running Javis is not on the account's IP whitelist. In "
+            "the IP address of the machine running ThinkOS is not on the account's IP whitelist. In "
             "Settings and Development, Basic Configuration, add the IP named in the error"),
     40001: ("AppSecret sai, hoặc access token không còn hợp lệ", "the AppSecret is wrong, or the access token is no longer valid"),
     40125: ("AppSecret sai", "the AppSecret is wrong"),

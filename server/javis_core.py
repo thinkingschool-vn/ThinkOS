@@ -29,10 +29,11 @@ import fastyaml
 
 SLUG = "javis-core"
 CHANNEL = "agent:" + SLUG
-NAME = "Javis Core"
+NAME = "ThinkOS Core"
+OLD_NAME = "Javis Core"      # agent files made before the rename carry it; it means "no name of its own" as well
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DEFINITION_PATH = PROJECT_ROOT / "system" / "agents" / f"{SLUG}.md"
-BLOCK_TITLE = "JAVIS CORE"
+BLOCK_TITLE = "ThinkOS CORE"
 
 _lock = threading.RLock()
 _def_cache: Dict[str, Any] = {"mtime": None, "value": None}
@@ -308,7 +309,7 @@ def identity(root: Any) -> Dict[str, Any]:
         return out
     meta, _ = read_core(root)
     nm = clean_name(meta.get("name"))
-    out["name"] = "" if nm == NAME else nm
+    out["name"] = "" if nm in (NAME, OLD_NAME) else nm
     extra = _read_extra(root)
     out["style"] = clean_style(extra.get("style"))
     out["asked"] = bool(extra.get("asked")) or bool(out["name"])
@@ -352,12 +353,12 @@ def identity_block(root: Any) -> str:
     lines = []
     if me["name"]:
         lines.append(f"Your name in this brain: **{me['name']}** (set by the user). Call yourself by this name; "
-                     "\"Javis Core\" is now only the name of the system role.")
+                     "\"ThinkOS Core\" is now only the name of the system role.")
     elif not me["asked"]:
         lines.append("You have NO name of your own yet. In your first answer, finish what the user asked (if "
                      "anything), then ask ONE short, friendly question: what they would like to call you, with 2-3 "
                      "suggested names that suit them. Call `javis_core_name` op=asked in that same turn. If they pick "
-                     "a name, save it with op=set name=...; if they skip it, keep the name Javis Core and do not ask "
+                     "a name, save it with op=set name=...; if they skip it, keep the name ThinkOS Core and do not ask "
                      "again.")
     else:
         lines.append("You have no name of your own yet. Whenever the user gives you one, save it with "

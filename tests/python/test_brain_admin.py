@@ -426,7 +426,7 @@ check("5. the test card is open", brain_admin.connector_open(base))
 for name, bad in (("a command", {"transport": "stdio", "command": "npx"}), ("plain http", {"url": "http://mcp.example.com"}),
                   ("a machine nearby", {"url": "https://box.local/mcp"}), ("an address in numbers", {"url": "https://10.0.0.1/"}),
                   ("an address from the form", {"url": "https://{host}.example.com/"}), ("an address template", {"url_template": "x"}),
-                  ("Javis's own code", {"internal": "x"}), ("the owner's sign-in", {"auth": {"type": "oauth"}}),
+                  ("ThinkOS's own code", {"internal": "x"}), ("the owner's sign-in", {"auth": {"type": "oauth"}}),
                   ("a card with no form", {"auth": {"type": "apikey", "fields": []}}), ("the custom card", {"id": "custom"}),
                   ("one not ready", {"status": "soon"}),
                   ("a key file", {"auth": {"type": "apikey", "fields": [{"key": "token", "file": True}]}})):

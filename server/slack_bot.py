@@ -517,7 +517,7 @@ class SlackBot(HangLuot):
                 # the message on with the flags and let the precheck say no.
         if self.chat_ids and meta["user_id"] not in self.chat_ids and chat not in self.chat_ids:
             await self._send(client, chat, localefmt.chu(
-                "Bạn không có quyền dùng bot Javis này.", "You are not allowed to use this Javis bot."))
+                "Bạn không có quyền dùng bot ThinkOS này.", "You are not allowed to use this ThinkOS bot."))
             return
         thread = str(ev.get("thread_ts") or "")
         if meta["chat_type"] != "private":

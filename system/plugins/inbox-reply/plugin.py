@@ -308,7 +308,7 @@ def register(ctx):
         name="inbox_reply",
         description=("Send a reply into one customer conversation on its own channel (Messenger and Instagram through "
                      "the Page, Telegram/Zalo bots, personal Zalo). Send text, images or files already in the brain, "
-                     "or both. The inbox attributes it to Javis and keeps the current reply mode. "
+                     "or both. The inbox attributes it to ThinkOS and keeps the current reply mode. "
                      "Send only when the owner asks; take conversation_id from inbox_find and ask back "
                      "when several match. Messenger only accepts messages within 24 hours of the customer's last one. "
                      "A Facebook comment takes images only, an Instagram comment text only."),

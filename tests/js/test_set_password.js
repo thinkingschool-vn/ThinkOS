@@ -220,7 +220,7 @@ check("every screen word is in both dictionaries, with no em dash", () => {
     assert.ok(!/[\u2013\u2014]/.test(vi[k] + en[k]), k);
   }
   assert.equal(vi["pw1.title"], "Đặt mật khẩu của bạn");
-  assert.equal(vi["pw1.submit"], "Lưu và vào Javis");
+  assert.equal(vi["pw1.submit"], "Lưu và vào ThinkOS");
   assert.ok(!/một lần/.test(vi["pw1.lead_first"]) && /until you set your own/.test(en["pw1.lead_first"]),
     "the temporary password works until replaced");
   assert.ok(!/[\u2013\u2014]/.test(src + read("set-password.css") + read("set-password.html")));

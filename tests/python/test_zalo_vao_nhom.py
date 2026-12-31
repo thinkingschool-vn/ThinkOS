@@ -49,7 +49,7 @@ def check(name, cond, them=""):
 CONN = {"id": "zalo-1", "label": "Javis Vũ", "connector_id": "zalo", "env": {"HOME": "/state/zalo-1"}}
 NHOM = "6660001"
 NHOM_LA = "6660009"
-THREADS = [{"threadId": NHOM, "name": "Zoom | Javis OS", "type": "group"},
+THREADS = [{"threadId": NHOM, "name": "Zoom | ThinkOS", "type": "group"},
            {"threadId": NHOM_LA, "name": "Nhóm lạ", "type": "group"}]
 GUI, KHO_TIN, LUOT, CLI = [], [], [], []
 TRA_LOI = {"v": "Chào bạn, mừng bạn vào nhóm!"}
@@ -103,14 +103,14 @@ def join_msg(uid, ten, mid, thread=NHOM, giay_truoc=2, added_by_me=False):
     return {"id": f"join:{thread}:{uid}:{t}", "threadId": thread, "threadType": "group", "senderId": uid,
             "senderName": ten, "text": f"[{ten} joined the group]", "timestamp": t, "type": "group.join",
             "attachment": None, "replyTo": None,
-            "event": {"kind": "join", "groupName": "Zoom | Javis OS", "addedBy": "1" if added_by_me else None,
+            "event": {"kind": "join", "groupName": "Zoom | ThinkOS", "addedBy": "1" if added_by_me else None,
                       "addedByMe": added_by_me, "time": t}}
 
 
 # ============================================================
 # 1. Chuẩn hoá tin `group.join`
 # ============================================================
-TEN = {NHOM: {"name": "Zoom | Javis OS", "type": "group"}}
+TEN = {NHOM: {"name": "Zoom | ThinkOS", "type": "group"}}
 m = join_msg("7001", "Thu Hà", "j0", giay_truoc=60)
 ev = zc.chuan_hoa_tin(dict(CONN), m, TEN)
 md = (ev or {}).get("metadata", {}).get("member_join")

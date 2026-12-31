@@ -65,10 +65,10 @@ def after_tools(ev: dict, ran_tool: bool) -> dict:
         if ev.get("type") == "error":
             out["content"] = localefmt.chu(
                 "Việc này phải đọc quá nhiều dữ liệu cùng lúc nên Claude Code hết chỗ giữa chừng. Các bước đã chạy xong "
-                "vẫn giữ nguyên, Javis không chạy lại để tránh làm hai lần. Tin nhắn kế tiếp sẽ mở mạch mới từ lịch sử "
+                "vẫn giữ nguyên, ThinkOS không chạy lại để tránh làm hai lần. Tin nhắn kế tiếp sẽ mở mạch mới từ lịch sử "
                 "đã lưu: nhắn \"làm tiếp\", hoặc chia việc thành từng phần nhỏ.",
                 "This request had to read too much data at once, so Claude Code ran out of room midway. The steps "
-                "already done stay done, and Javis did not run them again. Your next message starts a new thread from "
+                "already done stay done, and ThinkOS did not run them again. Your next message starts a new thread from "
                 "the saved history: say \"carry on\", or split the request into smaller parts.")
         return out
     return ev
@@ -78,9 +78,9 @@ def _notice(msg) -> dict:
     return {"type": "error", "resume_failed": True, "thread_full": True,
             "full_session": getattr(msg, "session_id", None), "model_context": model_context(msg),
             "content": localefmt.chu(
-                "Mạch hội thoại phía Claude Code đã đầy (tự nén liên tục mà không xuể). Javis mở mạch mới và mồi "
+                "Mạch hội thoại phía Claude Code đã đầy (tự nén liên tục mà không xuể). ThinkOS mở mạch mới và mồi "
                 "lại từ lịch sử đã lưu.",
-                "The Claude Code conversation thread is full (it kept compacting without room to spare). Javis "
+                "The Claude Code conversation thread is full (it kept compacting without room to spare). ThinkOS "
                 "opens a new thread and primes it from the saved history.")}
 
 

@@ -38,18 +38,18 @@
   // the last line asks for the answer in the interface language because the model otherwise follows the English text.
   // 2026-12-15: with a measurement from the Storage tab (disk_usage.py), the request also lists what Javis measured.
   const GROUP_EN = {codex: "Codex", claude: "Claude Code", grok: "Grok Build", agy: "Antigravity CLI",
-    docker: "Docker", backups: "Javis undo backups", trash: "Javis trash", cache: "Caches",
-    logs: "Javis logs", brain: "Brains", javis: "Javis chats and data", system: "System and other"};
+    docker: "Docker", backups: "ThinkOS undo backups", trash: "ThinkOS trash", cache: "Caches",
+    logs: "ThinkOS logs", brain: "Brains", javis: "ThinkOS chats and data", system: "System and other"};
   function cleanupPrompt(x, usage) {
     const pct = Math.round(100 * x.used / x.disk);
     const lang = /^vi/i.test(window.JavisI18n.locale()) ? "Vietnamese" : "English";
     const size = n => bytes(n, "en");
-    const measured = usage && usage.groups.length ? "Javis measured: " + usage.groups.map(g => GROUP_EN[g.id] + " "
+    const measured = usage && usage.groups.length ? "ThinkOS measured: " + usage.groups.map(g => GROUP_EN[g.id] + " "
       + size(g.size) + (g.reclaimable ? ` (${size(g.reclaimable)} unused)` : "") + (g.old ? ` (${size(g.old)} older than 14 days)` : "")).join(", ")
       + ".\n" : "";
-    return `The disk of the machine running Javis is ${pct}% full: ${size(x.used)} used of ${size(x.disk)}, `
+    return `The disk of the machine running ThinkOS is ${pct}% full: ${size(x.used)} used of ${size(x.disk)}, `
       + `${size(x.free)} free. Find what takes the space and free some up.\n` + measured
-      + "1. List the largest folders and files with their sizes: Javis data and logs, package and build caches, "
+      + "1. List the largest folders and files with their sizes: ThinkOS data and logs, package and build caches, "
       + "Docker images, system logs, temp files.\n"
       + "2. Delete caches, temp files and old logs that are safe to remove without asking.\n"
       + "3. Before deleting anything else (brain notes, chat history, logins, backups, user files, Docker volumes), "

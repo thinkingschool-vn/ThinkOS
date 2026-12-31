@@ -230,8 +230,8 @@ async def _fetch_once(url: str, *, header: dict = None, tran: int = MAX_TAI, tok
                     had_token = any(k in hd for k in _AUTH_HEADERS)
                     if r.status_code == 404 and is_cloud(httpx.URL(hien).host):
                         raise _with_status(LoiTai(localefmt.chu(
-                            "Phiên bản này của gói chưa có hoặc không còn trên máy chủ. Làm mới Javis Store rồi thử lại.",
-                            "This version of the pack is not available on the server. Refresh the Javis Store and try again.")),
+                            "Phiên bản này của gói chưa có hoặc không còn trên máy chủ. Làm mới ThinkOS Store rồi thử lại.",
+                            "This version of the pack is not available on the server. Refresh the ThinkOS Store and try again.")),
                             404, had_token)
                     if r.status_code == 404:
                         raise _with_status(LoiTai(localefmt.chu("Không tìm thấy tệp ở địa chỉ này (404)",

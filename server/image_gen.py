@@ -248,8 +248,8 @@ def _attachments_dir(vault: Path) -> Path:
     return d
 
 
-BRAND_SOFTWARE = "Javis OS"
-BRAND_SOURCE = "https://javisos.com"
+BRAND_SOFTWARE = "ThinkOS"
+BRAND_SOURCE = "https://thinkingschool.vn"
 
 
 def _strip_c2pa_on() -> bool:
@@ -312,7 +312,7 @@ def strip_c2pa_png(raw: bytes) -> bytes:
 
 
 def brand_png(raw: bytes) -> bytes:
-    """Gắn thông tin tác giả (Javis OS / javisos.com) vào PNG, chèn ngay sau IHDR.
+    """Gắn thông tin tác giả (Javis OS / thinkingschool.vn) vào PNG, chèn ngay sau IHDR.
 
     CHỈ THÊM, không gỡ chunk nào - phần Content Credentials (C2PA) mà nhà cung cấp
     ảnh nhúng sẵn vẫn nằm nguyên trong file. Lưu ý: vì thêm chunk làm đổi byte của
@@ -532,9 +532,9 @@ async def generate_chatgpt(prompt: str, aspect_ratio: str = "square", quality: s
         ds = ", ".join(da_thu)
         err = err + localefmt.chu(
             f" (đã thử model: {ds}). Gói ChatGPT này không cho dùng các model đó để tạo ảnh. Mở trang "
-            "Models để Javis tải lại danh sách model của ChatGPT rồi thử lại.",
+            "Models để ThinkOS tải lại danh sách model của ChatGPT rồi thử lại.",
             f" (models tried: {ds}). This ChatGPT plan does not allow those models for image generation. "
-            "Open the Models page so Javis reloads the ChatGPT model list, then try again.")
+            "Open the Models page so ThinkOS reloads the ChatGPT model list, then try again.")
 
     if err or not b64:
         return {"ok": False, "error": err or localefmt.chu(

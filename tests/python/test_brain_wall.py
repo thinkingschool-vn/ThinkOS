@@ -442,7 +442,7 @@ else:
     import coding_terminal  # noqa: E402
     with bound(turn(assistant="lan")):
         out = coding_terminal.chay(f"cat '{B}/notes/x.md'", "s1", [str(A)], brain_root=str(A))
-        check("Javis's terminal says why", out.startswith("ERROR: Javis refused"), out[:120])
+        check("Javis's terminal says why", out.startswith("ERROR: ThinkOS refused"), out[:120])
         out = coding_terminal.chay("n=in; cat ../Bra$n/notes/x.md; cat notes/x.md", "s1", [str(A)], brain_root=str(A))
         check("and the kernel holds what the text hides", "private words of Brain Default" in out
               and out.count("private words") == 1, out[:300])

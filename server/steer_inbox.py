@@ -41,7 +41,7 @@ def note_for(texts: List[str], goal: bool = False) -> str:
     goal_line = ("Đây là lời bổ sung cho mục tiêu đang theo đuổi (khối [MỤC TIÊU:] của lượt này): gộp nó vào điều "
                  "kiện mục tiêu, làm tiếp mục tiêu theo hướng đã chỉnh, và khi báo dòng JAVIS_GOAL thì tính cả phần "
                  "bổ sung này.\n") if goal else ""
-    return ("\n\n[Javis] Người dùng vừa gửi thêm "
+    return ("\n\n[ThinkOS] Người dùng vừa gửi thêm "
             + ("một tin" if len(texts) == 1 else f"{len(texts)} tin")
             + " trong lúc bạn đang làm. Đây là lời của chính họ:\n" + body + "\n" + goal_line +
             "Nếu đó là sửa hướng hay bổ sung cho việc đang làm, áp dụng ngay từ bước kế tiếp. Nếu là một việc mới, "
@@ -53,9 +53,9 @@ def followup_prompt(texts: List[str]) -> str:
     """The message of the turn that runs the leftovers after a turn ended. Model prompt: Vietnamese."""
     body = "\n\n".join(texts)
     if len(texts) == 1:
-        return ("[Javis] Tin dưới đây người dùng gửi trong lúc lượt trước còn đang chạy; lượt trước đã xong. "
+        return ("[ThinkOS] Tin dưới đây người dùng gửi trong lúc lượt trước còn đang chạy; lượt trước đã xong. "
                 "Giờ làm theo tin này:\n\n" + body)
-    return (f"[Javis] {len(texts)} tin dưới đây người dùng gửi trong lúc lượt trước còn đang chạy; lượt trước đã xong. "
+    return (f"[ThinkOS] {len(texts)} tin dưới đây người dùng gửi trong lúc lượt trước còn đang chạy; lượt trước đã xong. "
             "Giờ làm theo các tin này, theo đúng thứ tự:\n\n" + body)
 
 
@@ -95,7 +95,7 @@ def interrupted_note(said: str = "", steps=()) -> str:
 def interrupted_prompt(texts: List[str], said: str = "", steps=()) -> str:
     """The message of the turn that starts because the owner pressed "send now" (see `interrupted_note`)."""
     body = "\n\n".join(f"<<<\n{t}\n>>>" for t in texts)
-    return ("[Javis] The user sent this while you were still working and asked for it to be read right away, so your "
+    return ("[ThinkOS] The user sent this while you were still working and asked for it to be read right away, so your "
             "previous turn was cut short. These are the user's own words:\n" + body + "\n\n"
             + interrupted_note(said, steps))
 

@@ -247,8 +247,8 @@ def start(cli: str, env: dict = None, who: str = "", preempt: bool = False) -> d
             "This machine cannot get the token automatically. Open a terminal, run claude setup-token, then paste the "
             "token here.")}
     if not cli:
-        return {"ok": False, "error": localefmt.chu("Chưa cài Claude Code trên máy chạy Javis.",
-                                                    "Claude Code is not installed on the machine running Javis.")}
+        return {"ok": False, "error": localefmt.chu("Chưa cài Claude Code trên máy chạy ThinkOS.",
+                                                    "Claude Code is not installed on the machine running ThinkOS.")}
     who = str(who or "")
     claim = object()
     with _lock:

@@ -182,8 +182,8 @@ def plan_connection(cid: str, leaving=()) -> dict:
         last_key = False
     if last_key:
         muc.append({"kind": "last_key",
-                    "label": localefmt.chu("Key Google cuối cùng còn lưu trong Javis",
-                                           "The last copy of this Google key in Javis"),
+                    "label": localefmt.chu("Key Google cuối cùng còn lưu trong ThinkOS",
+                                           "The last copy of this Google key in ThinkOS"),
                     "n": 1,
                     "note": localefmt.chu("Google chỉ cho xem key này một lần. Muốn giữ thì đấu dịch vụ Google khác "
                                           "bằng key này trước.",

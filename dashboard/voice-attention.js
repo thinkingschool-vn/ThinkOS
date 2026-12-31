@@ -7,12 +7,13 @@
    tên là đúng khâu từng làm cuộc gọi không nối lại được. */
 (function (root) {
   "use strict";
-  const wake = /^(?:(?:hey|hi|hello|ê|này|alo|chào)\s+)?(?:javis|jarvis)(?=$|[\s,.!?:;])/iu;
+  // Both names wake it: ThinkOS and the older Javis (with the usual mishearing, Jarvis).
+  const wake = /^(?:(?:hey|hi|hello|ê|này|alo|chào)\s+)?(?:think\s?os|javis|jarvis)(?=$|[\s,.!?:;])/iu;
   // Câu mở đầu GẦN GIỐNG tên gọi mà Web Speech hay chép lệch ("David ơi", "Gia vít"). KHÔNG mở
   // rào: chỉ cho phép đưa âm thanh cho tai nghe lại, rồi rào xét lại trên chữ của tai (0.65.15).
   const IDLE_MS = 30000;      // chủ dự án 01/10: 20 giây hơi ít
   const WAKE_MIN_WORDS = 2;   // "ừ", tiếng ho không đủ; "mở lịch" là đủ
-  const nearWake = /^(?:(?:hey|hi|hello|ê|này|alo|chào)\s+)?(?:david|davis|javix|jarvix|đa\s*vít|gia\s*vít|ja\s*vít|ja\s*vịt|giá\s*vít|chavis)(?=$|[\s,.!?:;])/iu;
+  const nearWake = /^(?:(?:hey|hi|hello|ê|này|alo|chào)\s+)?(?:thing\s?os|sync\s?os|thinh\s?ốt|david|davis|javix|jarvix|đa\s*vít|gia\s*vít|ja\s*vít|ja\s*vịt|giá\s*vít|chavis)(?=$|[\s,.!?:;])/iu;
   class Attention {
     constructor({ now = Date.now, idleMs = IDLE_MS, candidateMs = 120000 } = {}) {
       this.now = now; this.idleMs = idleMs; this.candidateMs = candidateMs;

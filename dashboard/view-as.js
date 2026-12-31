@@ -185,7 +185,7 @@
     var fromBottom = keep ? keep.scrollHeight - keep.scrollTop : 0;
     var listBox = host.querySelector(".va-list");
     var listTop = listBox ? listBox.scrollTop : 0;
-    document.title = ((S.account && S.account.name) || S.id || "Javis") + " · " + t("vas.read_only");
+    document.title = ((S.account && S.account.name) || S.id || "ThinkOS") + " · " + t("vas.read_only");
     host.className = "va-page" + (S.open ? " va-in-chat" : "");
     host.innerHTML = topHtml() + '<main class="va-main"><section class="va-list" aria-label="' + esc(t("vas.list_label")) + '">' +
       listHtml() + '</section><section class="va-chat" aria-live="polite">' + chatHtml() + "</section></main>";

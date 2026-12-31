@@ -36,10 +36,10 @@ ALIASES = {
     "ket noi": "mcp", "nguon": "mcp", "connect": "mcp", "nguon du lieu": "mcp",
     # 2026-12-14 (owner): the page is labelled "Ứng dụng" (Apps); the old name keeps working.
     "ung dung": "mcp", "apps": "mcp", "app": "mcp",
-    "goi": "packs", "kho": "packs", "store": "packs", "pack": "packs", "javis store": "packs",
+    "goi": "packs", "kho": "packs", "store": "packs", "pack": "packs", "javis store": "packs", "thinkos store": "packs",
     "kenh": "channels", "telegram": "channels", "zalo": "channels",
     "muc dung": "usage", "token": "usage", "chi phi": "usage",
-    "tro chuyen": "chat", "hoi thoai": "chat", "trang chu": "home", "javis": "home",
+    "tro chuyen": "chat", "hoi thoai": "chat", "trang chu": "home", "javis": "home", "thinkos": "home",
     "do thi": "home", "graph": "home", "mang no ron": "home", "mang no-ron": "home", "no ron": "home", "no-ron": "home", "neural network": "home", "khoang nao": "home", "do thi tri thuc": "home",
     "linh vat": "pet", "mascot": "pet", "con pet": "pet", "pet": "pet", "thu cung": "pet",
     "chia se": "share", "share": "share", "link chia se": "share", "duong link": "share",

@@ -32,8 +32,9 @@ SETTINGS_PATH = STATE_DIR / "settings.json"
 # vì code tree dashboard/ là read-only trong container.
 BRANDING_DIR = STATE_DIR / "branding"
 
+OLD_WORKSPACE_NAME = "Javis OS"
 _DEFAULT = {
-    "workspace_name": "Javis OS",
+    "workspace_name": "ThinkOS",
     "setup_done": False,                       # đã qua bộ cài đặt lần đầu chưa
     # totp = xác thực 2 lớp. secret rỗng / enabled=false → cổng đăng nhập giữ nguyên như cũ.
     # `recovery` giữ BẢN BĂM của mã khôi phục (cùng cách băm mật khẩu), nên không có đường nào
@@ -713,7 +714,7 @@ def _doc_file_settings() -> dict:
             # Không mở được file (khoá, quyền), chứ không phải nội dung hỏng: file thật vẫn còn nguyên
             # đó. Coi là máy mới thì lần ghi kế tiếp xoá nó.
             raise SettingsUnreadable(f"settings.json không đọc được ({type(e).__name__}: {e}) và không có bản "
-                                     f"dự phòng dùng được. Javis KHÔNG coi đây là máy mới để khỏi ghi đè cấu hình thật.")
+                                     f"dự phòng dùng được. ThinkOS KHÔNG coi đây là máy mới để khỏi ghi đè cấu hình thật.")
         # Nội dung hỏng THẬT (JSON vỡ qua mọi lần đọc lại) và không có .bak: bản hỏng đã được giữ ở
         # `.bad-*` bên trên, nên vẫn như trước: chạy bằng mặc định để chủ cài lại được.
     return {}
@@ -990,6 +991,8 @@ def read_settings():
     data = _doc_file_settings()
     tu_bak = _DOC_TU_BAK[0]
     _deep_merge(cfg, data)
+    if cfg.get("workspace_name") == OLD_WORKSPACE_NAME:      # the default of an install from before the rename
+        cfg["workspace_name"] = _DEFAULT["workspace_name"]
     _ui_lang_ban_cu(cfg, data)
     _nan_provider_da_go(cfg)
     _no_rong_pham_vi_bo_nao(cfg)
@@ -1372,7 +1375,7 @@ def auth_guard_check(grace: float = None):
             security_log.forget_networks()
         except Exception:  # noqa: BLE001
             pass
-        print(f"[auth] settings.json: the account block ({', '.join(changed)}) was changed OUTSIDE Javis. "
+        print(f"[auth] settings.json: the account block ({', '.join(changed)}) was changed OUTSIDE ThinkOS. "
               f"All {n} sessions were ended.", file=__import__('sys').stderr)
         return {"changed": changed}
 

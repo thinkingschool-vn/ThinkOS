@@ -372,7 +372,7 @@ check("agent: an assistant whose slug is 'none' can still be assigned",
 check("agent: the result note is English and says a notify job only moves on the Tasks page",
       "Tasks page" in sched._agent_note("sales-helper", "notify")
       and "prompt, memory" in sched._agent_note("sales-helper", "task")
-      and "Javis itself" in sched._agent_note(sched._AGENT_CLEAR))
+      and "ThinkOS itself" in sched._agent_note(sched._AGENT_CLEAR))
 check("agent: 'javis' and Javis Core's own file give the job back to Javis",
       sched._resolve_agent(_vault_ag, "javis")[0] == sched._AGENT_CLEAR
       and sched._resolve_agent(_vault_ag, "javis-core")[0] == sched._AGENT_CLEAR)

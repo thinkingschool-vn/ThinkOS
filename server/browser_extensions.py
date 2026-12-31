@@ -404,9 +404,9 @@ def powers(ext: dict) -> list:
         "tabs": (say("Xem địa chỉ và tiêu đề các tab", "See the address and title of tabs"), False),
         "history": (say("Đọc lịch sử duyệt web", "Read browsing history"), False),
         "bookmarks": (say("Đọc và sửa dấu trang", "Read and change bookmarks"), False),
-        "clipboardRead": (say("Đọc bộ nhớ tạm của máy chạy Javis", "Read the clipboard of the machine that runs Javis"), False),
-        "clipboardWrite": (say("Ghi vào bộ nhớ tạm của máy chạy Javis", "Write to the clipboard of the machine that runs Javis"), False),
-        "downloads": (say("Tải file về máy chạy Javis", "Download files to the machine that runs Javis"), False),
+        "clipboardRead": (say("Đọc bộ nhớ tạm của máy chạy ThinkOS", "Read the clipboard of the machine that runs ThinkOS"), False),
+        "clipboardWrite": (say("Ghi vào bộ nhớ tạm của máy chạy ThinkOS", "Write to the clipboard of the machine that runs ThinkOS"), False),
+        "downloads": (say("Tải file về máy chạy ThinkOS", "Download files to the machine that runs ThinkOS"), False),
         "geolocation": (say("Xem vị trí", "See the location"), False),
         "tabCapture": (say("Ghi hình và tiếng của tab", "Record a tab's picture and sound"), False),
         "desktopCapture": (say("Ghi hình màn hình", "Record the screen"), False),
@@ -655,6 +655,6 @@ def download(ext_id: str, version: str) -> bytes:
             return b"".join(chunks)
     except httpx.HTTPError as e:
         raise ExtensionError("store_error", localefmt.chu(
-            f"Máy chạy Javis không nối được Chrome Web Store ({type(e).__name__}). Tải file .crx/.zip rồi cài từ file.",
-            f"The machine that runs Javis could not reach the Chrome Web Store ({type(e).__name__}). Install from a "
+            f"Máy chạy ThinkOS không nối được Chrome Web Store ({type(e).__name__}). Tải file .crx/.zip rồi cài từ file.",
+            f"The machine that runs ThinkOS could not reach the Chrome Web Store ({type(e).__name__}). Install from a "
             ".crx/.zip file instead.")) from e

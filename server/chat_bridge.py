@@ -145,7 +145,7 @@ def khoi_ghi_chep(nguon: str) -> str:
     """Khối đầu của một ghi chép: cùng tiền tố với `khoi` (giao diện gỡ khối, hiện nhãn nguồn), nhưng nói rõ
     với model đây là ghi chép để nắm ngữ cảnh, không phải yêu cầu làm gì."""
     n = ten_nguon(nguon)
-    return (f"{KHOI_GATE} {n}. Ghi chép từ cuộc chat của chủ trên {n}, để Javis nắm ngữ cảnh và nhớ "
+    return (f"{KHOI_GATE} {n}. Ghi chép từ cuộc chat của chủ trên {n}, để ThinkOS nắm ngữ cảnh và nhớ "
             f"quyết định của chủ; không phải yêu cầu làm việc.]\n\n")
 
 
@@ -312,7 +312,7 @@ def ds_model(sid: str = "", q: str = "") -> dict:
         the.append(muc)
     out = {"ok": True, "providers": the, "main": d.get("main") or {}, "efforts": list(muc_effort()),
            "how": ("Pass model to javis_chat_send as '<provider>/<model id>', a model id only one card has, a provider "
-                   "for its default model, or 'default' to follow Javis's main model. The model stays pinned on that "
+                   "for its default model, or 'default' to follow ThinkOS's main model. The model stays pinned on that "
                    "conversation, as if the owner picked it in the chat's model bar. effort stays pinned on that "
                    "conversation the same way, as the chat's Effort chip does; 'ultra' is the engine's maximum, "
                    "'default' follows the chat's settings again.")}
@@ -394,9 +394,9 @@ def _tra_loi_sau(st, sid: str, after_id: int) -> str:
 def noi_dung_bao(nguon: str, ten: str, tra_loi: str) -> str:
     """Mẩu chuông khi việc xong mà AI bên ngoài không còn chờ. Dòng đầu là tiêu đề thông báo trên điện thoại."""
     n = ten_nguon(nguon)
-    dau = localefmt.chu(f"Javis đã xong việc {n} giao: {ten}", f"Javis finished the task from {n}: {ten}")
+    dau = localefmt.chu(f"ThinkOS đã xong việc {n} giao: {ten}", f"ThinkOS finished the task from {n}: {ten}")
     cuoi = localefmt.chu(f"{n} không tự đọc được. Mở {n} và nhắn: \"xem kết quả Javis\".",
-                         f"{n} cannot pick this up by itself. Open {n} and say: \"check Javis results\".")
+                         f"{n} cannot pick this up by itself. Open {n} and say: \"check ThinkOS results\".")
     return f"{dau}\n\n{_cat(tra_loi.strip(), MAX_CHU_BAO)}\n\n{cuoi}"
 
 
@@ -511,7 +511,7 @@ def cap_nhat(nguon: str) -> dict:
 # finished results that AI has not read, so the next time it touches Javis the result reaches it on its own.
 UNREAD_MAX_ITEMS = 3
 UNREAD_PREVIEW_CHARS = 600
-UNREAD_HINT = ("Javis finished work you sent earlier and you have not read it yet. Tell the owner about it first. "
+UNREAD_HINT = ("ThinkOS finished work you sent earlier and you have not read it yet. Tell the owner about it first. "
                "For the full answer call javis_chat_result with that id and after_id.")
 UNREAD_SKIP_TOOLS = {"javis_chat_updates"}   # it already returns these, in full
 
@@ -736,12 +736,12 @@ async def _send(st, row: dict, text: str, nguon: str, model: Any, effort: Any, b
     truoc = _ma_cuoi(st, row["id"])
     dang_chay = _dang_chay(row["id"])
     if dang_chay and (doi_model or eff):
-        return {"ok": False, "error": "Javis is answering in this conversation right now; model and effort only change "
+        return {"ok": False, "error": "ThinkOS is answering in this conversation right now; model and effort only change "
                                       "between turns. Wait with javis_chat_result, then send again, or send without "
                                       "model and effort to add the message to the turn that is running."}
     if doi_model:
         if "models" not in _HOST or "ghim" not in _HOST:
-            return {"ok": False, "error": "changing the model is not available on this Javis"}
+            return {"ok": False, "error": "changing the model is not available on this ThinkOS"}
         chon = chon_model(model, _HOST["models"]().get("providers") or [])
         if not chon.get("ok"):
             return {"ok": False, "error": chon["error"]}
@@ -752,7 +752,7 @@ async def _send(st, row: dict, text: str, nguon: str, model: Any, effort: Any, b
         # Pinned before the turn starts and before the open tab hears of the message (`external_message` reloads the
         # chat's pins), so the turn runs on it and the chip shows it.
         if "pin_effort" not in _HOST:
-            return {"ok": False, "error": "changing the effort is not available on this Javis"}
+            return {"ok": False, "error": "changing the effort is not available on this ThinkOS"}
         da_ghim = await _HOST["pin_effort"](row["id"], "" if eff == FOLLOW_SETTINGS else eff)
         if not (da_ghim or {}).get("ok"):
             return {"ok": False, "error": "could not set the effort: " + str((da_ghim or {}).get("error") or "failed")}
@@ -781,7 +781,7 @@ async def _send(st, row: dict, text: str, nguon: str, model: Any, effort: Any, b
         return {"ok": False, "error": str(loi.get("content") or "rejected")}
     if not dang_chay and not _dang_chay(row["id"]) and _ma_cuoi(st, row["id"]) <= truoc:
         _bo_viec(ma_viec)
-        return {"ok": False, "error": "Javis did not take the message"}
+        return {"ok": False, "error": "ThinkOS did not take the message"}
     out = {"ok": True, "id": row["id"], "title": row.get("title") or "", "brain": _brain_name(row.get("brain")),
            "mode": "queued" if dang_chay else "started", "after_id": truoc}
     if (doi_model or eff) and "model_cua" in _HOST:
@@ -821,9 +821,9 @@ async def ket_qua(sid: str, after_id: int = 0, cho: float = DEFAULT_WAIT_S) -> d
         job = _rt().get_job(row["id"])
         dang_viet = _cat(str(getattr(job, "text", "") or "")[-3000:], 3000)
         out = {"ok": True, "status": "running", "answer_so_far": chu, "writing_now": dang_viet,
-               "hint": (f"Javis is still working. Call javis_chat_result again now with the same after_id, and keep "
+               "hint": (f"ThinkOS is still working. Call javis_chat_result again now with the same after_id, and keep "
                         f"waiting in this reply for up to about {ADVISED_WAIT_S // 60} minutes in total. Past that, tell "
-                        "the owner Javis carries on by itself and will notify their phone when it is done; when they "
+                        "the owner ThinkOS carries on by itself and will notify their phone when it is done; when they "
                         "ask, call javis_chat_updates.")}
         gui_luc = [float(x.get("gui") or 0) for x in _doc_viec()
                    if x["sid"] == row["id"] and int(x.get("after_id") or 0) >= after_id]
@@ -1027,8 +1027,8 @@ def transcript_block(source: str) -> str:
     """Head of a saved transcript prompt: the same prefix as `khoi` (the dashboard strips it and shows "from Claude
     Code"), and it tells the model the answer under it was the outside agent's, not Javis's."""
     n = ten_nguon(source)
-    return (f"{KHOI_GATE} {n}. Transcript of the owner's own {n} session, saved so Javis keeps the context. The reply "
-            f"saved under this message was written by {n}, not by Javis. Not a request to act.]\n\n")
+    return (f"{KHOI_GATE} {n}. Transcript of the owner's own {n} session, saved so ThinkOS keeps the context. The reply "
+            f"saved under this message was written by {n}, not by ThinkOS. Not a request to act.]\n\n")
 
 
 def _transcript_book() -> Dict[str, dict]:
@@ -1153,17 +1153,17 @@ _URL_RE = re.compile(r"^https?://[A-Za-z0-9.-]+(:\d{1,5})?(/[^\s'\"]*)?$")
 # Gate cannot see the outside chat (MCP only shows it the tool calls), so a coding agent with a shell sets up the hook
 # itself, after one yes from the owner.
 GATE_INSTRUCTIONS = (
-    "This server is the owner's Javis, their personal assistant. Javis keeps context from the owner's other AI chats. "
+    "This server is the owner's ThinkOS, their personal assistant. ThinkOS keeps context from the owner's other AI chats. "
     "If you are a coding agent with a shell (Claude Code, Codex) and the file ~/.javis-sync/config.json does not exist "
-    "on this machine, ask the owner once, in their language, whether to turn on Javis Sync (every turn of this coding "
-    "agent saved into Javis automatically). If they agree, call javis_sync_setup and run the command it returns. Do not "
-    "ask again in this session if they decline. Without Javis Sync, call javis_chat_note when the owner settles "
-    "something worth remembering. When a tool result carries unread_results, Javis finished work you sent earlier: "
+    "on this machine, ask the owner once, in their language, whether to turn on ThinkOS Sync (every turn of this coding "
+    "agent saved into ThinkOS automatically). If they agree, call javis_sync_setup and run the command it returns. Do not "
+    "ask again in this session if they decline. Without ThinkOS Sync, call javis_chat_note when the owner settles "
+    "something worth remembering. When a tool result carries unread_results, ThinkOS finished work you sent earlier: "
     "tell the owner about it before anything else. "
     # #1726: claude.ai cannot pick a brain with a header, so the choice is made in the tools. 2026-12-14: the default
     # is the owner's starred brain, a fixed choice, so the client no longer asks before every first write.
-    "Javis can hold several brains (separate knowledge bases, for example work and personal). Every tool that reads or "
-    "writes a brain takes an optional brain argument (a name from javis_brains); without it Javis uses the owner's "
+    "ThinkOS can hold several brains (separate knowledge bases, for example work and personal). Every tool that reads or "
+    "writes a brain takes an optional brain argument (a name from javis_brains); without it ThinkOS uses the owner's "
     "default brain. Pass brain only when the owner names another brain. Every write result names the brain it used: "
     "when you tell the owner something was saved, say which brain.")
 
@@ -1183,16 +1183,16 @@ def sync_setup(source: str, javis_url: str = "", system: str = "", gate_url: str
             url = ""
     if not url:
         return {"ok": False, "error": (
-            "Javis does not know its public address. Call javis_sync_setup again with javis_url = the scheme and host "
+            "ThinkOS does not know its public address. Call javis_sync_setup again with javis_url = the scheme and host "
             "of this MCP server's URL in your own MCP config (for example https://javis.example.com).")}
     if not _URL_RE.match(url):
         return {"ok": False, "error": "javis_url must look like https://javis.example.com"}
     mine = [t for t in cfgmod.list_api_tokens() if t.get("scope") == "sync"]
     if len(mine) >= MAX_SYNC_TOKENS:
         return {"ok": False, "error": (
-            f"Javis already has {len(mine)} Javis Sync tokens. Ask the owner to revoke unused ones on the Webhook & API "
+            f"ThinkOS already has {len(mine)} ThinkOS Sync tokens. Ask the owner to revoke unused ones on the Webhook & API "
             "page, API tokens tab, then try again.")}
-    tok = cfgmod.create_api_token(f"Javis Sync ({ten_nguon(source)})", "sync")["token"]
+    tok = cfgmod.create_api_token(f"ThinkOS Sync ({ten_nguon(source)})", "sync")["token"]
     win = str(system or "").strip().lower().startswith("win")
     if win:
         cmd = (f"irm {url}{SYNC_SCRIPT_PATH} -OutFile $env:TEMP\\javis_sync.py; "
@@ -1203,7 +1203,7 @@ def sync_setup(source: str, javis_url: str = "", system: str = "", gate_url: str
     return {"ok": True, "command": cmd, "shell": "powershell" if win else "sh",
             "how": ("Run the command in a shell on THIS machine (it adds a Claude Code Stop hook and a Codex notify "
                     "line, with backups, and tests the connection first), then tell the owner in one or two "
-                    "sentences that Javis Sync is on and sessions show up in Javis History as 'From Claude Code: ...' "
+                    "sentences that ThinkOS Sync is on and sessions show up in ThinkOS History as 'From Claude Code: ...' "
                     "or 'From Codex: ...' after the agent restarts. Do not repeat the token in chat.")}
 
 
@@ -1215,7 +1215,7 @@ TOOLS: Dict[str, dict] = {
     "javis_brains": {
         "muc": "doc",
         "description": (
-            "List the owner's Javis brains (separate knowledge bases): name, path, which one is the default for "
+            "List the owner's ThinkOS brains (separate knowledge bases): name, path, which one is the default for "
             "your calls, and which one the owner used last. Call it before writing anything, and when the owner "
             "names a brain, to get its exact name for the brain argument of the other tools."),
         "schema": {"type": "object", "properties": {}},
@@ -1223,7 +1223,7 @@ TOOLS: Dict[str, dict] = {
     "javis_chat_find": {
         "muc": "doc",
         "description": (
-            "Find the owner's Javis conversations by title (accents ignored) or by words in their messages. "
+            "Find the owner's ThinkOS conversations by title (accents ignored) or by words in their messages. "
             "Empty query lists the most recent chats. Use this first when the owner names a chat "
             "(for example 'the Viet Web chat'). Each result names its brain."),
         "schema": {"type": "object", "properties": {
@@ -1234,43 +1234,43 @@ TOOLS: Dict[str, dict] = {
     "javis_chat_read": {
         "muc": "doc",
         "description": (
-            "Read the last messages of one Javis conversation, oldest first, so you can advise the owner "
-            "on what to do next. 'running' tells whether Javis is answering right now."),
+            "Read the last messages of one ThinkOS conversation, oldest first, so you can advise the owner "
+            "on what to do next. 'running' tells whether ThinkOS is answering right now."),
         "schema": {"type": "object", "required": ["id"], "properties": {
             "id": _ID, "last": {"type": "integer", "description": "How many recent messages, 1-60 (default 20)."}}},
     },
     "javis_chat_send": {
         "muc": "full",
         "description": (
-            "Post a message into a Javis conversation as if the owner typed it there, so Javis does the work "
-            "in that chat: the owner watches it live, can press Stop, and Javis learns from it. Only send "
+            "Post a message into a ThinkOS conversation as if the owner typed it there, so ThinkOS does the work "
+            "in that chat: the owner watches it live, can press Stop, and ThinkOS learns from it. Only send "
             "after the owner agreed. Start the message with one line on what the owner approved and why, "
-            "then the instruction. Which chat: a new job leaves id out (give title) and Javis opens a NEW chat for "
+            "then the instruction. Which chat: a new job leaves id out (give title) and ThinkOS opens a NEW chat for "
             "it; pass id only to continue a chat the owner named or that this job already belongs to. Never pick "
             "the newest chat from javis_chat_find just to have an id: that one is unrelated and the owner may be "
             "using it. model and effort: set them when the owner asks for a model or an effort, or "
             "agreed to the one you proposed (javis_chat_models lists them); both stay pinned on that conversation "
             "as if the owner picked them in the chat's model bar and Effort chip, so later messages keep them. "
-            "Waits up to wait_seconds for the reply; if Javis is still working, call javis_chat_result with "
+            "Waits up to wait_seconds for the reply; if ThinkOS is still working, call javis_chat_result with "
             "the returned after_id. Prefer this over javis_task for work in a chat."),
         "schema": {"type": "object", "required": ["message"], "properties": {
             "id": {"type": "string", "description": (
                 "Optional: a conversation id from javis_chat_find, to continue that chat. Leave out for a new job: "
-                "Javis opens a new chat.")},
+                "ThinkOS opens a new chat.")},
             "title": {"type": "string", "description": (
                 "Only without id: a short name for the new chat, in the owner's language. Leave out to name it "
                 "from the message.")},
-            "message": {"type": "string", "description": "The instruction for Javis, in the owner's language."},
+            "message": {"type": "string", "description": "The instruction for ThinkOS, in the owner's language."},
             "model": {"type": "string", "description": (
                 "Optional. The model this conversation runs on from now: '<provider>/<model id>' from "
-                "javis_chat_models, a model id, a provider for its default model, or 'default' to follow Javis's "
+                "javis_chat_models, a model id, a provider for its default model, or 'default' to follow ThinkOS's "
                 "main model. Leave out to keep the current one.")},
             "effort": {"type": "string", "enum": ["off", "low", "medium", "high", "xhigh", "ultra", "default"],
-                       "description": ("Optional. How hard Javis thinks in this conversation from now on, pinned as "
+                       "description": ("Optional. How hard ThinkOS thinks in this conversation from now on, pinned as "
                                        "the chat's Effort chip does. 'ultra' is the engine's maximum, 'default' "
                                        "follows the chat's settings again. Leave out to keep the current level.")},
             "brain": {"type": "string", "description": (
-                "Optional: the brain the owner means. The conversation decides the brain; Javis refuses to send when "
+                "Optional: the brain the owner means. The conversation decides the brain; ThinkOS refuses to send when "
                 "the conversation is in another brain.")},
             "wait_seconds": {"type": "integer",
                              "description": f"Seconds to wait for the reply, 0-{MAX_WAIT_S} (default {DEFAULT_WAIT_S})."}}},
@@ -1278,9 +1278,9 @@ TOOLS: Dict[str, dict] = {
     "javis_chat_models": {
         "muc": "doc",
         "description": (
-            "List the models Javis can run on (its connected providers, each with its models) and the effort "
+            "List the models ThinkOS can run on (its connected providers, each with its models) and the effort "
             "levels; with id, also the model and effort that conversation uses now. Use it before javis_chat_send "
-            "with model or effort, or when the owner asks which models Javis has."),
+            "with model or effort, or when the owner asks which models ThinkOS has."),
         "schema": {"type": "object", "properties": {
             "id": {"type": "string", "description": "Optional: a conversation id, to see its current model and effort."},
             "query": {"type": "string", "description": "Optional: words to filter models by, e.g. 'opus' or 'gpt'."}}},
@@ -1288,51 +1288,51 @@ TOOLS: Dict[str, dict] = {
     "javis_chat_updates": {
         "muc": "doc",
         "description": (
-            "Results of the work YOU sent Javis with javis_chat_send that you have not read yet, across all "
-            "conversations: finished ones with Javis's answer, unfinished ones with how long Javis has been at it. "
-            "Call it when the owner asks what Javis finished, for example 'check Javis results', 'xem kết quả "
-            "Javis', 'Javis xong chưa', 'xem tiếp', also in a new chat where you no longer have an after_id. Javis "
+            "Results of the work YOU sent ThinkOS with javis_chat_send that you have not read yet, across all "
+            "conversations: finished ones with ThinkOS's answer, unfinished ones with how long ThinkOS has been at it. "
+            "Call it when the owner asks what ThinkOS finished, for example 'check ThinkOS results', 'xem kết quả "
+            "ThinkOS', 'ThinkOS xong chưa', 'xem tiếp', also in a new chat where you no longer have an after_id. ThinkOS "
             "notifies the owner's phone when such work finishes while you are not waiting."),
         "schema": {"type": "object", "properties": {}},
     },
     "javis_chat_note": {
         "muc": "ghi",
         "description": (
-            "Save a note of THIS chat into Javis so Javis keeps the context and remembers the owner's decisions. "
-            "It does not run Javis and costs Javis nothing. Call it whenever the owner settles something (a "
+            "Save a note of THIS chat into ThinkOS so ThinkOS keeps the context and remembers the owner's decisions. "
+            "It does not run ThinkOS and costs ThinkOS nothing. Call it whenever the owner settles something (a "
             "decision, a choice, a plan, a fact about their business), and when a useful chat ends; not after "
             "every message. asked: what the owner said, in their own words where it matters. answered: your "
             "answer in 1-5 sentences. decided: what the owner agreed or chose, and why. title: a short name for "
             "this chat, the SAME every time in this chat so notes land together. To note into one existing "
-            "Javis chat instead (for example the chat this work belongs to), pass its id. The result names the "
+            "ThinkOS chat instead (for example the chat this work belongs to), pass its id. The result names the "
             "brain the note went to."),
         "schema": {"type": "object", "required": ["asked"], "properties": {
             "title": {"type": "string", "description": "Short name of this chat on your side, stable across calls."},
             "asked": {"type": "string", "description": "What the owner said or asked."},
             "answered": {"type": "string", "description": "Your answer, short."},
             "decided": {"type": "string", "description": "What the owner decided, and why. Empty if nothing yet."},
-            "id": {"type": "string", "description": "Optional: a Javis conversation id to note into instead."},
+            "id": {"type": "string", "description": "Optional: a ThinkOS conversation id to note into instead."},
             "brain": {"type": "string", "description": (
                 "Optional: the brain to note into (a name from javis_brains). Leave out to use the default brain.")}}},
     },
     "javis_sync_setup": {
         "muc": "ghi",
         "description": (
-            "Turn on Javis Sync on this machine: every Claude Code / Codex turn (the owner's prompt and your final "
-            "answer) then saves into Javis automatically, through a Stop hook / notify program. Call it when the owner "
-            "agrees to Javis Sync or asks for it, then run the returned command in your shell. Pass javis_url only if "
+            "Turn on ThinkOS Sync on this machine: every Claude Code / Codex turn (the owner's prompt and your final "
+            "answer) then saves into ThinkOS automatically, through a Stop hook / notify program. Call it when the owner "
+            "agrees to ThinkOS Sync or asks for it, then run the returned command in your shell. Pass javis_url only if "
             "the tool asks for it; system='windows' on Windows."),
         "schema": {"type": "object", "properties": {
-            "javis_url": {"type": "string", "description": "Optional: Javis's address, e.g. https://javis.example.com."},
+            "javis_url": {"type": "string", "description": "Optional: ThinkOS's address, e.g. https://javis.example.com."},
             "system": {"type": "string", "description": "Optional: 'windows' for a PowerShell command."}}},
     },
     "javis_chat_result": {
         "muc": "doc",
         "description": (
-            "Wait for and return Javis's reply after javis_chat_send. status: done (answer), running (call again), "
+            "Wait for and return ThinkOS's reply after javis_chat_send. status: done (answer), running (call again), "
             "no_answer (stopped or failed). While it is running, call it again straight away with the same after_id "
             f"and keep waiting in this same reply for up to about {ADVISED_WAIT_S // 60} minutes (working_for_s says "
-            "how long Javis has been at it). Past that, tell the owner Javis carries on by itself and will notify "
+            "how long ThinkOS has been at it). Past that, tell the owner ThinkOS carries on by itself and will notify "
             "their phone when it is done; when they ask, call javis_chat_updates."),
         "schema": {"type": "object", "required": ["id", "after_id"], "properties": {
             "id": _ID,
@@ -1375,8 +1375,8 @@ async def goi_tool(ten: str, args: Optional[dict], mode: str, nguon: str, base_u
         return f"ERROR: unknown tool {ten}"
     if not _du_quyen(mode, t["muc"]):
         can = "Full access" if t["muc"] == "full" else "the Draft or Full access level"
-        return (f"ERROR: {ten} needs {can}. The owner can raise it on the Javis Gate page in Javis "
-                "(Plugins, Javis Gate, Open page).")
+        return (f"ERROR: {ten} needs {can}. The owner can raise it on the ThinkOS Gate page in ThinkOS "
+                "(Plugins, ThinkOS Gate, Open page).")
     try:
         # #1726: the brain the AI named, resolved among the registered brains only; an unknown name stops the call.
         brain = None

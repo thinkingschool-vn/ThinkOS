@@ -140,10 +140,10 @@ with patch.object(ss, "assigned", return_value=True):
     check("a one-procedure skill loads whole (not on the menu list)", ss.for_skill("seo-audit", procedure, "on-page seo audit", "", "s1") is None)
     opted = procedure.replace("description: audit SEO\n", "description: audit SEO\nsections: select\n")
     check("the same skill splits when its frontmatter opts in",
-          (ss.for_skill("seo-audit", opted, "crawlability problems", "", "s1") or "").startswith("[Javis loaded"))
+          (ss.for_skill("seo-audit", opted, "crawlability problems", "", "s1") or "").startswith("[ThinkOS loaded"))
     picked = ss.for_skill("javis-builder", BUILDER, "", "Tạo agent viết email", "s1")
     check("javis-builder is on the menu list, and the result says what was left out",
-          picked and picked.startswith("[Javis loaded") and 'section="<title>"' in picked and "full=true" in picked)
+          picked and picked.startswith("[ThinkOS loaded") and 'section="<title>"' in picked and "full=true" in picked)
 
 with patch.object(ss, "_flag", wraps=ss._flag):
     os.environ["JAVIS_SKILL_SECTIONS"] = "1"
@@ -217,7 +217,7 @@ os.environ["JAVIS_SKILL_SECTIONS"] = "1"
 tok = tc.bind(tc.make("dashboard", la_chu=True, session_id="sess-use"))
 try:
     got = asyncio.run(_use({"name": "javis-builder", "task": "tạo agent viết email"}))
-    check("javis_use_skill with a task: the parts it needs", got.startswith("[Javis loaded") and "### Agent ->" in got
+    check("javis_use_skill with a task: the parts it needs", got.startswith("[ThinkOS loaded") and "### Agent ->" in got
           and "### Loop ->" not in got, got[:120])
     part = asyncio.run(_use({"name": "javis-builder", "section": "Loop"}))
     check("section= brings one part", part.startswith("### Loop ->") or "\n### Loop ->" in part[:400], part[:80])
@@ -233,7 +233,7 @@ try:
     check("no task and no request known: the whole skill", "### Loop ->" in plain and not plain.startswith("[Javis"))
     ss.QUESTION.set("Tạo một loop kiểm tra đơn mới")
     from_turn = asyncio.run(_use({"name": "javis-builder"}))
-    check("the turn's request alone is enough to choose", from_turn.startswith("[Javis loaded") and "### Loop ->" in from_turn)
+    check("the turn's request alone is enough to choose", from_turn.startswith("[ThinkOS loaded") and "### Loop ->" in from_turn)
     ss.QUESTION.set("")
 finally:
     tc.reset(tok)

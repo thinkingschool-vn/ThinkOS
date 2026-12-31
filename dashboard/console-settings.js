@@ -307,7 +307,7 @@
     const myGen = K.renderGen();
     el.innerHTML = `<div class="cl-wrap">
       <section class="upd-card" aria-label="${window.t("cs.upd_aria")}">
-        <div class="upd-title"><span class="upd-name">Javis OS</span><span class="gcard-tag" id="updVerTag">…</span></div>
+        <div class="upd-title"><span class="upd-name">ThinkOS</span><span class="gcard-tag" id="updVerTag">…</span></div>
         <div class="gcard-meta" id="updVerMeta">${window.t("cs.upd_checking")}</div>
         <div class="upd-changes" id="updVerChangelog"></div>
         <div class="js-actions">
@@ -1083,7 +1083,7 @@
           aria-labelledby="setInstallCountLbl"><span class="ic-tr"><span class="ic-kn"></span></span></button>
       </div>
       ${infoBody(esc(t("settings.install_count_info")))}` : ""}
-      ${ver ? `<div class="settings-foot-ver">Javis OS v${esc(ver)}</div>` : ""}
+      ${ver ? `<div class="settings-foot-ver">ThinkOS v${esc(ver)}</div>` : ""}
     </div>`;
   }
   function wireInstallCount(el) {
@@ -1162,7 +1162,7 @@
           <div class="settings-status-grid">
             <div><span>Engine</span><b>${esc(engine)}</b></div>
             <div><span>Model</span><b>${esc(currentModel)}</b></div>
-            <div><span>Workspace</span><b>${esc(s.workspace_name || "Javis OS")}</b></div>
+            <div><span>Workspace</span><b>${esc(s.workspace_name || "ThinkOS")}</b></div>
             <div><span>Telegram</span><b>${esc(telegram.enabled ? t("settings.on") : t("settings.off"))}</b></div>
           </div>
           <div class="settings-links">

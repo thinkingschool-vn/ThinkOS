@@ -330,11 +330,11 @@ def sandbox_block_reason() -> str:
     return localefmt.chu(
         "Codex (ChatGPT) không ghi được file vì rào sandbox của chính Codex đang chỉ cho đọc, dù việc này chạy ở mức "
         "được ghi. Đây là lỗi môi trường, trả lời câu hỏi không sửa được. Trên Windows, xem mục [windows] sandbox "
-        "trong config.toml của Codex (để trống thì Javis tự đặt \"unelevated\"), hoặc chuyển việc nền sang bộ não "
+        "trong config.toml của Codex (để trống thì ThinkOS tự đặt \"unelevated\"), hoặc chuyển việc nền sang bộ não "
         "khác, rồi chạy lại việc.",
         "Codex (ChatGPT) could not write files because its own sandbox only allowed reading, although this job runs "
         "at a level that may write. This is an environment problem that no answer can fix. On Windows, check "
-        "[windows] sandbox in Codex's config.toml (left empty, Javis sets \"unelevated\"), or move background work "
+        "[windows] sandbox in Codex's config.toml (left empty, ThinkOS sets \"unelevated\"), or move background work "
         "to another brain, then run the job again.")
 # Gom thông báo việc KẸT: chờ ngần này giây kể từ việc kẹt đầu tiên rồi mới bắn MỘT tin cho
 # cả chùm. Điều phối lấy việc ra chạy theo lô nên việc kẹt hay kẹt thành chùm trong cùng một
@@ -1339,7 +1339,7 @@ class TasksFeature:
         if not roster:
             return 'agent: always leave empty ("").'
         dong = ["Assistants in this brain. Pick ONE slug when the job CLEARLY matches that assistant's specialty, "
-                'otherwise leave it empty ("") and Javis does it itself:']
+                'otherwise leave it empty ("") and ThinkOS does it itself:']
         for a in roster:
             vai = str(a.get("role") or "").strip().replace("\n", " ")[:120]
             dong.append(f"- {a['slug']}: {str(a.get('name') or a['slug'])[:60]}" + (f" ({vai})" if vai else ""))
@@ -1370,7 +1370,7 @@ class TasksFeature:
         roster = self._roster(task)
         roster_block = self._roster_block(roster)
         prompt = f"""
-You are the specifier of the Javis AI queue. Turn the goal below into a job that can run headless.
+You are the specifier of the ThinkOS AI queue. Turn the goal below into a job that can run headless.
 Do not run the job, do not ask the user, do not add goals beyond its scope.
 
 Title: {task.get('title', '')}
@@ -1753,7 +1753,7 @@ plainly that acting on its own is allowed; otherwise auto, so the kernel stops i
         left = ("\nLEFT FOR THE OWNER (not yours: do not attempt, it is not checked; prepare what they need):\n"
                 + "\n".join("- " + x for x in handoff) + "\n") if handoff else ""
         prompt = f"""
-You are an autonomous Javis worker. Complete exactly the job you were given, in the pinned brain.
+You are an autonomous ThinkOS worker. Complete exactly the job you were given, in the pinned brain.
 Check your result yourself before you finish. Do not widen the scope and do not ask in chat: this
 worker is headless.
 
@@ -2192,9 +2192,9 @@ Return ONLY one line of JSON, no markdown:
             return parts
         if len(items) == 1:
             parts = [localefmt.chu(
-                f"Việc '{items[0]['title']}' tạm dừng vì một trục trặc kỹ thuật. Bạn không cần làm gì: Javis đã ghi lại, "
+                f"Việc '{items[0]['title']}' tạm dừng vì một trục trặc kỹ thuật. Bạn không cần làm gì: ThinkOS đã ghi lại, "
                 "sẽ tự thử lại khi được, và chỉ nhắn bạn nếu thật sự cần bạn.",
-                f"Job '{items[0]['title']}' paused on a technical hitch. You do not need to do anything: Javis logged "
+                f"Job '{items[0]['title']}' paused on a technical hitch. You do not need to do anything: ThinkOS logged "
                 "it, will retry when it can, and only messages you if it really needs you.")]
             cho = items[0].get("waiting") or []
             if cho:
@@ -2208,8 +2208,8 @@ Return ONLY one line of JSON, no markdown:
                 parts.append(localefmt.chu("Chi tiết kỹ thuật: ", "Technical detail: ") + items[0]["reason"][:240])
         else:
             parts = [localefmt.chu(
-                f"{len(items)} việc tạm dừng vì trục trặc kỹ thuật. Bạn không cần làm gì, Javis đang lo:",
-                f"{len(items)} jobs paused on technical hitches. You do not need to do anything, Javis is on it:")]
+                f"{len(items)} việc tạm dừng vì trục trặc kỹ thuật. Bạn không cần làm gì, ThinkOS đang lo:",
+                f"{len(items)} jobs paused on technical hitches. You do not need to do anything, ThinkOS is on it:")]
             parts += [f"- {it['title']}" for it in items[:BAO_GOM_LIET_KE]]
             if len(items) > BAO_GOM_LIET_KE:
                 con = len(items) - BAO_GOM_LIET_KE
@@ -2266,12 +2266,12 @@ Return ONLY one line of JSON, no markdown:
         if len(treo) > 5:
             dong += localefmt.chu(f"\n- ...và {len(treo) - 5} thao tác nữa", f"\n- ...and {len(treo) - 5} more")
         return localefmt.chu(
-            f"Lần chạy trước có {len(treo)} thao tác ra ngoài mà Javis không chắc đã tới nơi (máy chủ dừng hoặc mất "
-            f"kết nối đúng lúc đang gọi):\n{dong}\nBạn kiểm tra giúp rồi trả lời \"đã gửi\" (Javis bỏ qua, không làm "
-            "lại) hoặc \"chưa gửi\" (Javis làm lại).",
-            f"The previous run made {len(treo)} outside action(s) that Javis cannot confirm went through (the server "
-            f"stopped or the connection dropped mid-call):\n{dong}\nPlease check, then answer \"sent\" (Javis skips "
-            "them) or \"not sent\" (Javis does them again).")
+            f"Lần chạy trước có {len(treo)} thao tác ra ngoài mà ThinkOS không chắc đã tới nơi (máy chủ dừng hoặc mất "
+            f"kết nối đúng lúc đang gọi):\n{dong}\nBạn kiểm tra giúp rồi trả lời \"đã gửi\" (ThinkOS bỏ qua, không làm "
+            "lại) hoặc \"chưa gửi\" (ThinkOS làm lại).",
+            f"The previous run made {len(treo)} outside action(s) that ThinkOS cannot confirm went through (the server "
+            f"stopped or the connection dropped mid-call):\n{dong}\nPlease check, then answer \"sent\" (ThinkOS skips "
+            "them) or \"not sent\" (ThinkOS does them again).")
 
     @staticmethod
     def _cau_hoi_dang_cho(task: dict) -> str:
@@ -2589,13 +2589,13 @@ Return ONLY one line of JSON, no markdown:
         if kind == "limit" and reason:
             return reason  # already written for people: which plan, and when it runs again
         if st == "blocked":
-            return localefmt.chu("Tạm dừng vì một trục trặc kỹ thuật. Bạn không cần làm gì: Javis đã ghi lại, tự thử "
+            return localefmt.chu("Tạm dừng vì một trục trặc kỹ thuật. Bạn không cần làm gì: ThinkOS đã ghi lại, tự thử "
                                  "lại khi được, và chỉ nhắn bạn nếu thật sự cần.",
-                                 "Paused on a technical hitch. You do not need to do anything: Javis logged it, retries "
+                                 "Paused on a technical hitch. You do not need to do anything: ThinkOS logged it, retries "
                                  "when it can, and only messages you if it really needs you.")
         if st in ("ready", "todo", "triage") and kind:
-            return localefmt.chu("Lần trước gặp trục trặc, Javis sẽ tự chạy lại.",
-                                 "The last try hit a hitch; Javis will run it again by itself.")
+            return localefmt.chu("Lần trước gặp trục trặc, ThinkOS sẽ tự chạy lại.",
+                                 "The last try hit a hitch; ThinkOS will run it again by itself.")
         return ""
 
     @classmethod

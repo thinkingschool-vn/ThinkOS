@@ -663,8 +663,8 @@ def upload_chunk(work, uid: str, offset: int, data: bytes) -> int:
 
 
 def bad_file_text() -> str:
-    return localefmt.chu("File này không phải bộ não Javis xuất ra (cần file .zip có ghi chú bên trong).",
-                         "This is not a brain file exported by Javis (a .zip with notes inside).")
+    return localefmt.chu("File này không phải bộ não ThinkOS xuất ra (cần file .zip có ghi chú bên trong).",
+                         "This is not a brain file exported by ThinkOS (a .zip with notes inside).")
 
 
 _IMPORTS: dict = {}

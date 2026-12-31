@@ -314,7 +314,7 @@ def _chat_type(raw, chat_id: str = "", sender_id: str = "") -> str:
 
 # The turn text of an attachment from a chat whose files are not fetched (a stranger waiting for approval, or an
 # account's linked chat, D6). main.py matches it to answer an account's chat that only text is taken.
-NOT_FETCHED = "[Người dùng gửi một tin đính kèm qua Zalo. Javis chưa tải về vì chat này chưa được cho phép.]"
+NOT_FETCHED = "[Người dùng gửi một tin đính kèm qua Zalo. ThinkOS chưa tải về vì chat này chưa được cho phép.]"
 
 class ZaloBot(HangLuot):
     """Giữ ĐÚNG khế ước của `TelegramBot` để `chatbot_runtime` không phải biết mình đang cầm
@@ -595,22 +595,22 @@ class ZaloBot(HangLuot):
                 self._da_bao_khuon_thoai = True
                 print(f"[zalo voice] không tìm ra đường dẫn file thoại trong payload: "
                       f"{str(msg)[:400]}", file=sys.stderr)
-            return stt.loi_thanh_dong("loi", "Zalo không kèm đường dẫn file ghi âm nên Javis "
+            return stt.loi_thanh_dong("loi", "Zalo không kèm đường dẫn file ghi âm nên ThinkOS "
                                              "không tải về nghe được")
         # Never hand speech-to-text an empty body or an error page: it would fail or "hear" nothing, and the note would
         # blame the listening step for a download that never brought the recording.
         data, ctype, why = await fetch_media(client, url, "voice")
         if data is None:
-            return (f"[The user sent a voice message on Zalo, but Javis could NOT download the recording ({why}). Javis "
+            return (f"[The user sent a voice message on Zalo, but ThinkOS could NOT download the recording ({why}). ThinkOS "
                     "has not heard it: do not guess what it says; ask them to send it again or type it.]")
         if not_a_recording(data, ctype):
             print(f"[zalo voice] downloaded body is not a recording (type={ctype or '?'}, {len(data)} bytes), dropped",
                   file=sys.stderr)
             return ("[The user sent a voice message on Zalo, but Zalo's file server returned an error page instead of the "
-                    "recording. Javis has not heard it: do not guess what it says; ask them to send it again or type it.]")
+                    "recording. ThinkOS has not heard it: do not guess what it says; ask them to send it again or type it.]")
         if len(data) > MAX_TAI_MB * 1024 * 1024:
             return stt.loi_thanh_dong("qua_lon", f"({len(data) // (1024 * 1024)}MB, "
-                                                 f"trần tải về của Javis là {MAX_TAI_MB}MB)")
+                                                 f"trần tải về của ThinkOS là {MAX_TAI_MB}MB)")
         ten = f"zalo_{msg.get('message_id') or int(time.time())}.ogg"
         try:
             kq = await self.stt_fn(data, ten)
@@ -642,13 +642,13 @@ class ZaloBot(HangLuot):
                 self._warned_no_file_link = True
                 print(f"[zalo file] no file link in the payload of {ev}: {str(msg)[:400]}", file=sys.stderr)
             return with_caption(
-                "[Người dùng vừa gửi qua Zalo một file hoặc một loại tin mà Zalo Bot KHÔNG chuyển nội dung cho bot. Javis "
+                "[Người dùng vừa gửi qua Zalo một file hoặc một loại tin mà Zalo Bot KHÔNG chuyển nội dung cho bot. ThinkOS "
                 "không nhận được nó và không biết bên trong có gì. Hãy nói thật điều đó trong một câu ngắn, rồi nhờ họ dán "
                 "nội dung thành chữ hoặc gửi ảnh chụp. Không đoán nội dung.]")
         import zalo_attachments
         saved, why = await zalo_attachments.fetch_file(info, self._inbox(msg))
         if not saved:
-            return with_caption(f"[Người dùng gửi file '{info['name']}' qua Zalo nhưng Javis không tải về được: {why}. "
+            return with_caption(f"[Người dùng gửi file '{info['name']}' qua Zalo nhưng ThinkOS không tải về được: {why}. "
                                 "Hãy nói thật điều đó, không đoán nội dung.]")
         saved = _with_suffix(saved)
         if saved.suffix.lower() in _IMAGE_SUFFIXES:
@@ -680,24 +680,24 @@ class ZaloBot(HangLuot):
 
         url = _lay_url(msg, ("photo_url", "photo", "image_url", "url", "file_url"))
         if not url:
-            return _with_cap("[Người dùng gửi một ảnh qua Zalo nhưng Javis không lấy được "
+            return _with_cap("[Người dùng gửi một ảnh qua Zalo nhưng ThinkOS không lấy được "
                              "đường dẫn ảnh.]")
         # Nothing is written or announced as downloaded unless it is a real image: an empty body, an error page or a
         # 202 "not ready" answer used to be saved as a 0-byte .jpg the model was told it could look at (2026-11-20).
         data, ctype, why = await fetch_media(client, url, "photo")
         if data is None:
-            return _with_cap(f"[The user sent a photo on Zalo, but Javis could NOT download it ({why}). Javis has not seen "
+            return _with_cap(f"[The user sent a photo on Zalo, but ThinkOS could NOT download it ({why}). ThinkOS has not seen "
                              "this photo: do not claim to have seen it; say the download failed and ask them to send it "
                              "again.]")
         if len(data) > MAX_TAI_MB * 1024 * 1024:
-            return _with_cap(f"[Người dùng gửi một ảnh lớn hơn {MAX_TAI_MB}MB, Javis không "
+            return _with_cap(f"[Người dùng gửi một ảnh lớn hơn {MAX_TAI_MB}MB, ThinkOS không "
                              "tải về.]")
         import image_vision
         if not image_vision.sniff_image_type(data[:16]):
             print(f"[zalo photo] downloaded body is not JPEG/PNG/GIF/WebP (type={ctype or '?'}, {len(data)} bytes), "
                   "dropped", file=sys.stderr)
             return _with_cap("[The user sent a photo on Zalo, but what Zalo's file server returned is NOT a readable "
-                             "image (an error page or an unsupported format). Javis has not seen this photo: do not claim "
+                             "image (an error page or an unsupported format). ThinkOS has not seen this photo: do not claim "
                              "to have seen it; ask them to send it again or send a screenshot.]")
         import zalo_oa_bot
         # Named by its first bytes (#1733): a PNG behind a ".jpg" link is saved as .png, so the vision path reads it right.
@@ -706,7 +706,7 @@ class ZaloBot(HangLuot):
             dest = await asyncio.to_thread(_save_new, self._inbox(msg), stem,
                                            zalo_oa_bot.file_extension(data, ctype, url, image=True), data)
         except OSError as e:
-            return _with_cap(f"[The user sent a photo on Zalo, but Javis could not save it ({type(e).__name__}). Javis has "
+            return _with_cap(f"[The user sent a photo on Zalo, but ThinkOS could not save it ({type(e).__name__}). ThinkOS has "
                              "not seen this photo: do not claim to have seen it.]")
         return _with_cap(f"[Người dùng gửi một ảnh qua Zalo, đã tải về: {dest}]")
 
@@ -902,7 +902,7 @@ class ZaloBot(HangLuot):
                         if meta["chat_type"] != "private":
                             await self._bao_su_kien(meta)
                         if self.chat_ids and chat not in self.chat_ids:
-                            await self._send(client, chat, "Bạn không có quyền dùng bot Javis này.")
+                            await self._send(client, chat, "Bạn không có quyền dùng bot ThinkOS này.")
                             continue
                         text = str(msg.get("text") or "").strip()
                         # A file event may carry its caption as `text`: the file must not be lost to it.

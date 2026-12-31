@@ -220,14 +220,14 @@ def refused_step(line: str, msg: dict) -> str:
 def hub_name_note(hub_name: str) -> str:
     """Told to a held turn, whose hub has a name of its own (hub_alias): agy keeps the tool lists of earlier sessions on
     disk under "javis", and a model that calls that name gets nothing (issue #2734)."""
-    return ("# === JAVIS MCP SERVER NAME ===\nIn this message the Javis MCP server is named exactly "
+    return ("# === ThinkOS MCP SERVER NAME ===\nIn this message the ThinkOS MCP server is named exactly "
             f'"{hub_name}". Use that as the server name in every MCP call. A server or a saved tool list named '
             f'"{HUB_NAME}" is an old one with no tools: do not call it.\n\n')
 
 
 def after_refusal(refused: list, hub_name: str) -> str:
     """The one follow-up a turn gets when a refused step ended it before it wrote anything (issues #2734, #2677)."""
-    where = (f' The Javis MCP server is named exactly "{hub_name}": call its tools for files and connected services.'
+    where = (f' The ThinkOS MCP server is named exactly "{hub_name}": call its tools for files and connected services.'
              if hub_name else " To look at files, open them with your file viewing tool.")
     return ("Your last message ended without an answer because this step was refused by a permission rule: "
             + "; ".join(refused[-3:]) + ". Do not call it again, and do not run terminal commands." + where
@@ -956,8 +956,8 @@ async def run(cli, prompt: str) -> AsyncIterator[dict]:
                                                            "Antigravity CLI stopped mid-turn."))
         if timed_out:
             errors.append(agy._cau_bao_het_gio("print timeout", cap))
-        errors = [localefmt.chu("Antigravity CLI chưa đăng nhập. Gõ `agy` một lần trên máy chạy Javis.",
-                                "Antigravity CLI is not signed in. Type `agy` once on the machine running Javis.")
+        errors = [localefmt.chu("Antigravity CLI chưa đăng nhập. Gõ `agy` một lần trên máy chạy ThinkOS.",
+                                "Antigravity CLI is not signed in. Type `agy` once on the machine running ThinkOS.")
                   if agy._la_loi_chua_dang_nhap(e) else e for e in errors]
         if (not bot and not getattr(cli, "private_hub", False) and not ok and not text and not used_tool and not timed_out
                 and any(agy._la_loi_tam_thoi(e) for e in errors)):

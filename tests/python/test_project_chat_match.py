@@ -72,7 +72,7 @@ st = main.get_store()
 lcx = st.create_project("Làng Chài Xưa", brain=str(BR))
 st.update_project(lcx, instructions="Bán nước mắm truyền thống, chăm khách mua sỉ và lẻ, giao hàng toàn quốc.")
 st.add_project_note(lcx, "nước mắm cá cơm", kind="term", source="owner")
-jos = st.create_project("Javis OS", brain=str(BR))
+jos = st.create_project("ThinkOS", brain=str(BR))
 st.update_project(jos, instructions="Phần mềm trợ lý AI, cài đặt VPS, lỗi cập nhật, plugin và chatbot.")
 far = st.create_project("Làng Chài Xưa", brain=str(OTHER))   # same name, another brain: never a candidate
 

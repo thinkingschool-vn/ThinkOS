@@ -161,13 +161,13 @@ def read_refusal_for(tool_name: str, tool_input, roots: list, cwd=None) -> str:
 
 
 def _read_text(path: str) -> str:
-    return (f"Javis refused to read '{path}': it is outside the brains and the folder this run works in. This run is below "
+    return (f"ThinkOS refused to read '{path}': it is outside the brains and the folder this run works in. This run is below "
             "Full access, so it reads only files there. This is a permission rule, not a disk error. If the file is "
             "really needed, tell the owner to copy it into the brain or to set this job to Full access.")
 
 
 def _text(path: str, why: str) -> str:
-    return (f"Javis CHẶN ghi vào '{path}': {why}. Việc này đang chạy dưới mức Toàn quyền nên chỉ ghi được file thường "
+    return (f"ThinkOS CHẶN ghi vào '{path}': {why}. Việc này đang chạy dưới mức Toàn quyền nên chỉ ghi được file thường "
             "trong bộ não đang làm việc. Đây là rào bảo mật, không phải lỗi ổ đĩa hay sandbox. Ghi nội dung vào chỗ "
             "khác trong bộ não (ví dụ drafts/), hoặc đưa nội dung vào câu trả lời để chủ tự lưu.")
 
@@ -190,7 +190,7 @@ def make_hook(engine, add_dirs=()):
             args = (input_data or {}).get("tool_input") or {}
             why = read_refusal_for(name, args, reads, cwd) if reading else refusal_for(name, args, roots, cwd)
         except Exception as e:  # noqa: BLE001
-            why = f"Javis không kiểm được đường dẫn của lời gọi này ({type(e).__name__}), đã chặn."
+            why = f"ThinkOS không kiểm được đường dẫn của lời gọi này ({type(e).__name__}), đã chặn."
         if not why:
             return {}
         try:

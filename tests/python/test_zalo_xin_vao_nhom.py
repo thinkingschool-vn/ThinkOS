@@ -53,7 +53,7 @@ KHO_TIN, BAO, BOT = [], [], []
 
 async def _goi_gia(conn, tool, args):
     if tool == "zalo_list_threads":
-        return {"threads": [{"threadId": NHOM, "name": "Zoom | Javis OS", "type": "group"}]}
+        return {"threads": [{"threadId": NHOM, "name": "Zoom | ThinkOS", "type": "group"}]}
     if tool == "zalo_get_messages":
         tin = list(KHO_TIN)
         KHO_TIN.clear()
@@ -94,7 +94,7 @@ async def doc():
 
 
 async def chay():
-    TEN = {NHOM: {"name": "Zoom | Javis OS", "type": "group"}}
+    TEN = {NHOM: {"name": "Zoom | ThinkOS", "type": "group"}}
     ev = zc.chuan_hoa_tin(dict(CONN), xin("7301", "Lan", "x"), TEN)
     md = (ev or {}).get("metadata", {})
     check("tin group.join_request thành sự kiện xin vào nhóm, người gửi là người xin",
@@ -110,7 +110,7 @@ async def chay():
     check("chủ được báo đúng MỘT lần cho cả lô của nhóm", len(BAO) == 1, BAO)
     cau = BAO[0]["text"] if BAO else ""
     check("câu báo có tên cả hai người và tên nhóm",
-          "Lan" in cau and "Minh" in cau and "Zoom | Javis OS" in cau, cau)
+          "Lan" in cau and "Minh" in cau and "Zoom | ThinkOS" in cau, cau)
     check("câu báo chỉ cách xử lý và điều kiện trưởng/phó nhóm",
           ("duyệt" in cau or "approve" in cau) and ("phó nhóm" in cau or "deputy" in cau), cau)
     check("báo vào hòm thư chung của chủ (không gắn hội thoại nào), loại hệ thống",

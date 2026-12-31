@@ -120,8 +120,8 @@ def script_message(script: str, out: str, err: str, code: int, hint: str = "") -
     if walled:
         msg += "\n\n" + hint
     elif code > 0:
-        msg += "\n\n" + localefmt.chu("Lỗi nằm trong script này, Javis vẫn chạy bình thường.",
-                                      "The error is in this script; Javis itself is running fine.")
+        msg += "\n\n" + localefmt.chu("Lỗi nằm trong script này, ThinkOS vẫn chạy bình thường.",
+                                      "The error is in this script; ThinkOS itself is running fine.")
     if not detail or detail == cause:
         return msg, cause, "", kind
     head = localefmt.chu("Chi tiết kỹ thuật:", "Technical details:")

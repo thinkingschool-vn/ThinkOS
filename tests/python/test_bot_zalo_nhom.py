@@ -112,7 +112,7 @@ BRAIN = Path(tempfile.mkdtemp(prefix="brain-zpnhom-"))
     "bằng file start-javis.bat.\n\n"
     "## Đổi bộ não của Javis\n\n"
     "Vào trang Models, chọn bộ não mới ở mục Model chính rồi bấm Lưu. Đổi bộ não không làm mất "
-    "bộ nhớ của Javis.\n",
+    "bộ nhớ của ThinkOS.\n",
     encoding="utf-8")
 
 def _pin_all():

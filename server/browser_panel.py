@@ -830,7 +830,7 @@ class BrowserPanel:
                     # its helpers stay out of the job and exit once the browser is gone (winproc.job_kill_on_close).
                     job = winproc.job_kill_on_close(proc)
                     if job is None:
-                        print(f"{_LOG} no Windows job object: the browser may outlive a crash of Javis",
+                        print(f"{_LOG} no Windows job object: the browser may outlive a crash of ThinkOS",
                               file=sys.stderr)
                 else:
                     flags += ["--remote-debugging-pipe", "about:blank"]
@@ -2121,9 +2121,9 @@ class BrowserPanel:
                     "Chỉ mở được địa chỉ web (http, https).", "Only web addresses (http, https) can be opened."))
             if self._run.ext is not None and on_this_machine(url):
                 raise PanelError("this_machine", localefmt.chu(
-                    "Khi có tiện ích đang bật, trình duyệt không mở địa chỉ trên chính máy chạy Javis, để tiện ích "
+                    "Khi có tiện ích đang bật, trình duyệt không mở địa chỉ trên chính máy chạy ThinkOS, để tiện ích "
                     "không với tới được. Cần mở thì tắt hết tiện ích, tắt trình duyệt rồi bật lại.",
-                    "While an extension is on, the browser does not open addresses on the machine that runs Javis, so "
+                    "While an extension is on, the browser does not open addresses on the machine that runs ThinkOS, so "
                     "that no extension can reach them. To open one, turn every extension off, then stop the browser "
                     "and start it again."))
             if tab is None:

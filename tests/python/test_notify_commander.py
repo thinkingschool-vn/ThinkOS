@@ -148,8 +148,8 @@ rep = [x for x in inbox.danh_sach(300) if x["title"].startswith("Kết nối POS
 check("the same kind rings 3 times in 6 hours, then is filtered as a repeat",
       sum(1 for x in rep if not x.get("filtered")) == 3 and sum(1 for x in rep if x.get("why") == "repeat") == 2, rep)
 for i in range(5):
-    run(main._bo_vao_hom_thu("", f"Javis chưa dùng được lần {i + 1}", kind="system", source="engine", level="urgent"))
-rep = [x for x in inbox.danh_sach(300) if x["title"].startswith("Javis chưa dùng được")]
+    run(main._bo_vao_hom_thu("", f"ThinkOS chưa dùng được lần {i + 1}", kind="system", source="engine", level="urgent"))
+rep = [x for x in inbox.danh_sach(300) if x["title"].startswith("ThinkOS chưa dùng được")]
 check("an urgent notice is never filtered as a repeat", len(rep) == 5 and not any(x.get("filtered") for x in rep), rep)
 
 # A targeted mute also suppresses the failed-check card in the originating web chat.
@@ -184,13 +184,13 @@ run(main._bo_vao_hom_thu("", "Kết nối POS hỏng lần 99", kind="system", s
 check("...and the next one of that kind is filtered as muted", items()["Kết nối POS hỏng lần 99"].get("why") == "muted")
 check("an invalid reaction is refused", client.post("/inbox/react", json={"id": pos["id"], "value": "fire"}).status_code == 400)
 
-eng = next(x for x in inbox.danh_sach(300) if x["title"] == "Javis chưa dùng được lần 1")
+eng = next(x for x in inbox.danh_sach(300) if x["title"] == "ThinkOS chưa dùng được lần 1")
 r = client.post("/inbox/react", json={"id": eng["id"], "axis": "not_needed"}).json()
 mute = next((c for c in r.get("changes") or [] if c["kind"] == "kind"), {})
 check("'Not needed' on an urgent kind is the owner's own rule (Core never silences urgent by itself)",
       mute.get("set_by") == "owner" and mute.get("to") == "mute", r)
-run(main._bo_vao_hom_thu("", "Javis chưa dùng được lần 100", kind="system", source="engine", level="urgent"))
-check("...so that urgent kind is now filtered", items()["Javis chưa dùng được lần 100"].get("why") == "muted")
+run(main._bo_vao_hom_thu("", "ThinkOS chưa dùng được lần 100", kind="system", source="engine", level="urgent"))
+check("...so that urgent kind is now filtered", items()["ThinkOS chưa dùng được lần 100"].get("why") == "muted")
 check("undo puts the rule back", client.post("/notify/policy/undo", json={"id": mute.get("id")}).json().get("ok") and
       not [x for x in NP.status()["rules"] if x["key"] == mute.get("target")])
 

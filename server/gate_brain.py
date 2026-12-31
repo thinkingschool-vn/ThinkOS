@@ -116,7 +116,7 @@ def resolve(value, brains: Optional[List[dict]] = None) -> Tuple[Optional[dict],
         hit = next((b for b in brains if b["path"] == want), None)
         if hit and not _refused(hit["path"]):
             return hit, ""
-        return None, (f'"{v}" is not the path of a Javis brain. Pass a name or path from javis_brains. '
+        return None, (f'"{v}" is not the path of a ThinkOS brain. Pass a name or path from javis_brains. '
                       f"Valid brains: {names_list(brains)}.")
     hits = [b for b in brains if v in (b["name"], b["folder"])]
     if not hits:
@@ -177,7 +177,7 @@ _HOW = {
     "argument": "named in this call",
     "gate-default": "the owner's default brain",
     "phien": "the brain the owner used last (the default brain was not found)",
-    "duy-nhat": "the only brain on this Javis",
+    "duy-nhat": "the only brain on this ThinkOS",
     "header": "set by the client's X-Javis-Vault header",
 }
 
@@ -187,11 +187,11 @@ def result_line(vault_root, how: str) -> str:
     if not vault_root:
         return no_brain_hint()
     why = _HOW.get(how, "")
-    return f'[Javis brain: "{label_of(vault_root)}" ({vault_root})' + (f", {why}" if why else "") + "]"
+    return f'[ThinkOS brain: "{label_of(vault_root)}" ({vault_root})' + (f", {why}" if why else "") + "]"
 
 
 def no_brain_hint() -> str:
-    return ("(Javis Gate could not tell which brain to use: this Javis has more than one brain and none was named. "
+    return ("(ThinkOS Gate could not tell which brain to use: this ThinkOS has more than one brain and none was named. "
             "Call javis_brains, ask the owner which brain they mean, then pass it as brain.)")
 
 

@@ -39,7 +39,7 @@ import javis_core  # noqa: E402
 A = Path(tempfile.mkdtemp(prefix="core-name-a-"))
 B = Path(tempfile.mkdtemp(prefix="core-name-b-"))
 check("no name by default", javis_core.identity(A) == {"name": "", "style": "", "asked": False})
-check("...so it is still called Javis Core", javis_core.display_name(A) == "Javis Core")
+check("...so it is still called ThinkOS Core", javis_core.display_name(A) == "ThinkOS Core")
 me = javis_core.set_identity(A, name="  Mây " + chr(0x2014) + " bé\n xinh  ")
 check("the name is cleaned: one line, no long dash, spaces collapsed", me["name"] == "Mây bé xinh", me)
 check("a name counts as asked", me["asked"] is True)
@@ -48,7 +48,7 @@ check("saved as the name in the brain's own Javis Core agent file",
 check("another brain keeps its own (none)", javis_core.identity(B)["name"] == "")
 check("40 characters at most", len(javis_core.set_identity(B, name="x" * 99)["name"]) == 40)
 javis_core.set_identity(B, name="")
-check("an empty name goes back to Javis Core", javis_core.display_name(B) == "Javis Core")
+check("an empty name goes back to ThinkOS Core", javis_core.display_name(B) == "ThinkOS Core")
 javis_core.set_identity(A, style="thân thiện, ngắn gọn")
 check("style is kept apart from the name", javis_core.identity(A)["name"] == "Mây bé xinh"
       and javis_core.identity(A)["style"] == "thân thiện, ngắn gọn")
@@ -64,7 +64,7 @@ blk = javis_core.prompt_block(A)
 check("named: speaks as that name, with the agreed style",
       "**Mây bé xinh**" in blk and "thân thiện, ngắn gọn" in blk and "op=asked" not in blk)
 check("without a brain the block is the plain role block", javis_core.prompt_block() == javis_core.prompt_block(None)
-      and "name of your own" not in javis_core.prompt_block().split("# === JAVIS CORE ===")[-1].split("Name and style")[0])
+      and "name of your own" not in javis_core.prompt_block().split("# === ThinkOS CORE ===")[-1].split("Name and style")[0])
 check("the block stays small with a name and a style", len(javis_core.prompt_block(A)) < 3000, len(javis_core.prompt_block(A)))
 check("the role body tells it to fit its style to the user and save it with the tool",
       "javis_core_name" in javis_core.definition()["body"] and "style" in javis_core.definition()["body"])
@@ -93,11 +93,11 @@ ds = client.get("/agents", params={"brain": str(D), "prompt": 0, "system": 1}).j
 core = ds[0]
 check("the Partners list shows the new name, same slug and system flags",
       core["slug"] == "javis-core" and core["name"] == "Sky" and core["custom_name"] == "Sky"
-      and core["system_name"] == "Javis Core" and core["system"] is True, core)
+      and core["system_name"] == "ThinkOS Core" and core["system"] is True, core)
 sid = main.get_store().create_session(brain=main._brain_key(str(D)), channel=javis_core.CHANNEL)
 check("a Core chat of that brain is told its name", "**Sky**" in main._javis_core_block(sid))
 javis_core.set_identity(D, name="")
-check("an empty name goes back to Javis Core", javis_core.display_name(D) == "Javis Core"
+check("an empty name goes back to ThinkOS Core", javis_core.display_name(D) == "ThinkOS Core"
       and client.get("/agents", params={"brain": str(D), "prompt": 0, "system": 1}).json()["agents"][0]["custom_name"] == "")
 r = client.post("/agents/delete", data={"slug": "javis-core", "brain": str(D)})
 check("deleting it is still refused", r.status_code == 403)

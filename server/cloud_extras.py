@@ -20,14 +20,14 @@ from cloud_policy import DIRECT
 from steer_inbox import INBOX, MAX_PENDING
 
 MAX_TEXT = 32000  # as for every message to the Cloud (cloud_runner.verify)
-CUT = ("\n\n(Note from Javis: the owner wanted this to be read at once, so the turn before was cut short. Deal with it "
+CUT = ("\n\n(Note from ThinkOS: the owner wanted this to be read at once, so the turn before was cut short. Deal with it "
        "first. Then finish the work that was cut, unless this replaces or cancels it.)")
 _chats: dict[str, "Extras"] = {}
 
 
 def thinking(sid):
     """The page shows a turn at work again, before its first step."""
-    return dict(type="status", session_id=sid, content=localefmt.chu("Javis đang suy nghĩ...", "Javis is thinking..."))
+    return dict(type="status", session_id=sid, content=localefmt.chu("ThinkOS đang suy nghĩ...", "ThinkOS is thinking..."))
 
 
 class Extras:

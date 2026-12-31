@@ -37,8 +37,8 @@ _main_loop = None       # the event loop `start()` ran on; a worker thread hands
 # connection in place).
 ZALO_SIGNED_OUT = ("Zalo đã đăng xuất phiên của tài khoản này (phiên hết hạn, đăng xuất trên điện thoại, hoặc vừa đăng "
                    "nhập Zalo Web/PC ở nơi khác). Bấm Kết nối lại rồi quét mã QR bằng đúng nick này: kết nối và các bot "
-                   "đang gắn được giữ nguyên. Máy chạy Javis vừa mất mạng thì bấm Kiểm tra trước.")
-ZALO_NO_SESSION = ("Kết nối Zalo này chưa có phiên đăng nhập trên máy chạy Javis (thư mục phiên trống). Bấm Kết nối lại "
+                   "đang gắn được giữ nguyên. Máy chạy ThinkOS vừa mất mạng thì bấm Kiểm tra trước.")
+ZALO_NO_SESSION = ("Kết nối Zalo này chưa có phiên đăng nhập trên máy chạy ThinkOS (thư mục phiên trống). Bấm Kết nối lại "
                    "rồi quét mã QR: kết nối và các bot đang gắn được giữ nguyên.")
 
 # Bản tiếng Anh của các câu cố định bên dưới. `_state` và `_engines` vẫn GIỮ câu tiếng Việt
@@ -48,8 +48,8 @@ ZALO_NO_SESSION = ("Kết nối Zalo này chưa có phiên đăng nhập trên m
 _EN = {
     "Hết phiên đăng nhập - bấm Kết nối lại để đăng nhập lại.":
         "Signed out - click Reconnect to sign in again.",
-    "Không khởi động được trình kết nối trên máy chạy Javis.":
-        "Could not start the connector on the machine running Javis.",
+    "Không khởi động được trình kết nối trên máy chạy ThinkOS.":
+        "Could not start the connector on the machine running ThinkOS.",
     "Dịch vụ không phản hồi - có thể do mạng hoặc máy chủ dịch vụ.":
         "The service is not responding - possibly the network or the service's server.",
     "Lỗi không rõ": "Unknown error",
@@ -74,27 +74,27 @@ _EN = {
         "Still starting (a first run may be downloading its package) - not an error yet. Wait a "
         "moment, then click Check.",
     "Gói cài đặt của trình kết nối bị thiếu file (cài dở). Chờ khoảng hai phút rồi bấm Kiểm tra "
-    "để Javis dọn bản hỏng và cài lại.":
+    "để ThinkOS dọn bản hỏng và cài lại.":
         "The connector's installed package is missing files (an interrupted install). Wait about "
-        "two minutes, then click Check and Javis removes the broken copy and installs it again.",
-    "Bộ nhớ đệm npm của trình kết nối còn danh sách phiên bản cũ. Bấm Kiểm tra để Javis tải "
+        "two minutes, then click Check and ThinkOS removes the broken copy and installs it again.",
+    "Bộ nhớ đệm npm của trình kết nối còn danh sách phiên bản cũ. Bấm Kiểm tra để ThinkOS tải "
     "lại danh sách mới.":
-        "The connector's npm cache holds an old list of package versions. Click Check and Javis "
+        "The connector's npm cache holds an old list of package versions. Click Check and ThinkOS "
         "fetches a fresh one.",
     ZALO_SIGNED_OUT:
         "Zalo signed this account's session out (it ran out, the phone signed it out, or Zalo Web/PC was just signed "
         "in somewhere else). Click Reconnect and scan the QR code with this same account: the connection and the bots "
-        "on it stay as they are. If the machine running Javis just lost its network, click Check first.",
+        "on it stay as they are. If the machine running ThinkOS just lost its network, click Check first.",
     ZALO_NO_SESSION:
-        "This Zalo connection has no saved sign-in on the machine running Javis (its session folder is empty). Click "
+        "This Zalo connection has no saved sign-in on the machine running ThinkOS (its session folder is empty). Click "
         "Reconnect and scan the QR code: the connection and the bots on it stay as they are.",
-    "Composio từ chối consumer key mà Javis đang dùng. Vào Composio "
+    "Composio từ chối consumer key mà ThinkOS đang dùng. Vào Composio "
     "For You → Connect my agent, lấy key ck_*, nhập vào thẻ Composio "
-    "trong Javis rồi bấm Kết nối hoặc Kết nối lại. Kết nối lại riêng "
+    "trong ThinkOS rồi bấm Kết nối hoặc Kết nối lại. Kết nối lại riêng "
     "Calendar không thay đổi key này.":
-        "Composio rejected the consumer key Javis is using. In Composio go to "
+        "Composio rejected the consumer key ThinkOS is using. In Composio go to "
         "For You → Connect my agent, get a ck_* key, enter it on the Composio card "
-        "in Javis, then click Connect or Reconnect. Reconnecting only "
+        "in ThinkOS, then click Connect or Reconnect. Reconnecting only "
         "Calendar does not change this key.",
 }
 
@@ -171,9 +171,9 @@ def classify_error(err: str, conn=None) -> tuple[str, str]:
     low = (err or "").lower()
     if (conn or {}).get("connector_id") == "composio" and (
             _has_status(low, "401") or "bearer token rejected" in low):
-        message = ("Composio từ chối consumer key mà Javis đang dùng. Vào Composio "
+        message = ("Composio từ chối consumer key mà ThinkOS đang dùng. Vào Composio "
                    "For You → Connect my agent, lấy key ck_*, nhập vào thẻ Composio "
-                   "trong Javis rồi bấm Kết nối hoặc Kết nối lại. Kết nối lại riêng "
+                   "trong ThinkOS rồi bấm Kết nối hoặc Kết nối lại. Kết nối lại riêng "
                    "Calendar không thay đổi key này.")
         return "auth", message
     zalo = zalo_signed_out(err, conn)
@@ -191,16 +191,16 @@ def classify_error(err: str, conn=None) -> tuple[str, str]:
         # "Wait about two minutes": npx_cache leaves a folder touched in the last QUIET_SECONDS
         # alone (it may still be mid-install), so a Check right away would repair nothing.
         return "install", ("Gói cài đặt của trình kết nối bị thiếu file (cài dở). Chờ khoảng hai "
-                           "phút rồi bấm Kiểm tra để Javis dọn bản hỏng và cài lại.")
+                           "phút rồi bấm Kiểm tra để ThinkOS dọn bản hỏng và cài lại.")
     # npm trusted an old cached package list (`--prefer-offline`) and found no version for a range the package now
     # asks for (#2273). The failed start already made the next one fetch fresh metadata (npx_cache.want_online).
     import npx_cache
     # Only a connection started with `--prefer-offline` gets the fresh start; elsewhere ETARGET means the version is gone.
     if npx_cache.stale_metadata(low) and _is_npx(conn) and "--prefer-offline" in ((conn or {}).get("args") or []):
-        return "install", ("Bộ nhớ đệm npm của trình kết nối còn danh sách phiên bản cũ. Bấm Kiểm tra để Javis tải "
+        return "install", ("Bộ nhớ đệm npm của trình kết nối còn danh sách phiên bản cũ. Bấm Kiểm tra để ThinkOS tải "
                            "lại danh sách mới.")
     if any(s in low for s in _SPAWN_HINTS):
-        return "spawn", "Không khởi động được trình kết nối trên máy chạy Javis."
+        return "spawn", "Không khởi động được trình kết nối trên máy chạy ThinkOS."
     if _has_status(low, *_NET_STATUS) or any(s in low for s in _NET_HINTS):
         return "net", "Dịch vụ không phản hồi - có thể do mạng hoặc máy chủ dịch vụ."
     return "unknown", (err or "Lỗi không rõ").strip()[:160]
@@ -241,12 +241,12 @@ async def check_one(conn, pool=None) -> dict:
                 rec.update(kind="auth",
                            message="Thiếu quyền: " + ", ".join(oauth_mcp.short_scopes(missing))
                                    + " - bấm Kết nối lại và tick đủ mọi ô quyền. Google không"
-                                   " hiện ô tick nào (quyền cũ đã cấp) thì gỡ Javis tại"
+                                   " hiện ô tick nào (quyền cũ đã cấp) thì gỡ ThinkOS tại"
                                    " myaccount.google.com/permissions rồi kết nối lại.",
                            message_en="Missing permissions: "
                                       + ", ".join(oauth_mcp.short_scopes(missing))
                                       + " - click Reconnect and tick every permission box. If Google"
-                                      " shows no boxes (old permissions already granted), remove Javis at"
+                                      " shows no boxes (old permissions already granted), remove ThinkOS at"
                                       " myaccount.google.com/permissions and reconnect.")
                 _state[conn["id"]] = rec
                 return rec
@@ -432,12 +432,12 @@ ENGINE_FIX = {
     "claude": "Vào trang Models để kết nối lại.",
     "codex": "Vào trang Models để kết nối lại ChatGPT.",
 }
-ENGINE_FIX_DEFAULT = "Vào trang Models để kết nối và sử dụng Javis."
+ENGINE_FIX_DEFAULT = "Vào trang Models để kết nối và sử dụng ThinkOS."
 ENGINE_FIX_EN = {
     "claude": "Go to the Models page to reconnect.",
     "codex": "Go to the Models page to reconnect ChatGPT.",
 }
-ENGINE_FIX_DEFAULT_EN = "Go to the Models page to connect and use Javis."
+ENGINE_FIX_DEFAULT_EN = "Go to the Models page to connect and use ThinkOS."
 
 
 _ENGINE_NOTICE_FILE = "engine_down_notified.json"   # in STATE_DIR (0.402.0)
@@ -513,10 +513,10 @@ def _set_engine(name, ok, message="", source="probe"):
             # lên đầu câu.
             import localefmt
             coro = on_engine_down(localefmt.chu(
-                "⚠ Javis chưa dùng được: chưa kết nối được Model AI. "
+                "⚠ ThinkOS chưa dùng được: chưa kết nối được Model AI. "
                 + ENGINE_FIX.get(name, ENGINE_FIX_DEFAULT)
                 + f" (chi tiết: {name} - {message})",
-                "⚠ Javis is not usable yet: no AI model is connected. "
+                "⚠ ThinkOS is not usable yet: no AI model is connected. "
                 + ENGINE_FIX_EN.get(name, ENGINE_FIX_DEFAULT_EN)
                 + f" (details: {name} - {_EN.get(message) or message})"))
             if asyncio.iscoroutine(coro):
@@ -900,9 +900,9 @@ async def startup_smoke(version: str = "", pool=None, retry_after: float | None 
                            for f in failed[:5])
             try:
                 coro = notify(localefmt.chu(
-                    f"⚠ Sau khi Javis khởi động lại{ban}, {len(failed)} kết nối chưa chạy: {vi}. "
+                    f"⚠ Sau khi ThinkOS khởi động lại{ban}, {len(failed)} kết nối chưa chạy: {vi}. "
                     "Mở trang Ứng dụng và bấm Kiểm tra.",
-                    f"⚠ After Javis restarted{ver}, {len(failed)} connection(s) are not working: "
+                    f"⚠ After ThinkOS restarted{ver}, {len(failed)} connection(s) are not working: "
                     f"{en}. Open the Apps page and click Check."))
                 if asyncio.iscoroutine(coro):
                     await coro

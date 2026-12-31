@@ -354,9 +354,9 @@ check("parity: the CLI agent prompt has the lesson rule", main.agent_lessons.DM_
 check("parity: the CLI agent prompt has the agent's learned lessons", "PARITY LESSON MARKER" in _cli_sp,
       _cli_sp[-600:])
 check("parity: the CLI agent prompt names the CLI, not the Partners page",
-      "Partners page, Cộng sự). Answer" not in _cli_sp and "through the Javis CLI" in _cli_sp)
+      "Partners page, Cộng sự). Answer" not in _cli_sp and "through the ThinkOS CLI" in _cli_sp)
 check("parity: the dashboard agent prompt still names the Partners page",
-      "on the Javis dashboard (the Partners page, Cộng sự). Answer" in _dash)
+      "on the ThinkOS dashboard (the Partners page, Cộng sự). Answer" in _dash)
 
 
 # ================================================================

@@ -72,7 +72,7 @@ r = cl.post("/brains/new", data={"name": "Tet", "parent": "Shop"})
 check("a sub brain made here reads its main brain", str(SHOP) in brain_wall.wall(_TMP / "brains" / "Tet").read_only, r.text)
 agents = main._agents_dir("brain")
 (agents / "lan.md").write_text("---\nname: Lan\nrole: Writer\n---\nWrite.\n", encoding="utf-8")
-check("a coworker's instructions carry the rule", "The other brains of this Javis are closed to you"
+check("a coworker's instructions carry the rule", "The other brains of this ThinkOS are closed to you"
       in main._workflow_agent_helpers("brain", None)[1]("lan")[1])
 
 print()

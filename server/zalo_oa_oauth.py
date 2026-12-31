@@ -79,9 +79,9 @@ def check_input(cr: dict) -> str:
     if not cr.get("app_secret"):
         return _c("Còn thiếu App secret key.", "The App secret key is missing.")
     if not cr.get("oa_secret"):
-        return _c("Còn thiếu OA secret key (mục Webhook của app). Thiếu nó Javis không kiểm được chữ ký tin "
+        return _c("Còn thiếu OA secret key (mục Webhook của app). Thiếu nó ThinkOS không kiểm được chữ ký tin "
                   "Zalo gửi tới, nên bot không chạy.",
-                  "The OA secret key is missing (the app's Webhook section). Without it Javis cannot check the "
+                  "The OA secret key is missing (the app's Webhook section). Without it ThinkOS cannot check the "
                   "signature of what Zalo sends, so the bot will not run.")
     return ""
 
@@ -102,8 +102,8 @@ def start(credentials, redirect_uri: str, brain: str = "", label: str = "", acco
         return {"ok": False, "error": bad}
     if not str(redirect_uri or "").startswith("https://"):
         return {"ok": False, "error": _c(
-            "Zalo chỉ trả về địa chỉ HTTPS. Mở Javis bằng tên miền HTTPS rồi bấm lại.",
-            "Zalo only sends you back to an HTTPS address. Open Javis through its HTTPS domain and click again.")}
+            "Zalo chỉ trả về địa chỉ HTTPS. Mở ThinkOS bằng tên miền HTTPS rồi bấm lại.",
+            "Zalo only sends you back to an HTTPS address. Open ThinkOS through its HTTPS domain and click again.")}
     _purge()
     state = secrets.token_urlsafe(24)
     verifier, challenge = pkce_pair()
@@ -161,8 +161,8 @@ async def callback(state: str, code: str, oa_id: str = "", error: str = "", erro
     with _lock:
         p = dict(_pending.get(state) or {})
     if not p:
-        return {"ok": False, "error": _c("Phiên cấp quyền đã hết hạn. Quay lại Javis bấm Cấp quyền bằng Zalo lần nữa.",
-                                         "This grant expired. Go back to Javis and click Grant access with Zalo again.")}
+        return {"ok": False, "error": _c("Phiên cấp quyền đã hết hạn. Quay lại ThinkOS bấm Cấp quyền bằng Zalo lần nữa.",
+                                         "This grant expired. Go back to ThinkOS and click Grant access with Zalo again.")}
     if p.get("status") != "pending":
         return {"ok": p.get("status") == "ready", "oa_id": p.get("oa_id", ""), "oa_name": p.get("oa_name", ""),
                 "error": p.get("error", "")}

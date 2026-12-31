@@ -120,7 +120,7 @@ FORWARD_HEADERS = ("x-forwarded-for", "x-real-ip", "forwarded", "cf-connecting-i
                    "x-forwarded-host", "x-forwarded-proto", "via", "cf-ray")
 
 _OFF = ("0", "false", "no", "off")
-_BLOCK_BODY = b"Javis OS is private. Automated access is not allowed.\n"
+_BLOCK_BODY = b"ThinkOS is private. Automated access is not allowed.\n"
 
 
 def block_enabled() -> bool:
@@ -156,7 +156,7 @@ def exempt(path: str) -> bool:
 def robots_txt() -> str:
     """The /robots.txt body. Built from the lists above so robots.txt and the 403 never disagree."""
     lines = [
-        "# Javis OS is a private dashboard. Nothing here may be indexed or used to train or feed AI.",
+        "# ThinkOS is a private dashboard. Nothing here may be indexed or used to train or feed AI.",
         "",
         "# AI crawlers and assistants: fetch nothing.",
     ]
