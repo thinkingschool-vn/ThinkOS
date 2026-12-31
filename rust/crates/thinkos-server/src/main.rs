@@ -37,7 +37,14 @@ fn start() -> Result<(), Box<dyn Error>> {
         let listeners = bind(&config).await?;
         let port = listeners.local_addr()?.port();
         let python = PythonSide::new(config.python, &config.app_root, &config.host, port);
-        Ok(run(listeners, python, &config.app_root, shutdown).await?)
+        Ok(run(
+            listeners,
+            python,
+            &config.app_root,
+            config.rust_reads,
+            shutdown,
+        )
+        .await?)
     });
     // Not waiting for blocking threads: one may read the output of a process that Python left behind.
     runtime.shutdown_background();

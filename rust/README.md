@@ -26,6 +26,7 @@ Dừng bằng Ctrl+C. Máy chủ ngừng nhận, báo Python tắt êm, chờ t�
 | `THINKOS_PORT` | `JAVIS_PORT` | `7787` |
 | `THINKOS_APP_ROOT` | | tìm `server/thinkos_bridge.py` từ thư mục hiện tại, rồi từ chỗ tệp chạy, đi ngược lên |
 | `THINKOS_PYTHON` | | Python trong `.venv` của `THINKOS_APP_ROOT` |
+| `THINKOS_RUST_READS` | | bật. `0` (hoặc `false`, `no`, `off`) để Python tự làm mọi việc đọc |
 | `RUST_LOG` | | `info` |
 
 Bốn biến đầu có cờ tương ứng: `--host`, `--port`, `--app-root`, `--python` (xem `--help`). Cờ thắng biến.
@@ -48,11 +49,20 @@ cargo test --workspace --locked
 |---|---|
 | `thinkos-types` | Kiểu dữ liệu dùng chung, không đọc ghi gì. Hiện có `EngineEvent`, khớp JSON với sự kiện của `server/claude_sdk_engine.py`. |
 | `thinkos-config` | Cấu hình khởi động và đọc `settings.json` (không bao giờ ghi). |
-| `thinkos-server` | Máy chủ HTTP (hyper): trông tiến trình Python, chuyển HTTP và WebSocket, kiểm mật khẩu lúc đăng nhập, `GET /healthz`. |
+| `thinkos-server` | Máy chủ HTTP (hyper): trông tiến trình Python, chuyển HTTP và WebSocket, kiểm mật khẩu lúc đăng nhập, làm các việc đọc Python giao, `GET /healthz`. |
+| `thinkos-store` | Đọc `conversations.db` (không bao giờ ghi) và dựng thân JSON của `GET /sessions`, `/sessions/search`, `/sessions/{id}` giống Python từng byte. |
+| `thinkos-brain` | Phần đọc brain của Đợt 3: `files_search` và `GraphCache` (đồ thị note), trả đúng từng byte như Python; gặp thứ không chắc thì báo lỗi để Python làm. So với Python: `cargo build --release -p thinkos-brain --example brain_probe`, rồi `python crates/thinkos-brain/parity/compare.py --probe target/release/examples/brain_probe`. |
 
-Trong `thinkos-server`, mỗi tệp một việc: `python.rs` (tiến trình Python), `serve.rs` (nhận kết nối), `proxy.rs` (đường đi của một yêu cầu), `headers.rs` (header nào được đi tiếp, đọc kỹ trước khi sửa), `upstream.rs` (kết nối sang Python), `tunnel.rs` (WebSocket), `sign_in.rs`, và `static_files/` (chỗ duy nhất Rust được tự trả lời thay Python, ngoài `/healthz`).
+Trong `thinkos-server`, mỗi tệp một việc: `python.rs` (tiến trình Python), `serve.rs` (nhận kết nối), `proxy.rs` (đường đi của một yêu cầu), `headers.rs` (header nào được đi tiếp, đọc kỹ trước khi sửa), `upstream.rs` (kết nối sang Python), `tunnel.rs` (WebSocket), `sign_in.rs`, `static_files/` (Rust tự trả lời không hỏi Python) và `reads/` (việc đọc Python giao bằng phiếu sau khi đã kiểm quyền, xem [dot-3-dac-ta.md](../docs/dev/rust/dot-3-dac-ta.md), mục 3). Việc trong `reads/` mà lỗi thì yêu cầu được gửi lại cho Python làm.
 
 Test không cần Python: `tests/lifecycle.rs` tự đóng vai tiến trình Python, các tệp test khác dùng socket thô ở cả hai đầu.
+
+So `thinkos-store` với Python (cần Python có các gói của `server/`; chỉ dùng thư mục tạm):
+
+```bash
+cargo build -p thinkos-store --example store_parity
+python crates/thinkos-store/tests/parity.py
+```
 
 ## Quy tắc
 

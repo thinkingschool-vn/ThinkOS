@@ -127,7 +127,7 @@ pub async fn supervise(
     let mut first = true;
     loop {
         let run = run_once(python, policy, current, &mut stop).await;
-        current.send_replace(None);
+        retire(current);
         match run {
             Ok(Ended::Stopped) => return Ok(()),
             Ok(Ended::Crashed(reason)) => {
@@ -150,6 +150,13 @@ pub async fn supervise(
             () = tokio::time::sleep(delay) => {}
             () = stopped(&mut stop) => return Ok(()),
         }
+    }
+}
+
+/// Nothing goes to this run of Python any more.
+fn retire(current: &watch::Sender<Option<Arc<Upstream>>>) {
+    if let Some(upstream) = current.send_replace(None) {
+        upstream.retire();
     }
 }
 
@@ -192,7 +199,7 @@ async fn run_once(
             }
             () = stopped(stop) => {
                 // From here on nothing goes to a port that Python is about to give up.
-                current.send_replace(None);
+                retire(current);
                 drop(stdin);
                 stop_child(&mut child, policy.stop_timeout).await;
                 break Ended::Stopped;
@@ -211,7 +218,7 @@ async fn run_once(
         }
     };
     // Before the wait below: another program could take the port, and must not be sent the key.
-    current.send_replace(None);
+    retire(current);
     if let Some(mut output) = output
         && timeout(LAST_OUTPUT, &mut output).await.is_err()
     {
@@ -347,6 +354,40 @@ fn parse_announcement(line: &[u8]) -> Option<Announcement> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[derive(Default)]
+    struct Closing(std::sync::Mutex<Option<std::sync::mpsc::Sender<()>>>);
+
+    impl crate::reads::Worker for Closing {
+        fn work(
+            &self,
+            _: &thinkos_types::plan::Plan,
+            _: &thinkos_types::plan::Cancel,
+        ) -> Result<crate::reads::Answer, crate::reads::WorkError> {
+            Err(crate::reads::WorkError::Closed)
+        }
+
+        fn close(&self) {
+            self.0.lock().unwrap().take().unwrap().send(()).unwrap();
+        }
+    }
+
+    #[tokio::test]
+    async fn the_end_of_a_run_closes_its_databases_even_while_a_request_goes_on() {
+        let (closed, closing) = std::sync::mpsc::channel();
+        let worker = Closing(std::sync::Mutex::new(Some(closed)));
+        let upstream = Upstream::new(1, "00", SettingsReader::new("/d")).unwrap();
+        let upstream = Arc::new(upstream.with_worker(Arc::new(worker)));
+        let (current, seen) = watch::channel(Some(Arc::clone(&upstream)));
+        retire(&current);
+        // The second end of the same run changes nothing.
+        retire(&current);
+        assert!(seen.borrow().is_none());
+        let patience = Duration::from_secs(10);
+        let heard = tokio::task::spawn_blocking(move || closing.recv_timeout(patience));
+        assert_eq!(heard.await.unwrap(), Ok(()));
+        drop(upstream);
+    }
 
     #[test]
     fn delays_double_up_to_the_longest() {

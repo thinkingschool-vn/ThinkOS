@@ -13,13 +13,14 @@ use hyper::{
     upgrade::{self, OnUpgrade},
 };
 use serde_json::json;
-use thinkos_types::bridge::SIGN_IN_HEADER;
+use thinkos_types::{bridge::SIGN_IN_HEADER, plan::CAN_HEADER};
 use tokio::sync::watch;
 
 use crate::{
-    body::{Patient, RequestBody, ResponseBody, empty, full},
+    body::{Patient, RequestBody, ResponseBody, empty, full, no_request_body},
     gate::{Gate, Held, Place},
     headers, health,
+    reads::{Kind, Offer, Reads, is_plan},
     sign_in::{Judge, SignIn, is_sign_in},
     static_files::{self, StaticFiles},
     tunnel,
@@ -31,6 +32,7 @@ const HEALTH: &str = "/health";
 const NO_BODY: &str = "the body did not arrive";
 /// How long a caller may pause in the middle of sending a body.
 const BODY_PATIENCE: Duration = Duration::from_secs(120);
+const FOREIGN_PLAN: &str = "it sent a plan that was not asked for";
 
 /// The Python side as it is now: `None` until it is ready, and again after it has gone.
 pub type CurrentUpstream = watch::Receiver<Option<Arc<Upstream>>>;
@@ -41,6 +43,7 @@ pub struct App {
     upstream: CurrentUpstream,
     static_files: StaticFiles,
     sign_in: SignIn,
+    reads: Reads,
     gate: Gate,
     health_gate: Gate,
     body_patience: Duration,
@@ -52,6 +55,7 @@ impl App {
             upstream,
             static_files: StaticFiles::new(app_root.as_ref()),
             sign_in: SignIn::default(),
+            reads: Reads::default(),
             gate: Gate::default(),
             health_gate: Gate::for_health(),
             body_patience: BODY_PATIENCE,
@@ -78,6 +82,22 @@ impl App {
     pub fn with_body_patience(self, body_patience: Duration) -> Self {
         Self {
             body_patience,
+            ..self
+        }
+    }
+
+    /// Whether to do the reads that Python hands over. On unless told otherwise.
+    pub fn with_rust_reads(self, enabled: bool) -> Self {
+        Self {
+            reads: self.reads.enabled(enabled),
+            ..self
+        }
+    }
+
+    /// Replaces how long a read may take before Python does it.
+    pub fn with_longest_read(self, longest: Duration) -> Self {
+        Self {
+            reads: self.reads.with_longest_work(longest),
             ..self
         }
     }
@@ -131,6 +151,14 @@ impl App {
             .enter(peer.ip())
             .or_else(reserved)
             .ok_or(Refusal::Busy)?;
+        // Without a body the request can be sent once more, should the work fail here.
+        let is_plain = !forwarded.websocket && body.is_end_stream();
+        if let Some(kind) = Kind::of(&head).filter(|_| is_plain && self.reads.is_enabled()) {
+            head.headers = forwarded.headers;
+            head.version = Version::HTTP_11;
+            let answer = self.read(kind, peer, head, target).await?;
+            return Ok(hold(answer, place));
+        }
         let attempt = is_sign_in(&head).then(|| self.sign_in.attempt(peer.ip()));
         let body = if attempt.is_some() {
             let (verdict, body) = self
@@ -186,6 +214,65 @@ impl App {
         self.static_files.answer(head, password_set).await
     }
 
+    /// A read that this server can do, if Python says so.
+    async fn read(
+        &self,
+        kind: Kind,
+        peer: SocketAddr,
+        mut head: request::Parts,
+        target: PathAndQuery,
+    ) -> Result<Response<ResponseBody>, Refusal> {
+        let upstream = self.python()?;
+        headers::identify(&mut head.headers, upstream.key(), peer);
+        let mut asking = head.clone();
+        let can = HeaderName::from_static(CAN_HEADER);
+        asking.headers.insert(can, kind.header());
+        let answer = send(&upstream, asking, target.clone(), no_request_body()).await?;
+        let (plan, body) = answer.into_parts();
+        match Offer::of(kind, &plan) {
+            Offer::Answer => return pass_on(Response::from_parts(plan, body), None),
+            Offer::Foreign => return Err(Refusal::BadGateway(FOREIGN_PLAN.into())),
+            Offer::Plan => {}
+        }
+        let done = self
+            .reads
+            .carry_out(kind, &plan, body, upstream.worker(), &head.headers)
+            .await;
+        match done {
+            Ok(answer) => return Ok(answer),
+            Err(reason) if reason.is_routine() => {
+                tracing::debug!(kind = kind.name(), %reason, "Python does a read again");
+            }
+            Err(reason) => {
+                tracing::warn!(kind = kind.name(), %reason, "Python does a read again");
+            }
+        }
+        // A renewed session is told to the caller only once, so its cookie goes out with a refusal too.
+        let method = head.method.clone();
+        let again = self.once_more(peer, head, target).await;
+        let mut answer = again.unwrap_or_else(|refusal| {
+            refusal.log(&method);
+            refusal.into_response()
+        });
+        headers::keep_cookies(&plan.headers, answer.headers_mut());
+        Ok(answer)
+    }
+
+    /// The request as it came, to the run of Python there is now: the one that made the plan may have ended.
+    async fn once_more(
+        &self,
+        peer: SocketAddr,
+        mut head: request::Parts,
+        target: PathAndQuery,
+    ) -> Result<Response<ResponseBody>, Refusal> {
+        let upstream = self.python()?;
+        headers::identify(&mut head.headers, upstream.key(), peer);
+        pass_on(
+            send(&upstream, head, target, no_request_body()).await?,
+            None,
+        )
+    }
+
     /// The Python side, unless it has gone.
     fn python(&self) -> Result<Arc<Upstream>, Refusal> {
         self.upstream.borrow().clone().ok_or(Refusal::NotReady)
@@ -209,6 +296,9 @@ fn pass_on(
     mut answer: Response<Incoming>,
     websocket: Option<(OnUpgrade, Place)>,
 ) -> Result<Response<ResponseBody>, Refusal> {
+    if is_plan(answer.headers()) {
+        return Err(Refusal::BadGateway(FOREIGN_PLAN.into()));
+    }
     let switched = answer.status() == StatusCode::SWITCHING_PROTOCOLS;
     let python = switched.then(|| upgrade::on(&mut answer));
     let (mut head, body) = answer.into_parts();

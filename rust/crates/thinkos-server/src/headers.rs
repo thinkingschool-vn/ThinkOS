@@ -6,8 +6,8 @@ use std::net::SocketAddr;
 use hyper::{
     HeaderMap, Method, Version,
     header::{
-        CONNECTION, CONTENT_LENGTH, HeaderName, HeaderValue, TE, TRAILER, TRANSFER_ENCODING,
-        UPGRADE,
+        CONNECTION, CONTENT_LENGTH, HeaderName, HeaderValue, SET_COOKIE, TE, TRAILER,
+        TRANSFER_ENCODING, UPGRADE,
     },
     http::request,
 };
@@ -97,12 +97,15 @@ pub fn identify(headers: &mut HeaderMap, key: &HeaderValue, peer: SocketAddr) {
     };
 }
 
-/// The headers of an answer of Python on their way to the caller.
+/// The headers of an answer of Python on their way to the caller, without those of the connection and of the bridge.
 pub fn backward(answer: &HeaderMap, websocket: bool) -> HeaderMap {
     let named = named_by_connection(answer).unwrap_or_default();
     let mut headers: HeaderMap = HeaderMap::with_capacity(answer.len());
     for (name, value) in answer {
-        if !HOP_BY_HOP.contains(name) && !named.contains(name) {
+        let dropped = HOP_BY_HOP.contains(name)
+            || named.contains(name)
+            || name.as_str().starts_with(HEADER_PREFIX);
+        if !dropped {
             headers.append(name, value.clone());
         }
     }
@@ -110,6 +113,28 @@ pub fn backward(answer: &HeaderMap, websocket: bool) -> HeaderMap {
         keep_upgrade(answer, &mut headers);
     }
     headers
+}
+
+/// Adds the cookies of `earlier`, an answer the caller does not get, except for those that `headers` sets itself. Python
+/// renews a sign-in once a day, and says so in one answer only.
+pub fn keep_cookies(earlier: &HeaderMap, headers: &mut HeaderMap) {
+    let missing: Vec<_> = earlier
+        .get_all(SET_COOKIE)
+        .iter()
+        .filter(|cookie| {
+            let mut set = headers.get_all(SET_COOKIE).iter();
+            !set.any(|other| cookie_name(other) == cookie_name(cookie))
+        })
+        .cloned()
+        .collect();
+    for cookie in missing {
+        headers.append(SET_COOKIE, cookie);
+    }
+}
+
+fn cookie_name(cookie: &HeaderValue) -> &[u8] {
+    let name = cookie.as_bytes().split(|byte| *byte == b'=').next();
+    name.unwrap_or_default().trim_ascii()
 }
 
 fn keep_upgrade(from: &HeaderMap, to: &mut HeaderMap) {
@@ -268,6 +293,31 @@ mod tests {
             assert!(!no.websocket, "{method} {headers:?}");
             assert!(no.headers.is_empty(), "{method} {headers:?}");
         }
+    }
+
+    #[test]
+    fn bridge_headers_of_an_answer_never_pass() {
+        let mut answer = HeaderMap::new();
+        for name in ["x-thinkos-plan", "x-thinkos-anything", "x-robots-tag"] {
+            answer.append(name, HeaderValue::from_static("a"));
+        }
+        let headers = backward(&answer, false);
+        assert_eq!(headers.len(), 1);
+        assert!(headers.contains_key("x-robots-tag"));
+    }
+
+    #[test]
+    fn cookies_of_the_earlier_answer_give_way_to_newer_ones() {
+        let cookies = |values: &[&'static str]| {
+            let mut headers = HeaderMap::new();
+            for value in values {
+                headers.append(SET_COOKIE, HeaderValue::from_static(value));
+            }
+            headers
+        };
+        let mut headers = cookies(&["a=; Max-Age=0"]);
+        keep_cookies(&cookies(&["a=1; Path=/", "b=2; Path=/"]), &mut headers);
+        assert_eq!(headers, cookies(&["a=; Max-Age=0", "b=2; Path=/"]));
     }
 
     #[test]

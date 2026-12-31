@@ -44,6 +44,10 @@ fn main() -> ExitCode {
             a_crash_is_followed_by_a_new_start_with_a_new_key,
         ),
         trial(
+            "the_reads_can_be_switched_off",
+            the_reads_can_be_switched_off,
+        ),
+        trial(
             "python_ends_when_the_server_is_killed",
             python_ends_when_the_server_is_killed,
         ),
@@ -191,7 +195,9 @@ mod fake {
             let key_matches = head.contains(&format!("x-thinkos-key: {key}\r\n"));
             let exposed = env::vars_os().any(|(_, value)| value.to_string_lossy().contains(key))
                 || env::args().any(|arg| arg.contains(key));
-            let body = format!("key_matches={key_matches} exposed={exposed} key={key}");
+            let offered = head.contains("x-thinkos-can: ");
+            let body =
+                format!("key_matches={key_matches} exposed={exposed} offered={offered} key={key}");
             write!(
                 stream,
                 "HTTP/1.1 200 OK\r\nconnection: close\r\ncontent-length: {}\r\n\r\n{body}",
@@ -214,11 +220,16 @@ struct Server {
 
 impl Server {
     fn start(name: &str, mode: &str) -> Self {
+        Self::start_with(name, mode, ("THINKOS_RUST_READS", ""))
+    }
+
+    fn start_with(name: &str, mode: &str, setting: (&str, &str)) -> Self {
         let folder = env::temp_dir().join(format!("thinkos-{name}-{}", std::process::id()));
         std::fs::create_dir_all(folder.join("server")).unwrap();
         std::fs::write(folder.join("server/thinkos_bridge.py"), "").unwrap();
         let mut process = command(mode)
             .env("THINKOS_APP_ROOT", &folder)
+            .env(setting.0, setting.1)
             .env("FAKE_PYTHON_FAREWELL", folder.join("farewell"))
             .stdout(Stdio::piped())
             .spawn()
@@ -319,6 +330,16 @@ fn a_crash_is_followed_by_a_new_start_with_a_new_key() {
     let after = server.get_when_ready();
     assert!(after.contains("key_matches=true"), "{after}");
     assert_ne!(key(&before), key(&after));
+}
+
+fn the_reads_can_be_switched_off() {
+    for (value, offered) in [("", "offered=true"), ("0", "offered=false")] {
+        let name = format!("reads{value}");
+        let server = Server::start_with(&name, "serve", ("THINKOS_RUST_READS", value));
+        server.get_when_ready();
+        let answer = server.get("/graph").unwrap();
+        assert!(answer.contains(offered), "{value:?}: {answer}");
+    }
 }
 
 fn python_ends_when_the_server_is_killed() {

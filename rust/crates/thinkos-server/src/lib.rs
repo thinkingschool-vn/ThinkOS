@@ -7,6 +7,7 @@ mod headers;
 mod health;
 mod proxy;
 mod python;
+pub mod reads;
 mod serve;
 mod sign_in;
 pub mod static_files;
