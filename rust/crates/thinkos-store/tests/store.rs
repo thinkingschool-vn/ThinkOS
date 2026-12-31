@@ -207,7 +207,11 @@ fn a_write_in_progress_never_shows_half_done() {
         let writer = rusqlite::Connection::open(&db.path).unwrap();
         let stop = &stop;
         scope.spawn(move || {
-            while !stop.load(Ordering::Relaxed) {
+            // A bounded number: every read goes through all of them.
+            for _ in 0..3_000 {
+                if stop.load(Ordering::Relaxed) {
+                    break;
+                }
                 writer
                     .execute_batch(
                         "BEGIN IMMEDIATE;
@@ -218,14 +222,23 @@ fn a_write_in_progress_never_shows_half_done() {
                     .unwrap();
             }
         });
+        // Also when a check below fails, or the test would never end.
+        let _stop = StopAtEnd(stop);
         for _ in 0..200 {
             let body = json(&store.sessions_get(&plan).unwrap().unwrap());
             let shown = body["messages"].as_array().unwrap().len();
             assert_eq!(body["total"].as_u64().unwrap() as usize, shown);
             assert_eq!(body["msg_count"], body["total"]);
         }
-        stop.store(true, Ordering::Relaxed);
     });
+}
+
+struct StopAtEnd<'a>(&'a AtomicBool);
+
+impl Drop for StopAtEnd<'_> {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::Relaxed);
+    }
 }
 
 #[test]
