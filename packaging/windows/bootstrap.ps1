@@ -28,7 +28,7 @@
 # ============================================================
 param(
   [string]$Dir = (Join-Path $env:USERPROFILE "JavisOS"),
-  [string]$Repo = "https://git.javisos.com/javis-os.git",
+  [string]$Repo = "https://github.com/thinkingschool-vn/ThinkOS.git",
   [string]$Branch = "main",
   [string]$LogFile = "",
   [switch]$SkipCli,   # passed on to install.ps1: no third-party CLI installers (wizard task unticked)

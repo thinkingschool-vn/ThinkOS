@@ -2,9 +2,9 @@
 # ============================================================
 # JAVIS OS - one-line install for macOS, no "cannot be opened" block
 #
-#   curl -fsSL https://git.javisos.com/javis-os/raw/packaging/macos/get-javis.sh | bash
+#   THINKOS_INSTALLER_URL=https://<your host>/JavisOS-macOS.zip bash get-javis.sh
 #
-# Downloads the same JavisOS-macOS.zip the website links to, copies JAVIS OS.app into
+# ThinkOS publishes no installer yet, so there is no built-in address. Downloads that JavisOS-macOS.zip, copies JAVIS OS.app into
 # Applications, then runs its first-time install right here in this Terminal window.
 # A .zip since 0.686.2: it is built on any machine (packaging/macos/build-zip.sh), where a .dmg
 # needed a Mac.
@@ -14,8 +14,13 @@
 # ============================================================
 set -euo pipefail
 
-URL="https://git.javisos.com/dl/desktop/JavisOS-macOS.zip"
+URL="${THINKOS_INSTALLER_URL:-}"
 [ "$(uname -s)" = "Darwin" ] || { echo "This installer is for macOS. On Linux run ./install.sh from the repo."; exit 1; }
+if [ -z "${URL}" ]; then
+  echo "Chua co bo cai dat san. Tai ma nguon ThinkOS roi chay ./install.sh, hoac dat THINKOS_INSTALLER_URL."
+  echo "No installer is published. Clone ThinkOS and run ./install.sh, or set THINKOS_INSTALLER_URL."
+  exit 1
+fi
 
 TMP="$(mktemp -d)"
 cleanup() { rm -rf "${TMP}"; }
