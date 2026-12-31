@@ -10,6 +10,9 @@ Dockerfile  text eol=lf
 .dockerignore text eol=lf
 javis.service text eol=lf
 
+# Do cargo sinh ra: thu gọn trong diff trên GitHub.
+rust/Cargo.lock linguist-generated=true
+
 # Script Windows giữ CRLF.
 *.bat       text eol=crlf
 *.vbs       text eol=crlf

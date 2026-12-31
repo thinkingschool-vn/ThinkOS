@@ -1,0 +1,4 @@
+# Golden data is compared byte for byte: git must not touch its line endings.
+golden/state/** -text
+golden/brain/** -text
+*.db binary
