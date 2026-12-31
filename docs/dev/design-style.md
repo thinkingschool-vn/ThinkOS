@@ -116,9 +116,14 @@ Chủ thử trên iPhone, iPad và app thêm vào màn hình chính, thường g
   lựa chọn của người dùng (`localStorage["javis.theme"]`, `dashboard/theme.js`).
 - **Màu chỉ lấy từ biến của `dashboard/style.css`,** không viết mã màu trần (`tests/python/test_theme_tokens.py`). Màu
   chính:
-  - cam nhấn `--accent`: #e85d1f khi sáng, #ff7a3c khi tối;
-  - nền cam đặc dưới chữ trắng `--accent-solid`: #c2410c khi sáng. Đây là màu của nút chính toàn app (`.s-btn`, 13/12);
-  - tím phụ `--accent2`: không dùng cho nút chính, chỉ mang nghĩa AI trong hòm thư và tin từ Javis.
+  - xanh thương hiệu `--accent` và `--accent-solid`: #0041ff khi sáng, #5c85ff khi tối (bộ màu Thinking School);
+  - xám đá `--accent2`: màu phụ yên lặng, không phải một sắc thứ hai;
+  - vàng `--insight`: chỉ để đánh dấu (chấm, ngọn lửa, ngôi sao), không làm màu chữ trên nền sáng.
+- **Không gradient, không quầng sáng.** Bóng chỉ cho menu và hộp thoại (`--shadow-2`, `--shadow-3`); thẻ tách nhau bằng
+  nền và đường kẻ. Bo góc `--radius-sm` 4px cho nút, ô nhập, nhãn; `--radius-md` 8px cho thẻ và khung chat.
+- **Chữ đạt 4.5:1 ở cả hai giao diện,** có test tính từ token (`tests/python/test_brand_contrast.py`).
+- **Logo lấy từ `tools/brand/`,** xuất ra mọi cỡ bằng `tools/gen_brand_assets.py`; không vẽ lại, không đổi màu. Màn đăng
+  nhập và khởi động: nền `--blue-night` (#0013a0) với logo trắng.
 - **Nút phải thấy rõ:** có viền, đạt chuẩn tương phản AA, không mờ (25/10). Nút đứng cạnh ô nhập cao bằng
   ô đó (`--ctl-h`).
 - **Màu theo trạng thái:**

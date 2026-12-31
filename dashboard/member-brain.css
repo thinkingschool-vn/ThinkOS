@@ -6,9 +6,9 @@
 .mbr-top b { min-width: 0; overflow-wrap: anywhere; }
 .mbr-top .mbr-in { flex: 1; min-width: 0; font-weight: 600; }
 .mbr-tabs { display: grid; grid-template-columns: repeat(4, auto); gap: 6px; padding: 6px; border: 1px solid var(--border);
-  border-radius: 18px; background: var(--bg2); }
+  border-radius: var(--radius-sm); background: var(--bg2); }
 .mbr-tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 60px; min-width: 0;
-  padding: 6px 2px; border: 0; border-radius: 13px; background: none; color: var(--text2); font: inherit; font-size: 16px;
+  padding: 6px 2px; border: 0; border-radius: var(--radius-sm); background: none; color: var(--text2); font: inherit; font-size: 16px;
   line-height: 1.2; white-space: nowrap; cursor: pointer; }
 .mbr-tab svg { width: 22px; height: 22px; flex: none; }
 .mbr-tab[aria-selected="true"] { background: var(--accent-wash-2); color: var(--accent-ink); font-weight: 600; }
@@ -32,13 +32,13 @@
 .mbr-f > .mbr-lb { margin-top: 0; }
 .mbr-lb svg { width: 20px; height: 20px; flex: none; }
 .mbr-lb .info-i { flex: none; }
-.mbr-in { width: 100%; min-height: 48px; padding: 0 14px; border: 1px solid var(--btn-line); border-radius: 12px; background: var(--btn-fill);
+.mbr-in { width: 100%; min-height: 48px; padding: 0 14px; border: 1px solid var(--btn-line); border-radius: var(--radius-md); background: var(--btn-fill);
   color: var(--text); font: inherit; font-size: 17px; box-sizing: border-box; }
 textarea.mbr-in { padding: 12px 14px; line-height: 1.5; resize: vertical; }
 .mbr-in::placeholder { color: var(--text3); }
 .mbr-rs { display: flex; flex-direction: column; gap: 8px; }
 .mbr-r { display: flex; align-items: flex-start; gap: 12px; min-height: 48px; padding: 12px 14px; border: 1px solid var(--border);
-  border-radius: 14px; box-sizing: border-box; font-size: 17px; line-height: 1.4; cursor: pointer; }
+  border-radius: var(--radius-md); box-sizing: border-box; font-size: 17px; line-height: 1.4; cursor: pointer; }
 .mbr-r:has(input:checked) { border-color: var(--accent-line); background: var(--accent-wash); }
 .mbr-r input { width: 22px; height: 22px; margin: 1px 0 0; flex: none; accent-color: var(--accent); }
 .mbr-r > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
@@ -49,10 +49,10 @@ textarea.mbr-in { padding: 12px 14px; line-height: 1.5; resize: vertical; }
 .mbr-hours { display: flex; align-items: center; gap: 12px; }
 .mbr-hours .mbr-in { flex: 1; min-width: 0; }
 .mbr-hours span { flex: none; color: var(--text2); font-size: 16px; }
-.mbr-err { margin: 16px 0 0; padding: 12px 14px; border: 1px solid var(--danger-line); border-radius: 12px; background: var(--danger-wash);
+.mbr-err { margin: 16px 0 0; padding: 12px 14px; border: 1px solid var(--danger-line); border-radius: var(--radius-md); background: var(--danger-wash);
   color: var(--danger-ink); font-size: 16px; line-height: 1.45; overflow-wrap: anywhere; }
 .mbr-ask { margin-top: 14px; }
-.mbr-ans { margin-top: 16px; padding: 14px 16px; border-radius: 16px 16px 16px 4px; background: var(--surface-3); font-size: 17px;
+.mbr-ans { margin-top: 16px; padding: 14px 16px; border-radius: var(--radius-md) var(--radius-md) var(--radius-md) 4px; background: var(--surface-3); font-size: 17px;
   line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .mbr-ans.bad { background: var(--danger-wash); color: var(--danger-ink); }
 .mbr-turn { padding: 12px 0; border-top: 1px solid var(--hairline); overflow-wrap: anywhere; }

@@ -33,7 +33,7 @@ body.va-body { height: auto; min-height: 100dvh; overflow: auto; margin: 0; }
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: none;
   color: var(--text);
   cursor: pointer;
@@ -71,7 +71,7 @@ body.va-body { height: auto; min-height: 100dvh; overflow: auto; margin: 0; }
   gap: 2px;
   padding: 10px 12px;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--radius-sm);
   background: none;
   color: var(--text);
   font: inherit;
@@ -91,7 +91,7 @@ body.va-body { height: auto; min-height: 100dvh; overflow: auto; margin: 0; }
   margin: 8px auto;
   padding: 0 20px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--bg2);
   color: var(--text);
   font: inherit;
@@ -116,7 +116,7 @@ body.va-body { height: auto; min-height: 100dvh; overflow: auto; margin: 0; }
 .va-msg-time { font-weight: 400; color: var(--text3); }
 .va-msg-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 17px; line-height: 1.6; }
 .va-user { align-self: flex-end; max-width: min(80%, 70ch); align-items: flex-end; }
-.va-user .va-msg-text { padding: 10px 14px; border-radius: 18px; background: var(--surface-2); }
+.va-user .va-msg-text { padding: 10px 14px; border-radius: var(--radius-md); background: var(--surface-2); }
 .va-ai { align-self: flex-start; }
 @media (max-width: 860px) {
   .va-main { grid-template-columns: 1fr; }

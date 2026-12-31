@@ -41,8 +41,8 @@ check("no folder upload input (0.158.0: a folder is pinned, not uploaded)", card
 check("the textarea keeps id first and rows=1", /<textarea id="chatInput"[^>]*rows="1"/.test(card));
 check("no disabled attribute on #voiceBtn", !/id="voiceBtn"[^>]*disabled/.test(card));
 
-check("CSS: the card is ONE row (+, text, mic and send), 24px corners before the --bg2 background",
-  /\.hud-voice \{[^}]*display: grid; grid-template-columns: auto minmax\(0, 1fr\) auto; align-items: end;[^}]*border-radius: 24px;[^}]*background: var\(--bg2\)/s.test(css)
+check("CSS: the card is ONE row (+, text, mic and send), 8px corners (brand cards) before the --bg2 background",
+  /\.hud-voice \{[^}]*display: grid; grid-template-columns: auto minmax\(0, 1fr\) auto; align-items: end;[^}]*border-radius: var\(--radius-md\);[^}]*background: var\(--bg2\)/s.test(css)
   && css.includes(".hud-voice > .cp-row { display: contents; }")
   && css.includes(".hud-voice > .voice-input { grid-column: 2; grid-row: 2; min-height: 40px; padding: 8px 4px; line-height: 24px; }")
   && css.includes(".hud-voice .cp-plus { grid-column: 1; grid-row: 2; margin-bottom: 4px; }")
@@ -63,7 +63,7 @@ check("CSS: the row under the card hangs below its border and the card keeps roo
 // 22/11/2026: the tray hangs on the card's top border (a grey tab, rounded top corners) and the card keeps its room
 // above while the tray shows. With a row of its own, a phone keeps both names (no icons-only rule any more).
 check("CSS: the tray sits on the card's top border and the card makes room for it",
-  /\.hud-voice > \.cp-ctx \{ position: absolute; grid-column: auto; grid-row: auto; bottom: calc\(100% \+ 1px\);[^}]*border-bottom: 0;[^}]*border-radius: 16px 16px 0 0; background: var\(--bg3\)/.test(css)
+  /\.hud-voice > \.cp-ctx \{ position: absolute; grid-column: auto; grid-row: auto; bottom: calc\(100% \+ 1px\);[^}]*border-bottom: 0;[^}]*border-radius: var\(--radius-md\) var\(--radius-md\) 0 0; background: var\(--bg3\)/.test(css)
   && css.includes(".hud-voice:has(> .cp-ctx:not([hidden])) { margin-top: calc(4px + var(--cp-ctx-h)); }")
   && /--cp-ctx-h: 40px;/.test(css));
 check("CSS: a phone keeps the names of folder and repos when both are pinned",
@@ -78,7 +78,7 @@ check("CSS: no old phone order rules left", css.indexOf(".hud-voice .attach-btn 
 // bgStrip left the list on 2026-11-29: it lives in the header status line.
 check("CHAT_NODE_IDS drops attachBar (it lives inside the card) and bgStrip (header status line)",
   consoleJs.indexOf('const CHAT_NODE_IDS = ["callBar", "chatArea", "goalBar", "modelBar", "hudVoice"];') !== -1);
-check("Chat page cp-css uses 24px corners", consoleJs.indexOf(".chatpage-slot .hud-voice{ background:var(--bg2); border:1px solid var(--border); border-radius:24px; }") !== -1);
+check("Chat page cp-css uses the same 8px corners", consoleJs.indexOf(".chatpage-slot .hud-voice{ background:var(--bg2); border:1px solid var(--border); border-radius:var(--radius-md); }") !== -1);
 
 // 2026-11-09 (owner): the model chip stays in #cpChips right before #effBtn on every width; a phone no longer moves it.
 check("the model chip sits in #cpChips right before #effBtn, and the phone script leaves it there",

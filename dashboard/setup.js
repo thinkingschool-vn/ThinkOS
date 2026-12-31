@@ -57,7 +57,6 @@
   async function open(info) {
     if (root.classList.contains("open")) return;
     status = info;
-    root.querySelector(".scene").src = root.querySelector(".scene").dataset.src;
     el("TokenWrap").hidden = el("Remote").hidden = !info.activation_required;
     el("Token").required = !!info.activation_required;
     el("Local").hidden = !info.this_device;

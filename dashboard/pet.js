@@ -81,6 +81,8 @@
     thanhthien: { key: "pet.color.thanhthien", sun: ["#1EA3C8", "#6BCBE5", "#D4EBF2"], moon: ["#4EBBDA", "#85CCE0", "#1D2A2D"] },
     cham:       { key: "pet.color.cham",       sun: ["#4052C9", "#969FDF", "#D8DBEE"], moon: ["#6A77CC", "#9BA3D9", "#1D1F2D"] },
     tim:        { key: "pet.color.tim",        sun: ["#AD55C3", "#D3A6DE", "#E9D9ED"], moon: ["#BA7CCA", "#D0AAD9", "#2A1D2D"] },
+    // The ThinkOS blue. With the square shape it is the default look, drawn as the app icon itself (BRAND_PICTURE).
+    tks:        { key: "pet.color.tks",        sun: ["#0041FF", "#8FA9FF", "#E0E7FB"], moon: ["#668AF5", "#9DB4FF", "#1D212D"] },
     ruby:       { key: "pet.color.ruby",       sun: ["#D83137", "#E78E91", "#F1D5D6"], moon: ["#D76064", "#E09497", "#2D1D1D"] },
   };
 
@@ -140,14 +142,21 @@
   };
   // `color` / `eyeColor` là mã màu của ô TỰ CHỌN. Chúng nằm sẵn trong cấu hình kể cả khi đang
   // dùng màu có sẵn, để bấm lại ô tự chọn là ra đúng màu lần trước chứ không về một màu lạ.
-  // Mặc định là LINH VẬT CHÍNH THỨC: ngôi sao màu cam, trùng logo (chủ dự án chốt 24/09, 0.64.47).
+  // The default look is the ThinkOS app icon: the square shape in the brand blue, filled with BRAND_PICTURE.
   // `image`: the owner's own picture (a name from the /avatars store, "" = the drawn face). `favicon`: also use that
   // picture as the browser tab icon, so several Javis open side by side tell apart at a glance (owner, 2026-11-07).
-  var MAC_DINH = { enabled: true, shape: "star", palette: "cam", side: "right", pos: 0.62, size: 72, eye: "den", eyeSize: 1.5, color: "#fd6100", eyeColor: "#2a62b0", image: "", favicon: true, look: 2 };
-  // Saved before the bigger eyes (2026-12-31, no `look`): the default orange star at the old default size gets them too.
-  function newEyes(o) {
-    var old = o && o.look !== 2 && heSo(o.eyeSize) === 1 && (o.shape || "star") === "star" && (o.palette || "cam") === "cam";
-    return old ? Object.assign({}, o, { eyeSize: MAC_DINH.eyeSize }) : o;
+  var MAC_DINH = { enabled: true, shape: "square", palette: "tks", side: "right", pos: 0.62, size: 72, eye: "trang", eyeSize: 1.5, color: "#0041ff", eyeColor: "#2a62b0", image: "", favicon: true, look: 3 };
+  var BRAND_PICTURE = "/static/icon-192.png";
+  function isBrandLook(c) { return !c.image && c.shape === MAC_DINH.shape && c.palette === MAC_DINH.palette; }
+  // Saved under an older default (look 1 or 2, the orange star): the untouched default moves on to the new one. Anything
+  // the owner picked, or saved under this default, stays.
+  function currentDefault(o) {
+    var old = o && o.look !== 3 && (o.shape || "star") === "star" && (o.palette || "cam") === "cam";
+    if (!old) return o;
+    var next = Object.assign({}, o, { shape: MAC_DINH.shape, palette: MAC_DINH.palette, look: 3 });
+    if (!o.eye || o.eye === "den") next.eye = MAC_DINH.eye;                        // black eyes vanish on the blue
+    if (o.look !== 2 && heSo(o.eyeSize) === 1) next.eyeSize = MAC_DINH.eyeSize;    // look 1 saved the old size unasked
+    return next;
   }
   // Same name rule as server/avatar_upload.py: 20 hex characters of a content hash plus the real image type.
   var ANH_TEN = /^[0-9a-f]{20}\.(png|jpg|webp|gif)$/;
@@ -440,7 +449,7 @@
     c.enabled = c.enabled !== false;
     c.image = anhHopLe(c.image) ? c.image : "";
     c.favicon = c.favicon !== false;
-    c.look = 2;
+    c.look = 3;
     return c;
   }
 
@@ -536,15 +545,16 @@
     var d = SHAPES[cfg.shape].d;
     pFace.setAttribute("d", d);
     pRing.setAttribute("d", d);
+    var picture = cfg.image ? "/avatars/" + cfg.image : isBrandLook(cfg) && !brandStar() ? BRAND_PICTURE : "";
     // Own picture: it fills the shape and the drawn eyes step aside (eyes painted over a photo look like stickers).
     // The orbit ring and the body moves (hop, squish, shake) still show what Javis is doing.
     if (pClip) pClip.setAttribute("d", d);
     if (pPhoto) {
-      pPhoto.setAttribute("href", cfg.image ? "/avatars/" + cfg.image : "");
-      pPhoto.setAttribute("display", cfg.image ? "inline" : "none");
+      pPhoto.setAttribute("href", picture);
+      pPhoto.setAttribute("display", picture ? "inline" : "none");
     }
-    if (gEyes) gEyes.style.display = cfg.image ? "none" : "";
-    el.dataset.photo = cfg.image ? "1" : "0";
+    if (gEyes) gEyes.style.display = picture ? "none" : "";
+    el.dataset.photo = picture ? "1" : "0";
     var tone = brandStar() || toneCua(cfg.palette, cfg.color);
     el.style.setProperty("--pet-face", tone[0]);
     el.style.setProperty("--pet-ring", tone[1]);
@@ -1114,7 +1124,7 @@
   function setEnabled(on) { setCfg({ enabled: !!on }); }
 
   function init() {
-    cfg = chuanHoa(newEyes(docLocal()));
+    cfg = chuanHoa(currentDefault(docLocal()));
     dung();
     veMenu();
     apDung();
@@ -1138,7 +1148,7 @@
       _logoRieng = !!((j.branding || {}).logo_ext);
       var petMayChu = (j.dashboard || {}).pet;
       if (petMayChu) {
-        cfg = chuanHoa(Object.assign({}, cfg, newEyes(petMayChu)));
+        cfg = chuanHoa(Object.assign({}, cfg, currentDefault(petMayChu)));
         ghiLocal(); apDung(); apDungTrangThai(); chay();
       }
       veDauAn();
@@ -1171,7 +1181,7 @@
     return '<svg viewBox="' + (o.vanh ? "42 42 236 236" : "58 58 204 204") + '" aria-hidden="true">' +
       '<defs><clipPath id="' + id + '"><path d="' + d + '"/></clipPath></defs>' + vanh +
       '<path d="' + d + '" fill="' + tone[0] + '"/>' +
-      '<image href="/avatars/' + o.anh + '" x="54" y="54" width="212" height="212" preserveAspectRatio="xMidYMid slice" ' +
+      '<image href="' + (o.anh ? "/avatars/" + o.anh : BRAND_PICTURE) + '" x="54" y="54" width="212" height="212" preserveAspectRatio="xMidYMid slice" ' +
       'clip-path="url(#' + id + ')"/></svg>';
   }
   function chanDung(shape, palette, opts) {
@@ -1179,6 +1189,7 @@
     var d = (SHAPES[shape] || SHAPES.circle).d;
     var tone = toneCua(palette, o.mau);
     if (anhHopLe(o.anh)) return chanDungAnh(d, tone, o);
+    if (o.brand && isBrandLook({ shape: shape, palette: palette })) return chanDungAnh(d, tone, Object.assign({}, o, { anh: "" }));
     var mat = mauMatCua(o.mat, o.mauMat) || mauMatTuDong(tone[0]);
     var lx = o.liecX === undefined ? LIEC_X : Number(o.liecX);
     var ly = o.liecY === undefined ? LIEC_Y : Number(o.liecY);
@@ -1245,7 +1256,7 @@
   function hinhHtml(v, o) {
     return Object.keys(SHAPES).map(function (k) {
       return '<button type="button" class="pet-pick" data-pet-shape="' + esc(k) + '" aria-pressed="' + (k === v.shape) + '">' +
-        chanDung(k, v.palette, Object.assign({ vanh: !!o.vanh, anh: o.image ? v.image : "" }, anhCua(v))) + '<span>' + esc(t(SHAPES[k].key)) + '</span></button>';
+        chanDung(k, v.palette, Object.assign({ vanh: !!o.vanh, anh: o.image ? v.image : "", brand: !!o.image }, anhCua(v))) + '<span>' + esc(t(SHAPES[k].key)) + '</span></button>';
     }).join("");
   }
   // Ô MÀU TỰ CHỌN: một chấm tròn bọc <input type="color"> trong suốt phủ kín, bấm vào là bảng
@@ -1435,8 +1446,8 @@
   }
 
   // ---- DẤU ẤN trên thanh bên ----
-  // The logo spot in the menu shows the mascot's own face. Mascot off, or a logo the owner uploaded: the original
-  // <img src="/brand-logo"> comes back. Only the inside of the spot is replaced: "JAVIS OS" stands next to it.
+  // The logo spot in the menu shows the face of a mascot the owner picked. The default look, mascot off, or a logo the
+  // owner uploaded: the original <img src="/brand-logo"> stays. Only the inside of the spot is replaced: "JAVIS OS" stands next to it.
   var LO_DAU_AN = ".rail-brand .brand-mark, .brand .brand-icon";
   var _logoRieng = false;      // người dùng đã tải logo riêng lên chưa
   // Tuỳ chọn chân dung khớp đúng con pet đang sống: màu thân tự chọn, màu mắt, cỡ mắt.
@@ -1444,9 +1455,9 @@
   // A pack's star (server/brand_look.py) colours the untouched default mascot, and its logo stays in the menu.
   function brandStar() {
     var s = window.JAVIS_BRAND_STAR;
-    return s && !cfg.image && cfg.shape === MAC_DINH.shape && cfg.palette === MAC_DINH.palette ? s[sang() ? "sun" : "moon"] : null;
+    return s && isBrandLook(cfg) ? s[sang() ? "sun" : "moon"] : null;
   }
-  function dungDauAn() { return !!cfg.enabled && !_logoRieng && !window.JAVIS_OWN_LOGO && !brandStar(); }
+  function dungDauAn() { return !!cfg.enabled && !_logoRieng && !window.JAVIS_OWN_LOGO && !isBrandLook(cfg); }
   function veDauAn() {
     var dung = dungDauAn();
     document.querySelectorAll(LO_DAU_AN).forEach(function (o) {
@@ -1509,7 +1520,7 @@
     // lần mở đầu, máy chủ mới là nguồn theo NGƯỜI).
     hydrate: function (o) {
       if (!o || typeof o !== "object") return;
-      cfg = chuanHoa(Object.assign({}, cfg, newEyes(o)));
+      cfg = chuanHoa(Object.assign({}, cfg, currentDefault(o)));
       ghiLocal();
       if (el) { apDung(); apDungTrangThai(); chay(); }
       veDauAn();

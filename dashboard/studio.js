@@ -1060,20 +1060,20 @@
     if (window._skCss) return; window._skCss = true;
     const css = `
     .gr{display:flex;gap:16px;align-items:flex-start}
-    .gr-side{width:210px;flex:none;border:1px solid var(--hairline);border-radius:10px;padding:8px;max-height:72vh;overflow:auto}
+    .gr-side{width:210px;flex:none;border:1px solid var(--hairline);border-radius:var(--radius-md);padding:8px;max-height:72vh;overflow:auto}
     .gr-side .sec{font-size:12px;letter-spacing:.08em;color:var(--text3);padding:8px 10px 4px;text-transform:uppercase}
-    .gr-cat{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;border-radius:7px;cursor:pointer;font-size:15px;color:var(--text)}
+    .gr-cat{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;border-radius:var(--radius-sm);cursor:pointer;font-size:15px;color:var(--text)}
     .gr-cat:hover{background:rgba(120,180,255,.08)} .gr-cat.sel{background:var(--info-wash);color:var(--info-ink)}
     .gr-cat .n{color:var(--text3);font-size:13px;flex:none}
     .gr-pick{display:none}
     .gr-main{flex:1;min-width:0}
     .gr-bar{display:flex;gap:10px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
     .gr-bar h4{margin:0;font-size:17px;color:var(--text)} .gr-bar .cnt{color:var(--text3);font-size:14px}
-    .gr-bar input{flex:1;min-width:160px;max-width:340px;padding:7px 11px;border-radius:8px;border:1px solid var(--hairline);background:var(--field-bg);color:var(--text);font-size:15px;outline:none}
+    .gr-bar input{flex:1;min-width:160px;max-width:340px;padding:7px 11px;border-radius:var(--radius-sm);border:1px solid var(--hairline);background:var(--field-bg);color:var(--text);font-size:15px;outline:none}
     /* Nhãn nhóm trên thẻ agent và hàng workflow: nhìn thẻ là biết nó thuộc nhóm nào, khỏi phải
        mở form ra xem. Cùng biểu tượng thư mục với dòng nhóm ở thẻ skill. */
     .ag-group{color:var(--text3);font-size:13px;margin-top:7px;display:flex;align-items:center;gap:5px;flex-wrap:wrap;min-width:0}
-    .ag-group .chip-tag{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;padding:1px 7px;border-radius:9px;background:var(--surface-2);color:var(--text2)}
+    .ag-group .chip-tag{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;padding:1px 7px;border-radius:var(--radius-sm);background:var(--surface-2);color:var(--text2)}
     .wf-group{color:var(--text3);font-size:13px;display:inline-flex;align-items:center;gap:4px;flex:none}
     .sk2-list{display:flex;flex-direction:column;gap:8px;flex:1;min-width:0}
     /* .sk2-list là flex cột, nên hàng phân trang phải tự căn giữa - để mặc định nó dính mép
@@ -1090,19 +1090,19 @@
     .sk3-new{background:var(--accent-solid)!important}
     .sk3-all{display:flex;align-items:center;justify-content:center;width:40px;height:40px;flex:none;cursor:pointer}
     .sk3-all input,.sk3-pick input{width:18px;height:18px;accent-color:var(--accent-solid);cursor:pointer;margin:0}
-    .sk3-seg{display:flex;gap:3px;padding:3px;border-radius:10px;background:var(--surface-2)}
-    .sk3-seg button{height:34px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:var(--text2);font-size:13.5px;font-weight:500;cursor:pointer}
+    .sk3-seg{display:flex;gap:3px;padding:3px;border-radius:var(--radius-sm);background:var(--surface-2)}
+    .sk3-seg button{height:34px;padding:0 12px;border:0;border-radius:var(--radius-sm);background:transparent;color:var(--text2);font-size:13.5px;font-weight:500;cursor:pointer}
     .sk3-seg button.sel{background:var(--panel-solid);color:var(--text);box-shadow:var(--shadow-1)}
     .sk3-sort{display:flex;align-items:center;gap:6px;font-size:13.5px;color:var(--text2)}
-    .sk3-sort select{height:36px;padding:0 8px;border-radius:8px;border:1px solid var(--hairline);background:var(--field-bg);color:var(--text);font-size:14px}
+    .sk3-sort select{height:36px;padding:0 8px;border-radius:var(--radius-sm);border:1px solid var(--hairline);background:var(--field-bg);color:var(--text);font-size:14px}
     .sk3-merged{margin:10px 6px 2px;padding-top:10px;border-top:1px solid var(--hairline);font-size:12.5px;line-height:1.5;color:var(--text3)}
     .sk3-cols{display:flex;gap:16px;align-items:flex-start}
-    .sk3-card{display:flex;align-items:center;gap:6px;padding:2px 6px 2px 2px;border:1px solid var(--hairline);border-radius:12px;background:var(--panel-bg)}
+    .sk3-card{display:flex;align-items:center;gap:6px;padding:2px 6px 2px 2px;border:1px solid var(--hairline);border-radius:var(--radius-md);background:var(--panel-bg)}
     .sk3-card:hover{border-color:var(--accent-line)}
     .sk3-card.open{border-color:var(--accent-line);background:var(--accent-wash)}
     .sk3-pick{display:flex;align-items:center;justify-content:center;width:40px;height:44px;flex:none;cursor:pointer}
     .sk3-pick input:disabled{cursor:not-allowed;opacity:.45}
-    .sk3-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px;padding:11px 8px;border:0;border-radius:10px;background:transparent;color:inherit;text-align:left;cursor:pointer;font:inherit}
+    .sk3-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px;padding:11px 8px;border:0;border-radius:var(--radius-md);background:transparent;color:inherit;text-align:left;cursor:pointer;font:inherit}
     .sk3-card.off .sk3-main{opacity:.55}
     .sk3-main:focus-visible,.sk3-sw:focus-visible{outline:2px solid var(--accent-solid);outline-offset:2px}
     .sk3-nm{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:15px;font-weight:600;color:var(--text)}
@@ -1120,35 +1120,35 @@
     .sk3-sw:disabled{opacity:.5;cursor:wait}
     /* Thanh xuất: nền đảo màu so với trang (chữ sáng trên nền tối ở tông sáng, ngược lại ở tông
        tối) để tách hẳn khỏi danh sách - nó là việc ĐANG làm dở, không phải một thẻ nữa. */
-    .sk3-bulk{display:flex;flex-direction:column;gap:8px;padding:12px 14px;margin-bottom:10px;border-radius:12px;background:var(--text);color:var(--bg)}
+    .sk3-bulk{display:flex;flex-direction:column;gap:8px;padding:12px 14px;margin-bottom:10px;border-radius:var(--radius-md);background:var(--text);color:var(--bg)}
     .sk3-bulk-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
     .sk3-bulk-row strong{font-size:14.5px;margin-right:auto}
     .sk3-bulk-row.sub{font-size:13px}
-    .sk3-bulk button{height:34px;padding:0 12px;border-radius:8px;border:1px solid color-mix(in srgb, var(--bg) 35%, transparent);background:transparent;color:var(--bg);font-size:13.5px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+    .sk3-bulk button{height:34px;padding:0 12px;border-radius:var(--radius-sm);border:1px solid color-mix(in srgb, var(--bg) 35%, transparent);background:transparent;color:var(--bg);font-size:13.5px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
     .sk3-bulk button.main{border:0;background:var(--accent-solid);color:var(--on-accent);font-weight:600;height:38px;padding:0 16px;font-size:14px}
     .sk3-bulk button.link{border:0;text-decoration:underline}
     .sk3-bulk button:disabled{opacity:.55;cursor:wait}
     .sk3-bulk .info-i{height:20px;padding:0;border:0;color:inherit;opacity:.8}   /* (i) on the dark bar, not a bar button */
-    .sk3-detail{flex:0 0 360px;max-width:400px;box-sizing:border-box;display:flex;flex-direction:column;gap:16px;padding:18px;border:1px solid var(--hairline);border-radius:14px;background:var(--panel-solid);box-shadow:var(--shadow-2)}
+    .sk3-detail{flex:0 0 360px;max-width:400px;box-sizing:border-box;display:flex;flex-direction:column;gap:16px;padding:18px;border:1px solid var(--hairline);border-radius:var(--radius-md);background:var(--panel-solid);box-shadow:var(--shadow-2)}
     .sk3-detail[hidden],.sk3-scrim[hidden],#skBulk[hidden],.sk3-d-sec[hidden]{display:none}   /* display:flex đè thuộc tính hidden */
     .sk3-d-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
     .sk3-d-head h4{margin:0;font-size:18px;line-height:1.3;color:var(--text);word-break:break-word}
     .sk3-d-sub{font-size:13px;color:var(--text3);margin-top:4px}
-    .sk3-x{flex:none;width:36px;height:36px;border-radius:8px;border:0;background:var(--surface-2);color:var(--text2);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:16px}
-    .sk3-d-state{display:flex;justify-content:space-between;align-items:center;padding:4px 4px 4px 12px;border-radius:10px;background:var(--surface-1);font-size:14px;font-weight:500;color:var(--text)}
+    .sk3-x{flex:none;width:36px;height:36px;border-radius:var(--radius-sm);border:0;background:var(--surface-2);color:var(--text2);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:16px}
+    .sk3-d-state{display:flex;justify-content:space-between;align-items:center;padding:4px 4px 4px 12px;border-radius:var(--radius-md);background:var(--surface-1);font-size:14px;font-weight:500;color:var(--text)}
     .sk3-d-sec{display:flex;flex-direction:column;gap:7px}
     .sk3-d-sec h5{margin:0;font-size:13px;font-weight:600;color:var(--text2);display:flex;justify-content:space-between;gap:8px}
     .sk3-d-sec p{margin:0;font-size:14px;line-height:1.55;color:var(--text)}
     .sk3-d-sec ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;font-size:14px;line-height:1.5;color:var(--text)}
     .sk3-n{font-variant-numeric:tabular-nums;color:var(--green)} .sk3-n.over{color:var(--red)}
     .sk3-cut{background:var(--danger-wash);color:var(--red);text-decoration:line-through}
-    .sk3-note{padding:8px 10px;border-radius:8px;background:var(--warn-wash);font-size:13px!important;line-height:1.5;color:var(--warn-ink)!important}
+    .sk3-note{padding:8px 10px;border-radius:var(--radius-md);background:var(--warn-wash);font-size:13px!important;line-height:1.5;color:var(--warn-ink)!important}
     .sk3-path{font-size:12.5px!important;color:var(--text3)!important}
     .sk3-path code{font-family:ui-monospace,Consolas,monospace;font-size:12px;padding:1px 5px;border-radius:4px;background:var(--code-bg);color:var(--code-ink);word-break:break-all}
     .sk3-full summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--text2)}
-    .sk3-full .sk3-md{margin-top:8px;max-height:320px;overflow:auto;font-size:13.5px;line-height:1.55;padding:10px 12px;border-radius:8px;background:var(--surface-1)}
+    .sk3-full .sk3-md{margin-top:8px;max-height:320px;overflow:auto;font-size:13.5px;line-height:1.55;padding:10px 12px;border-radius:var(--radius-md);background:var(--surface-1)}
     .sk3-d-act{display:flex;flex-wrap:wrap;gap:8px;padding-top:14px;border-top:1px solid var(--hairline)}
-    .sk3-d-act button{height:40px;padding:0 14px;border-radius:9px;font-size:14px;font-weight:500;cursor:pointer;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--hairline);background:var(--panel-solid);color:var(--text)}
+    .sk3-d-act button{height:40px;padding:0 14px;border-radius:var(--radius-sm);font-size:14px;font-weight:500;cursor:pointer;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--hairline);background:var(--panel-solid);color:var(--text)}
     .sk3-d-act button.pri{border:0;background:var(--accent-solid);color:var(--on-accent);font-weight:600}
     .sk3-d-act button.del{margin-left:auto;border:0;background:transparent;color:var(--red)}
     .sk3-scrim{position:fixed;inset:0;background:var(--scrim);z-index:59;display:none}
@@ -1160,11 +1160,11 @@
     .sk3-form .hint{font-size:12.5px;line-height:1.5;color:var(--text3)}
     .sk3-form .hint.over{color:var(--red)}
     .sk3-form textarea.over{border-color:var(--red)!important}
-    .sk3-form .tabs{display:flex;gap:3px;padding:3px;border-radius:9px;background:var(--surface-2)}
-    .sk3-form .tabs button{height:30px;padding:0 12px;border:0;border-radius:7px;background:transparent;color:var(--text2);font-size:13px;cursor:pointer}
+    .sk3-form .tabs{display:flex;gap:3px;padding:3px;border-radius:var(--radius-sm);background:var(--surface-2)}
+    .sk3-form .tabs button{height:30px;padding:0 12px;border:0;border-radius:var(--radius-sm);background:transparent;color:var(--text2);font-size:13px;cursor:pointer}
     .sk3-form .tabs button.sel{background:var(--panel-solid);color:var(--text);box-shadow:var(--shadow-1)}
-    .sk3-form .prev{min-height:200px;padding:12px 14px;border:1px solid var(--hairline);border-radius:9px;background:var(--panel-solid);font-size:14px;line-height:1.55}
-    .sk3-form .err{padding:9px 12px;border-radius:9px;background:var(--danger-wash);border:1px solid var(--danger-line);color:var(--red);font-size:13.5px}
+    .sk3-form .prev{min-height:200px;padding:12px 14px;border:1px solid var(--hairline);border-radius:var(--radius-md);background:var(--panel-solid);font-size:14px;line-height:1.55}
+    .sk3-form .err{padding:9px 12px;border-radius:var(--radius-md);background:var(--danger-wash);border:1px solid var(--danger-line);color:var(--red);font-size:13.5px}
     .sk3-form .acts{display:flex;gap:10px}
     .sk3-form .acts .s-btn{background:var(--accent-solid)}
     /* Màn vừa (laptop nhỏ, máy tính bảng): khung chi tiết thành ngăn kéo bên phải đè lên trang
@@ -1191,7 +1191,7 @@
       .sk3-pick{width:44px}
       .sk3-pick input,.sk3-all input{width:20px;height:20px}
       .sk3-nm{font-size:16px}
-      .sk3-detail{top:auto;left:0;width:100%;max-height:86vh;border-radius:16px 16px 0 0}
+      .sk3-detail{top:auto;left:0;width:100%;max-height:86vh;border-radius:var(--radius-md) var(--radius-md) 0 0}
     }`;
     const st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
   }

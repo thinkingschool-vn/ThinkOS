@@ -29,8 +29,8 @@ for (let m; (m = re.exec(CSS));) blocks.push({ sel: m[1].trim(), body: m[2] });
 const all = blocks.map((b) => b.body).join("\n");
 
 check("the stylesheet has a rule for #authOverlay", blocks.length > 0);
-check("its backdrop is the solid page colour, not the translucent scrim",
-  /background:\s*var\(--bg\)/.test(all) && !/--scrim/.test(all), all.trim());
+check("its backdrop is the solid dark blue of the brand, not the translucent scrim",
+  /background:\s*var\(--blue-night\)/.test(all) && !/--scrim/.test(all), all.trim());
 // Read the declared value rather than lookahead-matching it: `\s*` backtracks to zero spaces and
 // would make `(?!none)` match "backdrop-filter: none" itself.
 const filters = [...all.matchAll(/backdrop-filter:\s*([^;}]+)/g)].map((m) => m[1].trim());
@@ -39,10 +39,10 @@ check("it does not blur: a blur lets the layout show through",
 check("the blur is switched off explicitly, so the shared .modal-overlay blur cannot come back",
   filters.length > 0 && filters.every((v) => v === "none"), filters.join(" | "));
 
-// The solid colour only hides the page if --bg itself has no alpha, in both themes.
-const bgValues = [...CSS.matchAll(/(^|[\s;{])--bg:\s*([^;]+);/g)].map((m) => m[2].trim());
-check("--bg is defined for the dark and the light theme", bgValues.length >= 2, bgValues.join(" | "));
-check("every --bg value is an opaque hex colour",
+// The solid colour only hides the page if it has no alpha; --blue-night is the same in both themes.
+const bgValues = [...CSS.matchAll(/(^|[\s;{])--blue-night:\s*([^;]+);/g)].map((m) => m[2].trim());
+check("--blue-night is defined", bgValues.length >= 1, bgValues.join(" | "));
+check("the --blue-night value is an opaque hex colour",
   bgValues.length > 0 && bgValues.every((v) => /^#[0-9a-f]{6}$/i.test(v)), bgValues.join(" | "));
 
 // Scope: the shared modal rule must keep its scrim, or every other dialog loses the page behind it.

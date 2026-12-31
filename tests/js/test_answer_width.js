@@ -53,7 +53,7 @@ check("phones keep the corner inside the bubble", /@media \(max-width: 860px\) \
 
 // Teams page: agent answers follow the same cap (their column inherits the 16px chat font, so 100ch is the same width).
 check("Teams: an agent's answer column grows to 100ch", CCSS.includes(".tm-msg-agent .tm-col { align-items: flex-start; max-width: min(100ch, calc(100% - 40px)); }"));
-check("Teams: an agent's bubble grows to 100ch", CCSS.includes(".tm-msg-agent .tm-bubble { border-bottom-left-radius: 6px; max-width: min(100ch, calc(100% - 86px)); }"));
+check("Teams: an agent's bubble grows to 100ch", CCSS.includes(".tm-msg-agent .tm-bubble { border-bottom-left-radius: var(--radius-sm); max-width: min(100ch, calc(100% - 86px)); }"));
 check("Teams: the inner markdown bubble does not add a cap of its own", /\.tm-mdwrap\.msg-javis \.bubble \{[^}]*max-width: none;/.test(CCSS));
 
 const dash = String.fromCharCode(0x2014), en = String.fromCharCode(0x2013);

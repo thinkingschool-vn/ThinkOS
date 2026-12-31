@@ -163,21 +163,18 @@ def static_answer(rel: str, folder, query: bytes = b""):
     return text.encode("utf-8"), "application/json"
 
 
-# Every spot of the logo is drawn for a square star, cropped to fill. A company's logo keeps its height there and takes
+# Every spot of the logo in the app is drawn for a square icon, cropped to fill. The dark blue screens (sign-in, start-up,
+# set password) give any logo that is not the default a white plate of its own: .night-logo.is-own, style.css. A company's logo keeps its height there and takes
 # the width it needs, whole. !important beats the sizes written on the <img> tags.
 LOGO_CSS = (".rail-brand .brand-mark{filter:none}"
             ".rail-brand .brand-mark img{width:auto!important;max-width:150px;height:32px!important}"
             ".rail.collapsed .rail-brand .brand-mark img{max-width:44px}"
-            "#authOverlay .fm-head{justify-content:flex-start;gap:10px}"
-            "#authOverlay .fm-head img{width:auto!important;max-width:150px;height:30px!important;margin:0!important}"
-            ".boot-logo{width:auto;max-width:min(240px,70vw)}"
             ".chat-hello img{width:auto;max-width:min(240px,70vw)}"
             ".ts-logo{width:auto!important;max-width:120px}"
-            ".sp-brand img{width:auto;max-width:180px;height:36px}"
-            ".rail-brand .brand-mark img,#authOverlay .fm-head img,.boot-logo,.chat-hello img,.ts-logo,.sp-brand img,"
+            ".rail-brand .brand-mark img,.chat-hello img,.ts-logo,"
             "#brandLogoPreview{object-fit:contain!important;border-radius:0!important}")
 # A wide logo carries the company's name: in the menu and on the set-password page it stands without "JAVIS OS".
-WIDE_CSS = ".rail:not(.collapsed) .rail-brand-text,.sp-brand span{display:none}"
+WIDE_CSS = ".rail:not(.collapsed) .rail-brand-text{display:none}"
 
 
 def style(look: Look) -> str:
@@ -204,6 +201,6 @@ def page(html: str, look: Look, key: str, own_logo: bool) -> str:
     if look.own:
         extra += "<script>window.JAVIS_OWN_LOGO=1</script>\n" + style(look)
     elif not own_logo and "logo.svg" in look.pictures:
-        # The menu's logo carries an orange glow (console.css); the mascot's face there never did, nor does this logo.
+        # A pack's logo never carries a filter in the menu.
         extra += "<style>.rail-brand .brand-mark{filter:none}</style>\n"
     return html.replace("</head>", extra + "</head>", 1)

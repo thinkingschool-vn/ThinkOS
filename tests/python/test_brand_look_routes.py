@@ -60,6 +60,9 @@ on = {"now": False}
 before = snapshot()
 check("the default tab icon and logo", before["/brand-icon"][2] == (DASH / "tab-icon.png").read_bytes()
       and before["/brand-logo"][2] == (DASH / "logo.png").read_bytes())
+check("off: the sign-in and start-up screens get the white wordmark, with no plate",
+      client.get("/brand-logo?on=night").content == (DASH / "tks-logo-white.png").read_bytes()
+      and "is-own" not in client.get("/").text)
 
 for source in ("user", "vault"):
     try:
@@ -133,6 +136,8 @@ for address, name in (("/brand-logo", "logo.png"), ("/static/logo.svg", "logo.pn
     check(f"own: {address} is the company's {name}", r.content == (folder / name).read_bytes()
           and r.headers["content-type"] == "image/png", r.headers["content-type"])
 page = client.get("/").text
+check("own: on the dark blue screens it stands on a white plate", page.count('class="night-logo is-own') == 3
+      and client.get("/brand-logo?on=night").content == client.get("/brand-logo").content)
 check("own: the page asks for it anew and gives it room", f'src="/brand-logo?v={ver}.{own_key}"' in page
       and "window.JAVIS_OWN_LOGO=1" in page and brand_look.WIDE_CSS in page
       and f'<link rel="apple-touch-icon" href="/static/icon-maskable-192.png?v={ver}.{own_key}">' in page)

@@ -22,6 +22,7 @@
   // có mặt khi đã được chọn: trợ lý cũ vẫn đúng dạng {shape, palette} và mắt suy tự động.
   function of(agent) {
     const {shapes, palettes} = catalog(), a = (agent && agent.avatar) || {};
+    if (isUntouchedCore(agent)) return { shape: "square", palette: "tks", brand: true };
     const seed = hat(agent);
     const tuChon = a.palette === "custom" && hex(a.color);
     const out = {shape: co(shapes, a.shape) ? a.shape : Object.keys(shapes)[seed % Object.keys(shapes).length],
@@ -33,6 +34,13 @@
     if (isFinite(k) && k >= 0.8 && k <= 1.5 && k !== 1) out.eyeSize = Math.round(k * 100) / 100;
     if (anhHopLe(a.image)) out.image = a.image;
     return out;
+  }
+  // The built-in assistant (Javis Core) shows the app icon until the owner picks a face for it (server/agent_avatar.py
+  // sends no `avatar` keys of its own for it, only `brand`).
+  const CORE = "javis-core", APP_ICON = "/static/icon-192.png";
+  function isUntouchedCore(agent) {
+    const a = (agent && agent.avatar) || {};
+    return !!agent && agent.slug === CORE && (a.brand === true || !(a.shape || a.palette || a.image));
   }
   // Hạt giống theo SLUG: cùng một trợ lý thì mọi chỗ vẽ nó ra cùng một con số, và con số đó
   // sống qua mỗi lần vẽ lại. Dùng cho cả hình/màu mặc định lẫn nhịp chớp mắt.
@@ -115,6 +123,10 @@
     if (a.image) {
       return '<span class="agent-avatar has-img" data-state="' + esc(state) + '" style="--avatar-size:' + Number(size) + 'px">' +
         '<img src="/avatars/' + esc(a.image) + '" alt="" loading="lazy" decoding="async" draggable="false"></span>';
+    }
+    if (a.brand) {
+      return '<span class="agent-avatar has-img is-brand" data-state="' + esc(state) + '" style="--avatar-size:' + Number(size) + 'px">' +
+        '<img src="' + APP_ICON + '" alt="" draggable="false"></span>';
     }
     const o = opts || {};
     const svg = svgOf(a, o);

@@ -1,18 +1,15 @@
-/* The greeting of a new, empty chat on the Chat page: a star, two lines, the composer right under them, and a mountain
-   scene at the foot (a night sky above it in the dark theme).
+/* The greeting of a new, empty chat on the Chat page: the logo, two lines and the composer right under them, on a plain
+   page (Thinking School brand: no scenery, no gradient).
 
        node tests/js/test_chat_hello_empty_state.js
 
-   The owner asked for the redesign sample's new-chat screen "light but as good-looking", and to mind speed. So the whole
-   thing is CSS and three small static pictures, and nothing of it runs or loads at start-up. What this pins:
+   The whole thing is CSS, and nothing of it runs or loads at start-up. What this pins:
 
      - #chatHello is built with the Chat page only, ahead of the chat nodes, and is hidden unless its rule matches;
      - every rule that changes the layout sits behind ":has(> #chatArea:empty)", so the first message puts the chat back
        exactly as it was, and a browser without :has() never sees half of it;
-     - it stays off while a file is edited beside the chat; with the phone keyboard up the scene stays (2026-12-14,
-       owner: it goes only once the first message is sent) and takes only the room the keyboard leaves;
-     - the pictures are CSS backgrounds (fetched only when shown) and stay small: no filter, no script, no blend mode;
-     - the two scenes are the same drawing in two palettes, so one can never be edited without the other;
+     - it stays off while a file is edited beside the chat; with the phone keyboard up it takes only the room left;
+     - no picture but the logo, on this screen and on the other empty screens;
      - no new script file or lazy group: one line of markup in the Chat page, the words from both dictionaries. */
 const fs = require("fs");
 const path = require("path");
@@ -32,7 +29,7 @@ const built = (JS.match(/'<div class="chatpage-slot" id="chatPageSlot">(<div cla
 check("the Chat page builds #chatHello inside its slot", built.length > 0);
 check("its two lines come from the dictionary, and follow a language change", /data-i18n="chat\.hello_title">' \+ esc\(window\.t\("chat\.hello_title"\)\)/.test(built)
   && /data-i18n="chat\.hello_sub">' \+ esc\(window\.t\("chat\.hello_sub"\)\)/.test(built), built.slice(0, 200));
-check("the star is the app's logo", /<img src="\/static\/logo\.svg" alt="">/.test(built));
+check("the picture is the app's logo", /<img src="\/static\/logo\.svg" alt="">/.test(built));
 check("index.html does not carry it, so no other page does", !/chat-?hello/i.test(HTML));
 ["vi", "en"].forEach((lang) => {
   const d = JSON.parse(read("i18n/" + lang + ".json"));
@@ -61,42 +58,28 @@ const shows = rules.find((r) => /> \.chat-hello$/.test(r.sel) && /display: flex/
 check("the greeting shows only through that gate", !!shows && shows.sel.indexOf(GATE) > 0, shows && shows.sel);
 const hides = rules.find((r) => /> #chatArea$/.test(r.sel) && /display: none/.test(r.body));
 check("the empty message list steps aside so the composer rises", !!hides && hides.sel.indexOf(GATE) > 0);
-// 2026-12-14 (owner): the scene stays while the first message is typed on a phone and goes only once it is sent. Before,
-// the keyboard took the pictures away. Now their size follows the room above the keyboard (--vv-h, mobile-chat.js).
 const kbRules = rules.filter((r) => /^body\.kb-open /.test(r.sel));
-check("the phone keyboard no longer hides the pictures", kbRules.length >= 4 && !kbRules.some((r) => /display: none/.test(r.body)));
+check("the phone keyboard never hides the greeting", kbRules.length >= 3 && !kbRules.some((r) => /display: none/.test(r.body)));
 const kbSize = (re) => (kbRules.find((r) => re.test(r.sel)) || { body: "" }).body;
-check("with the keyboard up, the strip of hills, the hills and the star are sized from the room left",
+check("with the keyboard up, the space under the composer and the logo are sized from the room left",
   /padding-bottom: clamp\(0px, calc\(var\(--vv-h, 100vh\) - \d+px\), \d+px\)/.test(kbSize(/:has\(> #chatArea:empty\)$/))
-  && /height: clamp\(0px, calc\(\(var\(--vv-h, 100vh\) - \d+px\) \* [\d.]+\), \d+px\)/.test(kbSize(/\.chat-hello::after$/))
   && /height: clamp\(0px, calc\(\(var\(--vv-h, 100vh\) - \d+px\) \* \d+\), \d+px\)/.test(kbSize(/\.chat-hello img$/)));
-// The numbers, worked out: on a small phone nothing is taken from typing, on a tall one the scene and the star show.
+// The numbers, worked out: on a small phone nothing is taken from typing, on a tall one the logo shows.
 const num = (s, re) => { const m = s.match(re); return m ? m.slice(1).map(Number) : []; };
 const [padFrom, padMax] = num(kbSize(/:has\(> #chatArea:empty\)$/), /- (\d+)px\), (\d+)px\)/);
 const [starFrom] = num(kbSize(/\.chat-hello img$/), /- (\d+)px\)/);
 const strip = (h) => Math.max(0, Math.min(padMax, h - padFrom));
-check("a small phone (330px left above the keyboard) gives the picture no room at all", strip(330) === 0 && 330 < starFrom);
-check("a tall phone (520px left) shows the hills and the star", strip(520) >= 80 && 520 > starFrom);
-check("the star comes in only where the hills are already at full height", starFrom >= padFrom + padMax);
-check("a short window without the keyboard takes the pictures away",
-  /@media \(max-height: 560px\) \{[\s\S]*body:not\(\.kb-open\) \.chat-hello::before, body:not\(\.kb-open\) \.chat-hello::after, body:not\(\.kb-open\) \.chat-hello img \{ display: none; \}/.test(part));
-check("the pictures never catch a tap", (part.match(/pointer-events: none/g) || []).length >= 2);
-check("the night sky is for the dark theme only", /:root\[data-theme="light"\] \.chat-hello::before \{ display: none; \}/.test(part));
-check("both themes give the haze its colour", (BASE.match(/^\s*--scene-glow: #[0-9a-f]{6};/gm) || []).length === 2);
+check("a small phone (330px left above the keyboard) gives the logo no room at all", strip(330) === 0 && 330 < starFrom);
+check("a tall phone (520px left) shows the logo", strip(520) >= 80 && 520 > starFrom);
+check("the logo comes in only where the space under the composer is already full", starFrom >= padFrom + padMax);
+check("a short window without the keyboard takes the logo away",
+  /@media \(max-height: 560px\) \{[\s\S]*body:not\(\.kb-open\) \.chat-hello img \{ display: none; \}/.test(part));
 
-// ---- 3. The pictures ----
-const urls = (part.match(/url\(\/static\/([a-z-]+\.svg)\?v=\d+\)/g) || []).map((u) => u.replace(/^url\(\/static\/|\?v=\d+\)$/g, ""));
-check("the rules point at the three files", ["chat-scene-dark.svg", "chat-scene-light.svg", "chat-stars.svg"].every((f) => urls.indexOf(f) >= 0), urls.join(","));
-const files = { light: read("chat-scene-light.svg"), dark: read("chat-scene-dark.svg"), stars: read("chat-stars.svg") };
-check("each scene stays under 12 KB", files.light.length < 12288 && files.dark.length < 12288, files.light.length + " " + files.dark.length);
-check("the night sky stays under 3 KB", files.stars.length < 3072, files.stars.length);
-Object.keys(files).forEach((k) => {
-  check(k + ": no filter, script, blend mode, animation or outside file", !/<filter|<fe[A-Z]|<script|mix-blend|<animate|<image|href="(?!#)/.test(files[k]));
-});
-const shape = (s) => s.replace(/<!--[\s\S]*?-->/g, "").replace(/#[0-9a-fA-F]{3,8}\b/g, "#").replace(/opacity="[^"]*"/g, 'opacity=""');
-check("the two scenes are one drawing in two palettes", shape(files.light) === shape(files.dark));
-check("the scene stretches with its box, as the rule sizes it", /preserveAspectRatio="none"/.test(files.light) && /100% 100% no-repeat/.test(part));
-check("the stars stay round: their file fills its box without stretching", /preserveAspectRatio="xMidYMid slice"/.test(files.stars) && /chat-stars\.svg\?v=\d+\) 50% 50% \/ cover/.test(part));
+// ---- 3. A plain page ----
+check("no scenery, no gradient and no drawn layer on any empty screen",
+  !/--scene-|chat-scene|chat-stars/.test(CSS + BASE) && !/\.chat-hello::(before|after)/.test(CSS)
+  && !/url\(|gradient/.test(rules.filter((r) => /chat-hello|#chatArea:empty|tm-empty-chat|ht-thread-empty/.test(r.sel)).map((r) => r.body).join("\n")));
+check("the picture files are gone", ["chat-scene-light.svg", "chat-scene-dark.svg", "chat-stars.svg"].every((f) => !fs.existsSync(path.join(DASH, f))));
 
 // ---- 4. Nothing new at start-up ----
 check("no script file and no lazy group was added for it", !/<script[^>]*chat-?hello/i.test(HTML));

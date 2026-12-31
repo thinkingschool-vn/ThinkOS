@@ -1,9 +1,9 @@
-/* A pack's star (server/brand_look.py, window.JAVIS_BRAND_STAR): Javis Business turns the default mascot yellow.
+/* A pack's star (server/brand_look.py, window.JAVIS_BRAND_STAR): a pack can recolour the default mascot.
 
        node tests/js/test_brand_star.js
 
    Loads the real pet.js on a fake DOM, with and without the pack's colours, in both themes:
-   - no pack: the orange star and the mascot's face in the menu, exactly as before;
+   - no pack: the app icon as the mascot, and the logo picture in the menu;
    - with one: the untouched default mascot takes the pack's colours, and the menu keeps the logo picture (/brand-logo,
      which the server answers with the pack's logo);
    - a mascot the owner changed (another shape, colour or an own picture) keeps its look and its face in the menu;
@@ -14,6 +14,7 @@ const path = require("path");
 const SOURCE = fs.readFileSync(path.resolve(__dirname, "../../dashboard/pet.js"), "utf8");
 const STAR = { sun: ["#FBB03B", "#FFD595"], moon: ["#FBBB4F", "#FFD9A0"] };
 const ORANGE = { sun: "#FD6100", moon: "#F76F1C" };
+const DEFAULT = { sun: "#0041FF", moon: "#668AF5" };
 const LOGO = '<img src="/brand-logo?v=1">';
 const fails = [];
 function check(name, cond, extra) {
@@ -61,8 +62,8 @@ function load(cfg, star, light) {
 
 for (const [theme, light] of [["sun", true], ["moon", false]]) {
   const plain = load({}, null, light);
-  check(theme + ": no pack, the mascot is orange", plain.face === ORANGE[theme], plain.face);
-  check(theme + ": no pack, its face stands in the menu", plain.mark.innerHTML.indexOf("<svg") === 0 && plain.mark.innerHTML.indexOf(ORANGE[theme]) > 0);
+  check(theme + ": no pack, the mascot is the ThinkOS blue", plain.face === DEFAULT[theme], plain.face);
+  check(theme + ": no pack, the logo stays in the menu", plain.mark.innerHTML === LOGO);
 
   const gold = load({}, STAR, light);
   check(theme + ": with a pack, the default mascot takes its colours", gold.face === STAR[theme][0] && gold.ring === STAR[theme][1], gold.face);
@@ -76,8 +77,8 @@ for (const [theme, light] of [["sun", true], ["moon", false]]) {
   }
 }
 
-// The bigger default eyes (2026-12-31): a mascot saved before them, still the default star at the default eye size, gets
-// them once; whoever changed the star or the eyes keeps what they chose, and so does whoever picks the old size again.
+// A mascot saved under an older default (the orange star) moves on to the app icon once; a size, eye size or shape the
+// owner chose stays, and so does everything saved under the new default (look 3).
 const eyes = (cfg) => load(cfg, null, false).pet.get().eyeSize;
 const old = { shape: "star", palette: "cam", eye: "den", eyeSize: 1, size: 96 };
 check("a new mascot has the big eyes", eyes({}) === 1.5);
@@ -85,9 +86,13 @@ check("the old default star gets them, its size stays", eyes(old) === 1.5 && loa
 check("an old choice of another eye size stays", eyes({ ...old, eyeSize: 1.2 }) === 1.2 && eyes({ ...old, eyeSize: 0.8 }) === 0.8);
 check("another shape or colour keeps its eyes", eyes({ ...old, palette: "jade" }) === 1 && eyes({ ...old, shape: "circle" }) === 1);
 check("the old size, chosen since, stays", eyes({ ...old, look: 2 }) === 1);
+const moved = load(old, null, false).pet.get(), kept = load({ ...old, look: 3 }, null, false).pet.get();
+check("the old default star becomes the app icon", moved.shape === "square" && moved.palette === "tks" && moved.look === 3);
+check("an orange star picked under the new default stays", kept.shape === "star" && kept.palette === "cam");
+check("a star in another colour stays a star", load({ ...old, palette: "jade" }, null, false).pet.get().shape === "star");
 const chosen = load(old, null, false).pet;
 chosen.setCfg({ eyeSize: 1 });
-check("and is saved with the mark that keeps it", chosen.get().eyeSize === 1 && chosen.get().look === 2);
+check("and is saved with the mark that keeps it", chosen.get().eyeSize === 1 && chosen.get().look === 3);
 
 if (fails.length) { console.log("\nFAIL: " + fails.length, fails); process.exit(1); }
 console.log("\nALL OK");

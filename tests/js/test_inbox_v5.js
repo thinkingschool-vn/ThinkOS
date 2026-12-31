@@ -132,8 +132,8 @@ check("CANARY: no robot icon in the inbox (owner)", !/ic\("bot"\)/.test(CV) && !
 // ---- 5. CSS ----
 check("CSS: Info is a third column on wide screens and slides over the chat below 1200px, inside the page box",
   /\.ht-info \{ width: 320px; flex: none;/.test(CSS) && /@media \(max-width: 1200px\) \{\s*\.ib-v5 \.ht-info \{ position: absolute;/.test(CSS));
-check("CSS: the four who colours have light-theme values too", ["--ib-ai:", "--ib-owner:", "--ib-you:", "--ib-log:"].every((v) =>
-  CSS.split(v).length === 3) && /:root\[data-theme="light"\]/.test(CSS));
+check("CSS: the four who colours come from the theme tokens, so both themes have them", ["--ib-ai:", "--ib-owner:", "--ib-you:", "--ib-log:"].every((v) =>
+  new RegExp(v + " var\\(--[a-z0-9-]+\\);").test(CSS) && CSS.split(v).length === 2));
 const sizes = [...CSS.matchAll(/font-size:\s*(\d+(?:\.\d+)?)px/g)].map((m) => +m[1]);
 check("CSS: no text under 16px (owner's rule)", sizes.length > 10 && sizes.every((n) => n >= 16), sizes.filter((n) => n < 16).join(","));
 

@@ -126,7 +126,6 @@
     var submitKey = change ? "macc.pw_title" : mode === "invite" ? "pw1.save" : "pw1.submit";
     var btn = el("button", { type: "submit", class: "sp-btn", i18n: submitKey, text: t(submitKey) });
     var form = el("form", { class: "sp-card" + (change ? " sp-compact" : ""), novalidate: "" }, [
-      change ? null : el("div", { class: "sp-brand" }, [el("img", { src: "/brand-logo", alt: "" }), el("span", { text: "Javis" })]),
       change ? null : el("h1", { class: "sp-title", i18n: "pw1.title", text: t("pw1.title") }),
       change ? null : el("p", { class: "sp-lead", i18n: mode === "invite" ? "pw1.lead_invite" : "pw1.lead_first",
         text: t(mode === "invite" ? "pw1.lead_invite" : "pw1.lead_first") }),
@@ -165,7 +164,6 @@
       var go = el("a", { href: "/", class: "sp-btn", i18n: "pw1.enter", text: t("pw1.enter") });
       go.addEventListener("click", function (e) { e.preventDefault(); root.location.replace("/"); });
       var done = el("div", { class: "sp-card" }, [
-        el("div", { class: "sp-brand" }, [el("img", { src: "/brand-logo", alt: "" }), el("span", { text: "Javis" })]),
         el("h1", { class: "sp-title", tabindex: "-1", i18n: "pw1.done_t", text: t("pw1.done_t") }),
         el("p", { class: "sp-lead", i18n: "pw1.done_d", text: t("pw1.done_d") }),
         el("dl", { class: "sp-know" }, [
@@ -246,9 +244,12 @@
     var layer = document.getElementById("spLayer");
     if (!layer) {
       layer = el("div", { id: "spLayer", class: "sp-page sp-layer" });
+      var logo = document.querySelector("#authOverlay .night-logo");
+      if (logo) layer.appendChild(logo.cloneNode());
+      layer.appendChild(el("div", { class: "sp-host" }));
       document.body.appendChild(layer);
     }
-    mount(layer, { mode: "first", current: current, onDone: function () { root.location.reload(); } });
+    mount(layer.querySelector(".sp-host"), { mode: "first", current: current, onDone: function () { root.location.reload(); } });
     return layer;
   }
 

@@ -171,9 +171,8 @@ check("4. it stands before the default look of another pack", brand_look.current
 brand_look.unregister("abc")
 brand_look.register("biz", plugin, "brand", active, STAR)
 check("4. back to the pack's look", brand_look.current().key == default_key and brand_look.style(brand_look.current()) == "")
-SPOTS = {".rail-brand .brand-mark img": 'class="brand-mark"><img src="/brand-logo"', "#authOverlay .fm-head img": 'class="fm-head"><img src="/brand-logo"',
-         ".boot-logo": 'class="boot-logo" src="/brand-logo', ".chat-hello img": 'id="chatHello"><img src="/static/logo.svg"',
-         ".ts-logo": 'class="ts-logo" src="/static/logo.svg"', ".sp-brand img": '{ class: "sp-brand" }, [el("img", { src: "/brand-logo"',
+SPOTS = {".rail-brand .brand-mark img": 'class="brand-mark"><img src="/brand-logo"', ".chat-hello img": 'id="chatHello"><img src="/static/logo.svg"',
+         ".ts-logo": 'class="ts-logo" src="/static/logo.svg"',
          "#brandLogoPreview": 'id="brandLogoPreview" src="/brand-logo"', ".rail-brand-text": 'class="rail-brand-text"'}
 drawn = "".join(f.read_text(encoding="utf-8") for f in sorted((ROOT / "dashboard").iterdir()) if f.suffix in (".js", ".html"))
 for spot, tag in SPOTS.items():

@@ -2031,6 +2031,14 @@ def _page_avatar(request) -> str:
         return ""
 
 
+def _night_logo(html: str, look) -> str:
+    """Marks the logo of the dark blue screens when it is not the default white one, so it gets a white plate
+    (.night-logo.is-own, style.css)."""
+    if _current_logo_file() is None and (look is None or "logo.svg" not in look.pictures):
+        return html
+    return html.replace('class="night-logo', 'class="night-logo is-own')
+
+
 def set_password_page():
     """The small page where a person sets their own password (dashboard/set-password.html, 2026-12-20): an invite link
     (GET /invite, the token in the fragment) or an account that signed in with a temporary password (GET /). Never
@@ -2039,6 +2047,7 @@ def set_password_page():
     ver = _app_version() or "0"
     html = html.replace("?v=0", "?v=" + ver)
     look = brand_look.current()
+    html = _night_logo(html, look)
     if look is not None:        # a pack's own logo (brand_look.py): its tab icon at once, and room for a wide logo
         html = html.replace(f"/brand-icon?v={ver}", f"/brand-icon?v={ver}.{look.key}")
         html = html.replace("</head>", brand_look.style(look) + "</head>", 1)
@@ -2088,6 +2097,7 @@ async def root(request: Request = None):
     brand_v = ver + "." + look.key if look else ver
     html = html.replace("/brand-logo?v=5", "/brand-logo?v=" + brand_v).replace(
         "/brand-icon?v=5", "/brand-icon?v=" + brand_v).replace('src="/brand-logo"', 'src="/brand-logo?v=' + brand_v + '"')
+    html = _night_logo(html.replace("/brand-logo?on=night&v=5", "/brand-logo?on=night&v=" + brand_v), look)
     # The mascot's own picture as the tab icon (dashboard.pet.image + favicon): set it in the page itself, so the
     # tab shows it from the first paint and on the login screen too, not only after pet.js has run.
     pet_icon = _pet_icon_file()
@@ -11441,9 +11451,9 @@ async def _settings_set(section, data, ai_box):
                     pet["image"] = ""
                 elif avatar_upload.hop_le(v):
                     pet["image"] = v
-            # Which default look this was saved under (pet.js newEyes): 2 since the bigger eyes of 2026-12-31.
-            if pet_moi.get("look") == 2:
-                pet["look"] = 2
+            # Which default look this was saved under (pet.js currentDefault): 3 since the ThinkOS app icon.
+            if pet_moi.get("look") in (2, 3):
+                pet["look"] = pet_moi["look"]
             # Use that picture as the browser tab icon too, so several Javis tabs tell apart at a glance.
             if "favicon" in pet_moi:
                 pet["favicon"] = bool(pet_moi["favicon"])
@@ -24792,7 +24802,8 @@ async def service_worker():
 # ============================================
 _LOGO_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
 _DEFAULT_LOGO = DASHBOARD_PATH / "logo.png"
-# Default tab icon (tools/gen_tab_icon.py): the star alone, no outline. Only the TAB uses it; the logo stays the star.
+_DEFAULT_LOGO_NIGHT = DASHBOARD_PATH / "tks-logo-white.png"
+# Default tab icon (tools/gen_brand_assets.py): the app icon at 128px. An uploaded logo replaces it.
 _DEFAULT_TAB_ICON = DASHBOARD_PATH / "tab-icon.png"
 _MAX_LOGO_BYTES = 5 * 1024 * 1024   # 5MB
 
@@ -24862,9 +24873,11 @@ async def brand_theme_css():
 
 
 @app.get("/brand-logo")
-async def brand_logo():
+async def brand_logo(on: str = ""):
+    """The logo. `on=night` asks for the one that reads on the dark blue sign-in and start-up screens: the default is
+    then the white wordmark; an uploaded logo or a pack's look is the same everywhere."""
     own = _current_logo_file()
-    p = own or _DEFAULT_LOGO
+    p = own or (_DEFAULT_LOGO_NIGHT if on == "night" else _DEFAULT_LOGO)
     if own is None and (pack := _pack_picture("logo.svg")) is not None:
         return pack
     if not p.exists():

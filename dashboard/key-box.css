@@ -3,7 +3,7 @@
    from the bottom on a phone that follows the keyboard. Below .info-pop (3400), so the (i) of the box opens over it. */
 .kb-wrap { z-index: 3390; }
 .kb-box { width: min(520px, 100%); overflow-y: auto; gap: 14px; }
-.kb-badge { flex: none; width: 36px; height: 36px; border-radius: 10px; display: inline-flex; align-items: center;
+.kb-badge { flex: none; width: 36px; height: 36px; border-radius: var(--radius-sm); display: inline-flex; align-items: center;
   justify-content: center; background: var(--accent-wash-2); color: var(--accent-ink); }
 .kb-badge .ic { width: 19px; height: 19px; }
 .kb-box .ted-title { flex: 0 1 auto; }
@@ -18,7 +18,7 @@
 .kb-label code { min-width: 0; font-size: 15px; overflow-wrap: anywhere; }
 .kb-has { flex: none; margin-left: auto; font-size: 14px; font-weight: 400; color: var(--text3); white-space: nowrap; }
 .kb-line { position: relative; }
-.kb-in { display: block; width: 100%; box-sizing: border-box; min-height: 48px; padding: 11px 14px; border-radius: 12px;
+.kb-in { display: block; width: 100%; box-sizing: border-box; min-height: 48px; padding: 11px 14px; border-radius: var(--radius-md);
   border: 1px solid var(--border); background: var(--field-bg); color: var(--text); font-family: inherit; font-size: 16px;
   line-height: 1.5; outline: none; }
 .kb-line .kb-in { padding-right: 52px; }
@@ -26,7 +26,7 @@
 .kb-area { resize: none; overflow-wrap: anywhere; }
 .kb-area:not([data-secret="shown"]) { -webkit-text-security: disc; }
 .kb-eye { position: absolute; right: 4px; top: 4px; width: 40px; height: 40px; display: inline-flex; align-items: center;
-  justify-content: center; border: 0; border-radius: 9px; background: transparent; color: var(--text2); cursor: pointer; }
+  justify-content: center; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--text2); cursor: pointer; }
 .kb-eye:hover { background: var(--bg3); color: var(--text); }
 .kb-eye .ic { width: 19px; height: 19px; }
 .kb-note { display: flex; align-items: center; gap: 8px; font-size: 15px; line-height: 1.45; color: var(--text2); }
@@ -35,20 +35,20 @@
 /* The bar while a box waits: hangs above the card like the folder tray (.cp-ctx) and above that tray when both show. */
 .hud-voice { --kb-bar-h: 48px; }
 .hud-voice > .kb-bar { position: absolute; grid-column: auto; grid-row: auto; left: -1px; right: -1px; bottom: calc(100% + 8px); height: var(--kb-bar-h); box-sizing: border-box;
-  display: flex; align-items: center; gap: 2px; padding: 0 3px 0 4px; border: 1px solid var(--accent-line); border-radius: 14px;
+  display: flex; align-items: center; gap: 2px; padding: 0 3px 0 4px; border: 1px solid var(--accent-line); border-radius: var(--radius-md);
   background: var(--bg2); z-index: 1; }
 .hud-voice:has(> .kb-bar) { margin-top: calc(12px + var(--kb-bar-h)); }
 .hud-voice:has(> .cp-ctx:not([hidden])) > .kb-bar { bottom: calc(100% + 8px + var(--cp-ctx-h)); }
 .hud-voice:has(> .cp-ctx:not([hidden])):has(> .kb-bar) { margin-top: calc(12px + var(--cp-ctx-h) + var(--kb-bar-h)); }
 .hud-voice:has(> .kb-bar) > .voice-focus-resume { bottom: calc(100% + 14px + var(--kb-bar-h)); }
 .kb-bar-open { flex: 1 1 auto; min-width: 0; height: 40px; display: flex; align-items: center; gap: 9px; padding: 0 4px 0 10px;
-  border: 0; border-radius: 10px; background: transparent; color: var(--text); font: inherit; font-size: 16px; text-align: left; cursor: pointer; }
+  border: 0; border-radius: var(--radius-md); background: transparent; color: var(--text); font: inherit; font-size: 16px; text-align: left; cursor: pointer; }
 .kb-bar-open > .ic { width: 18px; height: 18px; flex: none; color: var(--accent); }
 .kb-bar-t { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.kb-bar-go { flex: none; padding: 5px 13px; border-radius: 9px; background: var(--accent-solid); color: var(--on-accent); font-size: 15px;
+.kb-bar-go { flex: none; padding: 5px 13px; border-radius: var(--radius-sm); background: var(--accent-solid); color: var(--on-accent); font-size: 15px;
   font-weight: 600; white-space: nowrap; }
 .kb-bar-x { flex: none; width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; border: 0;
-  border-radius: 10px; background: transparent; color: var(--text2); cursor: pointer; }
+  border-radius: var(--radius-sm); background: transparent; color: var(--text2); cursor: pointer; }
 .kb-bar-x:hover { background: var(--bg3); color: var(--text); }
 .kb-bar-x .ic { width: 18px; height: 18px; }
 
@@ -66,7 +66,7 @@
 .kb-key-sub { font-size: 15px; line-height: 1.4; color: var(--text3); overflow-wrap: anywhere; }
 .kb-key.bad .kb-key-sub { color: var(--danger-ink); }
 .kb-act { flex: none; width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border: 0;
-  border-radius: 10px; background: transparent; color: var(--text2); cursor: pointer; }
+  border-radius: var(--radius-sm); background: transparent; color: var(--text2); cursor: pointer; }
 .kb-act:hover, .kb-act[aria-expanded="true"] { background: var(--surface-3); color: var(--text); }
 .kb-act.danger { color: var(--danger-ink); }
 .kb-act .ic { width: 18px; height: 18px; }
