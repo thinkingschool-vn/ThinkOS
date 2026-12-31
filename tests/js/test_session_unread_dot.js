@@ -134,7 +134,7 @@ check("a new turn in the held chat releases the hold", h.api.isHeldUnread("a") =
 check("the dot is red", /\.ci-unread \{[^}]*background: var\(--red\)/.test(STYLE));
 check("an unread title reads heavier", STYLE.includes(".cside-item.has-unread .ci-title { font-weight: 800; }"));
 check("team and partner counts are red, muted stays grey",
-  CONSOLE.includes(".tm-unread:not(.is-muted) { background: var(--red); color: #fff; }") &&
+  CONSOLE.includes(".tm-unread:not(.is-muted) { background: var(--red); color: var(--on-accent); }") &&
   CONSOLE.includes(".tm-unread.is-muted { background: var(--surface-2); color: var(--text2); }"));
 check("label in both languages", vi["sess.unread"] === "Chưa đọc" && en["sess.unread"] === "Unread");
 

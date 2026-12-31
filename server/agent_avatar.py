@@ -17,7 +17,9 @@ PALETTES_MAC_DINH = ("amber", "pearl", "clay", "rose", "honey", "sage", "jade", 
                      "lavender", "pink", "slate", "cocoa")
 # Tám màu thêm ở 0.59.36 trước đây THIẾU ở đây, nên chọn "Cam" cho trợ lý là máy chủ trả 400.
 PALETTES = PALETTES_MAC_DINH + ("cam", "nang", "chanh", "bacha", "thanhthien", "cham", "tim",
-                                "ruby", "custom")
+                                "ruby", "tks", "custom")
+CORE_SLUG = "javis-core"     # the same slug as javis_core.SLUG; this file stays free of server imports
+CORE_LOOK = {"shape": "square", "palette": "tks"}
 EYES = ("den", "trang", "custom")
 EYE_SIZE_MIN, EYE_SIZE_MAX = 0.8, 1.5
 _HEX = re.compile(r"#[0-9a-fA-F]{6}")
@@ -43,6 +45,8 @@ def for_agent(meta, slug):
     avatar = meta.get("avatar") or {}
     if not isinstance(avatar, dict):
         avatar = {}
+    if slug == CORE_SLUG and avatar in ({}, CORE_LOOK):      # the built-in assistant wears the app icon until a face is picked
+        return {**CORE_LOOK, "brand": True}
     out = {"shape": avatar.get("shape") if avatar.get("shape") in SHAPES else SHAPES[seed % len(SHAPES)],
            "palette": avatar.get("palette") if avatar.get("palette") in PALETTES
            else PALETTES_MAC_DINH[seed % len(PALETTES_MAC_DINH)]}
@@ -71,6 +75,7 @@ def for_save(previous, slug, shape=None, palette=None, color=None, eye=None, eye
              eye_size=None, image=None):
     avatar = for_agent(previous, slug) if previous is not None else {
         "shape": secrets.choice(SHAPES), "palette": secrets.choice(PALETTES_MAC_DINH)}
+    avatar.pop("brand", None)
     for key, value, allowed in (("shape", shape, SHAPES), ("palette", palette, PALETTES),
                                 ("eye", eye, EYES)):
         if value is not None:

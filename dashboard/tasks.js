@@ -1510,29 +1510,10 @@
   }
 
   // ---------- habits: list head, mascot, checkbox, streak card (0.424.0) ----------
-  // The mascot is Javis's own star (dashboard/pet.js): all feeling sits in the eyes, no mouth.
-  var PET_STAR = "M145 81 Q160 59.4 175 81 L177.9 85.1 Q195.8 110.7 225.8 119.9 L230.6 121.3 Q255.7 128.9 239.8 149.8 L236.8 153.8 Q217.9 178.8 218.5 210.1 L218.6 215.1 Q219.1 241.4 194.3 232.8 L189.6 231.1 Q160 220.8 130.4 231.1 L125.7 232.8 Q100.9 241.4 101.4 215.1 L101.5 210.1 Q102.1 178.8 83.2 153.8 L80.2 149.8 Q64.3 128.9 89.4 121.3 L94.2 119.9 Q124.2 110.7 142.1 85.1 Z";
-  var PET_EYES = {
-    neutral: '<ellipse rx="7.2" ry="17.5"/>', curious: '<ellipse cy="-2" rx="8.4" ry="21"/>', excited: '<ellipse cy="-1" rx="9.2" ry="22.5"/>',
-    happy: '<path class="pl" d="M-9 6 Q0 -7 9 6"/>', sleepy: '<path class="pl" d="M-9 6 H9"/>',
-    // 2026-11-04 (owner): both half-closed eyes on one level; the old 5px step read as a lopsided face.
-    suspicious: '<path class="pl" d="M-9 -1 H9"/>',
-    wink: ['<path class="pl" d="M-9 3 Q0 -7 9 3"/>', '<ellipse rx="7.2" ry="17.5"/>'],
-    love: '<path d="M0 11 C-15 0 -13 -13 -5.5 -13 C-2 -13 0 -10 0 -7.5 C0 -10 2 -13 5.5 -13 C13 -13 15 0 0 11 Z"/>',
-    gang: ['<path class="pl" d="M-8 -9 L6 0 L-8 9"/>', '<path class="pl" d="M8 -9 L-6 0 L8 9"/>']
-  };
-  // Javis's own star, small and still (owner, 2026-11-04: "Javis" in the add form shows the star, not an avatar).
-  function jmini() {
-    return '<svg class="nv-jmini" viewBox="56 50 208 200" aria-hidden="true"><path d="' + PET_STAR + '" fill="#fd6100"/><g fill="#201e1e"><ellipse cx="145" cy="156" rx="9" ry="20"/><ellipse cx="175" cy="156" rx="9" ry="20"/></g></svg>';
-  }
-  function jstar(mood) {
-    var e = PET_EYES[mood] || PET_EYES.neutral, L = typeof e === "string" ? e : e[0], R = typeof e === "string" ? e : e[1];
-    // Eyes centred on the star, with a light glance (4px) toward the bubble when they are open; lines stay centred.
-    var flat = /sleepy|love/.test(mood), dx = flat || mood === "suspicious" ? 0 : 4, dy = flat ? 6 : mood === "suspicious" ? 1 : -4;
-    return '<svg class="nv-star m-' + mood + '" viewBox="56 50 208 200" aria-hidden="true"><path d="' + PET_STAR + '" fill="#fd6100"/><g class="je"><g transform="translate(' + (145 + dx) + " " + (160 + dy) + ')">' + L + '</g><g transform="translate(' + (175 + dx) + " " + (160 + dy) + ')">' + R + "</g></g>"
-      // Sleepy (owner, 2026-11-04): a small "z Z" drifting up over the head.
-      + (mood === "sleepy" ? '<g class="zz"><text class="z1" x="206" y="100">z</text><text class="z2" x="226" y="72">Z</text></g>' : "") + "</svg>";
-  }
+  // Who speaks on this page: the app icon. The mood only changes how it moves (tasks.css, .nv-star.m-*).
+  var APP_ICON = "/static/icon-192.png";
+  function jmini() { return '<img class="nv-jmini" src="' + APP_ICON + '" alt="" aria-hidden="true">'; }
+  function jstar(mood) { return '<img class="nv-star m-' + mood + '" src="' + APP_ICON + '" alt="" aria-hidden="true">'; }
   var FLAME = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c.6 3.4 5.5 6 5.5 11.2A5.6 5.6 0 0 1 12 19.5a5.6 5.6 0 0 1-5.5-5.8c0-2.6 1.4-4.2 2.6-5.4.2 1.8 1 2.9 2.2 3.4C11 9 11 5.6 12 2.5z"/></svg>';
   // The tick of a habit: a ring; an icy dot while frozen; a dashed ring on a rest day; a flame when done.
   function habitCk(t, cls) {
@@ -2322,7 +2303,7 @@
     if (calm()) return;
     var c = document.createElement("canvas"), dpr = window.devicePixelRatio || 1;
     c.className = "nv-confetti"; document.body.appendChild(c);
-    var W = c.width = innerWidth * dpr, H = c.height = innerHeight * dpr, ctx = c.getContext("2d"), P = [], cols = ["#f97316", "#eab308", "#22c55e", "#3b82f6", "#ec4899", "#fd6100"];
+    var W = c.width = innerWidth * dpr, H = c.height = innerHeight * dpr, ctx = c.getContext("2d"), P = [], cols = ["#0041ff", "#5c85ff", "#ffb21a", "#0b7a43", "#9db4ff"];
     for (var i = 0; i < 150; i++) P.push({ x: W / 2 + (Math.random() - 0.5) * W * 0.25, y: H * 0.38, vx: (Math.random() - 0.5) * 17 * dpr, vy: (-Math.random() * 15 - 5) * dpr, s: (5 + Math.random() * 5) * dpr, r: Math.random() * 6, vr: (Math.random() - 0.5) * 0.35, c: cols[i % cols.length] });
     var t0 = performance.now();
     (function f(t) {

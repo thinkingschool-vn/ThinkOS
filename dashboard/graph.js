@@ -24,37 +24,37 @@ function graphTw(khoa, bien) {
 // chàm vẫn là chàm, lục vẫn là lục - chỉ đổi độ đậm cho hợp nền.
 // Tối: màu rực để nổi trên nền đen. Sáng: mực sẫm cùng hue, đều đạt >=4.5:1 trên
 // giấy ngà - bê nguyên bảng rực sang nền trắng thì chấm nào cũng nhợt như nhau.
-const CAT_COLORS_DARK = ["#8b93ff", "#3fdc9a", "#f0a24a", "#ff7a9c", "#4aa8ff", "#b98cff",
-  "#f0c853", "#5ad1c4", "#e07ad1", "#7ed957", "#ff9f6b", "#9fb0cf"];
-const CAT_COLORS_LIGHT = ["#4a52c9", "#0f8f63", "#b46a10", "#c93b62", "#1668c4", "#7340c9",
-  "#96760a", "#0e8b81", "#a83c95", "#3e8f22", "#c9551f", "#5a688a"];
+const CAT_COLORS_DARK = ["#5c85ff", "#4cc38a", "#ffc24d", "#ff7a9c", "#4ab8ff", "#a8b0c4",
+  "#d8d060", "#5ad1c4", "#e08ab8", "#7ed957", "#ff8f87", "#7fd3e8"];
+const CAT_COLORS_LIGHT = ["#0041ff", "#0b7a43", "#8a5a00", "#c93b62", "#0b6fa8", "#4a5163",
+  "#6b6a00", "#0a7f76", "#a33a72", "#357a1e", "#c8211f", "#1b7285"];
 
 // Bảng đang dùng + các màu phụ thuộc tông của lớp vẽ. Đổi tông thì hoán bảng rồi
 // vẽ lại; không rebuild đồ thị nên vị trí node và trạng thái hover giữ nguyên.
 let CAT_COLORS = CAT_COLORS_DARK;
 let INK = {
   hoverCore: "#ffffff",                      // lõi node đang trỏ - "nóng nhất"
-  fallback: "#b98cff",
+  fallback: "#5c85ff",
   glowCore: "rgba(255,255,255,0.95)",        // lõi trắng nóng của quầng sáng
   glowStops: [[0.28, 0.9], [0.6, 0.32]],
-  linkIdle: "rgba(150,140,220,0.07)",
-  linkOn: "rgba(175,155,255,0.4)",
-  linkOff: "rgba(140,140,200,0.02)",
+  linkIdle: "rgba(168,176,196,0.10)",
+  linkOn: "rgba(92,133,255,0.55)",
+  linkOff: "rgba(168,176,196,0.03)",
   labelHalo: "rgba(4,6,12,0.85)",
   labelText: "rgba(233,235,246,0.96)",
 };
 const INK_LIGHT = {
-  hoverCore: "#2a2138",
-  fallback: "#7340c9",
+  hoverCore: "#0a0a0b",
+  fallback: "#0041ff",
   // Trên giấy KHÔNG có "lõi trắng nóng": quầng sáng đổi thành vệt mực loang,
   // đậm ở tâm rồi thấm nhạt ra - cùng hue với node.
   glowCore: null,
   glowStops: [[0.0, 0.55], [0.30, 0.30], [0.62, 0.11]],
-  linkIdle: "rgba(120,100,170,0.16)",
-  linkOn: "rgba(96,60,180,0.55)",
-  linkOff: "rgba(140,140,200,0.05)",
-  labelHalo: "rgba(251,249,247,0.92)",
-  labelText: "rgba(32,28,44,0.97)",
+  linkIdle: "rgba(74,81,99,0.16)",
+  linkOn: "rgba(0,65,255,0.5)",
+  linkOff: "rgba(74,81,99,0.05)",
+  labelHalo: "rgba(255,255,255,0.92)",
+  labelText: "rgba(10,10,11,0.97)",
 };
 const INK_DARK = INK;
 
@@ -97,9 +97,9 @@ window.JavisCatColorAt = function (idx) {
 // --- Sprite quầng sáng (cache theo màu) → vẽ bằng drawImage (rẻ), tạo hiệu ứng tinh vân ---
 const _glowCache = {};
 function _hexA(hex, a) {
-  const m = String(hex || "#9d7aff").replace("#", "");
+  const m = String(hex || "#5c85ff").replace("#", "");
   const r = parseInt(m.substring(0, 2), 16), g = parseInt(m.substring(2, 4), 16), b = parseInt(m.substring(4, 6), 16);
-  return `rgba(${r || 157},${g || 122},${b || 255},${a})`;
+  return `rgba(${r || 92},${g || 133},${b || 255},${a})`;
 }
 function _glowSprite(color) {
   const key = color + (INK === INK_LIGHT ? "|L" : "|D");

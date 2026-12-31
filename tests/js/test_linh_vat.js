@@ -104,8 +104,8 @@ check("css: [hidden] thắng được display:flex", /\.pet\[hidden\], \.pet-men
 check("css: menu neo tuyệt đối, không nằm trong flex 56px", /\.pet-menu \{[^}]*position: absolute;/.test(css));
 
 // ---- 5. Dấu ấn thay logo ----
-check("bật linh vật + chưa có logo riêng thì mới thay logo",
-  /function dungDauAn\(\) \{ return !!cfg\.enabled && !_logoRieng && !window\.JAVIS_OWN_LOGO && !brandStar\(\); \}/.test(pet));
+check("linh vật do người dùng chọn + chưa có logo riêng thì mới thay logo; bộ mặt mặc định thì giữ logo",
+  /function dungDauAn\(\) \{ return !!cfg\.enabled && !_logoRieng && !window\.JAVIS_OWN_LOGO && !isBrandLook\(cfg\); \}/.test(pet));
 check("tắt dấu ấn thì trả lại thẻ <img> nguyên bản", /o\.innerHTML = o\.dataset\.brandGoc;/.test(pet));
 // Chữ "JAVIS OS" nằm CẠNH dấu ấn trong cùng khối .rail-brand. Nếu pet.js thay ruột của cả
 // khối thì mỗi lần đổi hình dáng hay bảng màu là chữ bị xoá theo - nên nó phải nhắm vào ô
@@ -117,11 +117,8 @@ check("index.html: .rail-brand có ô dấu ấn riêng và chữ JAVIS OS",
   && /<span class="rail-brand-text">JAVIS <i>OS<\/i><\/span>/.test(html));
 check("css: thu gọn thanh bên thì giấu chữ, chỉ còn dấu ấn",
   /\.rail\.collapsed \.rail-brand-text \{ display: none; \}/.test(railCss));
-// Quầng sáng cam phải ở ô DẤU ẤN chứ không ở cả khối: filter của cha ăn xuống cả cây con và
-// con không gỡ được, để ở .rail-brand là chữ cũng phát sáng cam theo.
-check("css: quầng sáng nằm trên .brand-mark, không trên .rail-brand",
-  /\.rail-brand \.brand-mark \{[\s\S]{0,120}drop-shadow/.test(railCss)
-  && !/\.rail-brand \{[^}]*drop-shadow/.test(railCss));
+// Thương hiệu Thinking School: logo không đổ bóng, không phát sáng.
+check("css: thanh bên không có quầng sáng quanh logo", !/\.rail-brand[^{]*\{[^}]*drop-shadow/.test(railCss));
 check("branding.js báo cho pet khi đổi logo", /JavisPet\.setLogoRieng\(rieng\)/.test(branding));
 check("branding.js truyền đúng true khi tải lên, false khi khôi phục",
   /bustLogos\(true\);/.test(branding) && /bustLogos\(false\);/.test(branding));
@@ -244,7 +241,7 @@ check("ws.onclose gọi baoDutMang", /ws\.onclose = \(e?\) => \{[\s\S]{0,320}bao
     /var MAU_MAT = \{\s*\n\s*den:\s*\{ key: "pet\.eye\.den",\s*mau: "#201e1e" \},/.test(pet));
   check("đen và trắng vẫn còn nguyên",
     /trang:\s*\{ key: "pet\.eye\.trang",\s*mau: "#ffffff" \}/.test(pet));
-  check("mặc định là ĐEN", /size: 72, eye: "den", eyeSize: 1\.5,/.test(pet));
+  check("mặc định là TRẮNG (trên nền xanh)", /size: 72, eye: "trang", eyeSize: 1\.5,/.test(pet));
   check("khoá lạ rơi về mặc định", /if \(!MAU_MAT\[c\.eye\] && c\.eye !== "custom"\) c\.eye = MAC_DINH\.eye;/.test(pet));
   check("con pet đeo màu mắt ĐÃ CHỌN, không suy từ thân nữa",
     /setProperty\("--pet-eye", mauMatCfg\(\)\)/.test(pet));
@@ -262,8 +259,8 @@ check("ws.onclose gọi baoDutMang", /ws\.onclose = \(e?\) => \{[\s\S]{0,320}bao
     /P\.editorHtml\(cur, OPTS_ED\)/.test(console_js)
     && /P\.editorBind\(host\.querySelector\("\[data-pet-editor\]"\), cur, \(patch, tam\) => P\.setCfg\(patch, tam\), OPTS_ED\)/.test(console_js));
   check("ô xem thử hình dáng vẽ đúng màu mắt đang chọn",
-    /chanDung\(k, v\.palette, Object\.assign\(\{ vanh: !!o\.vanh(, anh: o\.image \? v\.image : "")? \}, anhCua\(v\)\)\)/.test(pet));
-  check("Đặt lại trả màu mắt về đen", /eye: "den", eyeSize: 1\.5, enabled: true/.test(console_js));
+    /chanDung\(k, v\.palette, Object\.assign\(\{ vanh: !!o\.vanh(, anh: o\.image \? v\.image : "", brand: !!o\.image)? \}, anhCua\(v\)\)\)/.test(pet));
+  check("Đặt lại trả màu mắt về trắng", /eye: "trang", eyeSize: 1\.5, enabled: true/.test(console_js));
   ["settings.pet_eye", "pet.eye.den", "pet.eye.trang"].forEach(k => {
     check("i18n vi+en có " + k, typeof vi[k] === "string" && typeof en[k] === "string");
   });

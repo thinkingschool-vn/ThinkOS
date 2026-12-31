@@ -99,8 +99,8 @@ check("dạng gọn vuông 32x32", /width:\s*32px/.test(B) && /height:\s*32px/.t
 check("dính đáy khung chat", /position:\s*sticky/.test(B) && /bottom:\s*6px/.test(B));
 check("mặc định ẩn", /display:\s*none/.test(B));
 const HN = than("#newMsgBtn.has-new");
-check("dạng Tin mới nở ra thành viên thuốc",
-      /width:\s*auto/.test(HN) && /border-radius:\s*16px/.test(HN));
+check("dạng Tin mới nở ra thành nút có chữ (góc nút theo thương hiệu)",
+      /width:\s*auto/.test(HN) && /border-radius:\s*var\(--radius-sm\)/.test(HN));
 check("dạng Tin mới ăn màu nhấn", /var\(--accent\)/.test(HN));
 check("lớp show mới thực sự hiện", /#newMsgBtn\.show(?:, \.jv-new-msg\.show)?\s*\{[^}]*display:\s*inline-flex/.test(CSS));
 // Nut noi DE len chu tin nhan -> bong phai du dam, khong thi chim vao nen chu.

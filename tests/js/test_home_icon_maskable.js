@@ -1,14 +1,12 @@
-/* The Android home-screen icon keeps the whole star (owner report, 06/12/2026).
+/* The Android home-screen icon keeps the whole app icon.
 
        node tests/js/test_home_icon_maskable.js
 
-   Android draws an installed web app's icon through its own mask, a circle on most phones. The manifest used to list
-   only the edge-to-edge logo ("purpose": "any"), and the circle cut off the star's two bottom tips. The fix lists
-   maskable icons (tools/gen_home_icon.py): a solid background to the corners and the star inside the safe zone, a
-   centred circle of radius 40% of the side that every mask keeps.
+   Android draws an installed web app's icon through its own mask, a circle on most phones. The maskable icons
+   (tools/gen_brand_assets.py) put the app icon whole inside the safe zone, a centred circle of radius 40% of the side
+   that every mask keeps, on a background that is solid to the corners.
 
-   This test reads the PNG pixels itself (png.js: node's zlib, no image library) so a redrawn or resized icon that crosses the
-   safe zone fails here rather than on a phone. No em dash characters. */
+   This test reads the PNG pixels itself (png.js: node's zlib, no image library). */
 const fs = require("fs");
 const path = require("path");
 const ROOT = path.resolve(__dirname, "..", "..");
@@ -44,25 +42,25 @@ for (const size of [192, 512]) {
     bg[3] === 255 && corners.every(([x, y]) => Array.from(at(x, y)).every((v, k) => v === bg[k])), bg.join(","));
   // Everything outside the safe zone (one pixel of slack for antialiasing) must be plain background.
   const c = (size - 1) / 2, safe = 0.40 * size + 1;
-  let outside = 0, reach = 0, orange = 0;
+  let outside = 0, reach = 0, blue = 0;
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const p = at(x, y), r = Math.hypot(x - c, y - c);
       const isBg = Math.abs(p[0] - bg[0]) + Math.abs(p[1] - bg[1]) + Math.abs(p[2] - bg[2]) < 24;
       if (!isBg && r > safe) outside++;
       if (!isBg) reach = Math.max(reach, r / size);
-      if (p[0] > 230 && p[1] > 80 && p[1] < 120 && p[2] < 30) orange++;   // the star body, #FD6100
+      if (p[0] < 40 && p[1] < 90 && p[2] > 140) blue++;   // the app icon's blue
     }
   }
-  check(size + ": the whole star sits inside the safe zone (radius 40%)", outside === 0, outside + " pixels outside");
-  check(size + ": the star fills the safe zone instead of shrinking to a dot", reach > 0.37, reach.toFixed(3));
-  check(size + ": the star body is the logo's orange", orange > size * size * 0.15, orange);
+  check(size + ": the whole app icon sits inside the safe zone (radius 40%)", outside === 0, outside + " pixels outside");
+  check(size + ": the app icon fills the safe zone instead of shrinking to a dot", reach > 0.37, reach.toFixed(3));
+  check(size + ": the picture is the blue app icon", blue > size * size * 0.15, blue);
 }
 
 const html = fs.readFileSync(path.join(DASH, "index.html"), "utf8");
 check("index.html asks for the new manifest (?v= went up with the maskable icons)",
-  Number((html.match(/manifest\.json\?v=(\d+)/) || [])[1] || 0) >= 6);
-check("the icons are rebuilt by tools/gen_home_icon.py", fs.existsSync(path.join(ROOT, "tools", "gen_home_icon.py")));
+  Number((html.match(/manifest\.json\?v=(\d+)/) || [])[1] || 0) >= 8);
+check("the icons are rebuilt by tools/gen_brand_assets.py", fs.existsSync(path.join(ROOT, "tools", "gen_brand_assets.py")));
 
 console.log(fails.length ? "\nFAIL: " + fails.join(", ") : "\nAll OK");
 process.exit(fails.length ? 1 : 0);

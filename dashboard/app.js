@@ -4118,11 +4118,11 @@ function _ensureNodeModal() {
   const css = `
     .node-modal{position:fixed;inset:0;z-index:600;display:none;align-items:center;justify-content:center;background:var(--scrim);backdrop-filter:blur(3px);padding:24px}
     .node-modal.open{display:flex}
-    .node-card{width:min(820px,94vw);max-height:88vh;display:flex;flex-direction:column;background:var(--panel-solid);border:1px solid var(--border);border-radius:14px;box-shadow:0 24px 70px rgba(0,0,0,.6);overflow:hidden}
+    .node-card{width:min(820px,94vw);max-height:88vh;display:flex;flex-direction:column;background:var(--panel-solid);border:1px solid var(--border);border-radius:var(--radius-md);box-shadow:0 24px 70px rgba(0,0,0,.6);overflow:hidden}
     .node-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-bottom:1px solid var(--border)}
     .node-title{font-family:var(--font);font-weight:700;font-size:16px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     .node-actions{display:flex;align-items:center;gap:6px;flex:none}
-    .nm-btn{background:var(--surface-2);border:1px solid var(--border);color:var(--text2);border-radius:8px;padding:5px 11px;cursor:pointer;font-size:13px;text-decoration:none;display:inline-block;white-space:nowrap}
+    .nm-btn{background:var(--surface-2);border:1px solid var(--border);color:var(--text2);border-radius:var(--radius-sm);padding:5px 11px;cursor:pointer;font-size:13px;text-decoration:none;display:inline-block;white-space:nowrap}
     .nm-btn:hover{color:var(--accent);border-color:var(--accent)}
     .node-path{padding:6px 14px;font-size:12px;color:var(--text3);border-bottom:1px solid var(--border);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     .node-body{flex:1 1 auto;min-height:0;display:flex}
@@ -4590,32 +4590,21 @@ stopBtn.addEventListener("click", stopCurrent);
 // ============================================
 let _thinkingActive = false;
 
-// Hai bảng màu nền não. Tông TỐI là vũ trụ: sao trắng cộng sáng trên nền đen.
-// Tông SÁNG là giấy: cùng bố cục (quầng giữa, lưới sàn, hạt rải) nhưng vẽ bằng
-// MỰC SẪM chồng thường lên giấy ngà. Không đảo màu được - "lighter" trên nền
-// trắng cho ra trắng bệt, còn sao trắng thì biến mất hẳn.
+// Two palettes for the canvas behind the graph: quiet dots and the floor grid, no halo. The rings while Javis thinks are
+// the accent blue. Canvas cannot read CSS variables, so these repeat the tokens of style.css.
 const SKY_DARK = {
-  stars: ["#ffffff", "#c9b3ff", "#b8a3ff", "#d6c9ff"],
-  starOp: "lighter",          // cộng sáng: sao chồng nhau càng rực
-  starMax: 0.85,
-  haloIn: [140, 90, 230],     // quầng giữa - thở theo giọng nói
-  haloMid: [90, 60, 170],
-  haloOut: "rgba(8,6,20,0)",
-  haloBase: 0.10, haloGain: 0.12,
-  grid: [165, 115, 230], gridBase: 0.13, gridGain: 0.10,
-  ring: [70, 200, 255], ringGain: 1,
+  stars: ["#ffffff", "#c3cadb", "#a8b0c4"],
+  starOp: "source-over",
+  starMax: 0.6,
+  grid: [168, 176, 196], gridBase: 0.10, gridGain: 0.08,
+  ring: [92, 133, 255], ringGain: 2,
 };
 const SKY_LIGHT = {
-  // Hạt bụi giấy: xám tím và xám nâu, đủ sẫm để thấy mà không thành vết bẩn.
-  stars: ["#8e86a6", "#a79ab8", "#b9a99a", "#7e7694"],
-  starOp: "source-over",      // trên giấy phải chồng thường, không cộng sáng
-  starMax: 0.42,
-  haloIn: [124, 58, 237],
-  haloMid: [232, 93, 31],     // vành đào ấm ôm ngoài quầng lavender
-  haloOut: "rgba(255,255,255,0)",
-  haloBase: 0.05, haloGain: 0.07,
-  grid: [96, 74, 150], gridBase: 0.13, gridGain: 0.08,
-  ring: [20, 110, 160], ringGain: 1.5,
+  stars: ["#8a93a8", "#a8b0c4", "#5b6376"],
+  starOp: "source-over",
+  starMax: 0.36,
+  grid: [74, 81, 99], gridBase: 0.10, gridGain: 0.08,
+  ring: [0, 65, 255], ringGain: 2,
 };
 
 function initStarfield() {
@@ -4730,16 +4719,7 @@ function initStarfield() {
     const twStep = dt / (active ? 33 : 66);
     ctx.clearRect(0, 0, cssW, cssH);
 
-    // Quầng ở TRUNG TÂM - phồng nhẹ theo giọng
     const cx = cssW / 2, cy = cssH / 2;
-    const rr = Math.min(cssW, cssH) * (0.6 + lvl * 0.15);
-    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, rr);
-    const a = sky.haloBase + lvl * sky.haloGain;
-    g.addColorStop(0, rgba(sky.haloIn, a));
-    g.addColorStop(0.5, rgba(sky.haloMid, a * 0.4));
-    g.addColorStop(1, sky.haloOut);
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, cssW, cssH);
 
     // Grid floor phối cảnh (HUD command center) - đáy màn hình.
     // Khoang não thấp (điện thoại: ~228px) thì 28% cuối là 64px sàn lưới đè lên đúng chỗ đồ

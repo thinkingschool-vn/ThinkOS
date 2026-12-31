@@ -39,7 +39,7 @@
       ".dom-field input:focus{outline:none;border-color:var(--accent)}" +
       ".dom-field .gcard-btn{flex:0 0 auto;width:auto;white-space:nowrap;margin-top:0}" +
       ".dom-status{display:flex;gap:8px;flex-wrap:wrap;margin-top:9px}" +
-      ".dom-badge{font-size:12.5px;padding:3px 10px;border-radius:20px;border:1px solid var(--hairline);background:var(--surface-2);color:var(--text2);white-space:nowrap}" +
+      ".dom-badge{font-size:12.5px;padding:3px 10px;border-radius:var(--radius-sm);border:1px solid var(--hairline);background:var(--surface-2);color:var(--text2);white-space:nowrap}" +
       ".dom-badge.ok{background:var(--ok-wash);border-color:var(--green);color:var(--green)}" +
       ".dom-badge.warn{background:var(--warn-wash);border-color:var(--warn-line);color:var(--warn-ink)}" +
       ".dom-badge.bad{background:var(--danger-wash);border-color:var(--danger-line);color:var(--red)}" +
@@ -48,13 +48,13 @@
       ".dom-ssl{display:flex;gap:6px;margin-top:9px}" +
       ".dom-ssl .gcard-btn{flex:1 1 0;width:auto;white-space:nowrap;margin-top:0}" +
       ".dom-guide{margin-top:10px;font-size:13px;line-height:1.55;color:var(--text);display:flex;flex-direction:column;gap:8px}" +
-      ".dom-step{display:grid;grid-template-columns:25px minmax(0,1fr);gap:8px;padding:9px 10px;background:var(--surface-1);border:1px solid var(--hairline);border-radius:9px}" +
+      ".dom-step{display:grid;grid-template-columns:25px minmax(0,1fr);gap:8px;padding:9px 10px;background:var(--surface-1);border:1px solid var(--hairline);border-radius:var(--radius-md)}" +
       ".dom-step.done{border-color:var(--ok-line);background:var(--ok-wash)}" +
       ".dom-step.warn{border-color:var(--warn-line);background:var(--warn-wash)}" +
       ".dom-step-num{width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:var(--hairline);font-weight:700}" +
       ".dom-step.done .dom-step-num{background:var(--ok-wash);color:var(--green)}" +
-      ".dom-step p{margin:3px 0 0;color:var(--text3)}.dom-step code{display:inline-block;margin-top:5px;background:var(--info-wash);padding:3px 7px;border-radius:5px;font-size:12px;overflow-wrap:anywhere}" +
-      ".dom-copy{margin:7px 0 0;padding:5px 9px;border:1px solid var(--hairline);border-radius:7px;background:var(--surface-2);color:var(--text);cursor:pointer}" +
+      ".dom-step p{margin:3px 0 0;color:var(--text3)}.dom-step code{display:inline-block;margin-top:5px;background:var(--info-wash);padding:3px 7px;border-radius:var(--radius-sm);font-size:12px;overflow-wrap:anywhere}" +
+      ".dom-copy{margin:7px 0 0;padding:5px 9px;border:1px solid var(--hairline);border-radius:var(--radius-sm);background:var(--surface-2);color:var(--text);cursor:pointer}" +
       ".dom-copy:hover{border-color:var(--info-line);color:var(--info-ink)}" +
       ".dom-open{display:inline-block;margin-top:6px;color:var(--green);text-decoration:none}.dom-open:hover{text-decoration:underline}" +
       ".dom-docs{display:flex;gap:12px;flex-wrap:wrap;margin-top:10px;padding-top:9px;border-top:1px solid var(--surface-3)}" +
@@ -69,11 +69,15 @@
   function bustLogos(rieng) {
     var stamp = Date.now();
     var v = "/brand-logo?v=" + stamp;
-    document.querySelectorAll('img[src^="/brand-logo"]').forEach(function (img) { img.src = v; });
+    document.querySelectorAll('img[src^="/brand-logo"]').forEach(function (img) {
+      var night = img.src.indexOf("on=night") >= 0;      // sign-in and start-up: the white wordmark while it is the default
+      img.src = night ? "/brand-logo?on=night&v=" + stamp : v;
+      if (night) img.classList.toggle("is-own", !!rieng);
+    });
     // The mascot's own picture, when the owner made it the tab icon, outranks the logo there (pet.js faviconHref).
     var petIcon = "";
     try { if (window.JavisPet && window.JavisPet.faviconHref) petIcon = window.JavisPet.faviconHref(); } catch (e) {}
-    // Tab: /brand-icon (the star unless a logo was uploaded); home screen: /brand-logo.
+    // Tab: /brand-icon (the app icon unless a logo was uploaded); home screen: /brand-logo.
     doiFavicon(petIcon || "/brand-icon?v=" + stamp, petIcon || v);
     try { if (window.JavisPet) window.JavisPet.setLogoRieng(rieng); } catch (e) {}
   }

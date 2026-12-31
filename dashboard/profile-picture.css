@@ -1,7 +1,7 @@
 /* profile-picture.css - the profile picture card of the Account page (2026-12-20, profile-picture.js).
    Sizes follow docs/dev/design-style.md: body 17px, nothing under 16px, buttons 48px high, one left edge, no
    horizontal overflow at 390px. Colours only from the variables of style.css. */
-.pp-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 20px; padding: 16px; min-width: 0;
+.pp-card { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 16px; min-width: 0;
   font-size: 17px; line-height: 1.5; color: var(--text); }
 .pp-top { display: flex; align-items: center; gap: 16px; }
 .pp-top .info-i { flex: none; align-self: flex-start; }
@@ -20,7 +20,7 @@
 .pp-role { display: block; color: var(--text2); font-size: 16px; }
 .pp-acts { display: flex; gap: 10px; margin-top: 16px; }
 .pp-btn { flex: 1; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  min-height: 48px; padding: 0 14px; border-radius: 14px; font: inherit; font-size: 17px; font-weight: 600;
+  min-height: 48px; padding: 0 14px; border-radius: var(--radius-sm); font: inherit; font-size: 17px; font-weight: 600;
   cursor: pointer; border: 1px solid transparent; }
 .pp-btn svg { width: 20px; height: 20px; flex: none; }
 .pp-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
