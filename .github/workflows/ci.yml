@@ -54,6 +54,16 @@ jobs:
           pip install -r requirements.txt pytest
           THINKOS_CONTRACT_SERVER_CMD="$THINKOS_CONTRACT_SERVER_CMD --python $(command -v python)" \
             python -m pytest -q tests/contract
+      # Hai crate đọc dữ liệu phải trả đúng từng byte như mã Python mà chúng thay.
+      - name: So thinkos-store và thinkos-brain với Python
+        working-directory: .
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          (cd rust && cargo build --locked -p thinkos-store --example store_parity)
+          (cd rust && cargo build --release --locked -p thinkos-brain --example brain_probe)
+          python rust/crates/thinkos-store/tests/parity.py
+          python rust/crates/thinkos-brain/parity/compare.py --probe rust/target/release/examples/brain_probe
 
   python-nhanh:
     name: Python nhanh
@@ -190,6 +200,12 @@ jobs:
         with:
           python-version: "3.15"
           allow-prereleases: true
+      # Cổng độc quyền, junction và Job object chỉ có trên Windows.
+      - name: Test Rust
+        working-directory: rust
+        run: |
+          rustup toolchain install
+          cargo test --workspace --locked
       - run: pip install -r requirements.txt pytest
       - run: python tests/python/test_accept_guard.py
       - run: python tests/python/test_winproc_job.py
