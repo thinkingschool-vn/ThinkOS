@@ -8,7 +8,7 @@ No network.
      that id (sha256 listed in the default store index), never for a zip from elsewhere.
   8. The Origin check tells localhost ports apart (a page on localhost:3000 cannot POST or open a WebSocket to
      localhost:7777), and the "any localhost origin may read the API" CORS opening is off unless JAVIS_DEV_CORS=1.
-  9. docker-publish.yml run by hand only publishes from main.
+  9. docker-publish.yml run by hand only published from main; ThinkOS removed it, so no workflow publishes an image.
  12. A share link of a note at the brain root no longer serves media from inbox/, memory/ or dot folders.
  13. Custom connector tools named forward_*, share_*, trash_*, transfer_* ... count as writes, not reads.
 """
@@ -94,11 +94,11 @@ cors = [m for m in main.app.user_middleware if getattr(m.cls, "__name__", "") ==
 check("8. no CORS opening for other localhost ports by default", not cors)
 
 # ============================================================
-# 9. docker-publish from main only
+# 9. No workflow publishes an image, from any branch
 # ============================================================
-yml = Path(ROOT, ".github", "workflows", "docker-publish.yml").read_text(encoding="utf-8")
-check("9. a manual run publishes only from main",
-      "if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main'" in yml)
+_flows = list(Path(ROOT, ".github", "workflows").iterdir())
+check("9. no workflow can publish an image",
+      _flows and not any(w in p.read_text(encoding="utf-8") for p in _flows for w in ("docker", "packages: write")))
 
 # ============================================================
 # 12. Share assets skip private zones

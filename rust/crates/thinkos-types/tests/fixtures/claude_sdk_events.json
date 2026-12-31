@@ -1,0 +1,75 @@
+[
+  {
+    "type": "text",
+    "content": "Chào anh"
+  },
+  {
+    "type": "tool_call",
+    "name": "Read",
+    "input": {
+      "path": "a.md",
+      "limit": 3,
+      "deep": {
+        "b": null
+      }
+    },
+    "id": "toolu_1"
+  },
+  {
+    "type": "tool_result",
+    "content": "nội dung",
+    "tool_use_id": "toolu_1",
+    "is_error": false
+  },
+  {
+    "type": "final",
+    "content": "Xong",
+    "dua_token": false,
+    "resume_failed": false,
+    "is_error": false,
+    "subtype": "success",
+    "auth_refresh_race": false,
+    "session_id": "s-1",
+    "cost_usd": 0.0123,
+    "duration_ms": 1200,
+    "tokens_in": 15,
+    "tokens_out": 7
+  },
+  {
+    "type": "error",
+    "content": "Claude kết thúc lỗi (error_during_execution) - không có nội dung trả về. Gửi lại tin nhắn; nếu vẫn lặp lại, mở hội thoại mới (phiên cũ có thể đã hỏng sau khi bị ngắt giữa chừng)."
+  },
+  {
+    "type": "final",
+    "content": "",
+    "dua_token": false,
+    "resume_failed": false,
+    "is_error": true,
+    "subtype": "error_during_execution",
+    "auth_refresh_race": false,
+    "session_id": "s-1",
+    "cost_usd": null,
+    "duration_ms": 1200,
+    "tokens_in": 0,
+    "tokens_out": 0
+  },
+  {
+    "type": "error",
+    "resume_failed": true,
+    "content": "Phiên Claude cũ không còn trên máy (mạch hội thoại phía Claude Code đã mất). Javis mở mạch mới và mồi lại từ lịch sử đã lưu."
+  },
+  {
+    "type": "final",
+    "content": "",
+    "dua_token": false,
+    "resume_failed": true,
+    "is_error": true,
+    "subtype": "error_during_execution",
+    "auth_refresh_race": false,
+    "session_id": null,
+    "cost_usd": 0.0123,
+    "duration_ms": 1200,
+    "tokens_in": 15,
+    "tokens_out": 7
+  }
+]

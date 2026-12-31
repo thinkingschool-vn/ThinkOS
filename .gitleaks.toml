@@ -1,0 +1,18 @@
+# Luật quét khoá bí mật: toàn bộ luật mặc định của gitleaks, cộng vài chỗ báo nhầm đã xem tận mắt.
+# Mỗi ngoại lệ phải hẹp (đúng tệp, đúng dòng) và ghi lý do. Không thêm ngoại lệ cho cả thư mục.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Câu chữ giao diện: tên khoá i18n có chữ 'forgot', giá trị là một câu tiếng Anh"
+condition = "AND"
+regexTarget = "line"
+paths = ['''^dashboard/i18n/en\.json$''']
+regexes = ['''"cs\.ac_forgot_opened"\s*:''']
+
+[[allowlists]]
+description = "Dữ liệu mẫu của bộ test hợp đồng: băm mật khẩu của tài khoản giả, máy nào cũng sinh lại được"
+condition = "AND"
+regexTarget = "line"
+paths = ['''^tests/contract/golden/state/(golden_settings|settings\.golden|settings)\.json$''']
+regexes = ['''"password_hash"\s*:''']

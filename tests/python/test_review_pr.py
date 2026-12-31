@@ -1,11 +1,11 @@
-"""Claude review before merge: tools/review_pr.py, .github/workflows/review.yml and REVIEW.md.
+"""Claude review before merge: tools/review_pr.py and REVIEW.md.
 
     python tests/run.py review_pr     (no network: the Claude CLI is replaced by a fake script)
 
 The owner decided on 2026-11-28 that a merge needs CI green AND a Claude review with no important finding
 (docs/quy-uoc-dev.md, "Claude duyệt trước khi merge"). This test locks the parts that make that a gate rather
-than a habit: the exit codes, the nit cap REVIEW.md promises, the restricted tool set the untrusted diff is
-read with, and a workflow that cannot be skipped by a second run of the same check.
+than a habit: the exit codes, the nit cap REVIEW.md promises, and the restricted tool set the untrusted diff is
+read with. ThinkOS has no review workflow (test_ci_policy.py): the script runs by hand.
 """
 from _paths import ROOT  # noqa: E402  - must come before any tempfile use (see _paths.py)
 import json
@@ -197,37 +197,11 @@ with tempfile.TemporaryDirectory() as tmp:
 for key in ("FAKE_REVIEW_OUTPUT", "FAKE_REVIEW_RECORD", "FAKE_REVIEW_EXIT"):
     os.environ.pop(key, None)
 
-# ---------------------------------------------------------------- 3. Workflow and REVIEW.md
-wf = (ROOT / ".github/workflows/review.yml").read_text(encoding="utf-8")
-check("workflow runs main's script on main's rules",
-      "python base/tools/review_pr.py --repo pr --rules base/REVIEW.md" in wf)
-check("workflow uses pull_request_target so a PR cannot edit its own gate",
-      "pull_request_target:" in wf and "\n  pull_request:" not in wf)
-check("workflow has no second trigger giving a duplicate check",
-      "\n  push:" not in wf and "workflow_dispatch" not in wf)
-check("PR checkout is the merge ref, without credentials",
-      "ref: refs/pull/${{ github.event.pull_request.number }}/merge" in wf
-      and wf.count("persist-credentials: false") == 2)
-run_lines = [ln for ln in wf.splitlines() if ln.strip() and not ln.strip().startswith("#")]
-check("nothing from the PR checkout is executed",
-      not any(tok in ln for ln in run_lines for tok in ("python pr/", "bash pr/", "sh pr/", "./pr/",
-                                                       "npm ci", "pip install", "make ")))
-check("workflow skips fork PRs (no strangers on the owner's quota)", "IS_FORK" in wf)
-check("workflow pins the Claude Code CLI", "@anthropic-ai/claude-code@2." in wf)
-check("workflow can only comment, not push", "contents: read" in wf and "contents: write" not in wf)
-check("workflow re-reads the PR body (dismissals after a re-run)", "--json body" in wf)
-check("title goes through a file, so '-WIP' cannot look like an option", "--title-file" in wf)
-check("workflow fails on exit 1 and on reviewer failure", "1) echo" in wf and "*) echo" in wf)
-check("workflow never skips by branch name", "head_ref" not in wf and "release-bot/*" not in wf)
-check("workflow skips only PRs that are no longer open", "--json state" in wf and '"OPEN"' in wf)
-check("workflow edits only its own comment", 'github-actions[bot]' in wf)
-check("workflow comment marker matches the script", review_pr.COMMENT_MARKER in wf)
-
+# ---------------------------------------------------------------- 3. REVIEW.md
 rules = (ROOT / "REVIEW.md").read_text(encoding="utf-8")
 check("REVIEW.md caps nits at the same number", f"At most {review_pr.MAX_NITS} per review" in rules)
 check("REVIEW.md explains dismissals", "## Review dismissals" in rules)
-for name, text in (("REVIEW.md", rules), ("review.yml", wf),
-                   ("review_pr.py", (ROOT / "tools/review_pr.py").read_text(encoding="utf-8"))):
+for name, text in (("REVIEW.md", rules), ("review_pr.py", (ROOT / "tools/review_pr.py").read_text(encoding="utf-8"))):
     check(f"{name} has no em dash", "\u2014" not in text)
 check("quy-uoc-dev.md has the merge rule",
       "Claude duyệt trước khi merge" in (ROOT / "docs/quy-uoc-dev.md").read_text(encoding="utf-8"))
