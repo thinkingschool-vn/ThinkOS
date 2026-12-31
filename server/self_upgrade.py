@@ -34,9 +34,9 @@ import time
 from pathlib import Path
 from typing import Any, Awaitable, Callable, Iterable, Optional
 
+import release_channel
 from config import STATE_DIR
 
-SOURCE_REPO = "blogminhquy/javis-os"        # the repo every install updates from (updater.release_source)
 STORE_DIR = STATE_DIR / "self_upgrade"
 OWNER_SCHEDULED = ("kanban", "reminder")     # background work the owner set up runs with the owner's word
 MAX_CHARS = 200_000
@@ -341,16 +341,33 @@ def history(brain_root: str, limit: int = 10) -> list:
 
 # ── Javis's own code ───────────────────────────────────────────────────────────────────────────────────────────────
 
+def source_repo() -> str:
+    """The repository Javis's own code is changed in: the configured release channel, "" when there is none."""
+    return release_channel.repo()
+
+
+def _need_source_repo() -> str:
+    repo = source_repo()
+    if not repo:
+        raise ImproveError(_c(
+            f"Chưa cấu hình kho mã nguồn ({release_channel.ENV_REPO}), nên không gắn mã nguồn hay tạo link báo lỗi được. "
+            "Nói với chủ gửi mô tả lỗi cho người quản trị.",
+            f"No source repository configured ({release_channel.ENV_REPO}), so the code cannot be attached and no report "
+            "link can be made. Tell the owner to send the description to the operator."))
+    return repo
+
+
 def source_status(sid: str, brain_root: str) -> dict:
     """Is GitHub connected, and is the official repo attached to this chat (with its worktree)?"""
     import github_repos
+    repo = source_repo()
     st = github_repos.status()
     attached = None
     if sid:
         for r in github_repos.session_repos(sid, brain_root):
-            if str(r.get("full_name") or "").lower() == SOURCE_REPO.lower():
+            if str(r.get("full_name") or "").lower() == repo.lower():
                 attached = r
-    return {"repo": SOURCE_REPO, "connected": bool(st.get("connected")), "has_git": bool(st.get("has_git")),
+    return {"repo": repo, "connected": bool(st.get("connected")), "has_git": bool(st.get("has_git")),
             "attached": attached, "can_write": bool(attached) or can_write_source()}
 
 
@@ -358,27 +375,28 @@ def can_write_source() -> bool:
     """True only when GitHub says the connected account may push to the official repo, i.e. a maintainer's install.
 
     Every install ships `op=source`, so before 2026-11-20 a user's Javis cloned the public repo, edited it for a whole
-    turn and then failed the push with "account X cannot write to blogminhquy/javis-os". Owner, 20/11/2026: keep the
+    turn and then failed the push with "account X cannot write to" it. Owner, 20/11/2026: keep the
     value (users sending fixes) without that dead end, the smallest way: no write access means no clone and no edit,
     the model writes a bug report instead (`report_url`). Not connected, or GitHub not answering who may push
     (`permissions` missing, 401/403/404), counts as no. Any other failure (network) raises, so a maintainer whose
     GitHub hiccups is told to retry rather than handed a report link."""
     import github_repos
     from github_api import GitHubError
-    if not github_repos.status().get("connected"):
+    repo = source_repo()
+    if not repo or not github_repos.status().get("connected"):
         return False
     try:
-        meta = github_repos.client().repo(SOURCE_REPO)
+        meta = github_repos.client().repo(repo)
     except GitHubError as e:
         if e.status in (401, 403, 404):
             return False
-        raise ImproveError(_c(f"Không hỏi được GitHub về {SOURCE_REPO}: {e}. Thử lại sau ít phút.",
-                              f"Could not ask GitHub about {SOURCE_REPO}: {e}. Try again in a few minutes."))
+        raise ImproveError(_c(f"Không hỏi được GitHub về {repo}: {e}. Thử lại sau ít phút.",
+                              f"Could not ask GitHub about {repo}: {e}. Try again in a few minutes."))
     except github_repos.RepoError:
         return False
     except Exception as e:  # noqa: BLE001 - network and the like
-        raise ImproveError(_c(f"Không hỏi được GitHub về {SOURCE_REPO} ({type(e).__name__}). Thử lại sau ít phút.",
-                              f"Could not ask GitHub about {SOURCE_REPO} ({type(e).__name__}). Try again in a few "
+        raise ImproveError(_c(f"Không hỏi được GitHub về {repo} ({type(e).__name__}). Thử lại sau ít phút.",
+                              f"Could not ask GitHub about {repo} ({type(e).__name__}). Try again in a few "
                               "minutes."))
     return (meta.get("permissions") or {}).get("push") is True
 
@@ -398,7 +416,7 @@ def report_url(title: str, body: str, version: str = "") -> str:
     body = str(body or "").strip()
     if version:
         body += f"\n\n---\nJavis v{version}"
-    base = f"https://github.com/{SOURCE_REPO}/issues/new?title={quote(title, safe='')}&body="
+    base = f"https://github.com/{_need_source_repo()}/issues/new?title={quote(title, safe='')}&body="
     room = REPORT_URL_MAX - len(base)
     if len(quote(body, safe="")) <= room:
         return base + quote(body, safe="")
@@ -421,12 +439,13 @@ def attach_source(sid: str, brain_root: str) -> dict:
     if not sid:
         raise ImproveError(_c("Chỉ gắn được trong một khung chat web (chưa rõ mã phiên).",
                               "Only inside a web chat (no session id)."))
+    repo = _need_source_repo()
     if not can_write_source():
-        return {"repo": SOURCE_REPO, "report": True, "attached": None}
+        return {"repo": repo, "report": True, "attached": None}
     have = [r["full_name"] for r in github_repos.session_repos(sid, brain_root) if r.get("full_name")]
-    if SOURCE_REPO.lower() not in {h.lower() for h in have}:
+    if repo.lower() not in {h.lower() for h in have}:
         try:
-            github_repos.attach(sid, brain_root, brain_root, have + [SOURCE_REPO])
+            github_repos.attach(sid, brain_root, brain_root, have + [repo])
         except github_repos.RepoError as e:
             raise ImproveError(str(e))
     got = source_status(sid, brain_root)
@@ -467,4 +486,4 @@ async def versions() -> tuple:
 async def update_hint() -> dict:
     """What `op=update` answers: the versions and whether a newer release exists. Starts nothing."""
     cur, latest = await versions()
-    return {"current": cur, "latest": latest, "newer": bool(cur and latest and _newer(latest, cur))}
+    return {"channel": release_channel.configured(), "current": cur, "latest": latest, "newer": bool(cur and latest and _newer(latest, cur))}

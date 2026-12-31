@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================================
-# Javis OS - cập nhật lên bản mới nhất từ GitHub.
+# ThinkOS - cập nhật lên bản mới nhất của kênh cập nhật (THINKOS_UPDATE_REPO=chủ/kho trên GitHub, đặt trong .env).
 #   ./update.sh            (tự nhận Docker hay native)
 #   ./update.sh docker     (ép chế độ Docker)
 #   ./update.sh native     (ép chế độ native/systemd)
@@ -16,6 +16,20 @@ if [ -z "${JAVIS_NAME:-}" ] && [ -f .env ]; then
   JAVIS_NAME="$(sed -n 's/^[[:space:]]*JAVIS_NAME[[:space:]]*=[[:space:]]*//p' .env | tail -1)"
 fi
 NAME="${JAVIS_NAME:-javis}"
+
+# The release channel: the same setting and the same checks as server/release_channel.py. Without one this script
+# stops here, before any git, network or Docker call. The upstream author's repositories are refused: merging that
+# code would overwrite ThinkOS.
+if [ -z "${THINKOS_UPDATE_REPO:-}" ] && [ -f .env ]; then
+  THINKOS_UPDATE_REPO="$(sed -n 's/^[[:space:]]*THINKOS_UPDATE_REPO[[:space:]]*=[[:space:]]*//p' .env | tail -1 | tr -d "\"'\r" | sed 's/[[:space:]]*$//')"
+fi
+REPO="${THINKOS_UPDATE_REPO:-}"
+if ! printf '%s\n' "$REPO" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}$' \
+   || printf '%s\n' "$REPO" | grep -Eiq '^blogminhquy/|\.\.|\.$|\.git$'; then
+  echo "[!] Chưa cấu hình kênh cập nhật, không có gì thay đổi. Đặt THINKOS_UPDATE_REPO=chủ/kho trong .env rồi chạy lại."
+  echo "[!] No update channel configured, nothing was changed. Set THINKOS_UPDATE_REPO=owner/repository in .env and run again."
+  exit 1
+fi
 
 # A root install runs Javis as a regular account that owns this whole folder (install.sh, 2026-11-12). Root then pulls
 # and installs AS that account: git refuses a repository owned by someone else, and files left owned by root would
@@ -34,8 +48,10 @@ if [ "$(id -u)" -eq 0 ] && command -v runuser >/dev/null 2>&1; then
   fi
 fi
 
-echo "==> Pulling the latest code from GitHub..."
-$AS_OWNER git pull --ff-only
+echo "==> Pulling the latest code from github.com/$REPO..."
+# By address, not from `origin`: an old clone's origin may still be the upstream project.
+$AS_OWNER git fetch "https://github.com/$REPO.git" main
+$AS_OWNER git merge --ff-only FETCH_HEAD
 
 is_docker() {
   command -v docker >/dev/null 2>&1 && [ -f docker-compose.yml ] && \
@@ -43,7 +59,7 @@ is_docker() {
 }
 
 if [ "$MODE" = "docker" ] || { [ "$MODE" = "auto" ] && is_docker; }; then
-  echo "==> Docker → pulling the new image from GHCR and restarting..."
+  echo "==> Docker → building the new image from this source and restarting..."
   # Đang bật HTTPS (Caddy)? Giữ nguyên override để cập nhật KHÔNG gỡ mất Caddy.
   HTTPS_ARGS=""
   if docker ps -a --format '{{.Names}}' 2>/dev/null | grep -qx "$NAME-caddy"; then
@@ -61,7 +77,7 @@ if [ "$MODE" = "docker" ] || { [ "$MODE" = "auto" ] && is_docker; }; then
     HTTPS_ARGS="${HTTPS_ARGS:--f docker-compose.yml} -f docker-compose.google.yml"
     echo "==> Google sign-in port (8000) detected → keeping it."
   fi
-  docker compose $HTTPS_ARGS pull
+  docker compose $HTTPS_ARGS build javis
   docker compose $HTTPS_ARGS up -d
   echo "==> Done. Follow the logs:  docker compose logs -f"
 else

@@ -24,6 +24,7 @@ import sys
 import tempfile
 
 os.environ["JAVIS_STATE_DIR"] = tempfile.mkdtemp(prefix="javis-changelog-test-")
+os.environ["JAVIS_RELEASE_FEED_URL"] = "http://127.0.0.1:9/raw"   # an address, so the kept files count; nothing is asked
 
 import main  # noqa: E402
 

@@ -18,6 +18,7 @@ sys.path.insert(0, str(ROOT / "server"))
 import _paths  # noqa: E402,F401  - private temp folder, removed on exit (see _paths.py)
 
 os.environ["JAVIS_STATE_DIR"] = tempfile.mkdtemp(prefix="javis-runtime-state-")
+os.environ["THINKOS_UPDATE_REPO"] = "acme/thinkos"   # a configured release channel (none is configured by default)
 import updater  # noqa: E402
 
 STATE = "server/push_policy.json"

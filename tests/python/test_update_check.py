@@ -27,6 +27,7 @@ os.environ["JAVIS_STATE_DIR"] = str(_TMP / "state")
 os.environ["BRAINS_DIR"] = str(_TMP / "brains")
 (_TMP / "brains" / "Work").mkdir(parents=True)
 
+os.environ["THINKOS_UPDATE_REPO"] = "acme/thinkos"   # a configured release channel (none is configured by default)
 import httpx                # noqa: E402
 import main                 # noqa: E402
 import packs                # noqa: E402
@@ -189,7 +190,7 @@ async def fake_watchtower(token, started_at):
 
 
 main._deploy_mode = lambda: "docker"
-main.deploy_info.image_source = lambda: "git.javisos.com/javis-os"
+main.deploy_info.image_source = lambda: "registry.example.com/thinkos"
 main._watchtower_reachable = _yes
 main._docker_image_published = _yes
 main._watchtower_update = fake_watchtower
@@ -205,7 +206,7 @@ r = owner.post("/update")
 body = r.json()
 check("4. something would stop: 409 with the list", r.status_code == 409 and body.get("packs_conflict"), r.text)
 check("4. the release's plugin_api.py was read from where releases live",
-      any(u == f"{main.RELEASE_RAW}/server/plugin_api.py" for u in SERVED), SERVED)
+      any(u == f"{main.release_channel.raw_base()}/server/plugin_api.py" for u in SERVED), SERVED)
 check("4. the reason names them", "old-pack" in body.get("error", "") or "Gói old-pack" in body.get("error", ""), body)
 check("4. nothing started and the claim is free", main._read_update_state().get("phase") == "idle" and not STARTED,
       main._read_update_state())
@@ -219,7 +220,7 @@ main.deploy_info.image_source = lambda: ""
 r = owner.post("/update")
 check("4. the check is asked last: a self-built image gets its own refusal", r.status_code == 400
       and r.json().get("self_built") and not r.json().get("packs_conflict"), r.text)
-main.deploy_info.image_source = lambda: "git.javisos.com/javis-os"
+main.deploy_info.image_source = lambda: "registry.example.com/thinkos"
 LATEST["v"] = "0.950.0"
 API["text"] = own
 r = owner.post("/update")
