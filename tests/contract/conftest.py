@@ -8,6 +8,7 @@ import os
 import secrets
 import sys
 import time
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -17,13 +18,20 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import golden_data  # noqa: E402
-from harness import Server, ServerProcess, raw_request, websocket_refusal  # noqa: E402
+from harness import (NEIGHBOUR, Server, ServerProcess, neighbour_can_call, raw_request,  # noqa: E402
+                     websocket_refusal)
 
 SESSION_COOKIE = "javis_session"
 WEBSOCKET_PATHS = ("/ws", "/ws/graph", "/ws/voice-live", "/ws/terminal", "/ws/browser")
 FOREIGN_ORIGIN = "http://evil.example"
 FORM = {"Content-Type": "application/x-www-form-urlencoded"}
 LOOPBACK = ("127.0.0.1", "localhost", "::1")
+# The sockets that open without starting anything: the terminal starts a shell, the browser panel a browser.
+QUIET_WEBSOCKETS = ("/ws", "/ws/graph")
+# What a proxy or tunnel adds. Any one of them means the caller is not a program on this machine. Written out on
+# purpose: this is bot_shield.FORWARD_HEADERS as it must stay.
+FORWARD_HEADERS = ("X-Forwarded-For", "X-Real-IP", "Forwarded", "CF-Connecting-IP", "X-Forwarded-Host",
+                   "X-Forwarded-Proto", "Via", "CF-Ray")
 
 
 @dataclass(frozen=True)
@@ -62,6 +70,29 @@ def _bare_server():
         process.stop()
 
 
+def _network_answers_before_setup(server: Server) -> dict:
+    """What a caller that is not on this machine gets from a server without a password: by address, and by header."""
+    forwarded = {name: raw_request(server, "GET", "/settings", headers={name: "127.0.0.1"}) for name in FORWARD_HEADERS}
+    answers = {
+        "settings_forwarded": forwarded,
+        "websockets_forwarded": {path: websocket_refusal(server, path, headers={"X-Forwarded-For": "127.0.0.1"})
+                                 for path in WEBSOCKET_PATHS},
+    }
+    if not neighbour_can_call(server):
+        return answers
+    gets = ("/", "/health", "/auth/status", "/settings", "/sessions", "/files/list", "/reminders")
+    posts = ("/settings", "/sessions/new", "/reminders", "/telegram/send-file", "/hub/mcp", "/zalo/push")
+    return {
+        **answers,
+        "neighbour_get": {path: raw_request(server, "GET", path, source=NEIGHBOUR) for path in gets},
+        "neighbour_post": {path: raw_request(server, "POST", path, body=b"", source=NEIGHBOUR) for path in posts},
+        # Too short on purpose: it shows that the form is reached, and never creates the account.
+        "neighbour_setup": raw_request(server, "POST", "/auth/setup", headers=FORM, source=NEIGHBOUR,
+                                       body=b"username=stranger&password=short"),
+        "neighbour_websockets": {path: websocket_refusal(server, path, source=NEIGHBOUR) for path in WEBSOCKET_PATHS},
+    }
+
+
 @pytest.fixture(scope="session")
 def first_run(_bare_server) -> FirstRun:
     server = _bare_server
@@ -78,6 +109,8 @@ def first_run(_bare_server) -> FirstRun:
         rebound = {**FORM, "Origin": FOREIGN_ORIGIN}
         foreign_host = urlsplit(FOREIGN_ORIGIN).netloc
         answers = {
+            **_network_answers_before_setup(server),
+            "websockets_local": {path: websocket_refusal(server, path) for path in QUIET_WEBSOCKETS},
             "status_before": status,
             "settings_before": client.get("/settings"),
             "settings_foreign_host": raw_request(server, "GET", "/settings", host=foreign_host),
@@ -160,6 +193,31 @@ def golden_client():
             yield client
     finally:
         process.stop()
+
+
+@contextmanager
+def own_server():
+    """A further server with a new owner account, for tests that change how sign-in behaves. Yields (server, account)."""
+    if os.environ.get("THINKOS_CONTRACT_BASE_URL", "").strip():
+        pytest.skip("changes how sign-in works, so it needs a server of its own: use THINKOS_CONTRACT_SERVER_CMD")
+    account = Account("owner-contract", secrets.token_urlsafe(16))
+    process = ServerProcess()
+    try:
+        server = process.start()
+        with server.client() as client:
+            response = client.post("/auth/setup", data={"username": account.username, "password": account.password})
+            assert response.status_code == 200, response.text
+        yield server, account
+    finally:
+        process.stop()
+
+
+@pytest.fixture
+def neighbour(server) -> str:
+    """An address of this machine that the server counts as the network."""
+    if not neighbour_can_call(server):
+        pytest.skip(f"this system or server cannot be called from {NEIGHBOUR}")
+    return NEIGHBOUR
 
 
 @pytest.fixture

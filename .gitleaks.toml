@@ -16,3 +16,10 @@ condition = "AND"
 regexTarget = "line"
 paths = ['''^tests/contract/golden/state/(golden_settings|settings\.golden|settings)\.json$''']
 regexes = ['''"password_hash"\s*:''']
+
+[[allowlists]]
+description = "Khoá bịa trong test giả mạo header của cầu nối: máy chủ phải từ chối nó"
+condition = "AND"
+regexTarget = "line"
+paths = ['''^tests/contract/bridge_forgery\.py$''']
+regexes = ['''MADE_UP_KEY = "0123456789abcdef"''']

@@ -13,8 +13,8 @@ pip install -r requirements.txt pytest
 python -m pytest tests/contract
 ```
 
-Test tự mở máy chủ ở một cổng trống, chờ sẵn sàng, rồi luôn tắt cả cây tiến trình và xoá thư mục tạm. Cả bộ mất khoảng
-một phút (gồm hai lần khởi động máy chủ).
+Test tự mở máy chủ ở một cổng trống, chờ sẵn sàng, rồi luôn tắt cả cây tiến trình và xoá thư mục tạm. Cả bộ mất một đến
+hai phút (gồm bốn lần khởi động máy chủ).
 
 `tests/run.py` **không** chạy thư mục này: nó chỉ quét `tests/python/test_*.py` và `tests/js/`. Muốn chạy trong CI thì thêm
 một bước riêng với lệnh ở trên.
@@ -66,6 +66,10 @@ chạy lại nhiều lần trong 15 phút trên cùng một máy chủ có thể
 | `test_first_run.py` | Máy chưa có tài khoản, tạo tài khoản chủ |
 | `test_sign_in.py` | Đăng nhập, đăng xuất, cờ cookie, khoá khi sai mật khẩu nhiều lần |
 | `test_request_guards.py` | Chặn khi chưa đăng nhập, chặn trang khác gọi vào, Host méo, 5 WebSocket, token của hub |
+| `test_proxy_boundary.py` | Ai được coi là "trên máy này": người gọi từ `127.0.0.2`, header chuyển tiếp và các cách giấu nó, Host lạ, đường dẫn lạ; máy chưa có mật khẩu nhìn từ mạng; giả header `x-thinkos-*`; khoá theo địa chỉ; cổng Python bên trong |
+| `test_two_factor.py` | Xác thực 2 lớp: bật, đăng nhập, mã dùng một lần, mã khôi phục, đổi mật khẩu, tắt (máy chủ riêng) |
+| `test_streaming.py` | Câu trả lời về từng mẩu, người gọi ngắt giữa chừng, `/batch`, tải lên 20 MB, WebSocket đóng theo phiên |
+| `bridge_forgery.py`, `process_ports.py` | Dựng header giả của cầu nối; tìm cổng mà một cây tiến trình đang mở |
 | `test_health_and_version.py` | `/health`, phiên bản, chặn bot |
 | `test_settings.py` | Ghi và đọc Cài đặt, khoá bí mật không bao giờ đi ra |
 | `test_sessions_brains_files.py` | Hội thoại, brain, tệp |
@@ -73,6 +77,15 @@ chạy lại nhiều lần trong 15 phút trên cùng một máy chủ có thể
 | `test_static_files.py` | Tệp tĩnh và header cache |
 | `test_route_surface.py`, `route_inventory.json` | Danh sách mọi route |
 | `test_golden_data.py`, `golden/` | Dữ liệu mẫu do Python ghi |
+
+### Người gọi không phải máy này
+
+`127.0.0.2` cũng là máy này nhưng luật của máy chủ chỉ nhận `127.0.0.1` và `::1`, nên gọi từ đó là đóng vai người ngoài mạng
+mà không cần máy thứ hai. macOS không có sẵn địa chỉ này: các test đó tự bỏ qua.
+
+Header `Connection` nêu tên một header cần giữ (`Connection: X-Forwarded-For`): Python bỏ qua, Rust trả 400. Test nhận cả
+hai, miễn là người gọi không được coi là máy này. Test về cổng Python bên trong chỉ chạy khi `THINKOS_CONTRACT_SERVER_CMD`
+mở máy chủ Rust (nhận ra nhờ `GET /healthz`).
 
 ### Danh sách route
 
@@ -106,10 +119,13 @@ Ba điều bản Rust dễ làm khác mà dữ liệu này bắt được:
 
 ## Chưa kiểm
 
-- Lượt chat thật, gọi model, luồng trả lời qua `/ws`, terminal, giọng nói, trình duyệt: chỉ kiểm việc mở kết nối.
-- Tài khoản phụ và quyền của họ, API token hợp lệ, xác thực 2 lớp, đổi hay tắt mật khẩu, thu hồi thiết bị.
+- Lượt chat thật, gọi model, luồng trả lời qua `/ws`, terminal, giọng nói, trình duyệt: chỉ kiểm việc mở kết nối, `ping` ở
+  `/ws` và việc đóng khi đăng xuất.
+- Tài khoản phụ và quyền của họ (gồm trần tải lên cần `Content-Length`), API token hợp lệ, tắt mật khẩu, thu hồi từng
+  thiết bị, 2 lớp khi mất `.secret_key`.
+- Người gọi qua IPv6 (`::1`), và địa chỉ thật ngoài máy này.
 - Mọi POST ngoài những cái test gọi đích danh. Danh sách route không cho biết POST nào mở công khai.
 - Webhook và OAuth của các kênh, link chia sẻ, plugin, cửa hàng, việc nền, nhắc hẹn, Kanban, nhóm chat, sao lưu.
 - Danh sách công cụ của `/hub/mcp`: chỉ kiểm token và lời chào.
 - Các kho SQLite khác ngoài `conversations.db`.
-- Chạy sau reverse proxy thật, HTTPS, cookie `Secure`, máy chủ nghe ở `0.0.0.0`.
+- Chạy sau reverse proxy thật (chỉ giả header của nó), HTTPS, cookie `Secure`, máy chủ nghe ở `0.0.0.0`.
