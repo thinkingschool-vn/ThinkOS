@@ -44,6 +44,10 @@ Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinu
         $_ -and "$($_.ExecutablePath)".StartsWith("$root\.venv\", [StringComparison]::OrdinalIgnoreCase)
       }
       if ($ours) { Stop-Server $p.ProcessId }
+      elseif (-not $p.ExecutablePath -and -not $p.CommandLine) {
+        Write-Host "  [!] Cong $port do PID $($p.ProcessId) giu, chay bang quyen khac nen khong doc duoc no la gi."
+        Write-Host "      Neu do la ThinkOS bat bang quyen Administrator thi tat bang cua so Administrator."
+      }
       else { Write-Host "  [!] Cong $port dang do chuong trinh khac giu: $($p.Name) (PID $($p.ProcessId)). Khong dung toi no." }
     }
   }

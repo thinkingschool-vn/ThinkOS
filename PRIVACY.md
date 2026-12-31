@@ -6,7 +6,7 @@ JAVIS OS is software you install and run yourself, on your own computer or serve
 
 ## What stays on your machine
 
-Everything Javis stores: your brain (notes, memory, wiki), chat history, settings, connection tokens and API keys. They live in the install folder (`JavisOS` in your user folder for the desktop installers). API keys and tokens are encrypted in `settings.json` with a key that stays on that machine.
+Everything Javis stores: your brain (notes, memory, wiki), chat history, settings, connection tokens and API keys. They live in the install folder (`ThinkOS` in your user folder for the desktop installers). API keys and tokens are encrypted in `settings.json` with a key that stays on that machine.
 
 No analytics, no crash reports, no advertising identifiers.
 

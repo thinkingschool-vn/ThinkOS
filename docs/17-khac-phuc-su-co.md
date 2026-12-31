@@ -13,7 +13,7 @@ Rất nhiều lỗi biến mất sau một trong hai việc này, nên thử tr�
 1. **Khởi động lại server (khi bạn hoặc bản cập nhật vừa đổi code Python `.py`).**
    - Trên **Windows**: chạy `stop-javis.bat` để tắt, rồi chạy `start-javis.vbs` (chạy ngầm) hoặc `setup.bat` (hiện cửa sổ) để bật lại.
    - Trên **Docker / VPS**: `docker compose restart`.
-   - Trên **Linux (systemd)**: `sudo systemctl restart javis`.
+   - Trên **Linux (systemd)**: `sudo systemctl restart thinkos`.
 2. **Tải lại giao diện sạch bộ nhớ đệm (khi màn hình hiện sai, thiếu nút, hoặc bạn vừa đổi giao diện).** Nhấn **Ctrl+Shift+R** trên trình duyệt (Mac: Cmd+Shift+R). Đây là "hard refresh", buộc trình duyệt tải lại toàn bộ file giao diện thay vì dùng bản cũ trong cache.
 
 > Quy tắc đơn giản để nhớ: đổi phần lõi (file `.py`) thì **restart server**; giao diện hiển thị sai thì **Ctrl+Shift+R**.
@@ -45,7 +45,7 @@ Javis gồm hai phần chạy khác nhau, nên cách làm mới cũng khác:
 1. **Đổi phần lõi (file Python `.py` trong `server/`)**: server đang chạy vẫn giữ bản cũ trong bộ nhớ. Bạn phải **tắt và bật lại server**:
    - Windows: chạy `stop-javis.bat`, đợi vài giây, rồi chạy `start-javis.vbs`.
    - Docker / VPS: `docker compose restart`.
-   - Linux systemd: `sudo systemctl restart javis`.
+   - Linux systemd: `sudo systemctl restart thinkos`.
 2. **Đổi phần giao diện (HTML/CSS/JS trong `dashboard/`)**: server không cần restart, nhưng trình duyệt hay giữ bản cũ trong cache. Nhấn **Ctrl+Shift+R** để tải lại sạch.
 
 Nếu làm cả hai vẫn không đổi, kiểm tra bạn có đang mở đúng cổng và đúng brain hay không.
@@ -158,7 +158,7 @@ Có vài nơi xem "nhật ký" tùy loại thông tin:
 4. **Log kỹ thuật của server** (khi cần soi lỗi sâu):
    - Windows chạy ngầm bằng `start-javis.vbs`: log ghi ở `server\javis.log`.
    - Docker / VPS: `docker compose logs javis` (thêm `-f` để xem trực tiếp: `docker compose logs -f`).
-   - Linux systemd: `journalctl -u javis -f`.
+   - Linux systemd: `journalctl -u thinkos -f`.
 5. **Log cập nhật** khi bấm nút cập nhật trong app: file `update.log` nằm trong thư mục state, tức `server/update.log` khi chạy local và `/data/state/update.log` trên Docker (đường dẫn theo biến `JAVIS_STATE_DIR`). Thường bạn không cần mở tệp: khi cập nhật lỗi, giao diện đã hiện sẵn thông báo và app cũng đọc 50 dòng cuối của tệp này để báo trạng thái.
 
 ## Câu hỏi thường gặp (FAQ)

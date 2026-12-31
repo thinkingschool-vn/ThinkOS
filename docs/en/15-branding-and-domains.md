@@ -120,7 +120,7 @@ Best when only you use it: the link is not on the Internet at all, and only devi
 1. Install [Tailscale](https://tailscale.com/download) on the computer running Javis and on your phone, signed in to the same account.
 2. In Javis pick **Tailscale** and click **Turn on remote access**. Javis runs `tailscale serve` itself, no commands needed.
 3. The first time, Tailscale may ask to switch HTTPS on for your network: Javis shows an **Open the HTTPS page** link; click it, then **Enable**. Javis retries on its own.
-4. Open the `https://machine-name.tailnet-name.ts.net` link on a phone with Tailscale on.
+4. Open the `https://machine-name.tailnet-name.ts.net:8443` link on a phone with Tailscale on.
 
 The Tailscale link keeps working while Javis restarts; **Turn off** removes only what Javis added and leaves your other Tailscale settings alone. People outside your Tailscale network cannot open it, so it does not serve share links or webhooks from outside services; use Option 1 or 2 for those.
 

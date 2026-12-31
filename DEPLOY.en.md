@@ -245,7 +245,7 @@ JAVIS_NAME=javis-shop JAVIS_PORT=7778 ./install.sh
 ```
 
 The systemd service becomes `javis-shop.service` (`journalctl -u javis-shop -f`) rather than
-overwriting the previous instance's `javis.service`. HTTPS is handled by whichever nginx or Caddy the
+overwriting the previous instance's `thinkos.service`. HTTPS is handled by whichever nginx or Caddy the
 machine already runs.
 
 ### What is shared and what is private
@@ -292,12 +292,12 @@ in, run once:
 ```bash
 claude auth login --claudeai
 ```
-Managing the service: `journalctl -u javis -f` · `sudo systemctl restart javis`
+Managing the service: `journalctl -u thinkos -f` · `sudo systemctl restart thinkos`
 
 **Installing as root on Linux:** a fresh install no longer runs Javis as root. The script creates a
-regular account `javis` and runs the service under it, because Claude Code refuses Full access under
+regular account `thinkos` and runs the service under it, because Claude Code refuses Full access under
 root. A clone inside `/root` (no other account can enter it) is moved to `/opt/<folder name>`. Sign in
-to Claude on the Models page, or with `su - javis -c 'claude auth login --claudeai'`. Updating is still
+to Claude on the Models page, or with `su - thinkos -c 'claude auth login --claudeai'`. Updating is still
 `./update.sh` run as root. A machine installed earlier keeps the account it has. Options:
 `JAVIS_USER=<name>` picks the account name, `JAVIS_INSTALL_DIR=<folder>` picks where the clone moves,
 `JAVIS_RUN_AS_ROOT=1` keeps the old behaviour (it then needs `IS_SANDBOX=1` in `.env`, only on a
@@ -347,12 +347,12 @@ cd javis && ./update.sh
 
 The script runs `git pull` then:
 - **Docker**: `docker compose build && docker compose up -d`, and data in the volumes is NOT lost.
-- **Native (systemd)**: `pip install -r requirements.txt` plus `systemctl restart javis`.
+- **Native (systemd)**: `pip install -r requirements.txt` plus `systemctl restart thinkos`.
 
 To force a mode: `./update.sh docker` or `./update.sh native`. The manual equivalent:
 ```bash
 git pull && docker compose build && docker compose up -d          # Docker
-git pull && ./.venv/bin/pip install -r requirements.txt && sudo systemctl restart javis   # Native
+git pull && ./.venv/bin/pip install -r requirements.txt && sudo systemctl restart thinkos   # Native
 ```
 
 On your Windows machine, pushing code to GitHub: `git add -A && git commit -m "..." && git push`

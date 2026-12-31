@@ -110,7 +110,7 @@ Script không mở lại bộ cài đặt lần đầu (model, kênh, khoá API 
 
 Chạy bằng Docker/Hostinger (từ 0.77.1): đổi `JAVIS_ADMIN_PASSWORD` (và `JAVIS_ADMIN_USER` nếu muốn) trong ô Environment rồi Redeploy. Lúc khởi động, Javis thấy giá trị env khác lần trước nên đặt lại tài khoản admin theo nó: 2FA giữ nguyên, mọi phiên đăng nhập cũ bị huỷ. Env để nguyên thì không có gì thay đổi, nên mật khẩu bạn đổi trong dashboard không bị env ghi đè mỗi lần khởi động lại.
 
-VPS cài thẳng bằng `install.sh` (systemd): SSH vào máy chủ, sửa dòng `JAVIS_ADMIN_PASSWORD` trong file `.env` ở thư mục cài Javis thành mật khẩu mới (chưa có thì thêm), rồi chạy `sudo systemctl restart javis`. Javis đặt lại tài khoản theo giá trị mới như trên Hostinger.
+VPS cài thẳng bằng `install.sh` (systemd): SSH vào máy chủ, sửa dòng `JAVIS_ADMIN_PASSWORD` trong file `.env` ở thư mục cài Javis thành mật khẩu mới (chưa có thì thêm), rồi chạy `sudo systemctl restart thinkos`. Javis đặt lại tài khoản theo giá trị mới như trên Hostinger.
 
 Cách thủ công (máy không dùng env):
 

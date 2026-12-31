@@ -228,7 +228,7 @@ JAVIS_NAME=javis-shop JAVIS_PORT=7778 ./install.sh
 ```
 
 Dịch vụ systemd sẽ là `javis-shop.service` (`journalctl -u javis-shop -f`) thay vì ghi đè
-`javis.service` của bản trước. Phần HTTPS tự lo bằng nginx/Caddy sẵn có trên máy.
+`thinkos.service` của bản trước. Phần HTTPS tự lo bằng nginx/Caddy sẵn có trên máy.
 
 ### Cái gì dùng chung, cái gì riêng
 
@@ -264,12 +264,12 @@ boot (systemd) và in ra địa chỉ. Nếu nó báo Claude chưa đăng nhập
 ```bash
 claude auth login --claudeai
 ```
-Quản lý dịch vụ: `journalctl -u javis -f` · `sudo systemctl restart javis`
+Quản lý dịch vụ: `journalctl -u thinkos -f` · `sudo systemctl restart thinkos`
 
 **Cài bằng root trên Linux:** bản cài mới không chạy Javis bằng root nữa. Script tự tạo tài khoản
-thường `javis` và cho dịch vụ chạy dưới tài khoản đó, vì Claude Code từ chối mức Toàn quyền dưới
+thường `thinkos` và cho dịch vụ chạy dưới tài khoản đó, vì Claude Code từ chối mức Toàn quyền dưới
 root. Bản clone nằm trong `/root` (tài khoản khác không vào được) sẽ được chuyển sang `/opt/<tên thư mục>`.
-Đăng nhập Claude ở trang Models, hoặc `su - javis -c 'claude auth login --claudeai'`. Cập nhật vẫn là
+Đăng nhập Claude ở trang Models, hoặc `su - thinkos -c 'claude auth login --claudeai'`. Cập nhật vẫn là
 `./update.sh` chạy bằng root. Máy đã cài từ trước giữ nguyên tài khoản cũ. Tuỳ chọn:
 `JAVIS_USER=<tên>` đổi tên tài khoản, `JAVIS_INSTALL_DIR=<thư mục>` đổi nơi chuyển tới,
 `JAVIS_RUN_AS_ROOT=1` giữ cách cũ (khi đó cần `IS_SANDBOX=1` trong `.env`, chỉ nên dùng trên máy
@@ -319,12 +319,12 @@ cd javis && ./update.sh
 
 Script tự `git pull` rồi:
 - **Docker**: `docker compose build && docker compose up -d` - dữ liệu trong volume KHÔNG mất.
-- **Native (systemd)**: `pip install -r requirements.txt` + `systemctl restart javis`.
+- **Native (systemd)**: `pip install -r requirements.txt` + `systemctl restart thinkos`.
 
 Ép chế độ: `./update.sh docker` hoặc `./update.sh native`. Làm tay tương đương:
 ```bash
 git pull && docker compose build && docker compose up -d          # Docker
-git pull && ./.venv/bin/pip install -r requirements.txt && sudo systemctl restart javis   # Native
+git pull && ./.venv/bin/pip install -r requirements.txt && sudo systemctl restart thinkos   # Native
 ```
 
 Trên máy Windows của bạn, đẩy code lên GitHub: `git add -A && git commit -m "..." && git push`

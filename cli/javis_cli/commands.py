@@ -245,7 +245,9 @@ def _tim_javis() -> Path:
                  Path(os.path.expanduser("~")) / "ThinkOS"]
     for p in ung_vien:
         try:
-            if (p / "server" / "main.py").is_file():
+            # ThinkOS.bat: a Javis OS folder has server/main.py too, and starting it here would put a second server on
+            # that install's data.
+            if (p / "server" / "main.py").is_file() and (p / "ThinkOS.bat").is_file():
                 return p
         except Exception:
             continue
@@ -270,13 +272,15 @@ def up(args) -> int:
                   "thư mục đó, hoặc dùng `javis login <địa-chỉ>` để nối tới một ThinkOS đang chạy "
                   "ở nơi khác.")
             return 1
-        py = shutil.which("python3") or shutil.which("python") or sys.executable
+        # The python and the folder of the install, like every other launcher: the stop scripts know the server by them.
+        venv = goc / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+        py = str(venv) if venv.is_file() else (shutil.which("python3") or shutil.which("python") or sys.executable)
         r.tieu_de(f"Đang bật ThinkOS từ {goc} ...")
         try:
             subprocess.Popen(
-                [py, "-m", "uvicorn", "main:app", "--app-dir", "server",
+                [py, "-m", "uvicorn", "main:app",
                  "--host", "127.0.0.1", "--port", str(getattr(args, "port", 7787) or 7787)],
-                cwd=str(goc), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                cwd=str(goc / "server"), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                 start_new_session=True)
         except Exception as e:
             r.loi(f"Không bật được: {type(e).__name__}: {e}")

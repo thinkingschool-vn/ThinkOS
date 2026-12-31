@@ -120,7 +120,7 @@ Hợp khi chỉ mình bạn dùng: link không lộ ra Internet, chỉ máy đã
 1. Cài [Tailscale](https://tailscale.com/download) trên máy chạy Javis và trên điện thoại, đăng nhập cùng một tài khoản.
 2. Trong Javis chọn **Tailscale**, bấm **Bật truy cập từ xa**. Javis tự chạy `tailscale serve`, không cần gõ lệnh.
 3. Lần đầu, Tailscale có thể đòi bật HTTPS cho mạng của bạn: Javis hiện link **Mở trang bật HTTPS**, bấm vào rồi bấm **Enable**. Javis tự thử lại.
-4. Mở link `https://ten-may.ten-mang.ts.net` trên điện thoại đang bật Tailscale.
+4. Mở link `https://ten-may.ten-mang.ts.net:8443` trên điện thoại đang bật Tailscale.
 
 Link Tailscale vẫn chạy khi Javis khởi động lại; bấm **Tắt** thì Javis gỡ đúng phần nó đã thêm, không đụng các cấu hình Tailscale khác của bạn. Người ngoài mạng Tailscale của bạn không mở được link này, nên nó không dùng cho link chia sẻ hay webhook từ dịch vụ bên ngoài; những việc đó dùng Cách 1 hoặc Cách 2.
 

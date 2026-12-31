@@ -102,6 +102,28 @@ os.environ.pop("JAVIS_PORT", None)
 check("the Codex profile in ~/.codex is not the one Javis OS writes", mcp_hub.codex_profile_name() == "thinkos",
       mcp_hub.codex_profile_name())
 
+import remote_tunnel  # noqa: E402
+
+check("Tailscale: not on 443, the one handler a Javis OS install uses", remote_tunnel.TS_HTTPS_PORT != 443
+      and "--https=443" not in read("server/remote_tunnel.py"))
+check("PRIVACY.md points at the ThinkOS folder, not at the notes of a Javis OS install", "JavisOS" not in read("PRIVACY.md"))
+
+sys.path.insert(0, str(ROOT / "cli"))
+from javis_cli import commands  # noqa: E402
+
+_cwd = os.getcwd()
+with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+    old = Path(tmp) / "JavisOS"
+    (old / "server").mkdir(parents=True)
+    (old / "server" / "main.py").write_text("", encoding="ascii")
+    os.chdir(old)
+    try:
+        found = commands._tim_javis()
+    finally:
+        os.chdir(_cwd)
+    check("CANARY: `javis up` inside a Javis OS folder does not start that install",
+          found is None or found.resolve() != old.resolve(), found)
+
 # ---- 2. Javis's stop script does not match ThinkOS ----
 run_line = next((ln for ln in read("start-javis.vbs").splitlines() if "python.exe" in ln and ln.startswith("sh.Run")), "")
 ours = run_line.replace('" & root & "', r"C:\Users\me\ThinkOS").replace('""', '"')

@@ -287,7 +287,7 @@ elif args and args[0] == "serve":
     if not st["https"]:
         print("Serve is not enabled on your tailnet.\\nTo enable, visit:\\n\\n    https://login.tailscale.com/f/serve?node=n123abc\\n", flush=True)
         time.sleep(60)
-    print("Available within your tailnet:\\n\\nhttps://may-cua-quy.tail1234.ts.net/\\n|-- proxy " + args[-1])
+    print("Available within your tailnet:\\n\\nhttps://may-cua-quy.tail1234.ts.net:8443/\\n|-- proxy " + args[-1])
 """)
 fake_ts.chmod(0o755)
 
@@ -302,7 +302,7 @@ def ts_lines():
 
 
 def serve_offs():
-    return sum(1 for x in ts_lines() if x == "serve --https=443 off")
+    return sum(1 for x in ts_lines() if x == "serve --https=8443 off")
 
 
 rt.TS_SERVE_TIMEOUT = 2
@@ -333,9 +333,9 @@ check("HTTPS not enabled yet -> waiting with the enable link",
 ts_set(backend="Running", https=True)
 check("owner enables HTTPS -> Javis retries by itself and runs on the ts.net link",
       wait_for(lambda: rt.MANAGER.status()["state"] == "running"
-               and rt.MANAGER.status()["url"] == "https://may-cua-quy.tail1234.ts.net", 15))
+               and rt.MANAGER.status()["url"] == "https://may-cua-quy.tail1234.ts.net:8443", 15))
 check("serve points tailscaled at this server on :443",
-      "serve --bg --https=443 http://127.0.0.1:7787" in ts_lines(), ts_lines()[-3:])
+      "serve --bg --https=8443 http://127.0.0.1:7787" in ts_lines(), ts_lines()[-3:])
 check("no cloudflared started in tailscale mode", rt.MANAGER._proc is None or rt.MANAGER._proc.poll() is not None)
 
 offs = serve_offs()

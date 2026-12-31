@@ -111,7 +111,7 @@ else
     PIDS=""
     for p in $(lsof -t -iTCP:"$PORT" -sTCP:LISTEN 2>/dev/null || true); do
       cwd="$(lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p' | head -1 || true)"
-      if [ "$cwd" = "$(cd server && pwd -P)" ]; then PIDS="$PIDS $p"; fi
+      if [ "$cwd" = "$(pwd -P)/server" ] || [ "$cwd" = "$(pwd -P)" ]; then PIDS="$PIDS $p"; fi
     done
     if [ -n "$PIDS" ]; then
       echo "==> Stopping the old process (PID: $PIDS)..."

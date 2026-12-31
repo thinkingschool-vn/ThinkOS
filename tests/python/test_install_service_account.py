@@ -31,7 +31,7 @@ check("install.sh parses (bash -n)", subprocess.run(["bash", "-n", str(ROOT / "i
 check("update.sh parses (bash -n)", subprocess.run(["bash", "-n", str(ROOT / "update.sh")]).returncode == 0)
 
 # ---- 1. install.sh: which account runs Javis ----
-_start = INSTALL.index("# --- 0. Which account runs Javis ---")
+_start = INSTALL.index("# --- 0. Which account runs ThinkOS ---")
 _end = INSTALL.index('pick_run_user "$@"')
 PICK = INSTALL[_start:_end]
 
@@ -94,15 +94,15 @@ rc, out, _ = pick(os_name="Darwin")
 check("root on macOS: left as it was (LaunchAgent install)", rc == 0 and "RUN_AS=[]" in out and "CALL" not in out, out)
 
 rc, out, t = pick()
-check("root, fresh install: the account 'javis' is created",
-      rc == 0 and "CALL useradd --create-home --shell /bin/bash javis" in out, out)
-check("root, fresh install: the service account is javis, with its own home",
-      "RESULT RUN_AS=[javis] RUN_USER=[javis] RUN_HOME=[/home/javis]" in out, out)
+check("root, fresh install: the account 'thinkos' is created",
+      rc == 0 and "CALL useradd --create-home --shell /bin/bash thinkos" in out, out)
+check("root, fresh install: the service account is thinkos, with its own home",
+      "RESULT RUN_AS=[thinkos] RUN_USER=[thinkos] RUN_HOME=[/home/thinkos]" in out, out)
 check("root, fresh install: the folder is handed to the account, and nothing is moved",
-      f"CALL chown -R javis: {t}/opt/javis" in out and "CALL exec" not in out and (t / "opt/javis").is_dir(), out)
+      f"CALL chown -R thinkos: {t}/opt/javis" in out and "CALL exec" not in out and (t / "opt/javis").is_dir(), out)
 
-rc, out, _ = pick(users=("root", "javis"))
-check("the account already exists: used, not created again", rc == 0 and "useradd" not in out and "RUN_AS=[javis]" in out, out)
+rc, out, _ = pick(users=("root", "thinkos"))
+check("the account already exists: used, not created again", rc == 0 and "useradd" not in out and "RUN_AS=[thinkos]" in out, out)
 
 rc, out, _ = pick(env={"JAVIS_USER": "shop"})
 check("JAVIS_USER picks the account name", rc == 0 and "useradd --create-home --shell /bin/bash shop" in out
@@ -115,7 +115,7 @@ for bad in ("Shop Bot", "a;rm -rf x", "9lives", "root.x"):
 rc, out, t = pick(app="roothome/javis")
 check("fresh clone under /root: moved to the install folder, handed over, and the installer restarts from there",
       rc == 0 and (t / "opt/moved/install.sh").is_file() and not (t / "roothome/javis").exists()
-      and f"CALL chown -R javis: {t}/opt/moved" in out and f"CALL exec bash {t}/opt/moved/install.sh" in out, out)
+      and f"CALL chown -R thinkos: {t}/opt/moved" in out and f"CALL exec bash {t}/opt/moved/install.sh" in out, out)
 check("the move is announced", "WARN" in out and f"moves to {t}/opt/moved" in out, out)
 
 rc, out, t = pick(app="roothome/javis", existing_dest=True)
@@ -170,7 +170,7 @@ check("everything root wrote is handed over before the service starts",
 check(".env is handed over the moment it is created (a re-run reads the account off it)",
       INSTALL.index("Created .env from template") < INSTALL.index("own .env") < INSTALL.index("# --- 7. minimal"))
 check("a tarball Node goes where the service account can reach it, not under /root",
-      "NODE_DIR=/opt/javis-node; LINK_DIR=/usr/local/bin" in INSTALL and '"$HOME/.javis/node/bin/node"' not in INSTALL)
+      "NODE_DIR=/opt/thinkos-node; LINK_DIR=/usr/local/bin" in INSTALL and '"$HOME/.thinkos/node/bin/node"' not in INSTALL)
 check("the Update button of a non-root service is given a user manager (linger)",
       'loginctl enable-linger "$RUN_AS"' in INSTALL)
 check("without systemd the server starts as the account, outside this terminal's session",
@@ -223,7 +223,7 @@ check("the restart of the service itself stays with root", '$SUDO systemctl rest
 for name in ("DEPLOY.md", "DEPLOY.en.md"):
     doc = (ROOT / name).read_text(encoding="utf-8")
     check(f"{name} explains the root install and its three options",
-          all(k in doc for k in ("JAVIS_USER", "JAVIS_INSTALL_DIR", "JAVIS_RUN_AS_ROOT=1", "su - javis -c")))
+          all(k in doc for k in ("JAVIS_USER", "JAVIS_INSTALL_DIR", "JAVIS_RUN_AS_ROOT=1", "su - thinkos -c")))
 
 print("\n" + ("GREEN" if not _fails else f"RED: {len(_fails)} failed"))
 raise SystemExit(1 if _fails else 0)

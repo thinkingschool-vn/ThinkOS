@@ -20,7 +20,11 @@ Uninstalling (Windows Settings, Apps, **ThinkOS**) stops ThinkOS, removes the sh
 
 Both can be installed on one computer. ThinkOS uses its own port (7787, Javis OS uses 7777), folder, Windows uninstall entry, macOS launch labels and Linux service, and its scripts only stop the server of their own folder.
 
-What they still share: both sign in on `127.0.0.1` with a cookie of the same name, so with a password on both, signing in to one signs you out of the other in the same browser. Docker containers are both named `javis` by default: set `JAVIS_NAME=thinkos` in `.env` to run both.
+What they still share:
+
+- Both sign in on `127.0.0.1` with a cookie of the same name, so with a password on both, signing in to one signs you out of the other in the same browser.
+- Docker containers are both named `javis` by default: set `JAVIS_NAME=thinkos` in `.env` to run both.
+- With Antigravity as the model, both write the entry `javis` in `~/.gemini`. Two chats running at the same moment can reach the other app's tools: use another model in one of them.
 
 ## Privacy
 

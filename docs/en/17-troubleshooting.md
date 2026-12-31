@@ -13,7 +13,7 @@ A great many errors disappear after one of these, so try them before worrying:
 1. **Restart the server (when you or an update just changed Python `.py` code).**
    - On **Windows**: run `stop-javis.bat` to stop it, then `start-javis.vbs` (runs in the background) or `setup.bat` (shows a window) to start it again.
    - On **Docker / VPS**: `docker compose restart`.
-   - On **Linux (systemd)**: `sudo systemctl restart javis`.
+   - On **Linux (systemd)**: `sudo systemctl restart thinkos`.
 2. **Reload the interface with a clean cache (when the screen is wrong, a button is missing, or you just changed the interface).** Press **Ctrl+Shift+R** in the browser (Mac: Cmd+Shift+R). This is a hard refresh, forcing the browser to reload every interface file instead of using the cached copy.
 
 > The simple rule to remember: change the core (a `.py` file) means **restart the server**; the interface displaying wrong means **Ctrl+Shift+R**.
@@ -45,7 +45,7 @@ Javis has two parts that run differently, so refreshing them differs too:
 1. **Changing the core (Python `.py` files in `server/`)**: the running server still holds the old build in memory. You must **stop and start the server**:
    - Windows: run `stop-javis.bat`, wait a few seconds, then run `start-javis.vbs`.
    - Docker / VPS: `docker compose restart`.
-   - Linux systemd: `sudo systemctl restart javis`.
+   - Linux systemd: `sudo systemctl restart thinkos`.
 2. **Changing the interface (HTML/CSS/JS in `dashboard/`)**: the server needs no restart, but the browser often keeps the old build in cache. Press **Ctrl+Shift+R** for a clean reload.
 
 If neither helps, check that you are on the right port and the right brain.
@@ -158,7 +158,7 @@ There are several places, depending on what you want to see:
 4. **The server's technical log** (when you need to dig into an error):
    - Windows running in the background through `start-javis.vbs`: the log is at `server\javis.log`.
    - Docker / VPS: `docker compose logs javis` (add `-f` to follow: `docker compose logs -f`).
-   - Linux systemd: `journalctl -u javis -f`.
+   - Linux systemd: `journalctl -u thinkos -f`.
 5. **The update log** when you click the update button in the app: the `update.log` file in the state folder, so `server/update.log` locally and `/data/state/update.log` on Docker (the path follows `JAVIS_STATE_DIR`). You usually do not need to open it: when an update fails the interface already shows the notice, and the app reads the last 50 lines of this file to report the state.
 
 ## Frequently asked questions
