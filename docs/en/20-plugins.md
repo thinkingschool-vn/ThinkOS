@@ -402,7 +402,7 @@ and reports back. No command to type, no token to copy. To turn it on later, tel
 Manual setup (a machine not connected to Gate): create a token on the **Webhook & API** page, **API tokens** tab, then:
 
 ```bash
-curl -fsSLO https://git.javisos.com/javis-os/raw/tools/javis-sync/javis_sync.py
+curl -fsSLO https://<your-javis-domain>/sync/javis_sync.py
 python3 javis_sync.py install --url https://<your-javis-domain> --token jvs_...
 ```
 

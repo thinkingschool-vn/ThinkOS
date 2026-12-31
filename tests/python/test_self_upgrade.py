@@ -25,6 +25,7 @@ from pathlib import Path
 
 os.environ["JAVIS_STATE_DIR"] = tempfile.mkdtemp(prefix="javis-self-upgrade-")
 
+os.environ["THINKOS_UPDATE_REPO"] = "acme/thinkos"   # a configured release channel (none is configured by default)
 import mcp_hub  # noqa: E402
 import plugins_host  # noqa: E402
 import self_upgrade as SU  # noqa: E402
@@ -165,8 +166,8 @@ github_repos.client = lambda: _Client()
 try:
     got = SU.attach_source("s1", root)
     check("máy có quyền ghi repo gốc: gắn, giữ repo cũ của chat, thêm repo chính thức", state["attach"] == [
-        ("s1", root, root, ["acme/shop", SU.SOURCE_REPO])] and got["attached"]["full_name"] == SU.SOURCE_REPO
-        and state["asked"] == [SU.SOURCE_REPO], state)
+        ("s1", root, root, ["acme/shop", SU.source_repo()])] and got["attached"]["full_name"] == SU.source_repo()
+        and state["asked"] == [SU.source_repo()], state)
     SU.attach_source("s1", root)
     check("gắn lần hai: không gắn lại", len(state["attach"]) == 1)
     check("không rõ khung chat: từ chối", bool(raises(SU.attach_source, "", root)))
@@ -174,7 +175,7 @@ try:
     # 20/11/2026: a user's install (GitHub account novagengroup) cloned the official repo, edited it and failed the
     # push. Without write access nothing is cloned or attached; the model is sent to op=report.
     for label, meta in (("push false", {"permissions": {"push": False, "pull": True}}),
-                        ("GitHub không trả permissions", {"full_name": SU.SOURCE_REPO}),
+                        ("GitHub không trả permissions", {"full_name": SU.source_repo()}),
                         ("404", GitHubError(404, "Not Found")), ("403", GitHubError(403, "Forbidden"))):
         state.update(meta=meta, repos=[{"full_name": "acme/shop"}], attach=[])
         got = SU.attach_source("s3", root)
@@ -199,7 +200,7 @@ finally:
 # ═════ link báo lỗi cho nhà phát triển ═════
 url = SU.report_url("Zalo  ảnh lớn\nbị lỗi", "Gửi ảnh 12 MB thì lỗi.\nCách tái hiện: ...", "0.606.1")
 q = parse_qs(urlparse(url).query)
-check("link báo lỗi: mở trang tạo issue của repo gốc", url.startswith(f"https://github.com/{SU.SOURCE_REPO}/issues/new?"), url)
+check("link báo lỗi: mở trang tạo issue của repo gốc", url.startswith(f"https://github.com/{SU.source_repo()}/issues/new?"), url)
 check("link báo lỗi: tiêu đề một dòng, nội dung kèm phiên bản", q["title"] == ["Zalo ảnh lớn bị lỗi"]
       and q["body"][0].startswith("Gửi ảnh 12 MB") and q["body"][0].endswith("ThinkOS v0.606.1"), q)
 big = SU.report_url("Lỗi dài", "Dòng chẩn đoán dài. " * 2000)
@@ -221,7 +222,12 @@ async def hints():
 
 
 same, newer = asyncio.run(hints())
-check("chưa có bản mới hơn: newer=False", same == {"current": "0.562.0", "latest": "0.562.0", "newer": False}, same)
+check("chưa có bản mới hơn: newer=False", same == {"channel": True, "current": "0.562.0", "latest": "0.562.0", "newer": False}, same)
+del os.environ["THINKOS_UPDATE_REPO"]
+check("chưa cấu hình kênh: không có kho mã nguồn, không gắn, không tạo link", SU.source_repo() == ""
+      and asyncio.run(SU.update_hint())["channel"] is False and SU.can_write_source() is False
+      and "THINKOS_UPDATE_REPO" in raises(SU.report_url, "x", "y") and "THINKOS_UPDATE_REPO" in raises(SU.attach_source, "s9", root))
+os.environ["THINKOS_UPDATE_REPO"] = "acme/thinkos"
 check("có bản mới: newer=True, chỉ báo, không làm gì", newer["newer"] and newer["latest"] == "0.563.0", newer)
 check("self_upgrade không còn đường tự chạy cập nhật",
       not hasattr(SU, "schedule_update") and "start" not in SU._UPDATE, sorted(SU._UPDATE))
@@ -289,12 +295,12 @@ SU.wire(versions=lambda: _v("0.562.0", "0.562.0"))
 
 out = call({"op": "report", "title": "Lỗi gửi ảnh Zalo", "body": "Ảnh 12 MB không gửi được."},
            turn_context.make("pulse"))
-check("tool: op=report trả link issue điền sẵn, nói rõ chưa gửi gì", f"github.com/{SU.SOURCE_REPO}/issues/new?" in out
+check("tool: op=report trả link issue điền sẵn, nói rõ chưa gửi gì", f"github.com/{SU.source_repo()}/issues/new?" in out
       and "nothing has been sent" in out and "Submit" in out and "v0.562.0" in out.replace("%20", " "), out)
 out = call({"op": "report", "body": "x"}, owner)
 check("tool: op=report thiếu tiêu đề thì báo lỗi", out.startswith("ERROR"), out)
 _orig_attach = SU.attach_source
-SU.attach_source = lambda sid, root_: {"repo": SU.SOURCE_REPO, "report": True, "attached": None}
+SU.attach_source = lambda sid, root_: {"repo": SU.source_repo(), "report": True, "attached": None}
 try:
     out = call({"op": "source"}, owner)
 finally:

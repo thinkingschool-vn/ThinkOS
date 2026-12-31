@@ -524,11 +524,7 @@ for name in ("docker-compose.yml", "docker-compose.hostinger.yml"):
           and svc.get("container_name") == "${JAVIS_NAME:-javis}-guard")
     check(f"{name}: guard comes back after a reboot", svc.get("restart") == "unless-stopped")
     check(f"{name}: guard is stopped before Javis on `down`", svc.get("depends_on") == ["javis"])
-    # Watchtower must never update the guard: it watches only the Javis container by exact name.
-    check(f"{name}: Watchtower watches Javis only", str(services["watchtower"]["command"]).strip() == "${JAVIS_NAME:-javis}")
-    wt_env = services["watchtower"]["environment"]
-    check(f"{name}: an update from the button gets 30 minutes, not Watchtower's 10",
-          wt_env.get("WATCHTOWER_HTTP_API_UPDATE_TIMEOUT") == "30m")
+    check(f"{name}: no Watchtower beside it (the image is built here, never pulled)", "watchtower" not in services)
 
 if FAIL:
     print("\nFAILED:", ", ".join(FAIL))

@@ -22,6 +22,7 @@ import tempfile
 
 os.environ["JAVIS_STATE_DIR"] = tempfile.mkdtemp(prefix="javis-lui-test-")
 
+os.environ["THINKOS_UPDATE_REPO"] = "acme/thinkos"   # a configured release channel (none is configured by default)
 import update_state as us   # noqa: E402
 import updater              # noqa: E402
 

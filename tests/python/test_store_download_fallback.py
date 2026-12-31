@@ -14,6 +14,7 @@ import sys
 import packs_fetch  # noqa: E402
 
 FAIL = []
+SHIPPED_HOMES = packs_fetch._STORE_HOMES
 
 
 def check(label, ok, extra=""):
@@ -103,6 +104,10 @@ body, err = fetch("https://gitlab.com/javisos/javis-store/-/raw/main/dist/x.zip"
 check("a 403 with a GitLab token is asked again without it", body == b"GL", err)
 
 # 5. The two homes of the official store map onto each other, and nothing else gets an alternate.
+check("ThinkOS ships no official store, so no address has an alternate",
+      SHIPPED_HOMES == () and packs_fetch.store_alternates(GJ) == [] and packs_fetch.store_alternates(GH) == [])
+packs_fetch._STORE_HOMES = ("https://git.javisos.com/javis-store/raw/",
+                            "https://raw.githubusercontent.com/blogminhquy/javis-store/main/")
 check("git.javisos.com -> GitHub", packs_fetch.store_alternates(GJ) == [GH])
 check("GitHub -> git.javisos.com", packs_fetch.store_alternates(GH) == [GJ])
 check("any other address has no alternate", packs_fetch.store_alternates("https://example.com/dist/x.zip") == []

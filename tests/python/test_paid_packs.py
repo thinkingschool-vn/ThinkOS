@@ -33,6 +33,10 @@ import packs_fetch                         # noqa: E402
 import packs_store                         # noqa: E402
 import plugins_host                        # noqa: E402
 from routes import packs as packs_routes   # noqa: E402
+import _paid_shop  # noqa: E402
+
+_paid_shop.turn_on()   # ThinkOS ships the paid store off; this file checks the kept code with a shop set
+_paid_shop.store_on()
 
 _fails = []
 CODE = "JB-AB12-CD34"
@@ -196,8 +200,8 @@ check("4. 401 with a code: wrong", err is not None and err.license == "wrong" an
       (err, _Client.seen))
 _Client.rule = lambda url, h: _Resp(403)
 got, err = fetch(ZIP)
-check("4. 403: refused, in neutral words, see my.javisos.com", err is not None and err.license == "refused"
-      and "my.javisos.com" in str(err) and "hết hạn" not in str(err) and "expired" not in str(err)
+check("4. 403: refused, in neutral words", err is not None and err.license == "refused"
+      and "hết hạn" not in str(err) and "expired" not in str(err)
       and len(_Client.seen) == 1, (err, _Client.seen))
 _Client.rule = lambda url, h: _Resp(404)
 got, err = fetch(ZIP)

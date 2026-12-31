@@ -485,7 +485,7 @@ def _make_router() -> APIRouter:
         except packs_fetch.LoiTai as e:
             return JSONResponse({"ok": False, "stage": "download", "error": str(e)},
                                 status_code=400)
-        # The official store lives at two homes (git.javisos.com and GitHub): a download that fails on one is asked from
+        # An official store may live at two homes (packs_fetch._STORE_HOMES): a download that fails on one is asked from
         # the other, and the fingerprint check below still decides whether the bytes are the ones the store published.
         first_error = None
         for candidate in [url] + packs_fetch.store_alternates(url):
@@ -595,7 +595,7 @@ def _make_router() -> APIRouter:
     async def packs_license_code(request: Request):
         """Save or clear the activation code of paid Store packs (2026-12-22). Owner only (route_access.json).
 
-        The code becomes the Store token of api.javisos.com and of no other host (packs_fetch.CLOUD_HOST). The answer
+        The code becomes the Store token of packs_fetch.CLOUD_HOST and of no other host. The answer
         says only whether one is saved: the code never goes back to the browser, into a log or into a URL."""
         if not _DEPS.co_phien(request):
             return _tu_choi()
@@ -612,12 +612,16 @@ def _make_router() -> APIRouter:
             return JSONResponse({"ok": False, "error": localefmt.chu("Mã có dạng JB-XXXX-XXXX",
                                                                     "The code looks like JB-XXXX-XXXX")},
                                 status_code=400)
+        if code and not packs_fetch.CLOUD_HOST:
+            return JSONResponse({"ok": False, "error": localefmt.chu("Bản này không bán gói nên không dùng mã kích hoạt.",
+                                                                    "This edition sells no packs, so activation codes are not used.")},
+                                status_code=400)
         packs_fetch.save_cloud_code(code)
         return {"ok": True, "code_saved": bool(code)}
 
     # ---- Sign in with the purchase email (2026-12-22, server/license_signin.py) ----
     # Four owner-only steps (route_access.json). The page sends what the owner typed; this server checks its shape,
-    # calls api.javisos.com itself and keeps the token it gets back. Replies carry `kind`, never the token.
+    # calls packs_fetch.CLOUD_HOST itself and keeps the token it gets back. Replies carry `kind`, never the token.
     async def _signin_body(request: Request):
         try:
             d = await request.json()

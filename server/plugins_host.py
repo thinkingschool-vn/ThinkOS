@@ -638,7 +638,7 @@ class PluginContext:
         return account_activity.usage_for(user_ids, days)
 
     def cloud_code(self) -> str:
-        """The activation code the owner saved on the Javis Store for paid packs (the token of api.javisos.com), or "".
+        """The activation code the owner saved on the Javis Store for paid packs (the token of packs_fetch.CLOUD_HOST), or "".
         A paid pack's plugin activates itself with it instead of asking again. Never log it or put it in a URL. After a
         purchase email sign-in (license_signin.py) it is the machine token `JM-...` instead of a `JB-` key.
         Only for a bundled plugin or a plugin of an installed pack."""

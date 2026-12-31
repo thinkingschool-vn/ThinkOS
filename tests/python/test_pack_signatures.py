@@ -31,6 +31,9 @@ import pack_signing  # noqa: E402
 import packs  # noqa: E402
 import packs_fetch  # noqa: E402
 import packs_store  # noqa: E402
+import _paid_shop  # noqa: E402
+
+_paid_shop.store_on()   # ThinkOS ships no default store
 import security_log  # noqa: E402
 
 fails = []

@@ -18,6 +18,7 @@ from pathlib import Path
 
 os.environ["JAVIS_STATE_DIR"] = tempfile.mkdtemp(prefix="javis-startup-error-")
 
+os.environ["THINKOS_UPDATE_REPO"] = "acme/thinkos"   # a configured release channel (none is configured by default)
 import update_state as us   # noqa: E402
 import updater              # noqa: E402
 
@@ -154,7 +155,7 @@ log5 = fresh_log(OLD_LOG)
 code, st, ulog = update_that_fails(log5, lambda n: None)
 check("nothing new in the log means no cause", not st.get("cause"), st.get("cause"))
 check("and the plain rolled-back message", (st.get("error") or "") in (
-    "Bản mới lỗi, đã tự quay về bản cũ.", "The new version failed, so Javis rolled back to the old one."), st.get("error"))
+    "Bản mới lỗi, đã tự quay về bản cũ.", "The new version failed, so ThinkOS rolled back to the old one."), st.get("error"))
 check("update.log says the new version wrote nothing", "wrote nothing" in ulog or "không ghi gì" in ulog)
 
 # ---- 6. The error line picker on its own ----

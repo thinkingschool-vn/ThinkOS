@@ -21,12 +21,12 @@ FROM python:3.12-slim
 # (Documentation / Quick start / Source). Trỏ về docs trên GitHub.
 LABEL org.opencontainers.image.title="Javis OS" \
       org.opencontainers.image.description="AI operating layer: chat + voice + second brain + tự động hoá, xây trên CLI của nhà cung cấp AI (Claude Code, ChatGPT/Codex)." \
-      org.opencontainers.image.url="https://git.javisos.com/javis-os" \
-      org.opencontainers.image.source="https://git.javisos.com/javis-os" \
-      org.opencontainers.image.documentation="https://git.javisos.com/javis-os/blob/docs/README.md" \
+      org.opencontainers.image.url="https://github.com/thinkingschool-vn/ThinkOS" \
+      org.opencontainers.image.source="https://github.com/thinkingschool-vn/ThinkOS" \
+      org.opencontainers.image.documentation="https://github.com/thinkingschool-vn/ThinkOS/blob/main/docs/README.md" \
       org.opencontainers.image.licenses="MIT" \
-      com.hostinger.documentation="https://git.javisos.com/javis-os/blob/docs/README.md" \
-      com.hostinger.quickstart="https://git.javisos.com/javis-os/blob/QUICKSTART.md"
+      com.hostinger.documentation="https://github.com/thinkingschool-vn/ThinkOS/blob/main/docs/README.md" \
+      com.hostinger.quickstart="https://github.com/thinkingschool-vn/ThinkOS/blob/main/QUICKSTART.md"
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
@@ -160,10 +160,8 @@ ENV JAVIS_CODEX_SANDBOX=off
 # Compact idle Codex databases on the dedicated Compose volumes only.
 ENV JAVIS_CODEX_REBUILD=managed
 
-# 0.267.0: the release workflow stamps where this image is published (git.javisos.com/javis-os). An image built
-# somewhere else (a PC's `docker build`, then `docker save` / `docker load` onto a VPS) leaves it empty, and the Update
-# page then says that pulling cannot update it, instead of telling the owner to Redeploy (a user's VPS, 21/10/2026, ran
-# such an image and stayed on 0.206.0). Declared last so the stamp never invalidates the layers above.
+# Where this image is published. ThinkOS publishes none, so a normal build leaves it empty and the Update page says
+# that pulling cannot update it. A build pushed to a registry of your own passes its name here. Declared last so the stamp never invalidates the layers above.
 ARG JAVIS_IMAGE_SOURCE=""
 ENV JAVIS_IMAGE_SOURCE=${JAVIS_IMAGE_SOURCE}
 

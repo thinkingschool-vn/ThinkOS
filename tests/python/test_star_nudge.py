@@ -23,6 +23,9 @@ os.environ["JAVIS_STATE_DIR"] = tempfile.mkdtemp(prefix="javis-star-")
 
 import star_nudge as sn  # noqa: E402
 
+SHIPPED_REPO = sn.REPO
+sn.REPO = "acme/app"   # ThinkOS ships the invitation off; this file checks the kept code with a repository set
+
 fails = []
 
 

@@ -28,7 +28,9 @@ const doc = {
 const oldAlpine = globalThis.Alpine;
 globalThis.Alpine = win.Alpine;
 globalThis.location = { origin: "https://javis.example.vn", pathname: "/", search: "", hash: "" };
-const SRC = fs.readFileSync(path.join(ROOT, "dashboard", "packs.js"), "utf8");
+// ThinkOS ships the paid store off (no shop host); this file checks the kept code with a shop set.
+const SHIPPED = fs.readFileSync(path.join(ROOT, "dashboard", "packs.js"), "utf8");
+const SRC = SHIPPED.replace('const SHOP_HOST = "";', 'const SHOP_HOST = "my.javisos.com";');
 new Function("window", fs.readFileSync(path.join(ROOT, "dashboard", "pack-details.js"), "utf8"))(win);
 new Function("window", "document", "fetch", SRC)(win, doc, () => Promise.resolve({}));
 const P = win.JavisPacks || {};

@@ -102,17 +102,20 @@ async def _status(args, ctx, turn) -> str:
         lines.append(f"Phiên bản: đang chạy v{cur or '?'}, mới nhất v{latest or '?'}")
     try:
         src = await asyncio.to_thread(SU.source_status, _sid(args, ctx, turn), root)
-        if not src["connected"]:
-            lines.append(f"ThinkOS's code ({SU.SOURCE_REPO}): GitHub not connected. To fix ThinkOS itself, send the "
+        if not src["repo"]:
+            lines.append("ThinkOS's code: no source repository configured (THINKOS_UPDATE_REPO), so op=source and op=report "
+                         "are off.")
+        elif not src["connected"]:
+            lines.append(f"ThinkOS's code ({SU.source_repo()}): GitHub not connected. To fix ThinkOS itself, send the "
                          "developer a bug report with op=report (needs no connection).")
         elif src["attached"]:
             a = src["attached"]
             lines.append(f"Mã nguồn ThinkOS đã gắn vào chat này: {a.get('worktree') or a.get('clone')} "
                          f"(nhánh {a.get('branch') or '?'}).")
         elif src.get("can_write"):
-            lines.append(f"Mã nguồn ThinkOS ({SU.SOURCE_REPO}): GitHub đã kết nối, chưa gắn vào chat này (op=source).")
+            lines.append(f"Mã nguồn ThinkOS ({SU.source_repo()}): GitHub đã kết nối, chưa gắn vào chat này (op=source).")
         else:
-            lines.append(f"ThinkOS's code ({SU.SOURCE_REPO}): this install cannot write to it. To fix ThinkOS itself, "
+            lines.append(f"ThinkOS's code ({SU.source_repo()}): this install cannot write to it. To fix ThinkOS itself, "
                          "send the developer a bug report with op=report, do not edit code here.")
     except Exception as ex:  # noqa: BLE001 - status never fails because GitHub is unreachable
         lines.append(f"Mã nguồn ThinkOS: chưa đọc được trạng thái GitHub ({type(ex).__name__}).")
@@ -122,6 +125,9 @@ async def _status(args, ctx, turn) -> str:
 def _update_text(out: dict) -> str:
     cur, latest = out.get("current") or "?", out.get("latest") or "?"
     page = "Cài đặt → Cập nhật (Settings → Updates)"
+    if out.get("channel") is False:
+        import release_channel
+        return f"Đang chạy v{cur}. {release_channel.none_text()}"
     if not out.get("latest"):
         head = f"Đang chạy v{cur}. Chưa đọc được bản mới nhất trên GitHub."
     elif out.get("newer"):
@@ -180,7 +186,7 @@ async def _run(args, ctx) -> str:
             sid = _sid(args, ctx, turn)
             got = await asyncio.to_thread(SU.attach_source, sid, root)
             if got.get("report"):
-                return (f"Not attached: this install cannot write to {SU.SOURCE_REPO}, only its developer can, so "
+                return (f"Not attached: this install cannot write to {SU.source_repo()}, only its developer can, so "
                         "do NOT edit ThinkOS's code here (it could never be sent). Turn the request into a report for "
                         "the developer instead: find the cause if you can (the code installed on this machine, or "
                         "the public repo), then call javis_improve op=report with title (one line) and body (what "
@@ -188,7 +194,7 @@ async def _run(args, ctx) -> str:
                         "a diff only if short). Hand the person the link it returns.")
             a = got["attached"]
             return "\n".join(x for x in [
-                f"Đã gắn mã nguồn ThinkOS ({SU.SOURCE_REPO}) vào chat này.",
+                f"Đã gắn mã nguồn ThinkOS ({SU.source_repo()}) vào chat này.",
                 f"Thư mục làm việc: {a.get('worktree') or a.get('clone')} (nhánh {a.get('branch') or '?'}, gốc "
                 f"{a.get('base_branch') or 'main'}).",
                 got.get("note") or "",

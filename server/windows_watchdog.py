@@ -25,7 +25,8 @@ from pathlib import Path
 
 import winproc
 
-TASK_NAME = "JavisOS Watchdog"
+# Its own name: with the old one, a ThinkOS server would take over the task of a Javis OS install on this machine.
+TASK_NAME = "ThinkOS Watchdog"
 OFF_MARKER = "watchdog-off"
 TIMEOUT_S = 120
 

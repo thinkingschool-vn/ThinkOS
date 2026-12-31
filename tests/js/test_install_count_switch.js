@@ -2,8 +2,8 @@
 
        node tests/js/test_install_count_switch.js
 
-   Pins: the switch sits at the very bottom of the General tab, next to the version; it reflects the setting (missing
-   key = on); its explanation is behind a closed (i); a tap saves `install_ping` through the Settings route (section
+   Pins: the switch sits at the very bottom of the General tab, next to the version; it shows only when the
+   operator set a counter (install_count_available) and reflects the setting (missing key = off); its explanation is behind a closed (i); a tap saves `install_ping` through the Settings route (section
    "general") and a failed save puts the switch back. */
 "use strict";
 const fs = require("fs");
@@ -48,10 +48,13 @@ vm.createContext(ctx);
 vm.runInContext(fn("appVersion") + fn("installCountFoot") + fn("wireInstallCount")
   + "\nglobalThis.foot = installCountFoot; globalThis.wire = wireInstallCount;", ctx);
 
-const on = ctx.foot({});
-const off = ctx.foot({ install_ping: false });
-check("missing key draws the switch on", /role="switch" aria-checked="true"/.test(on));
-check("install_ping false draws it off", /role="switch" aria-checked="false"/.test(off));
+const on = ctx.foot({ install_count_available: true, install_ping: true });
+const off = ctx.foot({ install_count_available: true });
+const none = ctx.foot({ install_ping: true });
+check("no counter configured: no switch and no explanation, the version stays",
+  !/role="switch"/.test(none) && !none.includes("settings.install_count") && none.includes("ThinkOS v0.758.0"));
+check("install_ping true draws the switch on", /role="switch" aria-checked="true"/.test(on));
+check("missing key draws it off", /role="switch" aria-checked="false"/.test(off));
 check("the label is the i18n key, the switch is named by it",
   on.includes("[settings.install_count]") && /aria-labelledby="setInstallCountLbl"/.test(on) && /id="setInstallCountLbl"/.test(on));
 check("the explanation is behind a closed (i)", on.includes('class="info-i"')

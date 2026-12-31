@@ -106,6 +106,7 @@ check("bản KHÔNG có trong index của kho chính thức thì không được
       pack_install._bat_sau_cai(False, {"enabled": True}, "javis.gate", s1["sha256"]) is False)
 _index_kho = {"packs": [{"id": "javis.gate", "download": {"sha256": s1["sha256"]}}]}
 packs_store._doc_cache = lambda: _index_kho
+packs_store.STORE_MAC_DINH = "https://store.example.com/raw/index.json"   # ThinkOS ships no default store
 packs_store.url_kho = lambda: packs_store.STORE_MAC_DINH
 r1 = pack_install.cai(s1["staging_id"], s1["sha256"], enable=False, brain_root=str(BRAIN))
 check("cài gói mới ok, báo đã thay gói cũ", r1.get("ok") and r1.get("replaced") == ["javis.javis-trong-chatgpt"], r1)

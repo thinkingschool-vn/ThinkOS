@@ -111,7 +111,12 @@ def wait_pass():
 
 # ---- 1. No URL: nothing is sent, nothing is written ----
 fresh(None)
-check("the shipped constant is the live counting server", install_ping.PING_URL == LIVE)
+_kept = os.environ.pop(install_ping.ENV_URL)
+check("nothing is built in: with the variable unset there is no address", install_ping.url() == ""
+      and not hasattr(install_ping, "PING_URL") and install_ping.poke("test") is False)
+os.environ[install_ping.ENV_URL] = _kept
+check("the upstream counting server is not named in the module",
+      "javisos" not in (SERVER / "install_ping.py").read_text(encoding="utf-8"))
 check("_paths keeps every test away from it (the override is set, to an empty address)",
       os.environ.get(install_ping.ENV_URL) == "")
 check("an override set to \"\" means no address (self-hosting off, tests)", install_ping.url() == "")
@@ -119,13 +124,16 @@ check("no URL: poke starts nothing", install_ping.poke("test") is False)
 check("no URL: send_now sends nothing", install_ping.send_now("test") is False)
 check("no URL: no request reached any server", srv.requests == [])
 check("no URL: no state file was written", not STATE.exists())
-os.environ.pop(install_ping.ENV_URL)
-check("with no override the live address is used", install_ping.url() == LIVE)
-os.environ[install_ping.ENV_URL] = ""
 os.environ[install_ping.ENV_URL] = "file:///etc/passwd"
 check("a non-http(s) override is ignored", install_ping.url() == "")
 os.environ[install_ping.ENV_URL] = "ftp://example.invalid/x"
 check("an ftp override is ignored", install_ping.url() == "")
+
+# A configured counter alone is not enough: the switch is off until the owner turns it on.
+fresh(srv.url)
+check("URL set, switch untouched: nothing is sent and no file is written",
+      install_ping.send_now("test") is False and srv.requests == [] and not STATE.exists())
+config.update_settings({"install_ping": True})
 
 # ---- 2. Once a day ----
 fresh(srv.url)
@@ -181,9 +189,10 @@ finally:
 check("paid is false again once the provider is gone", install_ping.payload("0" * 32)["paid"] is False)
 
 # ---- 4. The switch ----
-check("missing key means on", install_ping.enabled({}) is True)
+check("missing key means off", install_ping.enabled({}) is False)
+check("install_ping true means on", install_ping.enabled({"install_ping": True}) is True)
 check("install_ping false means off", install_ping.enabled({"install_ping": False}) is False)
-check("the settings default is on", config._DEFAULT.get("install_ping") is True)
+check("the settings default is off", config._DEFAULT.get("install_ping") is False)
 fresh(srv.url)
 real_read = config.read_settings
 config.read_settings = lambda: {"install_ping": False}
@@ -337,10 +346,8 @@ check("the count is not tied to the update check", "install_ping" not in
 # ---- 7. Wording and plumbing ----
 privacy = (ROOT / "PRIVACY.md").read_text(encoding="utf-8")
 check("PRIVACY.md names the switch and where it is", "**Count this install**" in privacy and "**Settings**" in privacy)
-check("PRIVACY.md names the counting server address", "`https://api.javisos.com/api/ping`" in privacy)
-check("PRIVACY.md says 12 months", "12 months" in privacy)
-check("PRIVACY.md says no IP address is stored", "does not store your IP address" in privacy)
-check("PRIVACY.md says on by default", "on by default" in privacy)
+check("PRIVACY.md names no counting server and says the count is off by default",
+      "javisos.com" not in privacy and "off by default" in privacy and "`JAVIS_INSTALL_PING_URL`" in privacy)
 check("PRIVACY.md says once a day", "once a day" in privacy)
 check("PRIVACY.md lists the three fields", all(f'"{f}"' in privacy for f in install_ping.FIELDS))
 check("PRIVACY.md says nothing is sent when off", "Off means nothing is sent at all" in privacy)

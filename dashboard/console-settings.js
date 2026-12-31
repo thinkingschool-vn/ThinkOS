@@ -365,10 +365,11 @@
   // không còn dạy cách bật thêm một service. Lệnh bật riêng vẫn giữ, làm đường lui cho ai chưa
   // muốn đổi file, nhưng nó không còn là câu trả lời chính.
   function _updWhyNoButton(maLyDo) {
+    if (maLyDo === "no_channel") return window.t("cs.upd_no_channel");
+    if (maLyDo === "self_built") return window.t("cs.upd_self_built") + " <code>./update.sh</code>";
     if (maLyDo === "watchtower_off") {
       // Short reason stays visible; the how-to folds into the (i) block (0.214.0).
       return window.t("cs.upd_wt_a") + " <b>" + window.t("cs.upd_wt_b") + "</b>" + infoBtn() + infoBody(window.t("cs.upd_wt_c")
-        + "<br><code>curl -fsSLO https://git.javisos.com/javis-os/raw/docker-compose.yml</code>"
         + "<br><code>docker compose up -d --pull always</code><br>"
         + window.t("cs.upd_wt_d")
         + "<br><code>docker compose --profile update up -d</code><br>"
@@ -437,7 +438,7 @@
         }
         loadChanges();
       } else {
-        meta.innerHTML = j.latest ? `${OK_ICON} ${window.t("cs.upd_latest", { ver: esc(j.current) })} · ${esc(mode)}` : `v${esc(j.current)} · ${esc(mode)}${j.error ? " · " + window.t("cs.upd_nocompare") : ""}`;
+        meta.innerHTML = j.update_channel === false ? `v${esc(j.current)} · ${esc(mode)}<br>${window.t("cs.upd_no_channel")}` : j.latest ? `${OK_ICON} ${window.t("cs.upd_latest", { ver: esc(j.current) })} · ${esc(mode)}` : `v${esc(j.current)} · ${esc(mode)}${j.error ? " · " + window.t("cs.upd_nocompare") : ""}`;
         update.style.display = "none";
       }
     };
@@ -512,7 +513,7 @@
           if (rollback && root.dataset.updateMode === "docker") {
             const prev = root.dataset.previousVersion || "";
             rollback.style.display = "";
-            rollback.innerHTML = "<b>" + window.t("cs.upd_rb_docker") + "</b><br><code>docker compose pull && docker compose up -d</code>" + (prev ? `<br>${window.t("cs.upd_pin_a")} <code>git.javisos.com/javis-os:${esc(prev)}</code> ${window.t("cs.upd_pin_b")}` : "");
+            rollback.innerHTML = "<b>" + window.t("cs.upd_rb_docker") + "</b><br><code>docker compose pull && docker compose up -d</code>" + (prev ? `<br>${window.t("cs.upd_pin_a")} <code>:${esc(prev)}</code> ${window.t("cs.upd_pin_b")}` : "");
           }
           update.disabled = false;
         }
@@ -1066,21 +1067,22 @@
   // plus dashboard-only dictionaries, a community `dashboard/i18n/xx.json` (German since 0.99.0).
 
   // The daily install count (server/install_ping.py, decided 2026-12-14): a small switch at the very bottom of the
-  // General tab, next to the version. On by default; off sends nothing at all. The explanation sits behind a closed (i).
+  // General tab, next to the version. Drawn only when the operator set a counter (`install_count_available`), and off
+  // until the owner turns it on. The explanation sits behind a closed (i).
   // Members never get here: their dashboard has no Settings page.
   function appVersion() {
     try { return JSON.parse(document.getElementById("javis-fresh").textContent).version || ""; } catch (e) { return ""; }
   }
   function installCountFoot(s) {
-    const on = s.install_ping !== false;
+    const on = s.install_ping === true;
     const ver = appVersion();
     return `<div class="settings-foot" data-settings-section="general">
-      <div class="settings-foot-row">
+      ${s.install_count_available ? `<div class="settings-foot-row">
         <span class="settings-foot-lbl" id="setInstallCountLbl">${esc(t("settings.install_count"))}${infoBtn()}</span>
         <button type="button" class="ic-sw" id="setInstallCount" role="switch" aria-checked="${on}"
           aria-labelledby="setInstallCountLbl"><span class="ic-tr"><span class="ic-kn"></span></span></button>
       </div>
-      ${infoBody(esc(t("settings.install_count_info")))}
+      ${infoBody(esc(t("settings.install_count_info")))}` : ""}
       ${ver ? `<div class="settings-foot-ver">ThinkOS v${esc(ver)}</div>` : ""}
     </div>`;
   }

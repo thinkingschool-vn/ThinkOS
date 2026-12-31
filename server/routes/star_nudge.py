@@ -55,6 +55,8 @@ def _make_router() -> APIRouter:
         ly_do = str((await _body(request)).get("reason") or "")
         if ly_do not in sn.LY_DO:
             return JSONResponse({"ok": False, "error": "reason"}, status_code=400)
+        if not sn.enabled():
+            return {"ok": True, "show": False}
         now = time.time()
         ver = _DEPS.version() or ""
         st = await asyncio.to_thread(_st)
@@ -69,7 +71,7 @@ def _make_router() -> APIRouter:
         kind, n = kk
         await asyncio.to_thread(_ghi, sn.danh_dau_da_hien(st, kind, n, ver, now))
         sao = await asyncio.to_thread(sn.so_sao, Path(_DEPS.state_dir) / "github_stars.json", now)
-        return {"ok": True, "show": True, "kind": kind, "n": n, "url": sn.REPO_URL,
+        return {"ok": True, "show": True, "kind": kind, "n": n, "url": sn.repo_url(),
                 "count": sn.goi_sao(sao), "state": st["state"]}
 
     @router.post("/star-nudge/action")

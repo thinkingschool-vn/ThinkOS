@@ -1,11 +1,14 @@
-"""The one place Javis asks git.javisos.com about new releases (2026-12-21).
+"""The one place this server asks its release channel about new releases (2026-12-21).
+
+ThinkOS: the address comes from release_channel.py (THINKOS_UPDATE_REPO). With no channel configured there is no
+address, so nothing is ever asked and files an earlier upstream install left on disk are not read.
 
 Why
 ---
 Before this module every dashboard call reached the network: `/version` downloaded VERSION each time it was asked (a
 page left on the update progress screen asked every 1.5 seconds), and when VERSION showed nothing new it downloaded
 the whole CHANGELOG.md again once a minute; `/notifications` downloaded ANNOUNCEMENTS.json every two minutes. Nothing
-was kept on disk, so every restart started from zero. On 2026-12-21 the Cloudflare Worker behind git.javisos.com ran
+was kept on disk, so every restart started from zero. On 2026-12-21 the Cloudflare Worker behind the release address ran
 out of its 100,000 requests a day: VERSION 24,094, ANNOUNCEMENTS.json 17,900 and CHANGELOG.md 14,371 requests in 14
 hours, two machines alone asking for VERSION 13,700 times.
 
@@ -55,10 +58,10 @@ import time
 from pathlib import Path
 from typing import Callable, Iterable, Optional
 
+import release_channel
 from config import STATE_DIR
 
-BASE = "https://git.javisos.com/javis-os/raw"
-ENV_URL = "JAVIS_RELEASE_FEED_URL"   # set (even to "") = used instead of BASE
+ENV_URL = "JAVIS_RELEASE_FEED_URL"   # set (even to "") = used instead of the channel's own address
 INTERVAL = 6 * 3600                  # seconds between two scheduled checks
 JITTER = 45 * 60                     # a random 0..JITTER is added to every wait
 RETRY = 30 * 60                      # after a failed check
@@ -77,8 +80,10 @@ _BUSY = {"on": False}
 
 
 def base_url() -> str:
+    """The address of the release files, "" when there is none: then nothing is asked."""
     env = os.environ.get(ENV_URL)
-    return (BASE if env is None else env).strip().rstrip("/")
+    base = (release_channel.raw_base() if env is None else env).strip().rstrip("/")
+    return "" if release_channel.is_upstream(base) else base
 
 
 def folder() -> Path:
@@ -152,7 +157,7 @@ def _file(name: str) -> Optional[Path]:
 
 def stamp(name: str):
     """(mtime, size) of the kept copy of a release file, None when there is none. For parse caches. No network."""
-    p = _file(name)
+    p = _file(name) if base_url() else None
     try:
         st = p.stat() if p else None
     except OSError:
@@ -162,7 +167,7 @@ def stamp(name: str):
 
 def text(name: str) -> Optional[str]:
     """The kept copy of a release file, None when it was never downloaded. No network."""
-    p = _file(name)
+    p = _file(name) if base_url() else None
     try:
         return p.read_text(encoding="utf-8") if p else None
     except (OSError, UnicodeDecodeError):
@@ -214,7 +219,7 @@ def _older(a: str, b: str) -> bool:
 async def _get(client, name: str, etag: str, fresh: str = ""):
     """(status, body bytes, etag). 304 means the kept copy is still right. `fresh`: a value the edge cache has not
     seen, sent as a query so the stored file answers and not a copy kept from before a release."""
-    headers = {"User-Agent": "Javis-OS release check"}
+    headers = {"User-Agent": "ThinkOS release check"}
     if etag:
         headers["If-None-Match"] = etag
     r = await client.get(f"{base_url()}/{name}" + (f"?t={fresh}" if fresh else ""), headers=headers)
