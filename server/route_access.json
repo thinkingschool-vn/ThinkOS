@@ -316,6 +316,7 @@
 "GET /slash/memory": "owner",
 "GET /slash/status": "owner",
 "GET /sw.js": "member",
+"GET /sync/javis_sync.py": "public",
 "GET /tasks/bots": "owner",
 "GET /tasks/stats": "owner",
 "GET /teams": "owner",
