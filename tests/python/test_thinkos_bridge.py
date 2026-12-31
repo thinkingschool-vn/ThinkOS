@@ -308,6 +308,16 @@ def test_a_sign_in_check_goes_into_the_scope():
     assert call([K, P, header, header])[0]["thinkos.sign_in"] is None   # two answers are none
 
 
+@pytest.mark.parametrize("offers, can", [
+    ([b"graph"], "graph"), ([b"sessions.list"], "sessions.list"), ([], None), ([b"graph", b"graph"], None),
+    ([b"graph", b"files.search"], None), ([b""], None), ([b"Graph"], None), ([b" graph"], None),
+    ([b"graph, files.search"], None), ([b"files.write"], None), ([b"\xff"], None),
+])
+def test_the_work_the_rust_server_offers_goes_into_the_scope(offers, can):
+    seen, _ = call([K, P, *((b"x-thinkos-can", offer) for offer in offers)])
+    assert seen["thinkos.can"] == can and seen["headers"] == []
+
+
 def test_an_unknown_kind_of_call_is_not_passed_on():
     with pytest.raises(RuntimeError):
         call([K, P], "other")
