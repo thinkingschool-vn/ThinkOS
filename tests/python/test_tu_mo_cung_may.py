@@ -67,7 +67,7 @@ check("lệnh cũ không bị báo đường dẫn cũ (vẫn chạy được, c
       "val.strip() not in (expected, _autostart_legacy_command())" in src)
 ps1 = doc("javis-autostart.ps1")
 check("javis-autostart.ps1 ghi đúng chuỗi của dashboard",
-      '$cmd = "wscript.exe //nologo `"$vbs`" /open"' in ps1 and '$Name = "JavisOS"' in ps1)
+      '$cmd = "wscript.exe //nologo `"$vbs`" /open"' in ps1 and '$Name = "ThinkOS"' in ps1)
 check("javis-autostart.ps1 gỡ cờ chặn của Task Manager như nút trong dashboard", "StartupApproved" in ps1 and "-band 1" in ps1)
 check("javis-autostart.ps1 dọn shortcut kiểu cũ (tránh hai bản giành cổng)", "Remove-Item $Lnk" in ps1)
 check("javis-autostart.ps1 chỉ dùng ASCII", all(ord(c) < 128 for c in ps1))

@@ -58,6 +58,7 @@ import json
 import re
 import time
 import unicodedata
+from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
 from config import STATE_DIR
@@ -1142,7 +1143,9 @@ async def log_transcript(source: str, session: str, turns: Any, project: str = "
     return {"ok": True, "id": row["id"], "title": row.get("title") or "", "saved": saved, "skipped": skipped}
 
 
-SYNC_SCRIPT_URL = "https://git.javisos.com/javis-os/raw/tools/javis-sync/javis_sync.py"
+# The script comes from this very server (route in main.py), never from a third party: the command carries a token.
+SYNC_SCRIPT_PATH = "/sync/javis_sync.py"
+SYNC_SCRIPT_FILE = Path(__file__).resolve().parent.parent / "tools" / "javis-sync" / "javis_sync.py"
 MAX_SYNC_TOKENS = 20
 _URL_RE = re.compile(r"^https?://[A-Za-z0-9.-]+(:\d{1,5})?(/[^\s'\"]*)?$")
 
@@ -1192,10 +1195,10 @@ def sync_setup(source: str, javis_url: str = "", system: str = "", gate_url: str
     tok = cfgmod.create_api_token(f"Javis Sync ({ten_nguon(source)})", "sync")["token"]
     win = str(system or "").strip().lower().startswith("win")
     if win:
-        cmd = (f"irm {SYNC_SCRIPT_URL} -OutFile $env:TEMP\\javis_sync.py; "
+        cmd = (f"irm {url}{SYNC_SCRIPT_PATH} -OutFile $env:TEMP\\javis_sync.py; "
                f"python $env:TEMP\\javis_sync.py install --url {url} --token {tok}")
     else:
-        cmd = (f"curl -fsSL {SYNC_SCRIPT_URL} -o /tmp/javis_sync.py && "
+        cmd = (f"curl -fsSL {url}{SYNC_SCRIPT_PATH} -o /tmp/javis_sync.py && "
                f"python3 /tmp/javis_sync.py install --url {url} --token {tok}")
     return {"ok": True, "command": cmd, "shell": "powershell" if win else "sh",
             "how": ("Run the command in a shell on THIS machine (it adds a Claude Code Stop hook and a Codex notify "

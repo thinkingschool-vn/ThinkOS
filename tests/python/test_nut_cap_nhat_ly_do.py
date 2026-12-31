@@ -142,11 +142,16 @@ for _f in ("docker-compose.yml", "docker-compose.hostinger.yml"):
 # Tài liệu phải ghi cùng một lệnh - lệch nhau là người dùng gõ theo tài liệu rồi vẫn không có nút.
 # Lệnh `--profile update` nay là ĐƯỜNG LUI cho stack cũ, không còn là câu trả lời chính, nhưng
 # vẫn phải có mặt: người đang chạy compose cũ mà không được chỉ lệnh nào thì vẫn tắc như cũ.
-for f in ("DEPLOY.md", "docs/01-bat-dau-thiet-lap.md", "docs/17-khac-phuc-su-co.md"):
+for f in ("docs/01-bat-dau-thiet-lap.md", "docs/17-khac-phuc-su-co.md"):
     t = io.open(os.path.join(ROOT, f), encoding="utf-8").read()
     check(f"{f} ghi đúng lệnh bật Watchtower cho stack cũ",
           "docker compose --profile update up -d" in t)
     check(f"{f} nói cách TỰ cập nhật khỏi bấm nút", "JAVIS_AUTO_UPDATE" in t)
+
+# DEPLOY.md đã viết lại cho ThinkOS: dựng từ mã nguồn, cập nhật theo kênh tự đặt, không có Watchtower.
+_dp = io.open(os.path.join(ROOT, "DEPLOY.md"), encoding="utf-8").read()
+check("DEPLOY.md chỉ cách đặt kênh cập nhật, không nhắc Watchtower",
+      "THINKOS_UPDATE_REPO=" in _dp and "watchtower" not in _dp.lower())
 
 _sc = io.open(os.path.join(ROOT, "docs", "17-khac-phuc-su-co.md"), encoding="utf-8").read()
 check("tài liệu sự cố có bảng phân biệt ba kiểu 'not found'",

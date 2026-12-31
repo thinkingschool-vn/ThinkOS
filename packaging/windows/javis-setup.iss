@@ -291,10 +291,10 @@ begin
     if FileExists(stop) then
       Exec(PowerShellExe, '-NoProfile -ExecutionPolicy Bypass -File "' + stop + '"', '', SW_HIDE, ewWaitUntilTerminated, rc);
     { Same entry install.ps1 and the dashboard toggle write (_AUTOSTART_NAME in server/main.py). }
-    RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', 'JavisOS');
+    RegDeleteValue(HKEY_CURRENT_USER, 'Software\Microsoft\Windows\CurrentVersion\Run', 'ThinkOS');
     { The per-user watchdog task (TASK_NAME in server/windows_watchdog.py). Left behind, it calls a script that is
       gone once the folder is deleted, and Windows shows "Can not find script file" every minute. }
-    Exec(ExpandConstant('{sys}\schtasks.exe'), '/Delete /TN "JavisOS Watchdog" /F', '', SW_HIDE, ewWaitUntilTerminated, rc);
+    Exec(ExpandConstant('{sys}\schtasks.exe'), '/Delete /TN "ThinkOS Watchdog" /F', '', SW_HIDE, ewWaitUntilTerminated, rc);
   end;
   if CurUninstallStep = usPostUninstall then
     SuppressibleMsgBox(FmtMessage(CustomMessage('DataKept'), [CodeDir('')]), mbInformation, MB_OK, IDOK);

@@ -3,11 +3,11 @@
 # Run it through javis-watchdog.bat; Task Scheduler runs it through javis-watchdog.vbs (hidden window).
 #
 # Why: 2026-11-26 the server died at 17:37 with no traceback and no crash event, and on Windows
-# nothing brought it back: the Run key "JavisOS" only starts Javis at logon. This watchdog asks
+# nothing brought it back: the Run key "ThinkOS" only starts Javis at logon. This watchdog asks
 # /health every 60 seconds; after JAVIS_WATCHDOG_FAILS (3) misses in a row it runs start-javis.vbs,
 # which kills whatever is left (dead or hung) and starts a fresh server.
 #
-#   javis-watchdog.bat install     register the per-user task "JavisOS Watchdog" (no admin needed)
+#   javis-watchdog.bat install     register the per-user task "ThinkOS Watchdog" (no admin needed)
 #   javis-watchdog.bat uninstall   remove the task for good (the server will not register it again)
 #   javis-watchdog.bat check       one check (the task calls this; running it by hand is fine)
 #   javis-watchdog.bat status      installed or not + current miss count + last log lines
@@ -24,7 +24,7 @@
 param([string]$Action = "status")
 
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
-$TaskName = "JavisOS Watchdog"
+$TaskName = "ThinkOS Watchdog"
 
 function Read-DotEnv([string]$Key) {
   $envFile = Join-Path $Root ".env"

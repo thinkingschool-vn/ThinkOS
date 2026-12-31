@@ -1,6 +1,7 @@
 # ThinkOS for a Hostinger VPS (Docker Manager), with HTTPS through Hostinger's Traefik or the bundled gateway.
 # The VPS builds the image from the ThinkOS source (the first Deploy takes several minutes); Redeploy builds it again
-# from the newest source. THINKOS_SOURCE names another git address or a folder.
+# from the newest source. The ThinkOS repository is private: clone it on the VPS with an account that may read it and
+# set THINKOS_SOURCE to that folder (see DEPLOY.md). Never paste a GitHub token here.
 # 1) Docker Manager > Compose: paste this file.
 # 2) Environment: DOMAIN_NAME, JAVIS_ADMIN_USER, JAVIS_ADMIN_PASSWORD.
 #    Free link: DOMAIN_NAME=javis.<vps-hostname>.hstgr.cloud (hostname under hPanel > VPS). Own domain:

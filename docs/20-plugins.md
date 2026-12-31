@@ -452,7 +452,7 @@ gõ lệnh, không phải chép token. Muốn bật lúc khác thì nhắn nó "
 Cài tay (máy không nối Gate): tạo token ở trang **Webhook & API**, tab **Token API**, rồi chạy:
 
 ```bash
-curl -fsSLO https://git.javisos.com/javis-os/raw/tools/javis-sync/javis_sync.py
+curl -fsSLO https://<tên-miền-javis>/sync/javis_sync.py
 python3 javis_sync.py install --url https://<tên-miền-javis> --token jvs_...
 ```
 

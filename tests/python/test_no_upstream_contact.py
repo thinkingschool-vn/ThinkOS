@@ -246,9 +246,9 @@ check("the dashboard knows no shop", 'const SHOP_HOST = "";' in (ROOT / "dashboa
 UPSTREAM = re.compile(r"javisos\.com|javisos\\\.com|blogminhquy", re.I)
 SCANNED = ("server/*", "dashboard/*", "system/*", "cli/*", "docker/*", "bin/*", "packaging/*", "docker-compose*.yml",
            "Dockerfile", "*.sh", "*.ps1", "*.bat", "*.vbs", "*.command", "javis.service", "env.example",
-           "ANNOUNCEMENTS.json")
+           "ANNOUNCEMENTS.json", "DEPLOY.md", "DEPLOY.en.md")
 TEXT = (".py", ".js", ".mjs", ".html", ".css", ".json", ".yaml", ".yml", ".sh", ".ps1", ".bat", ".vbs", ".command",
-        ".toml", ".txt", ".iss", ".service", ".example", ".webmanifest", "")
+        ".toml", ".txt", ".iss", ".service", ".example", ".webmanifest", ".md", "")
 # (files, what may be there, why). Docstrings and comments of .py files are not scanned: they contact nobody.
 ALLOWED = (
     ("*", r"https://git\.javisos\.com/javis-os/blob/[^\s\"'`<]*",
@@ -260,8 +260,6 @@ ALLOWED = (
     ("server/source_address.py", r".*", "rewrites addresses inside connections the user already has"),
     ("server/release_channel.py", r"blogminhquy|javisos\.com", "names the upstream in order to refuse it"),
     ("update.sh", r"\^blogminhquy/", "names the upstream in order to refuse it"),
-    ("server/chat_bridge.py", r"https://git\.javisos\.com/javis-os/raw/tools/javis-sync/javis_sync\.py",
-     "command shown when the owner asks for Javis Sync; to be served from ThinkOS"),
     ("server/discord_bot.py", r"DiscordBot \(https://git\.javisos\.com/javis-os", "User-Agent text, not contacted"),
     ("server/web_watch.py", r"\+https://git\.javisos\.com/javis-os", "User-Agent text, not contacted"),
     ("server/image_gen.py", r"https://javisos\.com", "author text written into PNG files (rebranding work)"),

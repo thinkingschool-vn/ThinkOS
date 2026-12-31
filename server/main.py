@@ -414,6 +414,9 @@ _AUTH_PUBLIC_EXACT = ("/", "/favicon.ico", "/health", "/auth/status", "/auth/log
                       "/invite", "/invite/redeem",
                       # /robots.txt (2026-11-09): crawlers must read it with no session, see bot_shield.py.
                       "/robots.txt",
+                      # /sync/javis_sync.py: the Javis Sync script itself, one fixed file of the source with no secret
+                      # in it. A coding agent on another machine downloads it before it has any token to show.
+                      "/sync/javis_sync.py",
                       "/brand-logo", "/brand-theme.css", "/tls-check",
                       # /pet-icon: the mascot picture as the tab icon, shown on the login screen too.
                       "/pet-icon",
@@ -23821,7 +23824,8 @@ self_upgrade.wire(versions=_self_upgrade_versions)
 # start-javis.vbs (đã tự tắt bản cũ + chạy NỀN ẩn). Per-user, KHÔNG cần quyền admin.
 # Registry là nguồn sự thật duy nhất - không lưu trùng vào settings.json.
 # ============================================================
-_AUTOSTART_NAME = "JavisOS"
+# Its own name: a Javis OS install on the same machine keeps the "JavisOS" entry.
+_AUTOSTART_NAME = "ThinkOS"
 _AUTOSTART_RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 # Task Manager tab "Startup" KHÔNG xoá mục trong Run key khi người dùng bấm Disable. Nó ghi
 # một cờ 12 byte vào khoá riêng dưới đây, rồi Explorer bỏ qua mục đó lúc đăng nhập.
@@ -40547,6 +40551,16 @@ async def chat_job_status(job_id: str, request: Request):
         return JSONResponse({"ok": False, "error": localefmt.chu("Không có job này", "No such job")},
                             status_code=404)
     return {"ok": True, **view}
+
+
+@app.get("/sync/javis_sync.py")
+def sync_script():
+    """The Javis Sync script that `javis_sync_setup` tells a coding agent to download and run (chat_bridge.py)."""
+    if not chat_bridge.SYNC_SCRIPT_FILE.is_file():
+        return JSONResponse({"ok": False, "error": localefmt.chu("Bản cài này thiếu tệp javis_sync.py",
+                                                                 "This install has no javis_sync.py")}, status_code=404)
+    return FileResponse(chat_bridge.SYNC_SCRIPT_FILE, media_type="text/x-python",
+                        headers={"Cache-Control": "no-cache"})
 
 
 @app.post("/chat/external")
