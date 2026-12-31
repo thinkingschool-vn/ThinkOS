@@ -12,16 +12,18 @@ Javis OS is a personal AI agent plus a Second Brain. Its "brain" is the **Claude
 
 ---
 
-## Way 1 - Hostinger Docker Manager (1-click, the fastest) ⚡
+## Way 1 - Hostinger Docker Manager
 
-> 🛒 **No VPS yet?** [Get a Hostinger VPS here](https://www.hostinger.com?REFERRALCODE=JAVISOS). Docker Manager comes built in, so Javis installs in one click. Once it is ready, come back to the steps below.
+ThinkOS publishes no ready-made image: the VPS builds it from the source, which takes a few minutes the first time.
 
-On the Hostinger VPS go to **Docker Manager → Compose → URL**, paste the link and **Deploy**:
-```
-https://git.javisos.com/javis-os/raw/docker-compose.yml
-```
-Hostinger pulls the image and runs it. Open the app at `http://<vps-ip>:7777` (the IP is in
-hPanel → VPS) and you get the **create admin account** screen.
+> 🔑 **The source repository is private for now.** Docker on the VPS cannot fetch it without read access. The simplest
+> way: SSH into the VPS, `git clone` the repository with a GitHub account that may read it, then set `THINKOS_SOURCE`
+> to that folder (for example `THINKOS_SOURCE=/opt/thinkos`). Do not put a GitHub token in the Compose or Environment
+> box.
+
+On the Hostinger VPS go to **Docker Manager → Compose**, paste the content of
+[`docker-compose.hostinger.yml`](docker-compose.hostinger.yml), fill in Environment and **Deploy**. Open the app at
+`http://<vps-ip>:7777` (the IP is in hPanel → VPS) and you get the **create admin account** screen.
 
 > 🌐 **Want a PRIVATE LINK with HTTPS (dropping `:7777` so the mic and voice work) WITHOUT buying a
 > domain?** Use `docker-compose.hostinger.yml` and set `DOMAIN_NAME=javis.<vps-hostname>.hstgr.cloud`;
@@ -29,9 +31,7 @@ hPanel → VPS) and you get the **create admin account** screen.
 > is only reachable by IP:7777.
 
 **3 things to do once:**
-1. **Set the GHCR image to Public:** GitHub → the `javis-os` repo → **Packages** → `javis-os`
-   → *Package settings* → Visibility = **Public** (so Hostinger can pull without a registry login).
-   The image is built by CI on every push to `main` (see the Updates section).
+1. **Put the source on the VPS** as the 🔑 note above says, so the image build can read it.
 2. **Create the admin account safely** (Claude runs at full power, so account creation must not be
    open to everyone):
    - **Way A (recommended):** in the Hostinger compose, fill the two existing fields
@@ -45,28 +45,25 @@ hPanel → VPS) and you get the **create admin account** screen.
 
 ---
 
-## Way 2 - Docker on any VPS (pull the image, no source clone needed)
+## Way 2 - Docker on any VPS (built from the source)
 
-> 🛒 **Need a VPS?** A [Hostinger VPS](https://www.hostinger.com?REFERRALCODE=JAVISOS) runs this option too.
+> 🛒 **Need a VPS?** A [Hostinger VPS](https://www.hostinger.com) runs this option too.
 
 Docker is required. Do not have it? `curl -fsSL https://get.docker.com | sh`
 ```bash
-mkdir javis && cd javis
-curl -fsSLO https://git.javisos.com/javis-os/raw/docker-compose.yml
+git clone https://github.com/thinkingschool-vn/ThinkOS.git javis && cd javis
 
 docker compose run --rm javis claude auth login --claudeai   # SIGN CLAUDE IN ONCE (link + code)
-docker compose up -d                                          # pull the GHCR image and run
+docker compose up -d                                          # build the image from the source and run
 ```
 Open `http://<vps-ip>:7777` (or through a tunnel, below) and you get the create-admin screen.
-To build from source instead of pulling: `curl -O .../docker-compose.build.yml` then
-`docker compose -f docker-compose.build.yml up -d --build`.
 
 Everyday commands:
 ```bash
 docker compose logs -f     # see what Javis is doing
 docker compose restart     # restart
 docker compose down        # stop
-docker compose build --pull && docker compose up -d   # update
+docker compose build && docker compose up -d   # update
 ```
 
 Every note, vault and setting lives in Docker volumes (`javis-data`, `claude-auth`), so
@@ -96,10 +93,7 @@ does **NOT** provide the `TRAEFIK_HOST` variable for a hand-pasted compose (only
 you **must set a `DOMAIN_NAME` variable**:
 
 1. Find the **VPS hostname** in hPanel → VPS (for example `srv1782015.hstgr.cloud`).
-2. Docker Manager → Compose → URL:
-   ```
-   https://raw.githubusercontent.com/blogminhquy/javis-os/main/docker-compose.hostinger.yml
-   ```
+2. Docker Manager → Compose: paste the content of [`docker-compose.hostinger.yml`](docker-compose.hostinger.yml).
 3. The new template's **Environment** box has only 3 meaningful fields:
    - `DOMAIN_NAME`: set `javis.<vps-hostname>.hstgr.cloud`
      (for example `javis.srv1782015.hstgr.cloud`), or your own domain with an A record pointed at the
@@ -131,8 +125,7 @@ you **must set a `DOMAIN_NAME` variable**:
 > name points at the VPS: `ping javis.<vps-hostname>.hstgr.cloud` must show the VPS IP (for your own domain, an A
 > record to the VPS IP). The `javis-gateway` log says what it is doing.
 >
-> **Traefik does not handle updates.** Traefik (or Caddy) only provides HTTPS for the domain. Updates are done by the
-> bundled `javis-watchtower` container, so the **⬆ Update now** button works the same on Ubuntu 24 and 26.
+> **Traefik does not handle updates.** Traefik (or Caddy) only provides HTTPS for the domain. Updates: see the end of this page.
 
 > Without `DOMAIN_NAME` it still deploys (running temporarily on `:7777` with no HTTPS), and since 0.302.0 the
 > **Open** button goes to `http://<vps-ip>:7777` instead of `localhost` (Open follows the domain in the Traefik
@@ -203,17 +196,15 @@ A machine has only **one port 443**, so Caddy must live OUTSIDE every instance. 
 for the whole machine**:
 
 ```bash
+git clone https://github.com/thinkingschool-vn/ThinkOS.git ~/thinkos-proxy && cd ~/thinkos-proxy
 docker network create javis-web
-curl -fsSLO https://git.javisos.com/javis-os/raw/docker-compose.proxy.yml
 docker compose -f docker-compose.proxy.yml -p javis-proxy up -d
 ```
 
 Then give each instance **its own folder**:
 
 ```bash
-mkdir -p ~/javis-shop && cd ~/javis-shop
-curl -fsSLO https://git.javisos.com/javis-os/raw/docker-compose.yml
-curl -fsSLO https://git.javisos.com/javis-os/raw/docker-compose.multi.yml
+git clone https://github.com/thinkingschool-vn/ThinkOS.git ~/javis-shop && cd ~/javis-shop
 cat > .env <<'EOF'
 JAVIS_NAME=javis-shop
 JAVIS_HOST_PORT=7777
@@ -291,7 +282,7 @@ Trust (free), take the token, put `TUNNEL_TOKEN=...` into `.env`, change the `tu
 ## Way 2 - Installing directly on Linux/macOS (no Docker)
 
 ```bash
-git clone https://git.javisos.com/javis-os.git javis && cd javis
+git clone https://github.com/thinkingschool-vn/ThinkOS.git javis && cd javis
 chmod +x install.sh && ./install.sh
 ```
 
@@ -336,56 +327,19 @@ Stop it with `stop-javis.bat`. Open http://localhost:7777
 
 ## 🔄 Updating when new code lands
 
-> **The fastest, right in the app:** open **Updates** (the left rail) and the **Javis OS** panel shows
-> the running version and checks GitHub for a newer one. When there is one, click **⬆ Update now** and
-> the app pulls the new version and restarts (~20-40s), with no terminal needed.
-> - **Docker/VPS:** the button runs through the **watchtower** service, and since 0.55.56 it
->   **ships by default** in both `docker-compose.yml` and `docker-compose.hostinger.yml`, so a
->   fresh install has the button straight away. A machine still missing it is running from an
->   older compose file (Watchtower used to sit under `profiles: ["update"]`, which
->   `docker compose up -d` does not start). Fetch the new file and bring it up again:
->   ```bash
->   curl -fsSLO https://git.javisos.com/javis-os/raw/docker-compose.yml
->   docker compose up -d --pull always
->   ```
->   Not ready to swap the compose file? Starting it on its own works too:
->   `docker compose --profile update up -d`.
->   Only Watchtower is granted Docker access (the socket); the Javis app is NOT, which is what makes it
->   safe. Going without it is fine too, and the panel then only *reports a new version* and explains how
->   to update by hand.
-> - **The button is there but does nothing, and `javis-watchtower` keeps Restarting:** a stack
->   built from a compose file older than 0.65.20 uses the `containrrr/watchtower` image (no
->   longer maintained), whose log says `client version 1.25 is too old`. Newer Docker rejects it.
->   Redeploy ONCE from the new compose (Hostinger: Docker Manager, paste the compose URL again and
->   Deploy; VPS: the two commands above); it uses the maintained fork
->   `ghcr.io/nicholas-fedor/watchtower:1`, which negotiates the API version with Docker.
-> - **You press update and stay on the old version, and `image:` in the compose file is an odd name**
->   (for example `javis-cwi:pc-0.206.0`, with no `ghcr.io/...`): this is a self-built image, common when
->   an AI moved Javis from a computer to a VPS with `docker save` then `docker load`. It lives in no
->   registry, so pulling or Redeploying brings back the same old version (since 0.267.0 the Updates page
->   says so). Switch to the official image ONCE; your data stays because it lives in the mounted folders:
->   ```bash
->   cd /opt/javis                      # the folder with the compose file
->   cp compose.yml compose.yml.bak     # the file may be called docker-compose.yml
->   docker compose config | grep -A1 "target:"   # the paths inside must be /data, /brains,
->                                                 # /home/javis/.claude, /home/javis/.codex
->   sed -i 's#^\(\s*image:\s*\).*#\1git.javisos.com/javis-os:latest#' compose.yml
->   docker compose up -d --pull always
->   ```
->   The `sed` line changes EVERY `image:` line in the file, so use it only when the file has a single
->   service; with several, edit Javis's line by hand. For the update button in the app, add the
->   `watchtower` service exactly as in [`docker-compose.yml`](docker-compose.yml). Write errors after the
->   switch: the mounted folders must belong to the container's user 10001, so run
->   `sudo chown -R 10001:10001 brains data claude-auth codex-auth`.
-> - **Want it fully automatic, with no button:** set `JAVIS_AUTO_UPDATE=true` in `.env`
->   (Hostinger: the Environment box) and bring the stack up again. It is off by default because
->   auto-updating means the app restarts itself whenever a new version lands, cutting across
->   background work. Change the cadence with `JAVIS_AUTO_UPDATE_INTERVAL` (seconds).
-> - **Native/Windows:** the button runs `update.sh` (git pull plus restart) for you.
+Without an update channel ThinkOS checks and downloads nothing. To turn it on, set in `.env`:
 
-The repo and the GHCR image are both **Public**, so `git clone`/`pull` and `docker pull` need no login.
+```bash
+THINKOS_UPDATE_REPO=<owner>/<repo>     # a GitHub repository, branch main
+```
 
-Whenever you push new code, on the VPS all you need is:
+> The check reads `VERSION` and `CHANGELOG.md` **without signing in**, so the channel repository must be public. While
+> the ThinkOS repository is private, update by hand with a GitHub account that may read it:
+> `git pull && docker compose up -d --build` (Docker), or the Native commands below.
+>
+> The original Javis OS repositories and images are refused, so an update can never replace ThinkOS with them.
+
+Once there is a channel, on the VPS all you need is:
 
 ```bash
 cd javis && ./update.sh

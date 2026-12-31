@@ -11,25 +11,24 @@ Javis OS là một AI agent cá nhân + Second Brain. "Bộ não" của nó là 
 
 ---
 
-## Cách 1 - Hostinger Docker Manager (1-click, nhanh nhất) ⚡
+## Cách 1 - Hostinger Docker Manager
 
-> 🛒 **Chưa có VPS?** [Đăng ký VPS Hostinger tại đây](https://www.hostinger.com?REFERRALCODE=JAVISOS). VPS có sẵn Docker Manager nên cài Javis đúng một cú bấm. Thuê xong quay lại làm các bước dưới.
+ThinkOS không phát hành image dựng sẵn: VPS tự dựng image từ mã nguồn, lần đầu mất vài phút.
 
-VPS Hostinger → **Docker Manager → Compose → URL** → dán link rồi **Deploy**:
-```
-https://git.javisos.com/javis-os/raw/docker-compose.yml
-```
-Hostinger pull image + chạy. Mở app bằng `http://<ip-vps>:7777` (IP xem ở hPanel → VPS) → ra
-màn **tạo tài khoản admin**.
+> 🔑 **Kho mã đang để riêng tư.** Docker trên VPS không tự tải được mã nếu chưa có quyền đọc. Cách gọn nhất là SSH vào
+> VPS, `git clone` kho bằng tài khoản GitHub có quyền đọc, rồi đặt `THINKOS_SOURCE` bằng thư mục vừa tải (ví dụ
+> `THINKOS_SOURCE=/opt/thinkos`). Đừng ghi token GitHub thẳng vào ô Compose hay ô Environment.
+
+VPS Hostinger → **Docker Manager → Compose** → dán nội dung tệp
+[`docker-compose.hostinger.yml`](docker-compose.hostinger.yml), điền Environment rồi **Deploy**. Mở app bằng
+`http://<ip-vps>:7777` (IP xem ở hPanel → VPS) → ra màn **tạo tài khoản admin**.
 
 > 🌐 **Muốn LINK RIÊNG có HTTPS (bỏ `:7777`, để mic/voice chạy) mà KHÔNG cần mua tên miền?** Dùng
 > `docker-compose.hostinger.yml` + đặt `DOMAIN_NAME=javis.<hostname-vps>.hstgr.cloud` - xem mục
 > **"Link mặc định + HTTPS trên Hostinger"** ở phần HTTPS bên dưới. Compose gốc này chỉ vào được bằng IP:7777.
 
 **3 việc làm 1 lần:**
-1. **Để image GHCR ở chế độ Public:** GitHub → repo `javis-os` → **Packages** → `javis-os`
-   → *Package settings* → Visibility = **Public** (để Hostinger pull không cần đăng nhập registry).
-   Image do CI tự build mỗi lần push lên `main` (xem mục Cập nhật).
+1. **Chuẩn bị mã nguồn trên VPS** như khung 🔑 ở trên, để bước dựng image đọc được.
 2. **Tạo tài khoản admin an toàn** (Claude chạy full quyền nên không để ai cũng tạo được):
    - **Cách A (khuyến nghị):** trong compose Hostinger, điền hai trường có sẵn
      `JAVIS_ADMIN_USER` + `JAVIS_ADMIN_PASSWORD` → admin tạo sẵn lúc khởi động,
@@ -41,28 +40,25 @@ màn **tạo tài khoản admin**.
 
 ---
 
-## Cách 2 - Docker trên VPS bất kỳ (pull image, không cần clone source)
+## Cách 2 - Docker trên VPS bất kỳ (dựng từ mã nguồn)
 
-> 🛒 **Cần thuê VPS?** [VPS Hostinger](https://www.hostinger.com?REFERRALCODE=JAVISOS) chạy được cả cách này.
+> 🛒 **Cần thuê VPS?** [VPS Hostinger](https://www.hostinger.com) chạy được cả cách này.
 
 Cần Docker. Chưa có? `curl -fsSL https://get.docker.com | sh`
 ```bash
-mkdir javis && cd javis
-curl -fsSLO https://git.javisos.com/javis-os/raw/docker-compose.yml
+git clone https://github.com/thinkingschool-vn/ThinkOS.git javis && cd javis
 
 docker compose run --rm javis claude auth login --claudeai   # ĐĂNG NHẬP CLAUDE 1 LẦN (link + code)
-docker compose up -d                                          # pull image GHCR + chạy
+docker compose up -d                                          # dựng image từ mã nguồn + chạy
 ```
 Mở `http://<ip-vps>:7777` (hoặc qua tunnel ở dưới) → ra màn tạo tài khoản admin.
-Muốn build từ source thay vì pull: `curl -O .../docker-compose.build.yml` rồi
-`docker compose -f docker-compose.build.yml up -d --build`.
 
 Lệnh hằng ngày:
 ```bash
 docker compose logs -f     # xem Javis đang làm gì
 docker compose restart     # khởi động lại
 docker compose down        # tắt
-docker compose build --pull && docker compose up -d   # cập nhật
+docker compose build && docker compose up -d   # cập nhật
 ```
 
 Mọi ghi chú / vault / settings nằm trong Docker volume (`javis-data`, `claude-auth`) →
@@ -89,18 +85,12 @@ link riêng chạy HTTPS mà không cần mua tên miền. **Lưu ý (đã kiể
 `TRAEFIK_HOST` cho compose dán tay (chỉ cấp cho app Catalog), nên **bắt buộc đặt 1 biến `DOMAIN_NAME`**:
 
 1. Xem **hostname VPS** ở hPanel → VPS (vd `srv1782015.hstgr.cloud`).
-2. Docker Manager → Compose → URL:
-   ```
-   https://raw.githubusercontent.com/blogminhquy/javis-os/main/docker-compose.hostinger.yml
-   ```
+2. Docker Manager → Compose: dán nội dung tệp [`docker-compose.hostinger.yml`](docker-compose.hostinger.yml).
 3. Ô **Environment** của mẫu mới chỉ còn 3 trường có ý nghĩa:
    - `DOMAIN_NAME`: đặt `javis.<hostname-vps>.hstgr.cloud`
      (vd `javis.srv1782015.hstgr.cloud`), hoặc tên miền riêng đã trỏ DNS A về IP VPS.
    - `JAVIS_ADMIN_USER`: tên đăng nhập, mặc định `admin`.
    - `JAVIS_ADMIN_PASSWORD` đặt mật khẩu quản trị. Nếu bỏ trống, tạo tài khoản ngay sau khi cài theo cách B.
-   - `JAVIS_AUTO_UPDATE` (tuỳ chọn): đặt `true` thì Javis TỰ cập nhật mỗi ngày. Bỏ trống thì
-     vẫn cập nhật được bằng nút **⬆ Cập nhật ngay** trong app - từ 0.55.56 stack Hostinger đã
-     kèm sẵn Watchtower nên nút đó có ngay từ lần cài đầu.
    - `JAVIS_REQUIRE_SETUP_CODE` và `JAVIS_RESET_2FA`: để trống. Chỉ điền khi cần: bắt buộc mã lúc tạo tài khoản
      đầu tiên, hoặc gỡ 2FA một lần khi bị khoá (xem `docs/14-bao-mat-tai-khoan.md`).
 
@@ -124,8 +114,7 @@ link riêng chạy HTTPS mà không cần mua tên miền. **Lưu ý (đã kiể
 > 80 + 443. Trước khi Deploy, kiểm tra tên miền đã trỏ về VPS: `ping javis.<hostname-vps>.hstgr.cloud` phải ra
 > đúng IP VPS (tên miền riêng thì tạo bản ghi A về IP VPS). Xem log `javis-gateway` để biết nó đang làm gì.
 >
-> **Traefik không lo việc cập nhật.** Traefik (hay Caddy) chỉ lo HTTPS cho tên miền. Cập nhật là việc của container
-> `javis-watchtower` đi kèm, nên nút **⬆ Cập nhật ngay** trong app chạy như nhau trên Ubuntu 24 lẫn 26.
+> **Traefik không lo việc cập nhật.** Traefik (hay Caddy) chỉ lo HTTPS cho tên miền. Cập nhật: xem mục cuối trang.
 
 > Thiếu `DOMAIN_NAME` thì vẫn deploy được (chạy tạm ở `:7777`, chưa có HTTPS), và từ 0.302.0 nút **Open** mở
 > `http://<ip-vps>:7777` chứ không ra `localhost` nữa (nút Open đi theo tên miền trong nhãn Traefik, bản cũ ghi
@@ -191,17 +180,15 @@ Một máy chỉ có **một cổng 443**, nên Caddy phải đứng NGOÀI mọ
 máy**:
 
 ```bash
+git clone https://github.com/thinkingschool-vn/ThinkOS.git ~/thinkos-proxy && cd ~/thinkos-proxy
 docker network create javis-web
-curl -fsSLO https://git.javisos.com/javis-os/raw/docker-compose.proxy.yml
 docker compose -f docker-compose.proxy.yml -p javis-proxy up -d
 ```
 
 Rồi mỗi bản một **thư mục riêng**:
 
 ```bash
-mkdir -p ~/javis-shop && cd ~/javis-shop
-curl -fsSLO https://git.javisos.com/javis-os/raw/docker-compose.yml
-curl -fsSLO https://git.javisos.com/javis-os/raw/docker-compose.multi.yml
+git clone https://github.com/thinkingschool-vn/ThinkOS.git ~/javis-shop && cd ~/javis-shop
 cat > .env <<'EOF'
 JAVIS_NAME=javis-shop
 JAVIS_HOST_PORT=7777
@@ -268,7 +255,7 @@ Mở giao diện Javis từ máy khác mà KHÔNG cần mở port / không cần
 ## Cách 2 - Cài trực tiếp lên Linux/macOS (không Docker)
 
 ```bash
-git clone https://git.javisos.com/javis-os.git javis && cd javis
+git clone https://github.com/thinkingschool-vn/ThinkOS.git javis && cd javis
 chmod +x install.sh && ./install.sh
 ```
 
@@ -312,50 +299,19 @@ Dừng bằng `stop-javis.bat`. Mở http://localhost:7777
 
 ## 🔄 Cập nhật khi có code mới
 
-> **Nhanh nhất - bấm ngay trong app:** mở **Cập nhật** (rail trái) → khung **Javis OS** hiện
-> phiên bản đang chạy + tự kiểm tra bản mới trên GitHub. Có bản mới → bấm **⬆ Cập nhật ngay**,
-> app tự kéo bản mới + khởi động lại (~20-40s), khỏi vào terminal.
-> - **Docker/VPS:** nút này chạy nhờ service **watchtower**, và từ 0.55.56 nó **đi kèm sẵn**
->   trong cả `docker-compose.yml` lẫn `docker-compose.hostinger.yml` - cài mới là có nút ngay.
->   Máy nào còn thiếu nút là đang chạy bằng file compose cũ (trước đó Watchtower nằm trong
->   `profiles: ["update"]` nên `docker compose up -d` không bật nó). Lấy bản mới rồi dựng lại:
->   ```bash
->   curl -fsSLO https://git.javisos.com/javis-os/raw/docker-compose.yml
->   docker compose up -d --pull always
->   ```
->   Chưa muốn đổi file compose thì bật riêng cũng được: `docker compose --profile update up -d`.
->   Chỉ Watchtower được cấp quyền Docker (socket); app Javis KHÔNG → an toàn. Không có nó cũng
->   được, khung sẽ chỉ *báo có bản mới* + chỉ cách cập nhật tay.
-> - **Có nút mà bấm không chạy, container `javis-watchtower` cứ Restarting:** stack dựng bằng
->   compose trước 0.65.20 dùng image `containrrr/watchtower` (đã ngừng phát triển), log báo
->   `client version 1.25 is too old`. Docker mới từ chối bản đó. Dựng lại MỘT LẦN bằng compose
->   mới (Hostinger: Docker Manager, dán lại URL compose rồi Deploy; VPS: hai lệnh ở trên), compose
->   mới dùng bản fork `ghcr.io/nicholas-fedor/watchtower:1` tự thương lượng phiên bản với Docker.
-> - **Bấm cập nhật mà vẫn đứng ở bản cũ, `image:` trong file compose là một tên lạ** (ví dụ
->   `javis-cwi:pc-0.206.0`, không có `ghcr.io/...`): đây là image tự đóng gói, thường gặp khi nhờ
->   AI chuyển Javis từ máy tính lên VPS bằng `docker save` rồi `docker load`. Image đó không nằm trên
->   kho nào nên kéo lại hay Redeploy vẫn ra đúng bản cũ (từ 0.267.0 trang Cập nhật nói thẳng điều này).
->   Đổi sang image chính thức MỘT LẦN, dữ liệu giữ nguyên vì nó nằm trong các thư mục gắn vào:
->   ```bash
->   cd /opt/javis                      # thư mục có file compose
->   cp compose.yml compose.yml.bak     # tên file có thể là docker-compose.yml
->   docker compose config | grep -A1 "target:"   # đường dẫn bên trong phải là /data, /brains,
->                                                 # /home/javis/.claude, /home/javis/.codex
->   sed -i 's#^\(\s*image:\s*\).*#\1git.javisos.com/javis-os:latest#' compose.yml
->   docker compose up -d --pull always
->   ```
->   Dòng `sed` đổi MỌI dòng `image:` trong file, nên chỉ dùng khi file có đúng một service; có nhiều
->   service thì mở file sửa tay đúng dòng của Javis. Muốn có nút cập nhật trong app thì thêm service
->   `watchtower` y như trong [`docker-compose.yml`](docker-compose.yml). Lỗi quyền ghi sau khi đổi: thư
->   mục gắn vào phải thuộc user 10001 của container, chạy `sudo chown -R 10001:10001 brains data claude-auth codex-auth`.
-> - **Muốn TỰ cập nhật, khỏi bấm nút:** đặt `JAVIS_AUTO_UPDATE=true` trong `.env` (Hostinger: ô
->   Environment) rồi dựng lại. Mặc định tắt vì tự cập nhật là app tự khởi động lại bất cứ lúc
->   nào có bản mới, cắt ngang việc nền. Chu kỳ đổi bằng `JAVIS_AUTO_UPDATE_INTERVAL` (giây).
-> - **Native/Windows:** nút chạy `update.sh` (git pull + restart) giúp bạn.
+Chưa đặt kênh cập nhật thì ThinkOS không tự kiểm tra và không tự tải gì. Muốn bật, đặt trong `.env`:
 
-Repo & image GHCR đều **Public** → `git clone`/`pull` và `docker pull` không cần đăng nhập.
+```bash
+THINKOS_UPDATE_REPO=<chủ>/<kho>     # kho GitHub, nhánh main
+```
 
-Mỗi khi bạn push code mới, trên VPS chỉ cần:
+> Phần kiểm tra bản mới đọc `VERSION` và `CHANGELOG.md` **không kèm đăng nhập**, nên kho kênh phải công khai. Khi kho
+> ThinkOS còn riêng tư, hãy cập nhật tay bằng tài khoản GitHub có quyền đọc:
+> `git pull && docker compose up -d --build` (Docker), hoặc các lệnh Native ở dưới.
+>
+> Kho và image của Javis OS gốc bị từ chối, để bản cập nhật không ghi đè ThinkOS.
+
+Khi đã có kênh cập nhật, trên VPS chỉ cần:
 
 ```bash
 cd javis && ./update.sh

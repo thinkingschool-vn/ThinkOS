@@ -14,6 +14,7 @@ sys.path.insert(0, str(ROOT / "server"))
 import _paths  # noqa: E402,F401  - thư mục tạm riêng, tự xoá khi thoát (xem _paths.py)
 
 os.environ["JAVIS_STATE_DIR"] = tempfile.mkdtemp(prefix="javis-rebuilt-state-")
+os.environ["THINKOS_UPDATE_REPO"] = "acme/thinkos"   # a configured release channel (none is configured by default)
 import updater  # noqa: E402
 
 fails = []
@@ -96,7 +97,7 @@ with tempfile.TemporaryDirectory(prefix="javis-rebuilt-") as tmp:
               git(custom, "rev-parse", "HEAD") == own and (custom / "mine.txt").exists())
         message = updater.chan_doan_pull_hong(detail, merge_aborted=safe)
         check("own commit: the diagnosis names the new history and keeps the commits",
-              "lịch sử git mới" in message and "giữ nguyên" in message, message)
+              "lịch sử git khác" in message and "giữ nguyên" in message, message)
         check("own commit: the diagnosis never says to discard", "reset --hard" not in message, message)
 
         # 3. An untracked file the release would overwrite blocks the switch instead of being clobbered.
@@ -119,7 +120,7 @@ with tempfile.TemporaryDirectory(prefix="javis-rebuilt-") as tmp:
     finally:
         updater.ROOT, updater.release_source = previous_root, previous_source
 
-check("the release source is git.javisos.com", updater.release_source() == ("https://git.javisos.com/javis-os.git", "main"))
+check("the release source is the configured channel", updater.release_source() == ("https://github.com/acme/thinkos.git", "main"))
 
 if fails:
     print(f"THẤT BẠI {len(fails)}: {fails}")

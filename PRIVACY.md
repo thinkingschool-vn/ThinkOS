@@ -1,29 +1,30 @@
 # Privacy policy
 
-JAVIS OS is software you install and run yourself, on your own computer or server. There is no JAVIS OS cloud service and no JAVIS OS account. The developer does not receive your notes, your chats, your files, your settings or anything about how you use the app beyond the daily install count. The one thing Javis sends about itself on its own is the daily install count described below, which is on by default and has a switch to turn it off.
+JAVIS OS is software you install and run yourself, on your own computer or server. There is no JAVIS OS cloud service and no JAVIS OS account. The developer does not receive your notes, your chats, your files, your settings or anything about how you use the app. It sends nothing about itself on its own.
 
-**This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it, with one exception: the daily install count below, which is on by default and is turned off with one switch in Settings.**
+**This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.**
 
 ## What stays on your machine
 
 Everything Javis stores: your brain (notes, memory, wiki), chat history, settings, connection tokens and API keys. They live in the install folder (`JavisOS` in your user folder for the desktop installers). API keys and tokens are encrypted in `settings.json` with a key that stays on that machine.
 
-No analytics, no crash reports, no advertising identifiers. The only signal Javis sends about itself is the daily install count.
+No analytics, no crash reports, no advertising identifiers.
 
-## Daily install count (on by default)
+## Daily install count (off by default)
 
-So that we know how many machines run Javis, Javis sends one small message to the JAVIS OS counting server at `https://api.javisos.com/api/ping`. It is on by default and starts without asking at install.
+There is no built-in counting server and the count is off by default. An operator who runs many installs and wants to count them can set `JAVIS_INSTALL_PING_URL` to a server of their own; the switch then appears in Settings, still off until the owner turns it on.
 
-- **What is sent:** a random ID made on this machine the first time it is needed (a random string, not taken from your hardware, your account or anything else), the Javis version number, and one yes or no: whether a permission add-on (a plugin that manages other people's accounts) is active, which tells a free install from a paid one. As JSON: `{"id": "<32 random characters>", "version": "0.758.0", "paid": false}`. Nothing else: no names, no chats, no files, no settings and none of your data.
+- **What is sent:** a random ID made on this machine the first time it is needed (a random string, not taken from your hardware, your account or anything else), the version number, and one yes or no: whether a permission add-on (a plugin that manages other people's accounts) is active. As JSON: `{"id": "<32 random characters>", "version": "0.758.0", "paid": false}`. Nothing else: no names, no chats, no files, no settings and none of your data.
+- **Where:** only to the address the operator set.
 - **How often:** at most once a day, when the server starts or when Javis does real work (a chat turn or a background job).
 - **How to turn it off:** the **Count this install** switch at the bottom of the **Settings** page, next to the version number. Off means nothing is sent at all, not even a message saying it is off.
-- **What the counting server keeps:** it does not store your IP address, it keeps only daily totals without any IDs, and it deletes everything older than 12 months.
 
 ## What Javis downloads on its own
 
-To tell you that an update exists, Javis reads public files over HTTPS. These requests carry no information about you or your data. As with any download, the server sees your IP address.
+These requests go over HTTPS and carry no information about you or your data. As with any download, the server sees your IP address.
 
-- **Javis's code address** (`git.javisos.com`, which passes the request to GitHub, GitLab or Cloudflare R2, whichever answers): the current version number, the changelog, community announcements, the catalog of the add-on store and, when you press **Update**, the new release.
+- **The update channel**, only when the operator set one (`THINKOS_UPDATE_REPO`): the current version number, the changelog and announcements from that GitHub repository and, when you press **Update**, the new release. With no channel nothing is asked.
+- **A pack store**, only when the operator set its address: the catalog of packs. None is set by default.
 - **PyPI** (`pypi.org`): the latest version number of the Claude Agent SDK.
 
 JAVIS OS itself is updated only when you press **Update**. The AI command-line tools are different: once a day Javis runs the vendor's own update command for Claude Code and Antigravity CLI, and takes a newer Claude Agent SDK from PyPI, so that new models and security fixes arrive. The Claude part has a switch on the Models page (or `JAVIS_CLAUDE_AUTO_UPDATE=0`); `JAVIS_AGY_AUTO_UPDATE=0` turns the Antigravity part off.
@@ -51,4 +52,4 @@ If you run Javis as a chatbot for your own customers (Telegram, Zalo, Messenger 
 
 ## Questions
 
-Open an issue at <https://git.javisos.com/javis-os/issues>. For a security problem, follow [SECURITY.md](SECURITY.md).
+Open an issue at <https://github.com/thinkingschool-vn/ThinkOS/issues>. For a security problem, follow [SECURITY.md](SECURITY.md).

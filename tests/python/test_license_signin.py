@@ -33,6 +33,10 @@ import localefmt                           # noqa: E402
 import packs_fetch                         # noqa: E402
 import packs_store                         # noqa: E402
 from routes import packs as packs_routes   # noqa: E402
+import _paid_shop  # noqa: E402
+
+_paid_shop.turn_on()   # ThinkOS ships the paid store off; this file checks the kept code with a shop set
+_paid_shop.store_on()
 
 _fails = []
 TOKEN = "JM-" + "Ab1_-" * 8 + "xyz"
@@ -151,8 +155,8 @@ for ui, want in (("en", "en"), ("vi", "vi")):
     got_lang = license_signin._lang()
     localefmt.bo_ngon_ngu_yeu_cau(t)
     check(f"3. a {ui} screen sends lang {want}", got_lang == want, got_lang)
-check("3. the base address is fixed", license_signin.BASE_URL == "https://api.javisos.com/api/activate/"
-      and license_signin.CLOUD_HOST == packs_fetch.CLOUD_HOST)
+check("3. the address follows the one switch, packs_fetch.CLOUD_HOST",
+      'f"https://{packs_fetch.CLOUD_HOST}/api/activate/{action}"' in (SERVER / "license_signin.py").read_text(encoding="utf-8"))
 reset()
 REPLY["start"] = lambda req: httpx.Response(307, headers={"location": "https://evil.example/api/activate/start"})
 r = post("start", {"email": EMAIL})
@@ -160,7 +164,7 @@ check("3. a redirect is not followed", len(SEEN) == 1 and r.status_code == 502 a
 src = (SERVER / "license_signin.py").read_text(encoding="utf-8")
 import re  # noqa: E402
 hosts = set(re.findall(r"https://([A-Za-z0-9.-]+)", src))
-check("3. no other host in the module", hosts == {"api.javisos.com"} and "follow_redirects=False" in src, hosts)
+check("3. no other host in the module", hosts == set() and "follow_redirects=False" in src, hosts)
 
 # ---- 4. success: saved where the key goes, never returned ----
 reset()

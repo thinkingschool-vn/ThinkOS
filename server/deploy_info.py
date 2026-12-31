@@ -14,6 +14,8 @@ import socket
 import struct
 import sys
 
+import release_channel
+
 
 def deploy_mode() -> str:
     """docker | windows | native - quyết định cách cập nhật, VÀ quyết định Javis có đứng
@@ -25,22 +27,22 @@ def deploy_mode() -> str:
     return "native"
 
 
-# The official image lives on git.javisos.com (Cloudflare R2) since 0.686.0; ghcr.io went with the GitHub account.
-OFFICIAL_IMAGE = "git.javisos.com/javis-os"
+# ThinkOS publishes no Docker image: docker-compose.yml builds one from this source tree. When a registry exists, its
+# image name goes here and the Update page can offer it.
+OFFICIAL_IMAGE = ""
 
 
 def image_source() -> str:
-    """Where this Docker image is published, stamped by the release workflow (Dockerfile ARG JAVIS_IMAGE_SOURCE).
-    Empty for an image built anywhere else: a pull or Watchtower can never bring a new version for it."""
-    return os.getenv("JAVIS_IMAGE_SOURCE", "").strip()
+    """Where this Docker image is published, stamped at build time (Dockerfile ARG JAVIS_IMAGE_SOURCE). Empty for an
+    image built locally: a pull or Watchtower can never bring a new version for it. An upstream image name also reads
+    as empty, so the Update button never pulls upstream code over ThinkOS."""
+    source = os.getenv("JAVIS_IMAGE_SOURCE", "").strip()
+    return "" if release_channel.is_upstream(source) else source
 
 
 def pulls_from_github() -> bool:
-    """True for an install whose compose file still names the ghcr.io copy (installs from before 0.686.0). That copy
-    is kept up to date, but it lives on GitHub: when GitHub locked the account in late 2026 those installs could not
-    update for days. The copy is stamped with its own JAVIS_IMAGE_SOURCE (publish-image.yml), read here rather than
-    named, so the version card can show the one-time move to OFFICIAL_IMAGE."""
-    return deploy_mode() == "docker" and image_source().startswith("ghcr.io/")
+    """True when the running image is a ghcr.io copy and there is an official image to move to (OFFICIAL_IMAGE)."""
+    return bool(OFFICIAL_IMAGE) and deploy_mode() == "docker" and image_source().startswith("ghcr.io/")
 
 
 def docker_gateway() -> str:

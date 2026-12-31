@@ -1,9 +1,9 @@
 # ============================================================
 # JAVIS OS - one-line install for Windows, no red SmartScreen screen
 #
-#   irm https://git.javisos.com/javis-os/raw/packaging/windows/get-javis.ps1 | iex
+#   $env:THINKOS_INSTALLER_URL = "https://<your host>/JavisOS-Setup.exe"; .\get-javis.ps1
 #
-# Downloads the same JavisOS-Setup.exe the website links to and opens its wizard.
+# ThinkOS publishes no installer yet, so there is no built-in address. Downloads that JavisOS-Setup.exe and opens its wizard.
 # Why this avoids "Windows protected your PC": SmartScreen checks files the BROWSER saved
 # (they carry a "downloaded from the Internet" mark) and the .exe is not code-signed yet.
 # A file PowerShell downloads itself carries no such mark. Claude Code, Antigravity and Grok
@@ -17,7 +17,12 @@
   $ErrorActionPreference = "Stop"
   $ProgressPreference = "SilentlyContinue"   # the PS 5.1 progress bar makes downloads 10x slower
   [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-  $url = "https://git.javisos.com/dl/desktop/JavisOS-Setup.exe"
+  $url = $env:THINKOS_INSTALLER_URL
+  if (-not $url) {
+    Write-Host "  Chua co bo cai dat san. Tai ma nguon ThinkOS roi chay setup.bat, hoac dat THINKOS_INSTALLER_URL." -ForegroundColor Yellow
+    Write-Host "  No installer is published. Clone ThinkOS and run setup.bat, or set THINKOS_INSTALLER_URL." -ForegroundColor Yellow
+    return
+  }
   $out = Join-Path $env:TEMP "JavisOS-Setup.exe"
   Write-Host ""
   Write-Host "  JAVIS OS: dang tai bo cai... (downloading the installer)" -ForegroundColor Cyan

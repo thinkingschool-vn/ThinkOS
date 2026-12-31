@@ -1,5 +1,7 @@
 """Lời mời tặng sao Javis trên GitHub (0.324.0, chủ repo 25/10/2026).
 
+Switched off in ThinkOS: REPO is empty, so nobody is ever invited and GitHub is never asked for a star count.
+
 Chủ repo muốn tăng sao cho dự án bằng một lời mời hiện "thi thoảng, đúng lúc", viết cho người
 không biết GitHub là gì. Ba quyết định của chủ repo nằm ở đây:
 
@@ -21,9 +23,15 @@ import time
 import urllib.request
 from pathlib import Path
 
-REPO = "blogminhquy/javis-os"
-REPO_URL = "https://github.com/" + REPO
-API_URL = "https://api.github.com/repos/" + REPO
+REPO = ""        # "owner/repository" to invite stars for; "" = the whole feature is off
+
+
+def enabled() -> bool:
+    return bool(REPO)
+
+
+def repo_url() -> str:
+    return "https://github.com/" + REPO if REPO else ""
 
 NGAY = 86400
 TUOI_TOI_THIEU = 7 * NGAY      # cài (lượt chat đầu tiên) từ 7 ngày trở lên
@@ -158,7 +166,9 @@ def ap_hanh_dong(st: dict, hanh_dong: str, now: float) -> dict:
 def _hoi_github(timeout: float = 5.0) -> int:
     """Gọi API công khai của GitHub (không cần đăng nhập, 60 lượt/giờ mỗi IP - dư cho một lần
     mỗi ngày). urllib tự đi qua HTTPS_PROXY của máy nếu có."""
-    req = urllib.request.Request(API_URL, headers={
+    if not REPO:
+        raise ValueError("no repository to count stars for")
+    req = urllib.request.Request("https://api.github.com/repos/" + REPO, headers={
         "Accept": "application/vnd.github+json", "User-Agent": "javis-os"})
     with urllib.request.urlopen(req, timeout=timeout) as r:      # noqa: S310 - URL cố định https
         n = json.loads(r.read().decode("utf-8")).get("stargazers_count")

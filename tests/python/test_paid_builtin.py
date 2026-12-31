@@ -46,6 +46,10 @@ import packs_fetch  # noqa: E402
 import packs_store  # noqa: E402
 import paid_packs  # noqa: E402
 import routes.packs as packs_routes  # noqa: E402
+import _paid_shop  # noqa: E402
+
+_paid_shop.turn_on()   # ThinkOS ships the paid store off; this file checks the kept code with a shop set
+_paid_shop.store_on()
 
 fails = []
 PID = "javis.business"

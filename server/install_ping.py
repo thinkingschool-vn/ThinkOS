@@ -17,20 +17,18 @@ agent pulse, a webhook run or AI triage). Not in turn_context.bind itself: that 
 (improvement_claude.PROFILE_SOURCES). It is not tied to the update check, which only runs when someone opens the
 dashboard.
 
-On by default. The owner turns it off with the switch at the bottom of the Settings page (settings key
-`install_ping`). Off means nothing is sent at all, not even an "off" signal, and no file is written.
+OFF in ThinkOS. The upstream counting server is not this project's, so there is no built-in address (`url()` is "")
+and the setting `install_ping` is off by default. Something is sent only when the operator sets JAVIS_INSTALL_PING_URL
+to a counter of their own AND the switch at the bottom of the Settings page is on. Off means nothing is sent at all,
+not even an "off" signal, and no file is written. `install_id()` and `app_version()` work either way: other modules
+use them locally.
 
 Sending runs on a daemon thread with a short timeout, so it never blocks a turn or the start, and it never raises.
 The request goes through the machine's proxy settings (HTTPS_PROXY / NO_PROXY, as urllib reads them), carries no
 cookie and no authorization header, follows no redirect, and its User-Agent is only the app name and version.
 
-The counting server (task CL8, https://api.javisos.com/api/ping) stores no IP address and deletes everything older
-than 12 months, keeping only daily totals with no ids. It accepts exactly the three fields above as JSON (at most 256
-bytes), answers 204 and rate-limits per address, so the once-a-day rule stays on the client.
-
-JAVIS_INSTALL_PING_URL overrides the address when it is SET, even to "": a self-hosted counter, a local server for
-tests, or "" for no address at all (then nothing is sent and no file is written). The test runner sets it to "" for
-every test file (tests/run.py, tests/python/_paths.py), so no test ever reaches the real server.
+JAVIS_INSTALL_PING_URL is the only source of an address: unset, "" or not http(s) means no address at all. The test
+runner sets it to "" for every test file (tests/run.py, tests/python/_paths.py).
 """
 from __future__ import annotations
 
@@ -45,11 +43,9 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-# The counting server (CL8), live since 2026-12-18. See docs/dev/install-count.md for what it keeps.
-PING_URL = "https://api.javisos.com/api/ping"
-ENV_URL = "JAVIS_INSTALL_PING_URL"   # set (even to "") = used instead of PING_URL
+ENV_URL = "JAVIS_INSTALL_PING_URL"   # the operator's own counter; there is no built-in address
 
-SETTING = "install_ping"          # settings.json key, default True (config._DEFAULT)
+SETTING = "install_ping"          # settings.json key, default False (config._DEFAULT)
 STATE_FILE = "install_ping.json"  # {"id": ..., "day": "YYYY-MM-DD"} in STATE_DIR
 TIMEOUT_S = 5.0                   # one request, never longer
 RETRY_AFTER_S = 3600              # a failed send is tried again on activity an hour later, not on every turn
@@ -74,20 +70,18 @@ def _today() -> str:
 
 
 def url() -> str:
-    """The counting server's address: the environment override when it is set (even to ""), else PING_URL.
-    "" when there is none, or it is not http(s)."""
-    raw = os.environ[ENV_URL] if ENV_URL in os.environ else PING_URL
-    raw = str(raw or "").strip()
+    """The operator's counting server (ENV_URL), or "" when it is unset, empty or not http(s)."""
+    raw = os.environ.get(ENV_URL, "").strip()
     return raw if raw.lower().startswith(("https://", "http://")) else ""
 
 
 def enabled(cfg=None) -> bool:
-    """The owner's switch (Settings, bottom of the page). Missing key = on. Unreadable settings = off."""
+    """The owner's switch (Settings, bottom of the page). Missing key or unreadable settings = off."""
     try:
         if cfg is None:
             import config
             cfg = config.read_settings()
-        return cfg.get(SETTING, True) is not False
+        return cfg.get(SETTING, False) is True
     except Exception:  # noqa: BLE001 - when in doubt, send nothing
         return False
 
@@ -165,7 +159,7 @@ def _post(target: str, body: bytes) -> int:
         "User-Agent": f"JavisOS/{app_version()}",
     })
     opener = urllib.request.build_opener(_NoRedirect)
-    with opener.open(req, timeout=TIMEOUT_S) as r:  # noqa: S310 - fixed URL from the constant or the env override
+    with opener.open(req, timeout=TIMEOUT_S) as r:  # noqa: S310 - the operator's own address
         return int(getattr(r, "status", 0) or r.getcode() or 0)
 
 

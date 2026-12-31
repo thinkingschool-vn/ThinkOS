@@ -10,7 +10,7 @@
 #
 # CÀI (làm một lần cho cả VPS):
 #   docker network create javis-web
-#   curl -fsSLO https://git.javisos.com/javis-os/raw/docker-compose.proxy.yml
+#   (chạy trong thư mục mã nguồn ThinkOS)
 #   docker compose -f docker-compose.proxy.yml -p javis-proxy up -d
 #
 # SAU ĐÓ mỗi bản Javis chạy ở THƯ MỤC RIÊNG với .env riêng (xem docker-compose.multi.yml):
@@ -23,7 +23,7 @@
 # TRỎ DNS: mỗi tên miền phụ một bản ghi A về IP VPS. Chứng chỉ cấp ở lần mở đầu tiên.
 #
 # ⚠️ Proxy đọc Docker socket (chỉ ĐỌC) để thấy nhãn của các container. Đây là quyền mạnh -
-#    cùng loại quyền Watchtower cần. Chỉ chạy file này trên VPS của chính bạn.
+#    ngang quyền root trên máy. Chỉ chạy file này trên VPS của chính bạn.
 # ============================================================================
 services:
   proxy:

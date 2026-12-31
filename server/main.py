@@ -208,6 +208,7 @@ import usage_index   # dashboard token: index log thô Claude+Codex + query summ
 import usage_parsers as up_parsers   # bảng giá + khớp model, dùng chung với indexer
 import usage_saving   # tiết kiệm đối chứng ngược, mốc sự kiện, dự báo, ngân sách
 import context_runtime   # Phase 0-8: trace + Registry/Resolver/Compiler + canary paths
+import release_channel   # THINKOS_UPDATE_REPO: where new releases come from, if anywhere
 import release_feed      # the one scheduled check for new releases (release_feed.py)
 import install_ping      # daily install count: a turn starting is activity (install_ping.py)
 import turn_context      # who is talking in this turn, for tool hooks (`turn` in pre/post_tool_call)
@@ -413,6 +414,9 @@ _AUTH_PUBLIC_EXACT = ("/", "/favicon.ico", "/health", "/auth/status", "/auth/log
                       "/invite", "/invite/redeem",
                       # /robots.txt (2026-11-09): crawlers must read it with no session, see bot_shield.py.
                       "/robots.txt",
+                      # /sync/javis_sync.py: the Javis Sync script itself, one fixed file of the source with no secret
+                      # in it. A coding agent on another machine downloads it before it has any token to show.
+                      "/sync/javis_sync.py",
                       "/brand-logo", "/brand-theme.css", "/tls-check",
                       # /pet-icon: the mascot picture as the tab icon, shown on the login screen too.
                       "/pet-icon",
@@ -10940,6 +10944,7 @@ async def connect_oauth_paste(request: Request):
 def settings_get():
     cfg = cfgmod.read_settings()
     safe = json.loads(json.dumps(cfg))
+    safe["install_count_available"] = bool(install_ping.url())   # the page draws the switch only when a counter is set
     safe["auth"] = {"username": cfg["auth"].get("username", ""), "has_password": bool(cfg["auth"].get("password_hash"))}
     if brand_look.own_place() is not None:      # the company's logo of a pack: "a custom image", as the pages read it
         safe.setdefault("branding", {})["logo_ext"] = ".png"
@@ -10999,7 +11004,7 @@ def settings_get():
     safe["voice"]["elevenlabs_key_set"] = bool(vk)
     # The tunnel token never leaves the server; Settings reads /remote-access/status instead.
     safe.pop("remote_tunnel", None)
-    # Store tokens (private stores, the paid-pack activation code of api.javisos.com) never leave either; the Store
+    # Store tokens (private stores, the paid-pack activation code) never leave either; the Store
     # reads the host names from GET /packs/token and `license.code_saved` from GET /packs/store (2026-12-22).
     if isinstance(safe.get("packs"), dict):
         safe["packs"].pop("tokens", None)
@@ -23289,10 +23294,8 @@ async def config():
 # ============================================
 # Phiên bản + cập nhật trong UI
 # ============================================
-# Release files (VERSION, CHANGELOG, ANNOUNCEMENTS) come from git.javisos.com, which serves the main branch from
-# GitHub, GitLab or the Cloudflare R2 copy, whichever answers first (0.685.0). Since 2026-12-21 only release_feed.py
-# downloads them, on its six-hour schedule; RELEASE_RAW is left for the one file the Update button reads.
-RELEASE_RAW = "https://git.javisos.com/javis-os/raw"
+# Release files (VERSION, CHANGELOG, ANNOUNCEMENTS) come from the channel release_channel.py names, and only
+# release_feed.py downloads them, on its six-hour schedule. No channel configured: nothing here reaches the network.
 _UPDATE_TASKS = set()   # giữ ref mạnh cho asyncio.create_task (tránh GC nuốt mất task)
 
 
@@ -23383,6 +23386,12 @@ async def _watchtower_ly_do() -> str:
                 pass
 
 
+async def _update_off_reason() -> str:
+    """Why a Docker install with a release channel has no Update button, "" when it has one. "self_built": the image
+    was built from source on this machine, so it is updated with ./update.sh and no puller can help."""
+    return await _watchtower_ly_do() if deploy_info.image_source() else "self_built"
+
+
 def _release_feed_names() -> list:
     """The release files kept next to VERSION: the changelog, its translations in this install, and the news."""
     names = ["CHANGELOG.md", "ANNOUNCEMENTS.json"]
@@ -23400,7 +23409,7 @@ async def _release_feed_check(reason: str) -> bool:
 
 @app.on_event("startup")
 async def _release_feed_on_start():
-    """The only schedule that asks git.javisos.com for VERSION (release_feed.py, 2026-12-21): once after start, then
+    """The only schedule that asks the release channel for VERSION (release_feed.py, 2026-12-21): once after start, then
     every six hours plus a random part. Routes below only read what that check kept on disk."""
     task = asyncio.create_task(release_feed.run_forever(_read_version, _release_feed_names))
     _UPDATE_TASKS.add(task)
@@ -23425,6 +23434,8 @@ async def _latest_remote_version(cur: str = ""):
     for VERSION 13,700 times in a day). Two sources since 0.64.69, because one of the two files can be a release
     behind the other for a few minutes after a release.
     """
+    if not release_channel.configured():
+        return None, release_channel.none_text()
     latest = release_feed.latest() or None
     err = None if latest else (release_feed.error() or None)
     try:
@@ -23454,14 +23465,15 @@ async def version_info():
     avail = _ver_newer(latest, cur)
     # docker: chỉ tự cập nhật tại chỗ được nếu Watchtower ĐANG chạy (ping thật). Không có →
     # frontend chuyển sang hướng dẫn REDEPLOY. native/windows: git pull tự lo.
-    ly_do = await _watchtower_ly_do() if mode == "docker" else ""
-    can = mode in ("native", "windows") or (mode == "docker" and ly_do == "")
+    channel = release_channel.configured()
+    ly_do = "no_channel" if not channel else (await _update_off_reason() if mode == "docker" else "")
+    can = channel and (mode in ("native", "windows") or (mode == "docker" and ly_do == ""))
     st = _read_update_state()
     # self_update_off: mã lý do để UI nói ĐÚNG máy này thiếu gì thay vì một câu chung chung.
     # Rỗng khi tự cập nhật được - frontend chỉ đọc nó ở nhánh không có nút.
     out = {"current": cur, "latest": latest, "update_available": avail,
            "mode": mode, "platform": _host_platform(), "can_self_update": can, "error": err,
-           "self_update_off": ly_do, "previous_version": st.get("previous_version")}
+           "update_channel": channel, "self_update_off": ly_do, "previous_version": st.get("previous_version")}
     # 2026-12-02: an install still pulling the ghcr.io copy gets the one-time move to the official image.
     if deploy_info.pulls_from_github():
         out["image_move"] = {"from": deploy_info.image_source(), "to": deploy_info.OFFICIAL_IMAGE}
@@ -23542,10 +23554,10 @@ async def _docker_image_published(version: str):
     """Is the image `<official image>:<version>` published yet: True/False, None = could not ask.
 
     VERSION on main moves the moment a release is numbered, while the Docker image is built and published after it
-    (0.686.0: in batches, usually within the day, on git.javisos.com). Pressing Update in between made Watchtower pull
+    (0.686.0: in batches, usually within the day). Pressing Update in between made Watchtower pull
     the same old `latest`, change nothing, and leave the button stuck on "already updating" for 15 minutes (owner,
     02/10, 0.65.26). The registry is public, so no token; a network error returns None so nothing is blocked wrongly."""
-    if not version:
+    if not version or not deploy_info.OFFICIAL_IMAGE:
         return None
     host, _, repo = deploy_info.OFFICIAL_IMAGE.partition("/")
     try:
@@ -23643,7 +23655,7 @@ async def _update_conflicts(target: str) -> dict:
     try:
         import httpx
         async with httpx.AsyncClient(timeout=8) as client:
-            r = await client.get(f"{RELEASE_RAW}/server/plugin_api.py")
+            r = await client.get(f"{release_channel.raw_base()}/server/plugin_api.py")
             if r.status_code == 200:
                 source = r.text
     except Exception as e:  # noqa: BLE001
@@ -23699,6 +23711,10 @@ async def _update_core(accept_packs: bool = False):
     import datetime as _dt
     now = lambda: _dt.datetime.now().isoformat(timespec="seconds")
 
+    if not release_channel.configured():     # before the claim: no state, no network, no git
+        return JSONResponse({"ok": False, "no_channel": True, "current": _read_version(), "latest": None,
+                             "error": release_channel.none_text()}, status_code=409)
+
     st = _read_update_state()
     if st.get("phase") in _UPDATE_ACTIVE and _update_recent(st.get("started_at")):
         return JSONResponse({"ok": False, "error": localefmt.chu("Đang cập nhật rồi, chờ chút.",
@@ -23722,16 +23738,13 @@ async def _update_core(accept_packs: bool = False):
             _write_update_state({"phase": "idle"})   # nhả claim
             return JSONResponse({"ok": False, "self_built": True, "current": cur, "latest": latest,
                 "error": localefmt.chu(
-                    f"Javis này chạy bằng image tự đóng gói, không phải image chính thức, nên kéo lại hay Redeploy "
-                    f"vẫn ra đúng bản cũ. Đổi sang image chính thức một lần (dữ liệu, brain và đăng nhập giữ nguyên): "
-                    f"trong file compose, sửa dòng image: thành {deploy_info.OFFICIAL_IMAGE}:latest rồi chạy lệnh dưới. "
-                    f"Từ đó nút cập nhật dùng được. Tự build từ mã nguồn thì cập nhật bằng ./update.sh. Hướng dẫn đầy đủ: DEPLOY.md, mục Cập nhật.",
-                    f"This Javis runs a self-built image, not the official one, so pulling or Redeploying brings back "
-                    f"the same old version. Switch to the official image once (data, brains and logins are kept): in "
-                    f"the compose file, change the image: line to {deploy_info.OFFICIAL_IMAGE}:latest, then run the "
-                    f"command below. After that the Update button works. Building from source? Update with ./update.sh. "
-                    f"Full steps: DEPLOY.md, Updating section."),
-                "manual": "docker compose up -d --pull always"}, status_code=400)
+                    "Bản này chạy bằng image dựng từ mã nguồn trên máy, nên kéo image hay Redeploy vẫn ra đúng bản cũ. "
+                    "Vào thư mục mã nguồn rồi chạy lệnh dưới: nó lấy bản mới từ kênh cập nhật và dựng lại image. Dữ liệu, "
+                    "brain và đăng nhập giữ nguyên.",
+                    "This install runs an image built from source on this machine, so pulling or Redeploying brings back "
+                    "the same version. Go to the source folder and run the command below: it takes the new version from "
+                    "your update channel and rebuilds the image. Data, brains and logins are kept."),
+                "manual": "./update.sh"}, status_code=400)
         if not await _watchtower_reachable():
             _write_update_state({"phase": "idle"})   # nhả claim, không kẹt "preparing"
             return JSONResponse({"ok": False,
@@ -23821,7 +23834,8 @@ self_upgrade.wire(versions=_self_upgrade_versions)
 # start-javis.vbs (đã tự tắt bản cũ + chạy NỀN ẩn). Per-user, KHÔNG cần quyền admin.
 # Registry là nguồn sự thật duy nhất - không lưu trùng vào settings.json.
 # ============================================================
-_AUTOSTART_NAME = "JavisOS"
+# Its own name: a Javis OS install on the same machine keeps the "JavisOS" entry.
+_AUTOSTART_NAME = "ThinkOS"
 _AUTOSTART_RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 # Task Manager tab "Startup" KHÔNG xoá mục trong Run key khi người dùng bấm Disable. Nó ghi
 # một cờ 12 byte vào khoá riêng dưới đây, rồi Explorer bỏ qua mục đó lúc đăng nhập.
@@ -40550,6 +40564,16 @@ async def chat_job_status(job_id: str, request: Request):
         return JSONResponse({"ok": False, "error": localefmt.chu("Không có job này", "No such job")},
                             status_code=404)
     return {"ok": True, **view}
+
+
+@app.get("/sync/javis_sync.py")
+def sync_script():
+    """The Javis Sync script that `javis_sync_setup` tells a coding agent to download and run (chat_bridge.py)."""
+    if not chat_bridge.SYNC_SCRIPT_FILE.is_file():
+        return JSONResponse({"ok": False, "error": localefmt.chu("Bản cài này thiếu tệp javis_sync.py",
+                                                                 "This install has no javis_sync.py")}, status_code=404)
+    return FileResponse(chat_bridge.SYNC_SCRIPT_FILE, media_type="text/x-python",
+                        headers={"Cache-Control": "no-cache"})
 
 
 @app.post("/chat/external")
