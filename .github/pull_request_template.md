@@ -1,19 +1,29 @@
-## Summary
+## Việc liên quan
 
-<!-- Why is this change needed? What problem does it solve, or what is missing? English or Vietnamese are both fine. -->
+<!-- Đường dẫn tới issue, ví dụ: Closes #12 -->
 
-## Changes
+## Thay đổi
 
 -
 
-## Tests
+## Kiểm tra
 
-<!-- Did you run `python tests/run.py`? Any manual checks (for example in the dashboard)? -->
+<!-- Ghi đúng lệnh đã chạy và kết quả thật. Phần nào chưa chạy thì nói rõ. -->
 
-- [ ] `python tests/run.py` passes
-- [ ] Text shown on screen goes through `t("...")` (dashboard) or `localefmt.chu(...)` (server)
-- [ ]
+| Lệnh | Kết quả |
+|---|---|
+| | |
 
-## Impact
+## Thay đổi dữ liệu
 
-<!-- Which files or features does this touch? Could it break anything else? -->
+<!-- Bảng, file trạng thái, cấu hình, biến môi trường. Có cách quay lại không? Không có thì ghi "Không". -->
+
+## Mức rủi ro
+
+<!-- Giữ lại một mức và nêu lý do. -->
+
+thấp / vừa / cao:
+
+## Câu hỏi còn mở
+
+-
