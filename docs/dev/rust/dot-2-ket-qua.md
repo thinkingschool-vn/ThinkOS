@@ -2,9 +2,9 @@
 
 Ngày: 2026-12-31. Đặc tả: [dot-2-dac-ta.md](dot-2-dac-ta.md). Phương án: [ke-hoach-team-agent.md](ke-hoach-team-agent.md).
 
-## Kết luận: phần kỹ thuật của Cổng 2 đạt, Cổng 2 chưa qua được
+## Kết luận: đủ điều kiện xét Cổng 2, chờ trưởng kỹ thuật duyệt
 
-Cổng 2 phải chờ Cổng 0. Các PR của Đợt 0 (PR 1, 3, 4, 5, 6) và bản vá bảo mật (PR 7) chưa được gộp.
+Cổng 0 không còn chặn: các PR của Đợt 0 và bản vá bảo mật (PR 7) đã gộp vào `main`.
 
 | Điều kiện của Cổng 2 | Kết quả |
 |---|---|
@@ -40,11 +40,12 @@ Cách cài và chạy mặc định **chưa đổi**: `setup.bat`, Docker và sy
 | So từng tệp tĩnh Rust với Python | 1.287 ca, 0 khác |
 | `cargo test`, `clippy`, `fmt` (Windows và Linux) | Xanh |
 | JavaScript | 533/533 |
-| Python đầy đủ (Windows) | @@PYFULL@@ |
+| Python đầy đủ (Linux, CI chạy tay trên nhánh của PR 13) | 8/8 nhóm xanh |
+| Python đầy đủ (Windows, máy có tải) | 1.525/1.625 tệp xanh. 97 trong 100 tệp đỏ đã đỏ từ trước Đợt 2. 2 tệp chạy lại một mình thì xanh. `test_github_private_partial_clone.py` quá hạn 600 giây, chưa chạy lại trên Windows |
 
 Số test hợp đồng tăng từ 238 lên 573, chủ yếu là ranh giới "máy này" và 2FA.
 
-**Đã cố ý làm hỏng để xem test có bắt không:** 11 lỗi ở proxy giả, 5 lỗi ở bản cuối. Test bắt đủ.
+**Đã cố ý làm hỏng để xem test có bắt không:** 11 lỗi ở proxy giả, 5 lỗi ở bản cuối. Test bắt đủ. Trên Windows chưa so từng dòng lỗi của 97 tệp đỏ cũ, vì đã có mốc Linux xanh.
 
 ## Kiểm độc lập
 
@@ -94,7 +95,7 @@ Ryzen 9 8945HX, 32 luồng, Windows 11, máy gần như rảnh (CPU 3,5%). Bốn
 
 ## PR
 
-Xếp chồng trên PR 7, gộp theo thứ tự: 8 (đặc tả), 9 (test), 10 (cầu nối Python), 11 (cấu hình), 12 (máy chủ), 13 (CI), rồi PR của báo cáo này. PR 10, 11, 12 chạm đăng nhập và quyền, PR 13 chạm `.github/`. Bốn PR từ 9 tới 12 lớn hơn mức 400 dòng, phần nhiều là test.
+Xếp chồng trên `main`, gộp theo thứ tự: 8 (đặc tả), 9 (test), 10 (cầu nối Python), 11 (cấu hình), 12 (máy chủ), 13 (CI), rồi PR của báo cáo này. PR 10, 11, 12 chạm đăng nhập và quyền, PR 13 chạm `.github/`. Bốn PR từ 9 tới 12 lớn hơn mức 400 dòng, phần nhiều là test.
 
 ## Đề xuất cho Đợt 3
 
