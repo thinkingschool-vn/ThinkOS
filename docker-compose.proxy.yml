@@ -14,7 +14,7 @@
 #   docker compose -f docker-compose.proxy.yml -p javis-proxy up -d
 #
 # SAU ĐÓ mỗi bản Javis chạy ở THƯ MỤC RIÊNG với .env riêng (xem docker-compose.multi.yml):
-#   JAVIS_NAME=javis-shop     JAVIS_HOST_PORT=7777   DOMAIN_NAME=shop.tencuaban.com
+#   JAVIS_NAME=javis-shop     JAVIS_HOST_PORT=7787   DOMAIN_NAME=shop.tencuaban.com
 #   JAVIS_NAME=javis-ca-nhan  JAVIS_HOST_PORT=7778   DOMAIN_NAME=canhan.tencuaban.com
 #
 # Proxy TỰ PHÁT HIỆN bản mới qua nhãn Docker - thêm hay bớt một bản KHÔNG phải sửa gì ở đây,

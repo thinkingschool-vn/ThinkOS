@@ -9,7 +9,7 @@
 #   git clone https://github.com/thinkingschool-vn/ThinkOS.git ~/javis-shop && cd ~/javis-shop
 #   cat > .env <<'EOF'
 #   JAVIS_NAME=javis-shop
-#   JAVIS_HOST_PORT=7777
+#   JAVIS_HOST_PORT=7787
 #   JAVIS_BIND=127.0.0.1
 #   DOMAIN_NAME=shop.tencuaban.com
 #   JAVIS_ADMIN_USER=admin
@@ -45,7 +45,7 @@ services:
     labels:
       # Proxy dùng chung đọc đúng hai nhãn này rồi tự dựng site + xin chứng chỉ.
       caddy: ${DOMAIN_NAME:?DOMAIN_NAME chưa đặt - thêm DOMAIN_NAME=ten-mien-cua-ban vào .env}
-      caddy.reverse_proxy: "{{upstreams 7777}}"
+      caddy.reverse_proxy: "{{upstreams 7787}}"
 
 networks:
   javis-web:

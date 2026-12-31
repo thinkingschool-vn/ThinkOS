@@ -28,7 +28,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "tools" / "brand"
 DASH = ROOT / "dashboard"
 PACK = ROOT / "packaging" / "assets"
-APP_BUNDLE = ROOT / "JAVIS OS.app" / "Contents" / "Resources"
+APP_BUNDLE = ROOT / "ThinkOS.app" / "Contents" / "Resources"
 
 BLUE_NIGHT = (0, 19, 160)              # #0013A0, the brand's large dark surface
 WHITE = (255, 255, 255)

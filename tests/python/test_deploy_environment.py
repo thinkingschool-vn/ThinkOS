@@ -82,7 +82,7 @@ check(
 )
 check("Hostinger dựng image từ kho ThinkOS",
       "${THINKOS_SOURCE:-https://github.com/thinkingschool-vn/ThinkOS.git#main}" in hostinger_src)
-for knob, mac_dinh in (("JAVIS_NAME", "javis"), ("JAVIS_HOST_PORT", "7777")):
+for knob, mac_dinh in (("JAVIS_NAME", "javis"), ("JAVIS_HOST_PORT", "7787")):
     check(
         f"{knob} có mặc định ({mac_dinh}) → cài bản đầu bỏ trống vẫn chạy y như trước",
         f"${{{knob}:-{mac_dinh}}}" in hostinger_src,
@@ -111,7 +111,7 @@ check("compose build không lặp mặc định Docker image", not build.get("en
 dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
 for key in (
     "JAVIS_HOST=0.0.0.0",
-    "JAVIS_PORT=7777",
+    "JAVIS_PORT=7787",
     "JAVIS_STATE_DIR=/data/state",
     "BRAINS_DIR=/brains",
     "OBSIDIAN_VAULT_PATH=/data/vault",

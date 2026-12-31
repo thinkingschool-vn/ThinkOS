@@ -1,11 +1,11 @@
-# /etc/systemd/system/javis.service - native (non-Docker) systemd unit.
+# /etc/systemd/system/thinkos.service - native (non-Docker) systemd unit.
 # Install:
-#   sudo cp javis.service /etc/systemd/system/javis.service
-#   sudo sed -i "s|__APP_DIR__|$(pwd)|g; s|__USER__|$(whoami)|g" /etc/systemd/system/javis.service
-#   sudo systemctl daemon-reload && sudo systemctl enable --now javis
-#   journalctl -u javis -f
+#   sudo cp javis.service /etc/systemd/system/thinkos.service
+#   sudo sed -i "s|__APP_DIR__|$(pwd)|g; s|__USER__|$(whoami)|g" /etc/systemd/system/thinkos.service
+#   sudo systemctl daemon-reload && sudo systemctl enable --now thinkos
+#   journalctl -u thinkos -f
 [Unit]
-Description=Javis OS
+Description=ThinkOS
 After=network-online.target
 Wants=network-online.target
 StartLimitIntervalSec=0
@@ -15,10 +15,10 @@ Type=simple
 User=__USER__
 WorkingDirectory=__APP_DIR__/server
 Environment="JAVIS_HOST=127.0.0.1"
-Environment="JAVIS_PORT=7777"
+Environment="JAVIS_PORT=7787"
 Environment="JAVIS_STATE_DIR=__APP_DIR__/server"
 Environment="PATH=__APP_DIR__/.venv/bin:/usr/local/bin:/usr/bin:/bin"
-ExecStart=__APP_DIR__/.venv/bin/python -m uvicorn main:app --host 127.0.0.1 --port 7777
+ExecStart=__APP_DIR__/.venv/bin/python -m uvicorn main:app --host 127.0.0.1 --port 7787
 Restart=always
 RestartSec=5
 KillMode=mixed

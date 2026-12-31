@@ -11,7 +11,7 @@ The one-file ThinkOS installers for Windows and macOS are not released yet. Unti
 - **Windows 10/11:** follow **Option 3** below, or run `install.ps1` in the source folder. The script checks what the computer is missing (Git, Python, Node, the AI brains) and installs only that.
 - **macOS and Linux:** run `install.sh` in the source folder.
 
-Then open http://localhost:7777 in Chrome or Edge and press **Open as app** to give ThinkOS its own window.
+Then open http://localhost:7787 in Chrome or Edge and press **Open as app** to give ThinkOS its own window.
 
 What ThinkOS sends where: [Privacy policy](PRIVACY.md).
 
@@ -39,14 +39,14 @@ To update: press **⬆ Update now** in the app (Updates page), or **Redeploy** i
 ```
 docker compose -f docker-compose.yml up -d
 ```
-Open http://localhost:7777. For HTTPS through Caddy, add `-f docker-compose.https.yml`.
+Open http://localhost:7787. For HTTPS through Caddy, add `-f docker-compose.https.yml`.
 
 ## Option 3 - Run directly (Windows, no Docker)
 
 1. Install Python 3.12 + Node 22.
 2. In the project folder run `setup.bat` once - it creates .venv, installs dependencies, and installs the two CLI engines (Claude Code, Codex) for you.
 3. `start-javis.bat` to run in the background (`stop-javis.bat` to stop).
-4. Open http://localhost:7777.
+4. Open http://localhost:7787.
 
 ## Once it is running
 

@@ -18,8 +18,8 @@ Bộ thiết lập gồm bốn bước. Sau khi tạo tài khoản, bạn có th
 
 ## Mở ở đâu trong Javis
 
-- Trên máy cá nhân, mở trình duyệt và vào `http://localhost:7777` (cổng mặc định là 7777).
-- Trên VPS hoặc Docker, dùng địa chỉ mà nhà cung cấp cấp cho bạn, ví dụ `http://<ip-vps>:7777` hoặc link HTTPS dạng `https://<app>.<vps>.hstgr.cloud`.
+- Trên máy cá nhân, mở trình duyệt và vào `http://localhost:7787` (cổng mặc định là 7787).
+- Trên VPS hoặc Docker, dùng địa chỉ mà nhà cung cấp cấp cho bạn, ví dụ `http://<ip-vps>:7787` hoặc link HTTPS dạng `https://<app>.<vps>.hstgr.cloud`.
 
 Sau khi thiết lập xong, các mục liên quan nằm trên rail điều hướng bên trái. Rail gom thành 7 nhóm, **phải bấm mở nhóm mới thấy mục con**:
 
@@ -38,7 +38,7 @@ Chọn ngôn ngữ giao diện, múi giờ, cách xưng hô và tên trợ lý. 
 
 ### Bước 2. Tài khoản
 
-Trên máy chạy Javis, mở `http://localhost:7777` để xác nhận tự động. Nếu đã đặt `JAVIS_ADMIN_PASSWORD`, hãy đăng nhập bằng tài khoản có sẵn.
+Trên máy chạy Javis, mở `http://localhost:7787` để xác nhận tự động. Nếu đã đặt `JAVIS_ADMIN_PASSWORD`, hãy đăng nhập bằng tài khoản có sẵn.
 
 Từ bản này, lần cài đầu không cần mã kích hoạt: ai mở link Javis trước khi có tài khoản sẽ tạo được tài khoản chủ, nên hãy mở link và tạo tài khoản ngay sau khi cài (hoặc đặt sẵn `JAVIS_ADMIN_PASSWORD`). Lỡ người lạ tạo trước: điền `JAVIS_ADMIN_PASSWORD` và `JAVIS_RESET_2FA=1` trong cấu hình deploy (Hostinger: ô Environment) rồi Redeploy, Javis đặt lại tài khoản theo mật khẩu của bạn và đăng xuất mọi phiên. Khởi động lại thôi thì chưa đủ. Người đó đã có toàn quyền trên Javis, nên máy mới cài, chưa có dữ liệu gì thì chắc nhất là xoá cả dữ liệu (volume) rồi cài lại; máy đã có dữ liệu thì xem lại danh sách tài khoản, kết nối, plugin và việc hẹn giờ. Muốn bắt buộc mã như trước: đặt `JAVIS_REQUIRE_SETUP_CODE=1`. Khi đó Javis in mã vào nhật ký (Logs) ở dòng `JAVIS ACTIVATION CODE` mỗi lần khởi động (dùng được 24 giờ), hoặc chạy `docker compose exec javis python server/admin_setup.py` để lấy mã 15 phút.
 
@@ -140,11 +140,11 @@ Chi tiết xem [Trò chuyện & giọng nói](02-tro-chuyen-va-giong-noi.md) và
 
 ### Tab Chung: Khởi động cùng Windows
 
-Nhóm này **chỉ hiện trên bản chạy Windows**; bản Docker/Linux ẩn hẳn. Thẻ **Tự bật Javis** cho biết trạng thái ("Bật" hoặc "Tắt") và có một nút duy nhất: **Bật tự khởi động** hoặc **Tắt tự khởi động**. Khi bật, Javis tự chạy nền lúc bạn đăng nhập Windows, mở `localhost:7777` là dùng được.
+Nhóm này **chỉ hiện trên bản chạy Windows**; bản Docker/Linux ẩn hẳn. Thẻ **Tự bật Javis** cho biết trạng thái ("Bật" hoặc "Tắt") và có một nút duy nhất: **Bật tự khởi động** hoặc **Tắt tự khởi động**. Khi bật, Javis tự chạy nền lúc bạn đăng nhập Windows, mở `localhost:7787` là dùng được.
 
 #### Khi thẻ ghi "Bật nhưng không chạy"
 
-Mở máy lên mà `localhost:7777` báo **ERR_CONNECTION_REFUSED** thì mở lại trang này. Javis tự kiểm ba nguyên nhân và ghi thẳng nguyên nhân dưới thẻ, vì cả ba đều **không để lại lỗi ở đâu**:
+Mở máy lên mà `localhost:7787` báo **ERR_CONNECTION_REFUSED** thì mở lại trang này. Javis tự kiểm ba nguyên nhân và ghi thẳng nguyên nhân dưới thẻ, vì cả ba đều **không để lại lỗi ở đâu**:
 
 - **Windows đang chặn mục khởi động này.** Task Manager, thẻ **Startup**, khi bạn bấm Disable thì nó không xoá gì cả, chỉ ghi một cờ để Windows bỏ qua. Nhiều phần mềm "dọn máy, tăng tốc khởi động" cũng tắt bằng đúng cờ đó mà không hỏi. Bấm **Bật tự khởi động** lại là Javis tự gỡ cờ.
 - **Thư mục cài đặt đã đổi chỗ**, lệnh khởi động còn trỏ đường dẫn cũ. Bấm bật lại để cập nhật.
@@ -256,7 +256,7 @@ Từ bản này, lần cài đầu không cần mã kích hoạt: ai mở link J
 - **Bấm cập nhật nhưng báo "Đang cập nhật rồi, chờ chút.":** một lần cập nhật khác đang chạy. Chờ tiến trình chạy xong rồi thử lại.
 - **Docker/VPS báo "image Docker còn đang đóng gói":** bản mới vừa phát hành, image Docker thường xong sau 2 đến 5 phút. Thử lại sau ít phút. Nếu Watchtower chạy xong mà không thay được bản mới, trang báo lý do và nút bấm lại được ngay.
 - **Không thấy nút "⬆ Cập nhật ngay":** bạn đang chạy Docker mà Watchtower chưa chạy. Khung Cập nhật nói rõ máy bạn thiếu gì. Trên VPS tự quản, chạy `docker compose --profile update up -d` một lần rồi tải lại trang - `docker compose up -d` thường lệ KHÔNG bật Watchtower vì nó nằm trong profile riêng. Trên Hostinger thì không bật được, dùng Redeploy.
-- **Mở đúng cổng nhưng không thấy app:** kiểm tra địa chỉ có đúng `http://localhost:7777` (hoặc IP VPS kèm cổng 7777) không. Nếu vừa sửa code, khởi động lại server rồi thử lại.
+- **Mở đúng cổng nhưng không thấy app:** kiểm tra địa chỉ có đúng `http://localhost:7787` (hoặc IP VPS kèm cổng 7787) không. Nếu vừa sửa code, khởi động lại server rồi thử lại.
 
 Còn vướng, xem thêm [Khắc phục sự cố & FAQ](17-khac-phuc-su-co.md).
 

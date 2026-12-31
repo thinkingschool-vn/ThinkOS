@@ -1,9 +1,9 @@
 # ============================================================================
-# JAVIS OS - watchdog for Windows (the Windows twin of watchdog.sh on the Mac).
+# ThinkOS - watchdog for Windows (the Windows twin of watchdog.sh on the Mac).
 # Run it through javis-watchdog.bat; Task Scheduler runs it through javis-watchdog.vbs (hidden window).
 #
 # Why: 2026-11-26 the server died at 17:37 with no traceback and no crash event, and on Windows
-# nothing brought it back: the Run key "ThinkOS" only starts Javis at logon. This watchdog asks
+# nothing brought it back: the Run key "ThinkOS" only starts ThinkOS at logon. This watchdog asks
 # /health every 60 seconds; after JAVIS_WATCHDOG_FAILS (3) misses in a row it runs start-javis.vbs,
 # which kills whatever is left (dead or hung) and starts a fresh server.
 #
@@ -17,7 +17,7 @@
 #     removes it, and so does this script once /health is green again);
 #   - an update is in progress (server\update_state.json in an active phase, younger than 15 min).
 #
-# Settings from the environment or .env next to this file: JAVIS_PORT (7777),
+# Settings from the environment or .env next to this file: JAVIS_PORT (7787),
 # JAVIS_STATE_DIR (.\server), JAVIS_WATCHDOG_FAILS (3). Plain ASCII on purpose: Windows
 # PowerShell 5.1 reads a BOM-less script in the ANSI code page.
 # ============================================================================
@@ -42,7 +42,7 @@ function Get-Setting([string]$Key, [string]$Default) {
   return $v
 }
 
-$Port = Get-Setting "JAVIS_PORT" "7777"
+$Port = Get-Setting "JAVIS_PORT" "7787"
 $StateDir = Get-Setting "JAVIS_STATE_DIR" (Join-Path $Root "server")
 $Threshold = [int](Get-Setting "JAVIS_WATCHDOG_FAILS" "3")
 $FailFile = Join-Path $StateDir "watchdog-fails"
@@ -103,7 +103,7 @@ function Invoke-Check {
     return
   }
   if (Test-Path $StopMarker) {
-    # Stopped on purpose with stop-javis.bat: stay quiet until someone starts Javis again.
+    # Stopped on purpose with stop-javis.bat: stay quiet until someone starts ThinkOS again.
     Set-FailCount 0
     return
   }
@@ -144,7 +144,7 @@ switch ($Action.ToLower()) {
       -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 5)
     try {
       Register-ScheduledTask -TaskName $TaskName -Action $act -Trigger @($every, $logon) -Settings $set `
-        -Description "Restarts Javis OS when http://127.0.0.1:$Port/health stops answering." -Force -ErrorAction Stop | Out-Null
+        -Description "Restarts ThinkOS when http://127.0.0.1:$Port/health stops answering." -Force -ErrorAction Stop | Out-Null
     } catch {
       Write-Host "Could not register the task: $($_.Exception.Message)"
       exit 1
@@ -173,7 +173,7 @@ switch ($Action.ToLower()) {
     } else {
       Write-Host "Watchdog is NOT installed. Install with: javis-watchdog.bat install"
     }
-    if (Test-Path $StopMarker) { Write-Host "Javis was stopped on purpose (stop-javis.bat): the watchdog waits." }
+    if (Test-Path $StopMarker) { Write-Host "ThinkOS was stopped on purpose (stop-javis.bat): the watchdog waits." }
     Write-Host "Misses in a row right now: $(Get-FailCount)"
     if (Test-Path $LogFile) {
       Write-Host "--- last log lines ---"

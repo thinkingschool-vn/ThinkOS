@@ -111,7 +111,7 @@ VISUAL_HINTS = (
 
 
 def build_channel_block(source: str, meta: dict = None, telegram_running: bool = False,
-                        port: int = 7777, brain_root: str = None, session_in_turn: bool = False) -> str:
+                        port: int = 7787, brain_root: str = None, session_in_turn: bool = False) -> str:
     """The 'KÊNH HỘI THOẠI HIỆN TẠI' (current chat channel) block, appended at the end of the system prompt.
 
     source: "telegram" | "zalo" | "slack" | "whatsapp" | "discord" | "lark" | "cli" | "dashboard". meta:

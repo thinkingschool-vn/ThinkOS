@@ -23,7 +23,7 @@ khớp với dự án.
 ```bash
 git clone https://github.com/<bạn>/javis-os.git && cd javis-os
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt pytest
-.venv/bin/python -m uvicorn main:app --app-dir server --port 7777   # http://localhost:7777
+.venv/bin/python -m uvicorn main:app --app-dir server --port 7787   # http://localhost:7787
 ```
 
 Muốn cài trọn gói (kèm các bộ não CLI) thì chạy `install.sh` (Linux/macOS) hoặc `install.ps1`

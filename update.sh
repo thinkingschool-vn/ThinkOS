@@ -10,12 +10,13 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 MODE="${1:-auto}"
 SUDO=""; [ "$(id -u)" -ne 0 ] && command -v sudo >/dev/null 2>&1 && SUDO="sudo"
 
-# Tên bản Javis Ở THƯ MỤC NÀY. Nhiều bản trên cùng VPS thì mỗi bản một .env riêng; không đọc
+# Tên bản ThinkOS Ở THƯ MỤC NÀY. Nhiều bản trên cùng VPS thì mỗi bản một .env riêng; không đọc
 # .env ở đây thì `./update.sh` của bản này đi restart container/dịch vụ của bản khác.
 if [ -z "${JAVIS_NAME:-}" ] && [ -f .env ]; then
   JAVIS_NAME="$(sed -n 's/^[[:space:]]*JAVIS_NAME[[:space:]]*=[[:space:]]*//p' .env | tail -1)"
 fi
-NAME="${JAVIS_NAME:-javis}"
+NAME="${JAVIS_NAME:-javis}"          # the container (docker-compose.yml)
+SERVICE="${JAVIS_NAME:-thinkos}"     # the systemd service (install.sh); "javis" may be a Javis OS install
 
 # The release channel: the same setting and the same checks as server/release_channel.py. Without one this script
 # stops here, before any git, network or Docker call. The upstream author's repositories are refused: merging that
@@ -31,7 +32,7 @@ if ! printf '%s\n' "$REPO" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9
   exit 1
 fi
 
-# A root install runs Javis as a regular account that owns this whole folder (install.sh, 2026-11-12). Root then pulls
+# A root install runs ThinkOS as a regular account that owns this whole folder (install.sh, 2026-11-12). Root then pulls
 # and installs AS that account: git refuses a repository owned by someone else, and files left owned by root would
 # lock the service out of its own folder. Only when the folder, .git and .venv all belong to the same account: a
 # `sudo ./install.sh` inside someone's clone left a root-owned .venv, and that install keeps updating as root.
@@ -55,7 +56,8 @@ $AS_OWNER git merge --ff-only FETCH_HEAD
 
 is_docker() {
   command -v docker >/dev/null 2>&1 && [ -f docker-compose.yml ] && \
-  docker ps -a --format '{{.Names}}' 2>/dev/null | grep -qx "$NAME"
+  docker ps -a --format '{{.Names}}' 2>/dev/null | grep -qx "$NAME" && \
+  [ "$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project.working_dir"}}' "$NAME" 2>/dev/null)" = "$PWD" ]
 }
 
 if [ "$MODE" = "docker" ] || { [ "$MODE" = "auto" ] && is_docker; }; then
@@ -91,21 +93,26 @@ else
   else
     echo "[!] npm not found; update Codex by hand to get the newest ChatGPT models."
   fi
-  if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files 2>/dev/null | grep -q "^$NAME\.service"; then
-    $SUDO systemctl restart "$NAME"
-    echo "==> Restarted. Follow the logs:  journalctl -u $NAME -f"
+  if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files 2>/dev/null | grep -q "^$SERVICE\.service"; then
+    $SUDO systemctl restart "$SERVICE"
+    echo "==> Restarted. Follow the logs:  journalctl -u $SERVICE -f"
   elif [ "$(uname)" = "Darwin" ] && \
-       launchctl print "gui/$(id -u)/${JAVIS_LAUNCHD_LABEL:-com.javis.os}" >/dev/null 2>&1; then
+       launchctl print "gui/$(id -u)/${JAVIS_LAUNCHD_LABEL:-vn.thinkingschool.thinkos}" >/dev/null 2>&1; then
     # Mac chạy dưới launchd (KeepAlive): kill PID rồi tự chạy nohup là đua bind cổng với bản
     # launchd respawn ([Errno 48], vụ 14/08/2026). Để launchd tự đổi ca bằng kickstart -k.
-    TARGET="gui/$(id -u)/${JAVIS_LAUNCHD_LABEL:-com.javis.os}"
+    TARGET="gui/$(id -u)/${JAVIS_LAUNCHD_LABEL:-vn.thinkingschool.thinkos}"
     echo "==> launchd ($TARGET) detected → kickstart -k..."
     launchctl kickstart -k "$TARGET"
-    echo "==> Asked launchd to restart Javis. Logs: server/javis.log"
+    echo "==> Asked launchd to restart ThinkOS. Logs: server/javis.log"
   else
     # Mac / Linux không systemd: kill tiến trình đang giữ cổng rồi chạy lại nền (như install.sh)
-    PORT="${JAVIS_PORT:-7777}"
-    PIDS="$(lsof -ti tcp:"$PORT" 2>/dev/null || true)"
+    PORT="${JAVIS_PORT:-7787}"
+    # Only a listener that runs from this folder: another program on the port (a Javis OS install) is not ours.
+    PIDS=""
+    for p in $(lsof -t -iTCP:"$PORT" -sTCP:LISTEN 2>/dev/null || true); do
+      cwd="$(lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p' | head -1 || true)"
+      if [ "$cwd" = "$(cd server && pwd -P)" ]; then PIDS="$PIDS $p"; fi
+    done
     if [ -n "$PIDS" ]; then
       echo "==> Stopping the old process (PID: $PIDS)..."
       kill $PIDS 2>/dev/null || true

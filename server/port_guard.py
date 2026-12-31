@@ -52,7 +52,7 @@ def server_launch(argv):
         return None
     if "main:app" not in argv and not _is_this_main(argv[0]):
         return None
-    port = _arg(argv, "--port") or os.getenv("JAVIS_PORT") or "7777"
+    port = _arg(argv, "--port") or os.getenv("JAVIS_PORT") or "7787"
     host = _arg(argv, "--host") or os.getenv("JAVIS_HOST") or "127.0.0.1"
     try:
         return host, int(port)
@@ -106,7 +106,7 @@ def is_javis_server(command, cwd):
 
 def managed_by_launchd(environ):
     """launchd sets XPC_SERVICE_NAME to the job label for every process it starts."""
-    label = environ.get("JAVIS_LAUNCHD_LABEL", "com.javis.os")
+    label = environ.get("JAVIS_LAUNCHD_LABEL", "vn.thinkingschool.thinkos")
     return environ.get("XPC_SERVICE_NAME") == label
 
 

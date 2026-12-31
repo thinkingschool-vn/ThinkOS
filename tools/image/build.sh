@@ -53,8 +53,8 @@ docker build "${EXTRA[@]}" "${CACHE[@]}" -f "$DOCKERFILE" \
 
 # The image must start and answer /health before it is published.
 docker run --rm --entrypoint sh "$IMAGE:$VERSION" -c 'test "$(cat /app/VERSION)" = "'"$VERSION"'" && claude --version && codex --version'
-cid=$(docker run -d -p 127.0.0.1::7777 "$IMAGE:$VERSION")
-port=$(docker port "$cid" 7777/tcp | head -1 | sed 's/.*://')
+cid=$(docker run -d -p 127.0.0.1::7787 "$IMAGE:$VERSION")
+port=$(docker port "$cid" 7787/tcp | head -1 | sed 's/.*://')
 ok=""
 for _ in $(seq 1 60); do
   curl -fs "http://127.0.0.1:$port/health" >/dev/null 2>&1 && { ok=1; break; }

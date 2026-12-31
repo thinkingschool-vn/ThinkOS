@@ -1,9 +1,9 @@
 # ============================================================
-# JAVIS OS - one-line install for Windows, no red SmartScreen screen
+# ThinkOS - one-line install for Windows, no red SmartScreen screen
 #
-#   $env:THINKOS_INSTALLER_URL = "https://<your host>/JavisOS-Setup.exe"; .\get-javis.ps1
+#   $env:THINKOS_INSTALLER_URL = "https://<your host>/ThinkOS-Setup.exe"; .\get-javis.ps1
 #
-# ThinkOS publishes no installer yet, so there is no built-in address. Downloads that JavisOS-Setup.exe and opens its wizard.
+# ThinkOS publishes no installer yet, so there is no built-in address. Downloads that ThinkOS-Setup.exe and opens its wizard.
 # Why this avoids "Windows protected your PC": SmartScreen checks files the BROWSER saved
 # (they carry a "downloaded from the Internet" mark) and the .exe is not code-signed yet.
 # A file PowerShell downloads itself carries no such mark. Claude Code, Antigravity and Grok
@@ -23,9 +23,9 @@
     Write-Host "  No installer is published. Clone ThinkOS and run setup.bat, or set THINKOS_INSTALLER_URL." -ForegroundColor Yellow
     return
   }
-  $out = Join-Path $env:TEMP "JavisOS-Setup.exe"
+  $out = Join-Path $env:TEMP "ThinkOS-Setup.exe"
   Write-Host ""
-  Write-Host "  JAVIS OS: dang tai bo cai... (downloading the installer)" -ForegroundColor Cyan
+  Write-Host "  ThinkOS: dang tai bo cai... (downloading the installer)" -ForegroundColor Cyan
   try {
     Invoke-WebRequest -Uri $url -OutFile $out -UseBasicParsing
   } catch {
@@ -33,10 +33,10 @@
     Write-Host "  Kiem tra mang Internet roi chay lai lenh." -ForegroundColor Red
     return
   }
-  Write-Host "  Da tai xong, dang mo trinh cai dat JAVIS OS... (opening the setup wizard)" -ForegroundColor Green
+  Write-Host "  Da tai xong, dang mo trinh cai dat ThinkOS... (opening the setup wizard)" -ForegroundColor Green
   Start-Process -FilePath $out
-  # The rest happens inside the JAVIS OS Setup window, progress included. Say so, or people keep
+  # The rest happens inside the ThinkOS Setup window, progress included. Say so, or people keep
   # watching this console and think the install is stuck.
-  Write-Host "  Moi thu tiep theo hien trong cua so JAVIS OS Setup. Co the dong cua so nay." -ForegroundColor Cyan
-  Write-Host "  (Everything else shows in the JAVIS OS Setup window. You can close this one.)" -ForegroundColor Cyan
+  Write-Host "  Moi thu tiep theo hien trong cua so ThinkOS Setup. Co the dong cua so nay." -ForegroundColor Cyan
+  Write-Host "  (Everything else shows in the ThinkOS Setup window. You can close this one.)" -ForegroundColor Cyan
 }

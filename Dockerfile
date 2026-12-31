@@ -133,7 +133,7 @@ RUN useradd -u 10001 -m -d /home/javis javis \
 
 # Writable state under /data; ALL second brains under /brains (mount riêng → git-backup được).
 ENV JAVIS_HOST=0.0.0.0 \
-    JAVIS_PORT=7777 \
+    JAVIS_PORT=7787 \
     JAVIS_STATE_DIR=/data/state \
     BRAIN_PATH=/data/brain \
     BRAINS_DIR=/brains \
@@ -170,11 +170,11 @@ USER javis
 # Persist state (/data) + brains (/brains) + Claude auth + Codex auth (login ChatGPT).
 VOLUME ["/data", "/brains", "/home/javis/.claude", "/home/javis/.codex"]
 
-EXPOSE 7777
+EXPOSE 7787
 
 # Healthcheck hits the public /health endpoint with stdlib only (no curl).
 HEALTHCHECK --interval=30s --timeout=5s --start-period=25s --retries=3 \
-    CMD python -c "import urllib.request,os,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:'+os.getenv('JAVIS_PORT','7777')+'/health',timeout=4).status==200 else 1)" || exit 1
+    CMD python -c "import urllib.request,os,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:'+os.getenv('JAVIS_PORT','7787')+'/health',timeout=4).status==200 else 1)" || exit 1
 
 # tini reaps node subprocesses; entrypoint.sh links ~/.local, ~/.antigravity, ~/.config
 # into /data/home first so CLI người dùng tự cài (agy) + đăng nhập của nó SỐNG QUA UPDATE

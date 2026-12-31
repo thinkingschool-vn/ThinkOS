@@ -29,7 +29,7 @@ Bên dưới, mỗi kết nối là một "đường ống" MCP (Model Context P
 
 ## Mở ở đâu trong Javis
 
-1. Vào dashboard (cổng mặc định `7777`).
+1. Vào dashboard (cổng mặc định `7787`).
 2. Thanh bên trái, mở nhóm **Kết nối**, rồi bấm mục **Ứng dụng** (biểu tượng bốn ô vuông, phụ đề "Nguồn dữ liệu & công cụ").
 3. Trang có 3 khu:
    - **◆ Đã kết nối** - các tài khoản bạn đang đấu, kèm ô tick "Chỉ dùng kết nối của Javis (bỏ kết nối sẵn của máy)".
@@ -80,7 +80,7 @@ không còn listener/webhook riêng hay chuyển tiếp tin sang Telegram. Xem
 
 ### 3b. Kết nối Slack / Systeme.io
 
-- **Slack** (MCP chính chủ, chỉ cần đăng nhập trong dashboard): Slack bắt buộc MCP đi qua một app của chính bạn nên hơi nhiều bước một lần: vào api.slack.com/apps tạo app trong workspace, ở "OAuth & Permissions" thêm Redirect URL `http://localhost:7777/connect/oauth/callback` (VPS thì thêm địa chỉ tên miền) và thêm các "User Token Scopes" (search, channels, users, chat:write, canvases...), rồi copy Client ID + Secret dán vào cửa sổ kết nối. Nếu workspace bắt duyệt app thì cần admin chấp thuận. Mặc định Chỉ đọc - gửi tin phải nâng Toàn quyền.
+- **Slack** (MCP chính chủ, chỉ cần đăng nhập trong dashboard): Slack bắt buộc MCP đi qua một app của chính bạn nên hơi nhiều bước một lần: vào api.slack.com/apps tạo app trong workspace, ở "OAuth & Permissions" thêm Redirect URL `http://localhost:7787/connect/oauth/callback` (VPS thì thêm địa chỉ tên miền) và thêm các "User Token Scopes" (search, channels, users, chat:write, canvases...), rồi copy Client ID + Secret dán vào cửa sổ kết nối. Nếu workspace bắt duyệt app thì cần admin chấp thuận. Mặc định Chỉ đọc - gửi tin phải nâng Toàn quyền.
 - **Systeme.io** (MCP chính chủ, dán key là xong): vào systeme.io > Cài đặt hồ sơ > "MCP & API keys" > tạo MCP key (hạn tối đa 90 ngày), dán vào. Javis quản lý được liên hệ, tag, newsletter, phễu. Mặc định Chỉ đọc.
 - **Lark** (MCP chính chủ, chạy local, cần Node.js 18+): nhắn tin, tài liệu, bảng dữ liệu Base, wiki, danh bạ trong Lark. Tạo một Lark app tại open.larksuite.com/app, cấp quyền (im, docx, bitable, contact...), lấy App ID + App Secret dán vào. Javis chỉ làm được đúng phạm vi quyền bạn cấp cho app. Mặc định Chỉ đọc - gửi tin nhắn và cấp quyền file phải nâng Toàn quyền.
 
@@ -132,7 +132,7 @@ Tương tự với engine ChatGPT (Codex): MCP bạn đã đăng ký thẳng tro
 Cả 3 mặc định ở mức **Chỉ đọc** - Javis xem báo cáo, phân tích chi phí/hiệu quả nhưng không đụng được vào chiến dịch.
 
 - **Meta Ads (Facebook & Instagram)**: Javis gọi thẳng Marketing API của Meta bằng một app Meta do BẠN tạo. CHỈ ĐỌC số liệu, không tiêu tiền. Hướng dẫn tạo app ở mục bên dưới. (Từ 0.436.1 kho bỏ thẻ MCP chính chủ của Meta: bản đó đang beta giới hạn, Meta không cho tự kết nối. Máy đã cài thẻ đó vẫn dùng như cũ.)
-- **Google Ads**: MCP chính chủ của Google, thuần chỉ đọc (truy vấn số liệu GAQL: chiến dịch, chi phí, chuyển đổi, từ khoá). Cài đặt kỹ thuật nhất trong kho, cần bốn thứ: developer token (lấy trong Google Ads API Center của tài khoản quản lý MCC, mức Explorer là đủ để đọc), một project Google Cloud đã bật Google Ads API, một OAuth client ID loại **"Ứng dụng web"**, và trong client đó phải thêm URI chuyển hướng `http://localhost:7777/connect/oauth/callback` (chạy trên VPS thì thêm cả `https://<tên-miền>/connect/oauth/callback`). Điền xong bấm nút đăng nhập trên giao diện là trình duyệt mở cho bạn cấp quyền - **Javis tự dựng file đăng nhập, KHÔNG cần cài Google Cloud CLI và không phải chạy lệnh nào**. Ai đã tự chạy `gcloud` trước đó rồi thì dán thẳng nội dung file `application_default_credentials.json` vào ô cuối cho nhanh. Chạy ads qua agency/MCC thì điền thêm ID tài khoản quản lý. Gặp cảnh báo "ứng dụng chưa được xác minh" thì bấm Nâng cao > Tiếp tục, vì đây là app của chính bạn.
+- **Google Ads**: MCP chính chủ của Google, thuần chỉ đọc (truy vấn số liệu GAQL: chiến dịch, chi phí, chuyển đổi, từ khoá). Cài đặt kỹ thuật nhất trong kho, cần bốn thứ: developer token (lấy trong Google Ads API Center của tài khoản quản lý MCC, mức Explorer là đủ để đọc), một project Google Cloud đã bật Google Ads API, một OAuth client ID loại **"Ứng dụng web"**, và trong client đó phải thêm URI chuyển hướng `http://localhost:7787/connect/oauth/callback` (chạy trên VPS thì thêm cả `https://<tên-miền>/connect/oauth/callback`). Điền xong bấm nút đăng nhập trên giao diện là trình duyệt mở cho bạn cấp quyền - **Javis tự dựng file đăng nhập, KHÔNG cần cài Google Cloud CLI và không phải chạy lệnh nào**. Ai đã tự chạy `gcloud` trước đó rồi thì dán thẳng nội dung file `application_default_credentials.json` vào ô cuối cho nhanh. Chạy ads qua agency/MCC thì điền thêm ID tài khoản quản lý. Gặp cảnh báo "ứng dụng chưa được xác minh" thì bấm Nâng cao > Tiếp tục, vì đây là app của chính bạn.
 - **TikTok Ads**: TikTok chưa mở MCP chính chủ (mới công bố tại TikTok World 5/2026), nên Javis dùng server cộng đồng chạy trên Marketing API chính thức - thuần chỉ đọc (tài khoản, chiến dịch, báo cáo). Tạo app Marketing API tại business-api.tiktok.com, lấy App ID + Secret + Access Token dán vào. Khi TikTok mở bản chính chủ sẽ thay trong kho.
 
 Google Ads và TikTok Ads chạy local qua công cụ `uv` - máy chạy Javis cần cài một lần: `winget install astral-sh.uv` (Windows) hoặc xem docs.astral.sh/uv. Riêng **Google Ads cần thêm Git** trên máy chạy Javis, vì `uvx` tải server thẳng từ GitHub. Thiếu Git là kết nối chết ngay, dù `uv` đã có.
@@ -287,7 +287,7 @@ Nếu Javis chạy ngay trên máy mở trình duyệt và nhà cung cấp yêu 
 `JAVIS_MCP_SHORT_CALLBACK_HOSTS=mcp.spacemail.com` trong môi trường khởi động Javis.
 Dùng dấu phẩy để ngăn cách các tên máy chủ MCP chính xác. Khởi động lại Javis, mở trang
 trên `127.0.0.1` bằng đúng cổng của Javis rồi kết nối lại. Với cổng mặc định, Javis đăng ký
-`http://127.0.0.1:7777/callback` và dùng cùng địa chỉ khi xin quyền và đổi mã.
+`http://127.0.0.1:7787/callback` và dùng cùng địa chỉ khi xin quyền và đổi mã.
 
 Tùy chọn chỉ áp dụng cho kết nối OAuth tự khám phá. Đường dẫn ngắn chỉ nhận phiên đang chờ
 từ trình duyệt cục bộ. Để trống biến này để dùng đường dẫn mặc định `/connect/oauth/callback`.

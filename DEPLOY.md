@@ -21,11 +21,11 @@ ThinkOS không phát hành image dựng sẵn: VPS tự dựng image từ mã ng
 
 VPS Hostinger → **Docker Manager → Compose** → dán nội dung tệp
 [`docker-compose.hostinger.yml`](docker-compose.hostinger.yml), điền Environment rồi **Deploy**. Mở app bằng
-`http://<ip-vps>:7777` (IP xem ở hPanel → VPS) → ra màn **tạo tài khoản admin**.
+`http://<ip-vps>:7787` (IP xem ở hPanel → VPS) → ra màn **tạo tài khoản admin**.
 
-> 🌐 **Muốn LINK RIÊNG có HTTPS (bỏ `:7777`, để mic/voice chạy) mà KHÔNG cần mua tên miền?** Dùng
+> 🌐 **Muốn LINK RIÊNG có HTTPS (bỏ `:7787`, để mic/voice chạy) mà KHÔNG cần mua tên miền?** Dùng
 > `docker-compose.hostinger.yml` + đặt `DOMAIN_NAME=javis.<hostname-vps>.hstgr.cloud` - xem mục
-> **"Link mặc định + HTTPS trên Hostinger"** ở phần HTTPS bên dưới. Compose gốc này chỉ vào được bằng IP:7777.
+> **"Link mặc định + HTTPS trên Hostinger"** ở phần HTTPS bên dưới. Compose gốc này chỉ vào được bằng IP:7787.
 
 **3 việc làm 1 lần:**
 1. **Chuẩn bị mã nguồn trên VPS** như khung 🔑 ở trên, để bước dựng image đọc được.
@@ -51,7 +51,7 @@ git clone https://github.com/thinkingschool-vn/ThinkOS.git javis && cd javis
 docker compose run --rm javis claude auth login --claudeai   # ĐĂNG NHẬP CLAUDE 1 LẦN (link + code)
 docker compose up -d                                          # dựng image từ mã nguồn + chạy
 ```
-Mở `http://<ip-vps>:7777` (hoặc qua tunnel ở dưới) → ra màn tạo tài khoản admin.
+Mở `http://<ip-vps>:7787` (hoặc qua tunnel ở dưới) → ra màn tạo tài khoản admin.
 
 Lệnh hằng ngày:
 ```bash
@@ -67,7 +67,7 @@ Mọi ghi chú / vault / settings nằm trong Docker volume (`javis-data`, `clau
 ### 🔒 HTTPS tự động
 
 > ⚠️ **Voice/mic BẮT BUỘC HTTPS.** Trình duyệt chỉ cho cấp quyền micro/camera trên `https://` (hoặc
-> localhost) - mở bằng `http://<ip>:7777` thì mic luôn bị chặn, KHÔNG bật tay được. **Không có chứng
+> localhost) - mở bằng `http://<ip>:7787` thì mic luôn bị chặn, KHÔNG bật tay được. **Không có chứng
 > chỉ HTTPS nào cấp cho IP trần** → muốn mic chạy phải dùng 1 trong các cách dưới (tên miền hoặc tunnel).
 >
 > **Nhanh nhất (không cần tên miền) - Cloudflare Tunnel:**
@@ -101,7 +101,7 @@ link riêng chạy HTTPS mà không cần mua tên miền. **Lưu ý (đã kiể
 > **Mở ra là có link VPS (từ 0.302.0):** trên VPS không có Traefik (Ubuntu 26 trắng), bỏ trống `DOMAIN_NAME` cũng
 > được. Gateway đọc tên VPS (`srvXXXX.hstgr.cloud`) và tự cấp HTTPS cho cả `javis.srvXXXX.hstgr.cloud` lẫn chính
 > `srvXXXX.hstgr.cloud` (từ 0.304.0; tên nào trỏ về máy thì tên đó có chứng chỉ). **Cài đặt → Tên miền** cho biết
-> link đã chạy chưa, hay còn đang chờ chứng chỉ. Bấm **Open** ra `http://<ip>:7777`, trang tự chuyển sang link
+> link đã chạy chưa, hay còn đang chờ chứng chỉ. Bấm **Open** ra `http://<ip>:7787`, trang tự chuyển sang link
 > HTTPS đó ngay khi nó chạy và đúng là Javis này. Thêm `?stay=1` vào link IP nếu muốn ở lại. Ứng dụng cài từ Catalog
 > của Hostinger (vd `omniroute-xxxx.srv....hstgr.cloud`) được Hostinger báo sẵn tên VPS lúc cài; cài bằng
 > "Compose from URL" thì không, nên nút Open không tự ghi được link đó. Trên mẫu Ubuntu 24 có Traefik thì vẫn
@@ -116,8 +116,8 @@ link riêng chạy HTTPS mà không cần mua tên miền. **Lưu ý (đã kiể
 >
 > **Traefik không lo việc cập nhật.** Traefik (hay Caddy) chỉ lo HTTPS cho tên miền. Cập nhật: xem mục cuối trang.
 
-> Thiếu `DOMAIN_NAME` thì vẫn deploy được (chạy tạm ở `:7777`, chưa có HTTPS), và từ 0.302.0 nút **Open** mở
-> `http://<ip-vps>:7777` chứ không ra `localhost` nữa (nút Open đi theo tên miền trong nhãn Traefik, bản cũ ghi
+> Thiếu `DOMAIN_NAME` thì vẫn deploy được (chạy tạm ở `:7787`, chưa có HTTPS), và từ 0.302.0 nút **Open** mở
+> `http://<ip-vps>:7787` chứ không ra `localhost` nữa (nút Open đi theo tên miền trong nhãn Traefik, bản cũ ghi
 > `localhost` ở đó). Không biết hostname VPS? Mở Javis bằng IP → **Cài đặt → Tên miền**: Javis tự dò và hiện sẵn
 > dòng `DOMAIN_NAME=javis.srvXXXX.hstgr.cloud` kèm nút sao chép. Không thấy ô Environment? Bấm **Manage → sửa .yaml**,
 > đổi hai dòng nhãn thành `- traefik.enable=true` và
@@ -133,7 +133,7 @@ link riêng chạy HTTPS mà không cần mua tên miền. **Lưu ý (đã kiể
 Không cần đặt `DOMAIN` lúc chạy nữa - bật Caddy một lần rồi khai báo tên miền trong giao diện.
 1. Bật Caddy (On-Demand TLS): `docker compose -f docker-compose.yml -f docker-compose.https.yml up -d`
    *(cần Docker Compose v2.23.1+ - kiểm tra `docker compose version`)*
-2. Mở `http://<ip-vps>:7777` → **Cài đặt → Giọng nói, thương hiệu & truy cập → Tên miền & SSL** → nhập `javis.tencuaban.com` → **Lưu & kiểm tra**.
+2. Mở `http://<ip-vps>:7787` → **Cài đặt → Giọng nói, thương hiệu & truy cập → Tên miền & SSL** → nhập `javis.tencuaban.com` → **Lưu & kiểm tra**.
 3. Wizard hiện đúng bản ghi DNS cần tạo (A: `javis.tencuaban.com → <ip-vps>`) và có nút sao chép.
    Trỏ DNS xong, đợi lan.
 4. Mở `https://javis.tencuaban.com` → Caddy **tự xin + gia hạn** chứng chỉ ở lần mở đầu, cookie
@@ -160,7 +160,7 @@ riêng, không bản nào thấy brain hay tài khoản của bản nào.
 | `JAVIS_HOST_PORT` | Một cổng máy chủ chỉ một container giữ được | `port is already allocated` |
 | `DOMAIN_NAME` | Mỗi link phải trỏ về đúng một bản | Hai bản giành nhau một link |
 
-Bỏ trống cả ba = `javis` + cổng `7777`, tức **y hệt cách cài cũ** - đang chạy một bản thì không
+Bỏ trống cả ba = `javis` + cổng `7787`, tức **y hệt cách cài cũ** - đang chạy một bản thì không
 phải sửa gì.
 
 ### Trên Hostinger Docker Manager
@@ -191,7 +191,7 @@ Rồi mỗi bản một **thư mục riêng**:
 git clone https://github.com/thinkingschool-vn/ThinkOS.git ~/javis-shop && cd ~/javis-shop
 cat > .env <<'EOF'
 JAVIS_NAME=javis-shop
-JAVIS_HOST_PORT=7777
+JAVIS_HOST_PORT=7787
 JAVIS_BIND=127.0.0.1
 DOMAIN_NAME=shop.tencuaban.com
 JAVIS_ADMIN_USER=admin
@@ -212,7 +212,7 @@ phát hiện bản mới qua nhãn Docker**, không phải sửa gì ở proxy, 
 > khác nhau). Nếu để trống, tạo tài khoản ngay sau khi mỗi bản chạy.
 
 > `JAVIS_BIND=127.0.0.1` thu cổng về loopback vì đã có proxy lo HTTPS. Vẫn vào gỡ rối được bằng
-> `ssh -L 7777:localhost:7777 user@<ip-vps>` khi DNS chưa lan tới.
+> `ssh -L 7787:localhost:7787 user@<ip-vps>` khi DNS chưa lan tới.
 
 **Cập nhật** vẫn là `./update.sh` trong từng thư mục - script đọc `.env` của thư mục đang đứng
 nên chỉ đụng đúng bản đó. Bản đầu tiên đang chạy `docker-compose.https.yml` (Caddy nằm trong
@@ -248,7 +248,7 @@ Mở giao diện Javis từ máy khác mà KHÔNG cần mở port / không cần
 2. Bật tunnel: `docker compose --profile tunnel up -d`
 3. Lấy URL: `docker compose logs tunnel | grep trycloudflare` → mở `https://<ngẫu-nhiên>.trycloudflare.com` trên trình duyệt bất kỳ, đăng nhập mật khẩu. Giờ xem & thao tác Javis từ xa.
 
-**URL cố định (tên miền riêng, kiểu `*.hstgr.cloud`):** tạo *named tunnel* ở Cloudflare Zero Trust (miễn phí) → lấy token → `TUNNEL_TOKEN=...` vào `.env` → đổi dòng `command` của service `tunnel` sang bản `run --token` (comment sẵn trong `docker-compose.yml`), trỏ tới `http://javis:7777`. Quick tunnel đổi URL mỗi lần restart; named tunnel cho URL ổn định.
+**URL cố định (tên miền riêng, kiểu `*.hstgr.cloud`):** tạo *named tunnel* ở Cloudflare Zero Trust (miễn phí) → lấy token → `TUNNEL_TOKEN=...` vào `.env` → đổi dòng `command` của service `tunnel` sang bản `run --token` (comment sẵn trong `docker-compose.yml`), trỏ tới `http://javis:7787`. Quick tunnel đổi URL mỗi lần restart; named tunnel cho URL ổn định.
 
 ---
 
@@ -280,7 +280,7 @@ dành riêng cho Javis vì AI sẽ có quyền trên cả máy).
 ## Cách 3 - Windows (máy cá nhân)
 
 Double-click `setup.bat` (chạy hiện cửa sổ) hoặc `start-javis.vbs` (chạy ngầm).
-Dừng bằng `stop-javis.bat`. Mở http://localhost:7777
+Dừng bằng `stop-javis.bat`. Mở http://localhost:7787
 
 ---
 
@@ -289,7 +289,7 @@ Dừng bằng `stop-javis.bat`. Mở http://localhost:7777
 | Biến | Ý nghĩa | Mặc định |
 |---|---|---|
 | `JAVIS_HOST` | Địa chỉ nghe. `127.0.0.1` = chỉ máy này; `0.0.0.0` = mọi nơi (Docker tự đặt) | `127.0.0.1` |
-| `JAVIS_PORT` | Cổng | `7777` |
+| `JAVIS_PORT` | Cổng | `7787` |
 | `JAVIS_STATE_DIR` | Nơi Javis ghi state (settings, sessions, loop config) | `server/` (Docker: `/data/state`) |
 | `OBSIDIAN_VAULT_PATH` | Vault Second Brain chính | `vault/` trong repo (Docker: `/data/vault`) |
 | `BRAIN_PATH` | Thư mục brain | `brain/` trong repo (Docker: `/data/brain`) |

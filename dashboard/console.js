@@ -3210,7 +3210,7 @@
         on ? (j.ly_do ? window.t("cs.ov_auto_broken") : window.t("cs.ov_auto_on")) : window.t("cs.ov_auto_off");
       const meta = document.getElementById("ovAutoMeta");
       meta.innerHTML = on
-        ? esc(window.t("cs.ov_auto_meta_on_a")) + " <code>localhost:7777</code> " + esc(window.t("cs.ov_auto_meta_on_b"))
+        ? esc(window.t("cs.ov_auto_meta_on_a")) + " <code>localhost:7787</code> " + esc(window.t("cs.ov_auto_meta_on_b"))
         : esc(window.t("cs.ov_auto_meta_off"));
       if (j.ly_do) meta.innerHTML += '<br><span class="dim">' + WARN_ICON + " " + esc(j.ly_do) + "</span>";
       const btn = document.getElementById("ovAutoToggle");

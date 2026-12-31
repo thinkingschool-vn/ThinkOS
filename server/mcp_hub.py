@@ -146,9 +146,9 @@ def hub_token():
 
 def hub_port():
     try:
-        return int(os.getenv("JAVIS_PORT", "7777"))
+        return int(os.getenv("JAVIS_PORT", "7787"))
     except ValueError:
-        return 7777
+        return 7787
 
 
 def hub_url():
@@ -4076,16 +4076,16 @@ def _toml_str(s):
 def codex_profile_name():
     """Tên profile Codex của BẢN NÀY (file `~/.codex/<tên>.config.toml`).
 
-    Vì sao không phải hằng số "javis": nhiều bản Javis cài native trên cùng một VPS chạy chung
+    Vì sao không phải một hằng số: nhiều bản Javis cài native trên cùng một VPS chạy chung
     một user, tức chung `$HOME`. Tên cố định là bản khởi động sau ghi đè profile của bản trước,
     mà profile đó chứa URL + token của hub, nên Codex của bản A quay sang gọi hub của bản B - sai
     im lặng, không lỗi nào hiện ra. Gắn cổng vào tên là hết đụng (Docker thì mỗi container một
     HOME nên vốn đã không dính).
 
-    Cổng mặc định giữ nguyên tên "javis" để máy đang chạy không phải sinh file mới.
+    Không dùng tên "javis": bản Javis OS trên cùng máy ghi `~/.codex/javis.config.toml`.
     """
     p = hub_port()
-    return "javis" if p == 7777 else f"javis-{p}"
+    return "thinkos" if p == 7787 else f"thinkos-{p}"
 
 
 def codex_home_dir() -> Path:

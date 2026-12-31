@@ -1,4 +1,4 @@
-"""Desktop installers: JavisOS-Setup.exe (Windows) and JavisOS-macOS.dmg (macOS).
+"""Desktop installers: ThinkOS-Setup.exe (Windows) and ThinkOS-macOS.dmg (macOS).
 
     python tests/run.py desktop_installer
 
@@ -70,14 +70,14 @@ check("every wscript shortcut in the installer runs open-javis.vbs, never start-
 check("the 'open now' checkbox also uses open-javis.vbs and only after a good bootstrap",
       re.search(r'^Filename: "\{sys\}\\wscript\.exe";.*open-javis\.vbs.*postinstall.*Check: BootstrapOk', iss, re.M) is not None)
 check("CANARY: macOS launcher hands an installed Javis to bin/javis-start.sh (opens, never restarts)",
-      'exec "${JAVIS_HOME}/bin/javis-start.sh"' in launcher)
+      'exec "${THINKOS_HOME}/bin/javis-start.sh"' in launcher)
 
 # ---- one folder, agreed on everywhere ----
-check("installer CodeDir and bootstrap.ps1 default agree on %USERPROFILE%\\JavisOS",
-      "ExpandConstant('{%USERPROFILE}') + '\\JavisOS'" in iss
-      and '(Join-Path $env:USERPROFILE "JavisOS")' in boot)
-check("macOS launcher and bootstrap.sh agree on ~/JavisOS",
-      'JAVIS_HOME="${JAVIS_HOME:-$HOME/JavisOS}"' in launcher and 'JAVIS_HOME="${JAVIS_HOME:-$HOME/JavisOS}"' in boot_sh)
+check("installer CodeDir and bootstrap.ps1 default agree on %USERPROFILE%\\ThinkOS",
+      "ExpandConstant('{%USERPROFILE}') + '\\ThinkOS'" in iss
+      and '(Join-Path $env:USERPROFILE "ThinkOS")' in boot)
+check("macOS launcher and bootstrap.sh agree on ~/ThinkOS",
+      'THINKOS_HOME="${THINKOS_HOME:-$HOME/ThinkOS}"' in launcher and 'THINKOS_HOME="${THINKOS_HOME:-$HOME/ThinkOS}"' in boot_sh)
 check("Windows wizard does not ask for a folder (the clone path is fixed)", "DisableDirPage=yes" in iss)
 check("per-user install, no admin prompt from the wizard", "PrivilegesRequired=lowest" in iss)
 
@@ -88,7 +88,7 @@ for name, src in (("bootstrap.ps1", boot), ("bootstrap.sh", boot_sh)):
     check(f"{name} does not shallow-clone (--depth breaks the updater merge)",
           not any("git clone" in ln and "--depth" in ln for ln in src.splitlines()))
     check(f"{name} leaves an existing clone alone (it holds the brain)", ".git" in src and "giu nguyen" in src)
-    check(f"{name} refuses to clone over a non-empty folder", "khong phai ban Javis" in src)
+    check(f"{name} refuses to clone over a non-empty folder", "khong phai ban ThinkOS" in src)
 check("bootstrap.ps1 hands over to install.ps1 -NoStart and checks its exit code",
       '-File `"$inst`" -NoStart"' in boot and "if ($instCode -ne 0)" in boot.split("install.ps1")[-1])
 check("bootstrap.sh runs install.sh", "bash ./install.sh" in boot_sh)
@@ -99,7 +99,7 @@ check("uninstaller removes the same Run entry the app writes",
       m is not None and f"CurrentVersion\\Run', '{m.group(1)}'" in iss, m and m.group(1))
 check("uninstaller stops Javis first", "stop-javis.ps1" in iss and "usUninstall" in iss)
 check("uninstaller keeps the brain folder and says where it is", "DataKept" in iss and "[UninstallDelete]" in iss
-      and "JavisOS" not in iss.split("[UninstallDelete]")[1].split("[Code]")[0])
+      and "ThinkOS" not in iss.split("[UninstallDelete]")[1].split("[Code]")[0])
 
 # ---- install.ps1 / install.sh fixes the installers rely on ----
 check("install.ps1 no longer trusts a bare `python` (Microsoft Store stub)", '(Have "python")' not in install_ps1
@@ -123,7 +123,7 @@ cb = (PK / "check_brains.py").read_text(encoding="utf-8")
 check("check_brains.py uses the server's own finders for all four brains",
       all(f in cb for f in ("find_claude_cli", "find_codex_cli", "find_antigravity_cli", "find_grok_cli")))
 check("macOS launcher has a fallback when Terminal automation is denied",
-      "if ! osascript" in launcher and "pbcopy" in launcher and "printf 'JAVIS_HOME=%q bash %q" in launcher)
+      "if ! osascript" in launcher and "pbcopy" in launcher and "printf 'THINKOS_HOME=%q bash %q" in launcher)
 
 # ---- no black window, nothing that can wait forever (2026-11-11) ----
 # The owner's screenshot: wizard at 100%, nothing moving, the console that held the answer
@@ -170,7 +170,7 @@ check("winget installs skip the Microsoft Store source and run quietly under a c
       and "--source winget" in boot and "-Quiet" in boot)
 check("vendor installers answer in plain text, not CLIXML", "-OutputFormat Text -EncodedCommand $enc" in install_ps1)
 check("get-javis.ps1 says the rest happens in the Setup window",
-      "JAVIS OS Setup" in (PK / "windows" / "get-javis.ps1").read_text(encoding="utf-8"))
+      "ThinkOS Setup" in (PK / "windows" / "get-javis.ps1").read_text(encoding="utf-8"))
 
 # ---- Javis logo in the installers, optional signing (0.439.1) ----
 import struct  # noqa: E402
@@ -215,8 +215,8 @@ check("get-javis.ps1 downloads the setup the operator names and opens it",
 check("get-javis.sh downloads the .zip the operator names and unpacks it keeping permissions",
       'URL="${THINKOS_INSTALLER_URL:-}"' in gsh and REL not in gsh and 'ditto -x -k' in gsh)
 check("get-javis.sh gives the installer the keyboard back (stdin is the curl pipe)", "< /dev/tty" in gsh)
-check("get-javis.sh only replaces the app bundle, never ~/JavisOS (the brain)",
-      'rm -rf "${DEST}/JAVIS OS.app"' in gsh and not any("rm -rf" in ln and "JavisOS" in ln and ".app" not in ln
+check("get-javis.sh only replaces the app bundle, never ~/ThinkOS (the brain)",
+      'rm -rf "${DEST}/ThinkOS.app"' in gsh and not any("rm -rf" in ln and "ThinkOS" in ln and ".app" not in ln
                                                          for ln in gsh.splitlines()))
 check("get-javis.sh is executable", os.access(GET_SH, os.X_OK))
 # The scripts stay served for links already shared, but the docs no longer offer them: the
@@ -241,7 +241,7 @@ dist = ROOT / "dist" / "dmg-stage"
 if shutil.which("bash") and os.name != "nt":
     r = subprocess.run(["bash", str(BUILD_DMG)], env={**os.environ, "NO_DMG": "1"}, capture_output=True, text=True)
     check("build-dmg.sh NO_DMG=1 assembles the app", r.returncode == 0, r.stderr[-400:])
-    app = dist / "JAVIS OS.app" / "Contents"
+    app = dist / "ThinkOS.app" / "Contents"
     if r.returncode == 0:
         info = plistlib.loads((app / "Info.plist").read_bytes())
         ver = (ROOT / "VERSION").read_text().strip()
@@ -254,14 +254,14 @@ if shutil.which("bash") and os.name != "nt":
 for f in (LAUNCHER, BOOT_SH, BUILD_DMG, PK / "macos" / "build-zip.sh", PK / "macos" / "get-javis.sh", ROOT / "install.sh", ROOT / "bin" / "javis-start.sh"):
     r = subprocess.run(["bash", "-n", str(f)], capture_output=True, text=True)
     check(f"bash -n {f.relative_to(ROOT)}", r.returncode == 0, r.stderr)
-check("in-repo JAVIS OS.app now has the icon its Info.plist names",
-      (ROOT / "JAVIS OS.app" / "Contents" / "Resources" / "javis.icns").exists())
+check("in-repo ThinkOS.app now has the icon its Info.plist names",
+      (ROOT / "ThinkOS.app" / "Contents" / "Resources" / "javis.icns").exists())
 
 # ---- the macOS .zip builds anywhere (0.686.2): no Mac needed for a release ----
 if shutil.which("bash") and shutil.which("zip") and shutil.which("unzip") and os.name != "nt":
     r = subprocess.run(["bash", str(PK / "macos" / "build-zip.sh")], capture_output=True, text=True)
-    zipped = ROOT / "dist" / "JavisOS-macOS.zip"
-    check("build-zip.sh builds dist/JavisOS-macOS.zip", r.returncode == 0 and zipped.is_file(), r.stderr[-400:])
+    zipped = ROOT / "dist" / "ThinkOS-macOS.zip"
+    check("build-zip.sh builds dist/ThinkOS-macOS.zip", r.returncode == 0 and zipped.is_file(), r.stderr[-400:])
     if zipped.is_file():
         listing = subprocess.run(["unzip", "-Z", "-l", str(zipped)], capture_output=True, text=True).stdout
         check("the zipped launcher and bootstrap keep their execute bit",
@@ -299,7 +299,7 @@ if shutil.which("bash") and os.name != "nt" and in_git:
         bindir = os.path.join(tmp, "bin")
         for d in (state, outdir, bindir):
             os.mkdir(d)
-        for name in ("JavisOS-Setup.exe", "JavisOS-macOS.dmg"):
+        for name in ("ThinkOS-Setup.exe", "ThinkOS-macOS.dmg"):
             with open(os.path.join(outdir, name), "w") as fh:
                 fh.write("build 1 " + name)
         # A stand-in for gh: the release is a folder, an upload copies the file into it.
@@ -311,7 +311,7 @@ case "$1 $2" in
   "release view")
     [ -e "$GH_STATE/exists" ] || exit 1
     case "$*" in *"--json assets"*) ls "$GH_STATE" | grep -v -e '^exists$' -e '^calls.log$' || true ;; esac ;;
-  "release download") cat "$GH_STATE/JavisOS-Setup.inputs" 2>/dev/null || exit 1 ;;
+  "release download") cat "$GH_STATE/ThinkOS-Setup.inputs" 2>/dev/null || exit 1 ;;
   "release create") touch "$GH_STATE/exists" ;;
   "release edit") ;;
   "release upload") cp "$4" "$GH_STATE/" ;;
@@ -334,45 +334,45 @@ esac
             return r, ups, calls
 
         def published_exe():
-            return open(os.path.join(state, "JavisOS-Setup.exe")).read()
+            return open(os.path.join(state, "ThinkOS-Setup.exe")).read()
 
         r, ups, calls = publish_run()
         check("first publish creates the release and uploads the .dmg, the .exe, then the fingerprint",
-              r.returncode == 0 and ups == ["JavisOS-macOS.dmg", "JavisOS-Setup.exe", "JavisOS-Setup.inputs"]
+              r.returncode == 0 and ups == ["ThinkOS-macOS.dmg", "ThinkOS-Setup.exe", "ThinkOS-Setup.inputs"]
               and re.search(r"^release create desktop .*--latest=false$", "\n".join(calls), re.M | re.S) is not None,
               (r.stderr[-300:], ups))
         ver = (ROOT / "VERSION").read_text().strip()
-        fp_file = os.path.join(state, "JavisOS-Setup.inputs")
+        fp_file = os.path.join(state, "ThinkOS-Setup.inputs")
         fp = open(fp_file).read().split() if os.path.exists(fp_file) else []
         check("the fingerprint file holds <fingerprint> <version>", len(fp) == 2 and fp[1] == ver, fp)
 
-        with open(os.path.join(outdir, "JavisOS-Setup.exe"), "w") as fh:
+        with open(os.path.join(outdir, "ThinkOS-Setup.exe"), "w") as fh:
             fh.write("build 2, same inputs")
         r, ups, _ = publish_run()
         check("CANARY: a rebuild with nothing changed inside the .exe keeps the published file (same hash)",
-              r.returncode == 0 and ups == ["JavisOS-macOS.dmg"] and published_exe().startswith("build 1"),
+              r.returncode == 0 and ups == ["ThinkOS-macOS.dmg"] and published_exe().startswith("build 1"),
               (r.stderr[-300:], ups))
         check("the release notes then name the version the kept .exe was built from",
               "keeping the published file" in r.stdout)
 
         r, ups, _ = publish_run(FORCE="true")
         check("'Run workflow' by hand replaces the .exe anyway",
-              r.returncode == 0 and "JavisOS-Setup.exe" in ups and published_exe().startswith("build 2"), ups)
+              r.returncode == 0 and "ThinkOS-Setup.exe" in ups and published_exe().startswith("build 2"), ups)
 
-        with open(os.path.join(outdir, "JavisOS-Setup.exe"), "w") as fh:
+        with open(os.path.join(outdir, "ThinkOS-Setup.exe"), "w") as fh:
             fh.write("build 3, signed")
         r, ups, _ = publish_run(SIGNED="true")
         check("the first signed build replaces the unsigned .exe",
-              r.returncode == 0 and "JavisOS-Setup.exe" in ups and published_exe().startswith("build 3"), ups)
+              r.returncode == 0 and "ThinkOS-Setup.exe" in ups and published_exe().startswith("build 3"), ups)
         r, ups, _ = publish_run(SIGNED="true")
-        check("and the signed .exe is then kept as well", r.returncode == 0 and ups == ["JavisOS-macOS.dmg"], ups)
+        check("and the signed .exe is then kept as well", r.returncode == 0 and ups == ["ThinkOS-macOS.dmg"], ups)
 
-        os.remove(os.path.join(state, "JavisOS-Setup.exe"))
+        os.remove(os.path.join(state, "ThinkOS-Setup.exe"))
         r, ups, _ = publish_run(SIGNED="true")
         check("a release that lost its .exe gets it back even when the fingerprint matches",
-              r.returncode == 0 and "JavisOS-Setup.exe" in ups, ups)
+              r.returncode == 0 and "ThinkOS-Setup.exe" in ups, ups)
 
-        os.remove(os.path.join(outdir, "JavisOS-macOS.dmg"))
+        os.remove(os.path.join(outdir, "ThinkOS-macOS.dmg"))
         r, ups, _ = publish_run()
         check("a missing installer stops the publish before anything is uploaded", r.returncode != 0 and not ups, ups)
 r = subprocess.run(["bash", "-n", str(PUBLISH)], capture_output=True, text=True)
@@ -403,7 +403,7 @@ check("the English page before the install is ASCII, the Vietnamese one UTF-8 wi
 for name, page in (("en", info_en.decode("ascii")), ("vi", info_vi.decode("utf-8-sig"))):
     check(f"the {name} page names every change Setup makes, the privacy statement and how to uninstall",
           all(w in page for w in ("Git", "Python", "Node.js", "Claude Code", "Codex", "Antigravity", "Grok",
-                                  "Start menu", "PRIVACY.md", "Uninstall", "JavisOS")))
+                                  "Start menu", "PRIVACY.md", "Uninstall", "ThinkOS")))
     check(f"the {name} page has no em/en dash", "\u2014" not in page and "\u2013" not in page)
 check("the AI command-line tools and the start with Windows are tasks the person can untick",
       'Name: "autostart"; Description: "{cm:AutostartTask}"' in iss and 'Name: "brains"; Description: "{cm:BrainsTask}"' in iss
@@ -415,11 +415,9 @@ check("CANARY: an unticked task reaches install.ps1 (-NoAutostart, -SkipCli)",
       and "[switch]$NoAutostart" in install_ps1 and "[switch]$SkipCli" in install_ps1)
 policy = (ROOT / "docs" / "code-signing-policy.md").read_text(encoding="utf-8")
 privacy = (ROOT / "PRIVACY.md").read_text(encoding="utf-8")
-check("the code signing policy carries the SignPath wording, the team roles and the privacy statement",
-      "Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by "
-      "[SignPath Foundation](https://signpath.org/)" in policy
-      and "Committers and reviewers" in policy and "Approvers" in policy and "## Privacy policy" in policy
-      and "will not transfer any information to other networked systems unless specifically requested" in policy)
+check("the code signing policy claims no signature ThinkOS does not have, and says what Setup changes",
+      "not signed" in policy and "SignPath" not in policy and "%USERPROFILE%\\ThinkOS" in policy
+      and "Side by side with Javis OS" in policy)
 check("the privacy policy says what Javis fetches on its own, auto-updates included",
       "pypi.org" in privacy and "THINKOS_UPDATE_REPO" in privacy and "javisos.com" not in privacy and "JAVIS_CLAUDE_AUTO_UPDATE=0" in privacy
       and "JAVIS_AGY_AUTO_UPDATE=0" in privacy)

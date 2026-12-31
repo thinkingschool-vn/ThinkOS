@@ -5,7 +5,7 @@
 # 1) Docker Manager > Compose: paste this file.
 # 2) Environment: DOMAIN_NAME, JAVIS_ADMIN_USER, JAVIS_ADMIN_PASSWORD.
 #    Free link: DOMAIN_NAME=javis.<vps-hostname>.hstgr.cloud (hostname under hPanel > VPS). Own domain:
-#    DOMAIN_NAME=example.com, its DNS A record on the VPS IP. Empty: open http://<ip>:7777 (no HTTPS).
+#    DOMAIN_NAME=example.com, its DNS A record on the VPS IP. Empty: open http://<ip>:7787 (no HTTPS).
 # 3) Deploy, wait for the build, open https://<DOMAIN_NAME>. Javis > Settings > Domain shows the right line.
 # No Environment box: put the domain in the traefik.enable and ...rule labels below.
 # hPanel refuses a compose over 32,768 characters: keep comments short. Reasons, a second Javis on the
@@ -18,7 +18,7 @@ services:
     container_name: ${JAVIS_NAME:-javis}
     restart: unless-stopped
     pull_policy: build
-    command: ["sh", "-c", "JAVIS_DEPLOY_TARGET=hostinger exec python -m uvicorn main:app --app-dir server --host 0.0.0.0 --port 7777"]
+    command: ["sh", "-c", "JAVIS_DEPLOY_TARGET=hostinger exec python -m uvicorn main:app --app-dir server --host 0.0.0.0 --port 7787"]
     environment:
       DOMAIN_NAME: ${DOMAIN_NAME:-localhost}
       JAVIS_ADMIN_USER: ${JAVIS_ADMIN_USER:-admin}
@@ -28,7 +28,7 @@ services:
       JAVIS_RESET_2FA: ${JAVIS_RESET_2FA:-}
     ports:
       # With DOMAIN_NAME set: 127.0.0.1 only. Locked out? Clear DOMAIN_NAME and Redeploy.
-      - "${DOMAIN_NAME:+127.0.0.1:}${JAVIS_HOST_PORT:-7777}:7777"
+      - "${DOMAIN_NAME:+127.0.0.1:}${JAVIS_HOST_PORT:-7787}:7787"
     labels:
       - org.opencontainers.image.documentation=https://github.com/thinkingschool-vn/ThinkOS/blob/main/docs/README.md
       - org.opencontainers.image.source=https://github.com/thinkingschool-vn/ThinkOS
@@ -39,7 +39,7 @@ services:
       - traefik.http.routers.${JAVIS_NAME:-javis}.entrypoints=websecure
       - traefik.http.routers.${JAVIS_NAME:-javis}.tls.certresolver=letsencrypt
       - traefik.http.routers.${JAVIS_NAME:-javis}.service=${JAVIS_NAME:-javis}
-      - traefik.http.services.${JAVIS_NAME:-javis}.loadbalancer.server.port=7777
+      - traefik.http.services.${JAVIS_NAME:-javis}.loadbalancer.server.port=7787
     volumes:
       - javis-data:/data
       - javis-brains:/brains
@@ -47,7 +47,7 @@ services:
       - codex-auth:/home/javis/.codex
       - gateway-status:/gateway:ro
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request,os,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:'+os.getenv('JAVIS_PORT','7777')+'/health',timeout=4).status==200 else 1)"]
+      test: ["CMD", "python", "-c", "import urllib.request,os,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:'+os.getenv('JAVIS_PORT','7787')+'/health',timeout=4).status==200 else 1)"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -317,14 +317,14 @@ services:
     uts: host
     environment:
       DOMAIN_NAME: ${DOMAIN_NAME:-localhost}
-      JAVIS_HOST_PORT: ${JAVIS_HOST_PORT:-7777}
+      JAVIS_HOST_PORT: ${JAVIS_HOST_PORT:-7787}
       JAVIS_NAME: ${JAVIS_NAME:-javis}
     entrypoint:
       - /bin/sh
       - -c
       - |
         D="$${DOMAIN_NAME:-localhost}"
-        P="$${JAVIS_HOST_PORT:-7777}"
+        P="$${JAVIS_HOST_PORT:-7787}"
         nghi() { while :; do sleep 3600; done; }
         S="/status/gateway.txt"
         ghi() { mkdir -p /status 2>/dev/null; printf 'state=%s\nnames=%s\n' "$$1" "$$2" > "$$S" 2>/dev/null || true; }

@@ -23,9 +23,9 @@ Cần Git. Script tự cài Python, Node và các CLI còn thiếu.
 | macOS, Linux | `git clone https://github.com/thinkingschool-vn/ThinkOS.git && cd ThinkOS && ./install.sh` |
 | Docker | `docker compose -f docker-compose.build.yml up -d --build` (trong thư mục mã nguồn) |
 
-Mở http://localhost:7777, tạo tài khoản rồi kết nối mô hình ở trang **Models**. Cài thêm một CLI khi ThinkOS đang chạy thì khởi động lại ThinkOS.
+Mở http://localhost:7787, tạo tài khoản rồi kết nối mô hình ở trang **Models**. Cài thêm một CLI khi ThinkOS đang chạy thì khởi động lại ThinkOS.
 
-Trên Windows, lần sau bấm đúp `JAVIS OS.bat` để mở; `javis-autostart.bat` bật tự chạy cùng máy.
+Trên Windows, lần sau bấm đúp `ThinkOS.bat` để mở; `javis-autostart.bat` bật tự chạy cùng máy.
 
 Các cách cài khác: [QUICKSTART.md](QUICKSTART.md). Biến môi trường: [docs/16-cau-hinh-env.md](docs/16-cau-hinh-env.md).
 

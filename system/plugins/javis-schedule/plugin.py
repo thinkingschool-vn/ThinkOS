@@ -79,9 +79,9 @@ _DAYPART_WORDS = ("sang", "trua", "chieu", "toi")
 
 def _port() -> int:
     try:
-        return int(os.getenv("JAVIS_PORT", "7777"))
+        return int(os.getenv("JAVIS_PORT", "7787"))
     except (TypeError, ValueError):
-        return 7777
+        return 7787
 
 
 def _today() -> str:

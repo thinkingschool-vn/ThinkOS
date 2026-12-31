@@ -63,7 +63,7 @@ The configuration is saved at `~/.javis/config.json` with `600` permissions (onl
 ### Several Javis instances at once
 
 ```bash
-javis login http://localhost:7777 --name home
+javis login http://localhost:7787 --name home
 javis login https://javis.company.com --name company --brain brain-company
 javis --profile company "how is the company side this week"
 javis profiles          # list saved profiles, the * marks the default
@@ -150,9 +150,9 @@ If the machine has Javis installed (the repo cloned):
 javis up
 ```
 
-It finds the install (through the `JAVIS_HOME` variable, the current folder, or `~/javis-os`), starts it, then saves a `local` profile so `javis "..."` works next time. If Javis is already running, it recognises that and does not start a second one.
+It finds the install (through the `THINKOS_HOME` variable, the current folder, or `~/ThinkOS`), starts it, then saves a `local` profile so `javis "..."` works next time. If Javis is already running, it recognises that and does not start a second one.
 
-When it cannot find an install it says so plainly: **`javis up` does not contain the server inside it**, and there are only three ways forward (set `JAVIS_HOME`, run from inside the Javis folder, or `javis login` to a Javis somewhere else).
+When it cannot find an install it says so plainly: **`javis up` does not contain the server inside it**, and there are only three ways forward (set `THINKOS_HOME`, run from inside the Javis folder, or `javis login` to a Javis somewhere else).
 
 ## Managing tokens
 

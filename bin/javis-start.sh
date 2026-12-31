@@ -1,6 +1,6 @@
 #!/bin/bash
 # ============================================================
-# JAVIS OS - macOS launcher (start)
+# ThinkOS - macOS launcher (start)
 # Starts the FastAPI server (if not already running) and opens
 # the dashboard in the default browser. No Docker required.
 #
@@ -11,7 +11,7 @@ set -u
 
 # Repo root = parent of this script's directory (bin/)
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PORT="${JAVIS_PORT:-7777}"
+PORT="${JAVIS_PORT:-7787}"
 URL="http://127.0.0.1:${PORT}"
 LOG="${APP_DIR}/server/javis.log"
 PIDF="${APP_DIR}/server/javis.pid"
@@ -45,7 +45,7 @@ if curl -sf -o /dev/null "${URL}/" 2>/dev/null; then
 fi
 
 if [ ! -x "${PY}" ]; then
-  osascript -e 'display alert "JAVIS OS" message "Chua cai moi truong. Chay ./install.sh trong thu muc du an truoc."' 2>/dev/null || true
+  osascript -e 'display alert "ThinkOS" message "Chua cai moi truong. Chay ./install.sh trong thu muc du an truoc."' 2>/dev/null || true
   echo "Missing venv at ${PY} - run ./install.sh first." >&2
   exit 1
 fi

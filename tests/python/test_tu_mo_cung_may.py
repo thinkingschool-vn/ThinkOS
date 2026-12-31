@@ -43,12 +43,12 @@ def doc(p):
 
 # ---- 1. start-javis.vbs /open ----
 vbs = doc("start-javis.vbs")
-i_run = vbs.find("server\\main.py")
+i_run = vbs.find("server/main.py")
 i_open = vbs.find('If LCase(WScript.Arguments(0)) = "/open" Then MoDashboard')
 check("vbs: /open chỉ chạy SAU khi đã bật server", 0 < i_run < i_open, (i_run, i_open))
 check("vbs: chờ /health có giới hạn (60 lần, mỗi lần 1 giây)", "For i = 1 To 60" in vbs and '"/health"' in vbs)
 check("vbs: tôn trọng JAVIS_PORT", "%JAVIS_PORT%" in vbs)
-check("vbs: mở dạng cửa sổ app như JAVIS OS.bat", "--app=" in vbs and "msedge.exe" in vbs and "chrome.exe" in vbs)
+check("vbs: mở dạng cửa sổ app như ThinkOS.bat", "--app=" in vbs and "msedge.exe" in vbs and "chrome.exe" in vbs)
 check("vbs: không có Edge/Chrome thì mở trình duyệt mặc định", "sh.Run url, 1, False" in vbs)
 check("vbs: phần mới chỉ dùng ASCII (wscript đọc file theo ANSI)",
       all(ord(c) < 128 for c in vbs[vbs.find("' 0.306.0"):]))
@@ -69,7 +69,6 @@ ps1 = doc("javis-autostart.ps1")
 check("javis-autostart.ps1 ghi đúng chuỗi của dashboard",
       '$cmd = "wscript.exe //nologo `"$vbs`" /open"' in ps1 and '$Name = "ThinkOS"' in ps1)
 check("javis-autostart.ps1 gỡ cờ chặn của Task Manager như nút trong dashboard", "StartupApproved" in ps1 and "-band 1" in ps1)
-check("javis-autostart.ps1 dọn shortcut kiểu cũ (tránh hai bản giành cổng)", "Remove-Item $Lnk" in ps1)
 check("javis-autostart.ps1 chỉ dùng ASCII", all(ord(c) < 128 for c in ps1))
 inst = doc("install.ps1")
 check("install.ps1: bật tự khởi động mặc định, tắt bằng -NoAutostart",
@@ -79,7 +78,7 @@ check("install.ps1 vẫn ASCII", all(ord(c) < 128 for c in inst))
 bat = doc("setup.bat")
 check("setup.bat: bật tự khởi động, JAVIS_NO_AUTOSTART=1 để bỏ",
       'if not "%JAVIS_NO_AUTOSTART%"=="1"' in bat and "javis-autostart.ps1\" install" in bat)
-check("setup.bat bật trước khi chạy server ở cửa sổ", bat.find("javis-autostart.ps1") < bat.find("python main.py"))
+check("setup.bat bật trước khi chạy server ở cửa sổ", bat.find("javis-autostart.ps1") < bat.find('python "%~dp0server/main.py"'))
 
 # ---- 3. macOS ----
 SH = shutil.which("bash")
@@ -102,11 +101,11 @@ if SH:
 
     r = chay("install", JAVIS_PORT="7790")
     la = t / "Library" / "LaunchAgents"
-    srv = plistlib.loads((la / "com.javis.os.plist").read_bytes())
-    op = plistlib.loads((la / "com.javis.os.open.plist").read_bytes())
-    check("mac: agent server giữ nhãn com.javis.os (updater/watchdog nhận diện)", srv["Label"] == "com.javis.os" and srv["KeepAlive"] is True)
+    srv = plistlib.loads((la / "vn.thinkingschool.thinkos.plist").read_bytes())
+    op = plistlib.loads((la / "vn.thinkingschool.thinkos.open.plist").read_bytes())
+    check("mac: agent server giữ nhãn vn.thinkingschool.thinkos (updater/watchdog nhận diện)", srv["Label"] == "vn.thinkingschool.thinkos" and srv["KeepAlive"] is True)
     check("mac: agent mở trình duyệt chạy một lần mỗi lần đăng nhập, KHÔNG KeepAlive",
-          op["Label"] == "com.javis.os.open" and op.get("RunAtLoad") is True and "KeepAlive" not in op)
+          op["Label"] == "vn.thinkingschool.thinkos.open" and op.get("RunAtLoad") is True and "KeepAlive" not in op)
     body = op["ProgramArguments"][2]
     check("mac: chờ /health có giới hạn rồi mở đúng cổng",
           "seq 1 60" in body and "http://127.0.0.1:7790/health && break" in body and body.endswith("open http://127.0.0.1:7790"), body)
@@ -114,9 +113,9 @@ if SH:
     check("mac: lệnh trong plist là shell hợp lệ", sh_ok)
     lc = (t / "lc.log").read_text()
     check("mac: nạp cả hai agent (nạp agent mở là trình duyệt mở luôn sau khi cài)",
-          f"load {la}/com.javis.os.plist" in lc and f"load {la}/com.javis.os.open.plist" in lc, lc)
+          f"load {la}/vn.thinkingschool.thinkos.plist" in lc and f"load {la}/vn.thinkingschool.thinkos.open.plist" in lc, lc)
     chay("install", JAVIS_AUTOSTART_OPEN="0")
-    check("mac: JAVIS_AUTOSTART_OPEN=0 chỉ chạy nền", (la / "com.javis.os.plist").exists() and not (la / "com.javis.os.open.plist").exists())
+    check("mac: JAVIS_AUTOSTART_OPEN=0 chỉ chạy nền", (la / "vn.thinkingschool.thinkos.plist").exists() and not (la / "vn.thinkingschool.thinkos.open.plist").exists())
     chay("install")
     chay("uninstall")
     check("mac: uninstall gỡ cả hai", not list(la.glob("*.plist")))

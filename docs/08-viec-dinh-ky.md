@@ -25,7 +25,7 @@ Việc lặp được sửa trực tiếp bằng cách mở file `.md` trong Obs
 
 ## Mở ở đâu trong Javis
 
-1. Mở dashboard Javis (mặc định `http://localhost:7777`).
+1. Mở dashboard Javis (mặc định `http://localhost:7787`).
 2. Nhìn thanh điều hướng bên trái, bấm nhóm **Làm việc** để mở ra.
 3. Bấm mục **Việc định kỳ**.
 

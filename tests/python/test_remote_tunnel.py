@@ -101,45 +101,45 @@ check("quick link read from the box cloudflared prints", rt.parse_quick_url(box)
 check("the request to api.trycloudflare.com is not taken for the link",
       rt.parse_quick_url('failed to request quick Tunnel: Post "https://api.trycloudflare.com/tunnel"') == "")
 cfg_line = ('2026-10-20T03:47:15Z INF Updated to new configuration config="{\\"ingress\\":[{\\"hostname\\":'
-            '\\"Javis.Example.com\\", \\"service\\":\\"http://localhost:7777\\"}, {\\"service\\":\\"http_status:404\\"}],'
+            '\\"Javis.Example.com\\", \\"service\\":\\"http://localhost:7787\\"}, {\\"service\\":\\"http_status:404\\"}],'
             ' \\"warp-routing\\":{\\"enabled\\":false}}" version=3')
 check("hostname and service read from a token tunnel's config line",
-      rt.parse_ingress(cfg_line) == [("javis.example.com", "http://localhost:7777")])
+      rt.parse_ingress(cfg_line) == [("javis.example.com", "http://localhost:7787")])
 # 2026-12-27: what cloudflared really logs, an object inside every rule and rules for other programs and paths.
 real_line = ('2026-10-20T03:47:15Z INF Updated to new configuration config="{\\"ingress\\":['
              '{\\"hostname\\":\\"hook.example.com\\",\\"id\\":\\"9\\",\\"originRequest\\":{},\\"path\\":\\"^/webhook\\",'
-             '\\"service\\":\\"http://localhost:7777\\"},'
+             '\\"service\\":\\"http://localhost:7787\\"},'
              '{\\"hostname\\":\\"nas.example.com\\",\\"originRequest\\":{\\"noTLSVerify\\":true},\\"service\\":\\"https://192.168.1.5:5001\\"},'
-             '{\\"hostname\\":\\"*.example.com\\",\\"originRequest\\":{},\\"service\\":\\"http://localhost:7777\\"},'
-             '{\\"hostname\\":\\"Javis.Example.com\\",\\"originRequest\\":{},\\"service\\":\\"http://localhost:7777\\"},'
+             '{\\"hostname\\":\\"*.example.com\\",\\"originRequest\\":{},\\"service\\":\\"http://localhost:7787\\"},'
+             '{\\"hostname\\":\\"Javis.Example.com\\",\\"originRequest\\":{},\\"service\\":\\"http://localhost:7787\\"},'
              '{\\"service\\":\\"http_status:404\\"}],\\"warp-routing\\":{\\"enabled\\":false}}" version=9')
 check("rules with an object inside are read", rt.parse_ingress(real_line) == [
-    ("hook.example.com", "http://localhost:7777"), ("nas.example.com", "https://192.168.1.5:5001"),
-    ("*.example.com", "http://localhost:7777"), ("javis.example.com", "http://localhost:7777")], rt.parse_ingress(real_line))
+    ("hook.example.com", "http://localhost:7787"), ("nas.example.com", "https://192.168.1.5:5001"),
+    ("*.example.com", "http://localhost:7787"), ("javis.example.com", "http://localhost:7787")], rt.parse_ingress(real_line))
 check("only the hostname that opens all of this Javis is given out: no path rule, no wildcard, no other program",
       rt.open_hosts(rt.ingress_rules(real_line)) == ["javis.example.com"])
 check("... a path that lets everything through counts as none", rt.open_hosts(rt.ingress_rules(
-    cfg_line.replace('\\"service\\":\\"http://localhost:7777', '\\"path\\":\\"^/\\",\\"service\\":\\"http://localhost:7777'))) == ["javis.example.com"])
+    cfg_line.replace('\\"service\\":\\"http://localhost:7787', '\\"path\\":\\"^/\\",\\"service\\":\\"http://localhost:7787'))) == ["javis.example.com"])
 _m = rt.TunnelManager()
 _m.mode, _m.state = "token", "running"
 _m._note(real_line)
 check("Settings shows that address, with no warning about the owner's other programs",
       _m.status()["url"] == "https://javis.example.com" and _m.status()["service_mismatch"] == []
       and _m.public_url() == "https://javis.example.com", _m.status())
-_m._note(real_line.replace("localhost:7777", "localhost:1"))
+_m._note(real_line.replace("localhost:7787", "localhost:1"))
 check("... and warns when none of them is this Javis", _m.public_url(True) == "" and len(_m.status()["service_mismatch"]) == 4)
-check("a config line cut short still gives its flat rules", rt.parse_ingress(cfg_line[:-30]) == [("javis.example.com", "http://localhost:7777")])
+check("a config line cut short still gives its flat rules", rt.parse_ingress(cfg_line[:-30]) == [("javis.example.com", "http://localhost:7787")])
 _m = rt.TunnelManager()
 _m.mode, _m.state = "quick", "running"
 _m._note(box)
 _m._note("ERR request failed dest=https://someone-else.trycloudflare.com/")
 check("a later log line never replaces the quick address", _m.public_url(True) == "https://brave-tiny-otter.trycloudflare.com")
 check("an unrelated line is not a config line", rt.parse_ingress("INF Starting tunnel") is None)
-check("localhost:7777 points at this Javis", rt.service_points_here("http://localhost:7777"))
-check("127.0.0.1:7777 points at this Javis", rt.service_points_here("http://127.0.0.1:7777"))
+check("localhost:7787 points at this Javis", rt.service_points_here("http://localhost:7787"))
+check("127.0.0.1:7787 points at this Javis", rt.service_points_here("http://127.0.0.1:7787"))
 check("another port does not", not rt.service_points_here("http://localhost:8080"))
-check("another machine does not", not rt.service_points_here("http://192.168.1.5:7777"))
-check("default target is loopback on the Javis port", rt.local_target() == "http://127.0.0.1:7777")
+check("another machine does not", not rt.service_points_here("http://192.168.1.5:7787"))
+check("default target is loopback on the Javis port", rt.local_target() == "http://127.0.0.1:7787")
 
 # ============================================================
 # 2. Settings: encrypted at rest, hidden from GET /settings, forces login
@@ -177,7 +177,7 @@ rt.MANAGER._find = lambda: str(fake)
 rt.MANAGER._install = lambda: (_ for _ in ()).throw(AssertionError("must not download in this test"))
 rt.PASSWORD_CHECK_EVERY = 1
 
-cl = TestClient(main.app, client=("127.0.0.1", 50000), base_url="http://localhost:7777")
+cl = TestClient(main.app, client=("127.0.0.1", 50000), base_url="http://localhost:7787")
 PW = "matkhau123"
 
 r = cl.post("/remote-access/enable", data={"mode": "quick"})
@@ -208,7 +208,7 @@ import routes.domain as dom                   # noqa: E402
 check("a quick address is given for a link used soon only", dom.public_base_url() == ""
       and dom.public_base_url(temporary=True) == rt.MANAGER.status()["url"], dom.public_base_url(temporary=True))
 first = calls.read_text().splitlines()[-1]
-check("quick mode points cloudflared at this server", "--url http://127.0.0.1:7777" in first and "--no-autoupdate" in first, first)
+check("quick mode points cloudflared at this server", "--url http://127.0.0.1:7787" in first and "--no-autoupdate" in first, first)
 pid_quick = rt.MANAGER._proc.pid
 check("pid file written", (Path(c.STATE_DIR) / "remote-tunnel.pid").read_text().strip() == str(pid_quick))
 
@@ -335,7 +335,7 @@ check("owner enables HTTPS -> Javis retries by itself and runs on the ts.net lin
       wait_for(lambda: rt.MANAGER.status()["state"] == "running"
                and rt.MANAGER.status()["url"] == "https://may-cua-quy.tail1234.ts.net", 15))
 check("serve points tailscaled at this server on :443",
-      "serve --bg --https=443 http://127.0.0.1:7777" in ts_lines(), ts_lines()[-3:])
+      "serve --bg --https=443 http://127.0.0.1:7787" in ts_lines(), ts_lines()[-3:])
 check("no cloudflared started in tailscale mode", rt.MANAGER._proc is None or rt.MANAGER._proc.poll() is not None)
 
 offs = serve_offs()
@@ -374,7 +374,7 @@ check("turned off -> serve switched off", r.status_code == 200 and serve_offs() 
 # ============================================================
 # 5. A cloudflared left behind by an earlier run is killed on start
 # ============================================================
-stray = subprocess.Popen([str(fake), "tunnel", "--url", "http://127.0.0.1:7777"], stdout=subprocess.DEVNULL)
+stray = subprocess.Popen([str(fake), "tunnel", "--url", "http://127.0.0.1:7787"], stdout=subprocess.DEVNULL)
 (Path(c.STATE_DIR) / "remote-tunnel.pid").write_text(str(stray.pid))
 time.sleep(0.3)
 check("stray cloudflared is killed", rt.kill_stray() is True and wait_for(lambda: stray.poll() is not None, 5))

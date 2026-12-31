@@ -49,7 +49,7 @@ check("uvicorn from this folder is a Javis server",
       pg.is_javis_server("/v/bin/python -m uvicorn main:app --port 7777", SRV))
 check("uvicorn from another checkout is not", not pg.is_javis_server("python -m uvicorn main:app", "/elsewhere"))
 check("another program is not", not pg.is_javis_server("cloudflared tunnel run", SRV))
-check("launchd copy is recognised", pg.managed_by_launchd({"XPC_SERVICE_NAME": "com.javis.os"}))
+check("launchd copy is recognised", pg.managed_by_launchd({"XPC_SERVICE_NAME": "vn.thinkingschool.thinkos"}))
 check("custom label", pg.managed_by_launchd({"XPC_SERVICE_NAME": "x.j", "JAVIS_LAUNCHD_LABEL": "x.j"}))
 check("terminal copy is not managed", not pg.managed_by_launchd({}))
 
@@ -78,7 +78,7 @@ with patch.object(pg, "listener_pids", return_value=[68134]), \
         patch.object(pg, "process_command", return_value="python -m uvicorn main:app"), \
         patch.object(pg, "process_cwd", return_value=SRV), \
         patch.object(pg, "_stop", side_effect=lambda pid: sock.close()) as stop:
-    r = pg.claim_port(argv, {"XPC_SERVICE_NAME": "com.javis.os"}, lines.append)
+    r = pg.claim_port(argv, {"XPC_SERVICE_NAME": "vn.thinkingschool.thinkos"}, lines.append)
 check("managed copy takes the port over from an orphan", r == "took-over" and stop.call_args[0][0] == 68134, r)
 
 free = socket.socket()

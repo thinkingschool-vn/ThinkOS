@@ -239,11 +239,10 @@ def _tim_javis() -> Path:
     Không đoán bừa: `javis up` mà bật nhầm thứ gì đó là kiểu hỏng khó lần nhất.
     """
     ung_vien = []
-    if os.getenv("JAVIS_HOME"):
-        ung_vien.append(Path(os.environ["JAVIS_HOME"]))
+    if os.getenv("THINKOS_HOME"):
+        ung_vien.append(Path(os.environ["THINKOS_HOME"]))
     ung_vien += [Path.cwd(), Path.cwd().parent,
-                 Path(os.path.expanduser("~")) / "javis-os",
-                 Path(os.path.expanduser("~")) / "Javis-OS"]
+                 Path(os.path.expanduser("~")) / "ThinkOS"]
     for p in ung_vien:
         try:
             if (p / "server" / "main.py").is_file():
@@ -259,7 +258,7 @@ def up(args) -> int:
     Vẫn MỘT server, MỘT brain - CLI chỉ là thứ khởi động nó. Gói CLI KHÔNG chứa server, nên
     lệnh này chỉ chạy khi máy đã có bản cài Javis; không có thì nói thẳng chứ không giả vờ.
     """
-    url = (getattr(args, "url", "") or "http://127.0.0.1:7777").rstrip("/")
+    url = (getattr(args, "url", "") or "http://127.0.0.1:7787").rstrip("/")
     if _dang_chay(url):
         r.tieu_de("ThinkOS đã chạy sẵn ở " + url)
     else:
@@ -267,7 +266,7 @@ def up(args) -> int:
         if not goc:
             r.loi("Không thấy bản cài ThinkOS trên máy này.\n"
                   "javis up chỉ khởi động ThinkOS đã cài sẵn - nó KHÔNG chứa server bên trong.\n"
-                  "Cách xử lý: đặt JAVIS_HOME trỏ tới thư mục ThinkOS, hoặc chạy lệnh này từ trong "
+                  "Cách xử lý: đặt THINKOS_HOME trỏ tới thư mục ThinkOS, hoặc chạy lệnh này từ trong "
                   "thư mục đó, hoặc dùng `javis login <địa-chỉ>` để nối tới một ThinkOS đang chạy "
                   "ở nơi khác.")
             return 1
@@ -276,7 +275,7 @@ def up(args) -> int:
         try:
             subprocess.Popen(
                 [py, "-m", "uvicorn", "main:app", "--app-dir", "server",
-                 "--host", "127.0.0.1", "--port", str(getattr(args, "port", 7777) or 7777)],
+                 "--host", "127.0.0.1", "--port", str(getattr(args, "port", 7787) or 7787)],
                 cwd=str(goc), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                 start_new_session=True)
         except Exception as e:

@@ -210,9 +210,9 @@ def install_binary() -> str:
 
 def local_port() -> int:
     try:
-        return int(os.getenv("JAVIS_PORT", "7777"))
+        return int(os.getenv("JAVIS_PORT", "7787"))
     except ValueError:
-        return 7777
+        return 7787
 
 
 def local_target() -> str:
@@ -239,7 +239,7 @@ def ingress_rules(line: str):
 
     cloudflared logs the rules the owner set in the Cloudflare dashboard as an escaped JSON string:
     config="{\\"ingress\\":[{\\"hostname\\":\\"javis.example.com\\", \\"originRequest\\":{},
-    \\"service\\":\\"http://localhost:7777\\"}, ...]}"
+    \\"service\\":\\"http://localhost:7787\\"}, ...]}"
     Reading them back lets Settings show the real address without asking the owner to type it a second time.
     """
     if "Updated to new configuration" not in (line or ""):
@@ -272,7 +272,7 @@ def open_hosts(rules) -> list:
 
 
 def service_points_here(service: str) -> bool:
-    """Whether an ingress service such as http://localhost:7777 reaches this Javis."""
+    """Whether an ingress service such as http://localhost:7787 reaches this Javis."""
     m = re.match(r"^https?://(\[[^\]]+\]|[^/:]+)(?::(\d+))?", (service or "").strip().lower())
     if not m:
         return False
