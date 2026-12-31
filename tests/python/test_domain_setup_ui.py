@@ -60,7 +60,7 @@ check("backend trả metadata môi trường cho UI", all(x in MAIN for x in (
 check("backend không giả vờ sửa được Traefik Hostinger", "Hostinger quản lý HTTPS bằng Traefik" in MAIN)
 check("compose Hostinger khai báo target và route hiện tại",
       "JAVIS_DEPLOY_TARGET=hostinger" in HOSTINGER and "DOMAIN_NAME: ${DOMAIN_NAME:-localhost}" in HOSTINGER)
-check("compose VPS mặc định được backend nhận là Caddy", "WATCHTOWER_TOKEN" in VPS and "JAVIS_DEPLOY_TARGET: vps" not in VPS)
+check("compose VPS mặc định được backend nhận là Caddy", "image: thinkos:local" in VPS and "JAVIS_DEPLOY_TARGET: vps" not in VPS)
 check("tài liệu mô tả wizard mới", "Lưu & kiểm tra" in DOC and "Sao chép biến" in DOC)
 
 if fails:
