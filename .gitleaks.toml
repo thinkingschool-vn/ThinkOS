@@ -16,3 +16,10 @@ condition = "AND"
 regexTarget = "line"
 paths = ['''^tests/contract/golden/state/(golden_settings|settings\.golden|settings)\.json$''']
 regexes = ['''"password_hash"\s*:''']
+
+[[allowlists]]
+description = "Parity fixtures of thinkos-config: made-up accounts that tests/fixtures/make_parity.py writes again"
+condition = "AND"
+regexTarget = "line"
+paths = ['''^rust/crates/thinkos-config/tests/fixtures/parity\.json$''']
+regexes = ['''"(password_hash|password|password_sha256|code_sha256|auth|hash|secret|key_file|recovery)"\s*:''']
