@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/thinkos-types", "crates/thinkos-server"]
+members = ["crates/thinkos-types", "crates/thinkos-config", "crates/thinkos-server"]
 
 [workspace.package]
 version = "0.1.0"
@@ -10,10 +10,20 @@ license = "MIT"
 publish = false
 
 [workspace.dependencies]
+aes = "0.9"
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
+base64 = "0.22"
+cbc = { version = "0.2", features = ["alloc"] }
+hmac = "0.13"
+pbkdf2 = "0.13"
 # preserve_order: tool inputs keep the key order the model wrote, as Python dicts do.
 serde_json = { version = "1", features = ["preserve_order"] }
 serde = { version = "1", features = ["derive"] }
+sha1 = "0.11"
+sha2 = "0.11"
+subtle = "2"
+tempfile = "3"
+thinkos-types = { path = "crates/thinkos-types" }
 thiserror = "2"
 tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal"] }
 tower = { version = "0.5", features = ["util"] }
@@ -25,3 +35,11 @@ unsafe_code = "forbid"
 
 [workspace.lints.clippy]
 unwrap_used = "warn"
+
+# Password hashing takes 120,000 rounds by design: unoptimized, the tests of it run for minutes.
+[profile.dev.package]
+hmac.opt-level = 3
+pbkdf2.opt-level = 3
+sha2.opt-level = 3
+# The generic code of the hashing is compiled into the crate that calls it.
+thinkos-config.opt-level = 3

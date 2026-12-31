@@ -1,0 +1,1570 @@
+{
+ "spaces": [
+  9,
+  10,
+  11,
+  12,
+  13,
+  28,
+  29,
+  30,
+  31,
+  32,
+  133,
+  160,
+  5760,
+  8192,
+  8193,
+  8194,
+  8195,
+  8196,
+  8197,
+  8198,
+  8199,
+  8200,
+  8201,
+  8202,
+  8232,
+  8233,
+  8239,
+  8287,
+  12288
+ ],
+ "cases": [
+  {
+   "name": "password only",
+   "settings": {
+    "auth": {
+     "username": "owner",
+     "password_hash": "2174a8e5b9135716d9a0e9c6933dfca9c8d70351397ac9903e5c9eb39fc8b916",
+     "salt": "00112233445566778899aabbccddeeff"
+    }
+   },
+   "key_file": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+   "has_password": true,
+   "attempts": [
+    {
+     "name": "right",
+     "password": "correct horse",
+     "code": "",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "7fed92ad40aa3d0fecf3943412864483cef0aeb1c696929a58df3c432edac408",
+      "password_sha256": "4104d36f8da2c254349f85836793ebe029e0c957063a34c91c2e9203187b5631",
+      "code_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "password_ok": true,
+      "totp_step": null
+     }
+    },
+    {
+     "name": "wrong",
+     "password": "correct horsf",
+     "code": "",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "7fed92ad40aa3d0fecf3943412864483cef0aeb1c696929a58df3c432edac408",
+      "password_sha256": "dc1b9b967eb23d8214eb023ad49bde4feb39a0a7e029d369e78e2fc9d86bfd12",
+      "code_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "password_ok": false,
+      "totp_step": null
+     }
+    },
+    {
+     "name": "other case",
+     "password": "Correct horse",
+     "code": "",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "7fed92ad40aa3d0fecf3943412864483cef0aeb1c696929a58df3c432edac408",
+      "password_sha256": "1df912a0e804250b1410b26e867e30fa1314e8b560f4cd32264a5f884c835b90",
+      "code_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "password_ok": false,
+      "totp_step": null
+     }
+    },
+    {
+     "name": "trailing space",
+     "password": "correct horse ",
+     "code": "",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "7fed92ad40aa3d0fecf3943412864483cef0aeb1c696929a58df3c432edac408",
+      "password_sha256": "a6f94c0a1ffb43f4585f5f3e1e82580c2273a1bbd0f13539db9fa6845cc27a85",
+      "code_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "password_ok": true,
+      "totp_step": null
+     }
+    },
+    {
+     "name": "unusual whitespace around",
+     "password": "\u00a0\u001ccorrect horse\u3000\u001f\u0085",
+     "code": "",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "7fed92ad40aa3d0fecf3943412864483cef0aeb1c696929a58df3c432edac408",
+      "password_sha256": "e0ee2da0969ffc59fb295fc13dba66be20855c9496d4a776eb45fd8828bbfae2",
+      "code_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "password_ok": true,
+      "totp_step": null
+     }
+    },
+    {
+     "name": "line ends",
+     "password": "\tcorrect horse\r\n",
+     "code": "",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "7fed92ad40aa3d0fecf3943412864483cef0aeb1c696929a58df3c432edac408",
+      "password_sha256": "ec0138e90bc1833a33802624771462470e88f3941eb3b0cd9e2badfd1b667a3c",
+      "code_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "password_ok": true,
+      "totp_step": null
+     }
+    },
+    {
+     "name": "zero width space is not whitespace",
+     "password": "correct horse\u200b",
+     "code": "",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "7fed92ad40aa3d0fecf3943412864483cef0aeb1c696929a58df3c432edac408",
+      "password_sha256": "6a72e1f92695342749e37eedee0f8546d4613802107179aa22bc528a7cc12bbb",
+      "code_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "password_ok": false,
+      "totp_step": null
+     }
+    },
+    {
+     "name": "empty",
+     "password": "",
+     "code": "",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "7fed92ad40aa3d0fecf3943412864483cef0aeb1c696929a58df3c432edac408",
+      "password_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "code_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "password_ok": false,
+      "totp_step": null
+     }
+    },
+    {
+     "name": "only whitespace",
+     "password": " \t\u2003 ",
+     "code": "",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "7fed92ad40aa3d0fecf3943412864483cef0aeb1c696929a58df3c432edac408",
+      "password_sha256": "09415cd406e3d05f2c40471903a9d30e64308b3e3a5112af579527d6b7db7c56",
+      "code_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "password_ok": false,
+      "totp_step": null
+     }
+    },
+    {
+     "name": "code nobody asked for",
+     "password": "correct horse",
+     "code": "309848",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "7fed92ad40aa3d0fecf3943412864483cef0aeb1c696929a58df3c432edac408",
+      "password_sha256": "4104d36f8da2c254349f85836793ebe029e0c957063a34c91c2e9203187b5631",
+      "code_sha256": "84c60e563934531546cdc3c8f35a5b31d67121c568f238a6f39daa3444b76196",
+      "password_ok": true,
+      "totp_step": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "vietnamese password",
+   "settings": {
+    "auth": {
+     "username": "owner",
+     "password_hash": "e1b6e884ce652140c31b76e20393e729022b8817eb61c0b37b8c5545612da493",
+     "salt": "00112233445566778899aabbccddeeff"
+    }
+   },
+   "key_file": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+   "has_password": true,
+   "attempts": [
+    {
+     "name": "right",
+     "password": "M\u1eadt kh\u1ea9u c\u1ee7a Th\u1eed Nghi\u1ec7m \u2600 2024",
+     "code": "",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "570c7084182d9d9c73e421331a793e3bf70766a709c9a4d49d8a76732c0071e3",
+      "password_sha256": "38f900ad2e26d23386202d040582c9c61866a08ace1d0a4a27ef9069c2a9efee",
+      "code_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "password_ok": true,
+      "totp_step": null
+     }
+    },
+    {
+     "name": "decomposed",
+     "password": "Ma\u0323\u0302t kha\u0302\u0309u cu\u0309a Thu\u031b\u0309 Nghie\u0323\u0302m \u2600 2024",
+     "code": "",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "570c7084182d9d9c73e421331a793e3bf70766a709c9a4d49d8a76732c0071e3",
+      "password_sha256": "190be963215ee3a44f76ccec42c760dc9aca9866cb9f6945d0c61994d2123c5f",
+      "code_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "password_ok": false,
+      "totp_step": null
+     }
+    },
+    {
+     "name": "ideographic space",
+     "password": "M\u1eadt kh\u1ea9u c\u1ee7a Th\u1eed Nghi\u1ec7m \u2600 2024\u3000",
+     "code": "",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "570c7084182d9d9c73e421331a793e3bf70766a709c9a4d49d8a76732c0071e3",
+      "password_sha256": "fa6c991b31cfffe2b52cf575fee821bc8541a1fb9b7dc47a2ee8e9b84c469a60",
+      "code_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "password_ok": true,
+      "totp_step": null
+     }
+    },
+    {
+     "name": "upper",
+     "password": "M\u1eacT KH\u1ea8U C\u1ee6A TH\u1eec NGHI\u1ec6M \u2600 2024",
+     "code": "",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "570c7084182d9d9c73e421331a793e3bf70766a709c9a4d49d8a76732c0071e3",
+      "password_sha256": "d45f81c3ce7692bdd351150876bd577e60312922dde5aaa731225f3ce099af75",
+      "code_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "password_ok": false,
+      "totp_step": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "hash stored with a space",
+   "settings": {
+    "auth": {
+     "username": "owner",
+     "password_hash": "ef568966abf48d72f332084611adc69f6955766926dde98d8d1725033fb956a6",
+     "salt": "00112233445566778899aabbccddeeff"
+    }
+   },
+   "key_file": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+   "has_password": true,
+   "attempts": [
+    {
+     "name": "as stored",
+     "password": "old habit ",
+     "code": "",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "b57aaa4a66542323193bb7d131cb2433e0318c699ccda559f57dd93245f793cc",
+      "password_sha256": "a6d1b500583d56d40a7c9aa8666bd3f9d70c72c0c420240e050899c0c2ec9ec6",
+      "code_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "password_ok": true,
+      "totp_step": null
+     }
+    },
+    {
+     "name": "cleaned",
+     "password": "old habit",
+     "code": "",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "b57aaa4a66542323193bb7d131cb2433e0318c699ccda559f57dd93245f793cc",
+      "password_sha256": "279375a4ed3d0e5e031796006cd16cc05672c7aa9cea25f75ca59986aee8b224",
+      "code_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "password_ok": false,
+      "totp_step": null
+     }
+    },
+    {
+     "name": "two spaces",
+     "password": "old habit  ",
+     "code": "",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "b57aaa4a66542323193bb7d131cb2433e0318c699ccda559f57dd93245f793cc",
+      "password_sha256": "e16cec563bc812944357aad3621689bae1d4b1470de16d3e0c8dcd53b486ffe9",
+      "code_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "password_ok": false,
+      "totp_step": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "two factor, previous step used",
+   "settings": {
+    "auth": {
+     "username": "owner",
+     "password_hash": "2174a8e5b9135716d9a0e9c6933dfca9c8d70351397ac9903e5c9eb39fc8b916",
+     "salt": "00112233445566778899aabbccddeeff",
+     "totp": {
+      "enabled": true,
+      "secret": "enc:gAAAAABrNjyO8SKnVpe_zQN-5mZy7qMNMrTxbl94YnyiXviJUxveLEGLsAa0UWPQ1GBw6UrZyZ5FaFJvcVtRuwNDXt6e2o3FrDn2MIqQaOtSOhJXZn1YWnQ=",
+      "recovery": [
+       {
+        "hash": "ca8567696ada821e3e17e0efc6ae7a7b240d9bde035b25e277eb68a60c8759b3",
+        "salt": "00112233445566778899aabbccddeeff0"
+       },
+       {
+        "hash": "a707afb44126943906f97ef37dc0cb1ed5c626fad2de89caaaaafaafc510a477",
+        "salt": "00112233445566778899aabbccddeeff1"
+       },
+       {
+        "hash": "52d5dbcb37a500e22079c8230a5b1e9a4273ca824d65bdbc2749ddb82d6acbb4",
+        "salt": "00112233445566778899aabbccddeeff2"
+       }
+      ],
+      "last_step": 59999999
+     }
+    }
+   },
+   "key_file": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+   "has_password": true,
+   "attempts": [
+    {
+     "name": "current",
+     "password": "correct horse",
+     "code": "309848",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "8e968b287f127790eae1a329d460ddcc3db78f580bc66dd00ef9316eee40018f",
+      "password_sha256": "4104d36f8da2c254349f85836793ebe029e0c957063a34c91c2e9203187b5631",
+      "code_sha256": "84c60e563934531546cdc3c8f35a5b31d67121c568f238a6f39daa3444b76196",
+      "password_ok": true,
+      "totp_step": 60000000
+     }
+    },
+    {
+     "name": "reused",
+     "password": "correct horse",
+     "code": "292210",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "8e968b287f127790eae1a329d460ddcc3db78f580bc66dd00ef9316eee40018f",
+      "password_sha256": "4104d36f8da2c254349f85836793ebe029e0c957063a34c91c2e9203187b5631",
+      "code_sha256": "468c5f63ad18b7d77567de98e0e210d4cb7415d62fe209fb5f95b6ef125c1dcd",
+      "password_ok": true,
+      "totp_step": null
+     }
+    },
+    {
+     "name": "next",
+     "password": "correct horse",
+     "code": "489290",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "8e968b287f127790eae1a329d460ddcc3db78f580bc66dd00ef9316eee40018f",
+      "password_sha256": "4104d36f8da2c254349f85836793ebe029e0c957063a34c91c2e9203187b5631",
+      "code_sha256": "48f0e944b339333b07416629e87344062de525059990fc61c003bb403da621a7",
+      "password_ok": true,
+      "totp_step": 60000001
+     }
+    },
+    {
+     "name": "too early",
+     "password": "correct horse",
+     "code": "260565",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "8e968b287f127790eae1a329d460ddcc3db78f580bc66dd00ef9316eee40018f",
+      "password_sha256": "4104d36f8da2c254349f85836793ebe029e0c957063a34c91c2e9203187b5631",
+      "code_sha256": "1a3ed80d29798b775996a4aa1f64ef384ddcc09bfbc737b598c4256104d33695",
+      "password_ok": true,
+      "totp_step": null
+     }
+    },
+    {
+     "name": "grouped",
+     "password": "correct horse",
+     "code": "309 848",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "8e968b287f127790eae1a329d460ddcc3db78f580bc66dd00ef9316eee40018f",
+      "password_sha256": "4104d36f8da2c254349f85836793ebe029e0c957063a34c91c2e9203187b5631",
+      "code_sha256": "5a3239275221c8a59d2d1cf9bff8428c509c04ffccc79aa5e1528469fa29b5b4",
+      "password_ok": true,
+      "totp_step": 60000000
+     }
+    },
+    {
+     "name": "dashed",
+     "password": "correct horse",
+     "code": " 309-848 ",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "8e968b287f127790eae1a329d460ddcc3db78f580bc66dd00ef9316eee40018f",
+      "password_sha256": "4104d36f8da2c254349f85836793ebe029e0c957063a34c91c2e9203187b5631",
+      "code_sha256": "fc4d5421170640cbe72dc745a756a8a6a5f8278b4073abd6efa99986418c9836",
+      "password_ok": true,
+      "totp_step": 60000000
+     }
+    },
+    {
+     "name": "five digits",
+     "password": "correct horse",
+     "code": "30984",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "8e968b287f127790eae1a329d460ddcc3db78f580bc66dd00ef9316eee40018f",
+      "password_sha256": "4104d36f8da2c254349f85836793ebe029e0c957063a34c91c2e9203187b5631",
+      "code_sha256": "ee66035353246f7cc20e6eb1a6aab632a6d2568b8b4dd82a79b1e50daa639d81",
+      "password_ok": true,
+      "totp_step": null
+     }
+    },
+    {
+     "name": "seven digits",
+     "password": "correct horse",
+     "code": "3098481",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "8e968b287f127790eae1a329d460ddcc3db78f580bc66dd00ef9316eee40018f",
+      "password_sha256": "4104d36f8da2c254349f85836793ebe029e0c957063a34c91c2e9203187b5631",
+      "code_sha256": "8b979603cfb228b9c4564243736e4c04f150e6021fbf2e8a339c297b5957e0b0",
+      "password_ok": true,
+      "totp_step": null
+     }
+    },
+    {
+     "name": "recovery",
+     "password": "correct horse",
+     "code": "ABCD-EFGH",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "8e968b287f127790eae1a329d460ddcc3db78f580bc66dd00ef9316eee40018f",
+      "password_sha256": "4104d36f8da2c254349f85836793ebe029e0c957063a34c91c2e9203187b5631",
+      "code_sha256": "fc83f19a14cf51776f2520dfa572b08b093af1e22b3f28d2fe1edf8097198c65",
+      "password_ok": true,
+      "totp_step": null
+     }
+    },
+    {
+     "name": "recovery lower",
+     "password": "correct horse",
+     "code": "jkmn-pqrs",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "8e968b287f127790eae1a329d460ddcc3db78f580bc66dd00ef9316eee40018f",
+      "password_sha256": "4104d36f8da2c254349f85836793ebe029e0c957063a34c91c2e9203187b5631",
+      "code_sha256": "36bd77c0979c87f107043cdca595671533e551e38c7545eee52951110e37b3a2",
+      "password_ok": true,
+      "totp_step": null
+     }
+    },
+    {
+     "name": "recovery joined",
+     "password": "correct horse",
+     "code": "abcdefgh",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "8e968b287f127790eae1a329d460ddcc3db78f580bc66dd00ef9316eee40018f",
+      "password_sha256": "4104d36f8da2c254349f85836793ebe029e0c957063a34c91c2e9203187b5631",
+      "code_sha256": "9c56cc51b374c3ba189210d5b6d4bf57790d351c96c47c02190ecf1e430635ab",
+      "password_ok": true,
+      "totp_step": null
+     }
+    },
+    {
+     "name": "recovery spaced",
+     "password": "correct horse",
+     "code": "  Ab Cd ef GH ",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "8e968b287f127790eae1a329d460ddcc3db78f580bc66dd00ef9316eee40018f",
+      "password_sha256": "4104d36f8da2c254349f85836793ebe029e0c957063a34c91c2e9203187b5631",
+      "code_sha256": "c17b333f5a1d63c0c2095d575b2b6cb41603ca53dbdbed27bba39bd475c95fe1",
+      "password_ok": true,
+      "totp_step": null
+     }
+    },
+    {
+     "name": "recovery of digits",
+     "password": "correct horse",
+     "code": "23456789",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "8e968b287f127790eae1a329d460ddcc3db78f580bc66dd00ef9316eee40018f",
+      "password_sha256": "4104d36f8da2c254349f85836793ebe029e0c957063a34c91c2e9203187b5631",
+      "code_sha256": "f14f286ca435d1fa3b9d8041e8f06aa0af7ab28ea8edcd7e11fd485a100b632b",
+      "password_ok": true,
+      "totp_step": null
+     }
+    },
+    {
+     "name": "recovery with left out letters",
+     "password": "correct horse",
+     "code": "ABCD-0O1IL-EFGH",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "8e968b287f127790eae1a329d460ddcc3db78f580bc66dd00ef9316eee40018f",
+      "password_sha256": "4104d36f8da2c254349f85836793ebe029e0c957063a34c91c2e9203187b5631",
+      "code_sha256": "e23fd3966aa4f96af5a575a8573b413c670b3a202cc15440909840405221c53b",
+      "password_ok": true,
+      "totp_step": null
+     }
+    },
+    {
+     "name": "recovery too long",
+     "password": "correct horse",
+     "code": "ABCD-EFGH-J",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "8e968b287f127790eae1a329d460ddcc3db78f580bc66dd00ef9316eee40018f",
+      "password_sha256": "4104d36f8da2c254349f85836793ebe029e0c957063a34c91c2e9203187b5631",
+      "code_sha256": "c35c61523acd321638716fc6249875cfebc47717b190fef38aa53a0e3f12879a",
+      "password_ok": true,
+      "totp_step": null
+     }
+    },
+    {
+     "name": "recovery wrong",
+     "password": "correct horse",
+     "code": "WXYZ-WXYZ",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "8e968b287f127790eae1a329d460ddcc3db78f580bc66dd00ef9316eee40018f",
+      "password_sha256": "4104d36f8da2c254349f85836793ebe029e0c957063a34c91c2e9203187b5631",
+      "code_sha256": "a234004c017c707207a64bc613e8d603e60a267e7fe98cb40f185d04fa0adb8a",
+      "password_ok": true,
+      "totp_step": null
+     }
+    },
+    {
+     "name": "empty",
+     "password": "correct horse",
+     "code": "",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "8e968b287f127790eae1a329d460ddcc3db78f580bc66dd00ef9316eee40018f",
+      "password_sha256": "4104d36f8da2c254349f85836793ebe029e0c957063a34c91c2e9203187b5631",
+      "code_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "password_ok": true,
+      "totp_step": null
+     }
+    },
+    {
+     "name": "blank",
+     "password": "correct horse",
+     "code": "   ",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "8e968b287f127790eae1a329d460ddcc3db78f580bc66dd00ef9316eee40018f",
+      "password_sha256": "4104d36f8da2c254349f85836793ebe029e0c957063a34c91c2e9203187b5631",
+      "code_sha256": "0aad7da77d2ed59c396c99a74e49f3a4524dcdbcb5163251b1433d640247aeb4",
+      "password_ok": true,
+      "totp_step": null
+     }
+    },
+    {
+     "name": "full width digits",
+     "password": "correct horse",
+     "code": "\uff11\uff12\uff13\uff14\uff15\uff16",
+     "unix_seconds": 1800000015,
+     "expected": null
+    },
+    {
+     "name": "accented",
+     "password": "correct horse",
+     "code": "309848\u00e9",
+     "unix_seconds": 1800000015,
+     "expected": null
+    },
+    {
+     "name": "wrong password, right code",
+     "password": "nope",
+     "code": "309848",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "8e968b287f127790eae1a329d460ddcc3db78f580bc66dd00ef9316eee40018f",
+      "password_sha256": "ca3704aa0b06f5954c79ee837faa152d84d6b2d42838f0637a15eda8337dbdce",
+      "code_sha256": "84c60e563934531546cdc3c8f35a5b31d67121c568f238a6f39daa3444b76196",
+      "password_ok": false,
+      "totp_step": null
+     }
+    },
+    {
+     "name": "wrong password, recovery",
+     "password": "nope",
+     "code": "ABCD-EFGH",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "8e968b287f127790eae1a329d460ddcc3db78f580bc66dd00ef9316eee40018f",
+      "password_sha256": "ca3704aa0b06f5954c79ee837faa152d84d6b2d42838f0637a15eda8337dbdce",
+      "code_sha256": "fc83f19a14cf51776f2520dfa572b08b093af1e22b3f28d2fe1edf8097198c65",
+      "password_ok": false,
+      "totp_step": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "two factor, never used",
+   "settings": {
+    "auth": {
+     "username": "owner",
+     "password_hash": "2174a8e5b9135716d9a0e9c6933dfca9c8d70351397ac9903e5c9eb39fc8b916",
+     "salt": "00112233445566778899aabbccddeeff",
+     "totp": {
+      "enabled": true,
+      "secret": "enc:gAAAAABrNjyO8SKnVpe_zQN-5mZy7qMNMrTxbl94YnyiXviJUxveLEGLsAa0UWPQ1GBw6UrZyZ5FaFJvcVtRuwNDXt6e2o3FrDn2MIqQaOtSOhJXZn1YWnQ=",
+      "recovery": [
+       {
+        "hash": "ca8567696ada821e3e17e0efc6ae7a7b240d9bde035b25e277eb68a60c8759b3",
+        "salt": "00112233445566778899aabbccddeeff0"
+       },
+       {
+        "hash": "a707afb44126943906f97ef37dc0cb1ed5c626fad2de89caaaaafaafc510a477",
+        "salt": "00112233445566778899aabbccddeeff1"
+       },
+       {
+        "hash": "52d5dbcb37a500e22079c8230a5b1e9a4273ca824d65bdbc2749ddb82d6acbb4",
+        "salt": "00112233445566778899aabbccddeeff2"
+       }
+      ],
+      "last_step": 0
+     }
+    }
+   },
+   "key_file": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+   "has_password": true,
+   "attempts": [
+    {
+     "name": "previous",
+     "password": "correct horse",
+     "code": "292210",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "8e968b287f127790eae1a329d460ddcc3db78f580bc66dd00ef9316eee40018f",
+      "password_sha256": "4104d36f8da2c254349f85836793ebe029e0c957063a34c91c2e9203187b5631",
+      "code_sha256": "468c5f63ad18b7d77567de98e0e210d4cb7415d62fe209fb5f95b6ef125c1dcd",
+      "password_ok": true,
+      "totp_step": 59999999
+     }
+    },
+    {
+     "name": "two back",
+     "password": "correct horse",
+     "code": "909724",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "8e968b287f127790eae1a329d460ddcc3db78f580bc66dd00ef9316eee40018f",
+      "password_sha256": "4104d36f8da2c254349f85836793ebe029e0c957063a34c91c2e9203187b5631",
+      "code_sha256": "b39808115565be8543918a7ad69fcd623c05b60cb2c4d97927dfe1270b26eb69",
+      "password_ok": true,
+      "totp_step": null
+     }
+    },
+    {
+     "name": "first step",
+     "password": "correct horse",
+     "code": "996554",
+     "unix_seconds": 30,
+     "expected": {
+      "v": 1,
+      "auth": "8e968b287f127790eae1a329d460ddcc3db78f580bc66dd00ef9316eee40018f",
+      "password_sha256": "4104d36f8da2c254349f85836793ebe029e0c957063a34c91c2e9203187b5631",
+      "code_sha256": "ef794470ecfc2d4915c42d81ee70c28069a3bf3dd29ac71605ee6846bbf68bf1",
+      "password_ok": true,
+      "totp_step": 1
+     }
+    },
+    {
+     "name": "step zero is never taken",
+     "password": "correct horse",
+     "code": "282760",
+     "unix_seconds": 30,
+     "expected": {
+      "v": 1,
+      "auth": "8e968b287f127790eae1a329d460ddcc3db78f580bc66dd00ef9316eee40018f",
+      "password_sha256": "4104d36f8da2c254349f85836793ebe029e0c957063a34c91c2e9203187b5631",
+      "code_sha256": "5420ffd83ecc935f06886f7d44dc5019a68ecbb5ee3845f0fb7824b0c453c019",
+      "password_ok": true,
+      "totp_step": null
+     }
+    },
+    {
+     "name": "start of time",
+     "password": "correct horse",
+     "code": "996554",
+     "unix_seconds": 0,
+     "expected": {
+      "v": 1,
+      "auth": "8e968b287f127790eae1a329d460ddcc3db78f580bc66dd00ef9316eee40018f",
+      "password_sha256": "4104d36f8da2c254349f85836793ebe029e0c957063a34c91c2e9203187b5631",
+      "code_sha256": "ef794470ecfc2d4915c42d81ee70c28069a3bf3dd29ac71605ee6846bbf68bf1",
+      "password_ok": true,
+      "totp_step": 1
+     }
+    }
+   ]
+  },
+  {
+   "name": "all used",
+   "settings": {
+    "auth": {
+     "username": "owner",
+     "password_hash": "2174a8e5b9135716d9a0e9c6933dfca9c8d70351397ac9903e5c9eb39fc8b916",
+     "salt": "00112233445566778899aabbccddeeff",
+     "totp": {
+      "enabled": true,
+      "secret": "enc:gAAAAABrNjyO8SKnVpe_zQN-5mZy7qMNMrTxbl94YnyiXviJUxveLEGLsAa0UWPQ1GBw6UrZyZ5FaFJvcVtRuwNDXt6e2o3FrDn2MIqQaOtSOhJXZn1YWnQ=",
+      "recovery": [
+       {
+        "hash": "ca8567696ada821e3e17e0efc6ae7a7b240d9bde035b25e277eb68a60c8759b3",
+        "salt": "00112233445566778899aabbccddeeff0"
+       },
+       {
+        "hash": "a707afb44126943906f97ef37dc0cb1ed5c626fad2de89caaaaafaafc510a477",
+        "salt": "00112233445566778899aabbccddeeff1"
+       },
+       {
+        "hash": "52d5dbcb37a500e22079c8230a5b1e9a4273ca824d65bdbc2749ddb82d6acbb4",
+        "salt": "00112233445566778899aabbccddeeff2"
+       }
+      ],
+      "last_step": 60000001
+     }
+    }
+   },
+   "key_file": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+   "has_password": true,
+   "attempts": [
+    {
+     "name": "current",
+     "password": "correct horse",
+     "code": "309848",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "8e968b287f127790eae1a329d460ddcc3db78f580bc66dd00ef9316eee40018f",
+      "password_sha256": "4104d36f8da2c254349f85836793ebe029e0c957063a34c91c2e9203187b5631",
+      "code_sha256": "84c60e563934531546cdc3c8f35a5b31d67121c568f238a6f39daa3444b76196",
+      "password_ok": true,
+      "totp_step": null
+     }
+    },
+    {
+     "name": "next",
+     "password": "correct horse",
+     "code": "489290",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "8e968b287f127790eae1a329d460ddcc3db78f580bc66dd00ef9316eee40018f",
+      "password_sha256": "4104d36f8da2c254349f85836793ebe029e0c957063a34c91c2e9203187b5631",
+      "code_sha256": "48f0e944b339333b07416629e87344062de525059990fc61c003bb403da621a7",
+      "password_ok": true,
+      "totp_step": null
+     }
+    },
+    {
+     "name": "recovery",
+     "password": "correct horse",
+     "code": "JKMN-PQRS",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "8e968b287f127790eae1a329d460ddcc3db78f580bc66dd00ef9316eee40018f",
+      "password_sha256": "4104d36f8da2c254349f85836793ebe029e0c957063a34c91c2e9203187b5631",
+      "code_sha256": "dd1ee5c21b340c1e30e1b36d7f4c7c7affd83152084b749b38c0c21dc44a3723",
+      "password_ok": true,
+      "totp_step": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "key of another machine",
+   "settings": {
+    "auth": {
+     "username": "owner",
+     "password_hash": "2174a8e5b9135716d9a0e9c6933dfca9c8d70351397ac9903e5c9eb39fc8b916",
+     "salt": "00112233445566778899aabbccddeeff",
+     "totp": {
+      "enabled": true,
+      "secret": "enc:gAAAAABrNjyOfpDZbmmJ6qeBKxLWY6RiwOz9nfhdrk-KCiXazmAiCz5HRos8Wg5N-N6cjITgWU6BPD6UkBnw6bc6iYBhIt4YzPKQQmpYS-Uvhul6e4d0nvs=",
+      "recovery": [
+       {
+        "hash": "ca8567696ada821e3e17e0efc6ae7a7b240d9bde035b25e277eb68a60c8759b3",
+        "salt": "00112233445566778899aabbccddeeff0"
+       },
+       {
+        "hash": "a707afb44126943906f97ef37dc0cb1ed5c626fad2de89caaaaafaafc510a477",
+        "salt": "00112233445566778899aabbccddeeff1"
+       },
+       {
+        "hash": "52d5dbcb37a500e22079c8230a5b1e9a4273ca824d65bdbc2749ddb82d6acbb4",
+        "salt": "00112233445566778899aabbccddeeff2"
+       }
+      ],
+      "last_step": 0
+     }
+    }
+   },
+   "key_file": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+   "has_password": true,
+   "attempts": [
+    {
+     "name": "six digits",
+     "password": "correct horse",
+     "code": "309848",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "71670f93759ab06f123852d83956102170c35f2a989522707f152fb305189659",
+      "password_sha256": "4104d36f8da2c254349f85836793ebe029e0c957063a34c91c2e9203187b5631",
+      "code_sha256": "84c60e563934531546cdc3c8f35a5b31d67121c568f238a6f39daa3444b76196",
+      "password_ok": true,
+      "totp_step": null
+     }
+    },
+    {
+     "name": "recovery still works",
+     "password": "correct horse",
+     "code": "abcd efgh",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "71670f93759ab06f123852d83956102170c35f2a989522707f152fb305189659",
+      "password_sha256": "4104d36f8da2c254349f85836793ebe029e0c957063a34c91c2e9203187b5631",
+      "code_sha256": "e94296ea2b540dcc7e8d3c73c507d24bbdd9f54afb5c441db3cdddc1f8f3cfbe",
+      "password_ok": true,
+      "totp_step": null
+     }
+    },
+    {
+     "name": "no code",
+     "password": "correct horse",
+     "code": "",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "71670f93759ab06f123852d83956102170c35f2a989522707f152fb305189659",
+      "password_sha256": "4104d36f8da2c254349f85836793ebe029e0c957063a34c91c2e9203187b5631",
+      "code_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "password_ok": true,
+      "totp_step": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "broken key file",
+   "settings": {
+    "auth": {
+     "username": "owner",
+     "password_hash": "2174a8e5b9135716d9a0e9c6933dfca9c8d70351397ac9903e5c9eb39fc8b916",
+     "salt": "00112233445566778899aabbccddeeff",
+     "totp": {
+      "enabled": true,
+      "secret": "enc:gAAAAABrNjyO8SKnVpe_zQN-5mZy7qMNMrTxbl94YnyiXviJUxveLEGLsAa0UWPQ1GBw6UrZyZ5FaFJvcVtRuwNDXt6e2o3FrDn2MIqQaOtSOhJXZn1YWnQ=",
+      "recovery": [
+       {
+        "hash": "ca8567696ada821e3e17e0efc6ae7a7b240d9bde035b25e277eb68a60c8759b3",
+        "salt": "00112233445566778899aabbccddeeff0"
+       },
+       {
+        "hash": "a707afb44126943906f97ef37dc0cb1ed5c626fad2de89caaaaafaafc510a477",
+        "salt": "00112233445566778899aabbccddeeff1"
+       },
+       {
+        "hash": "52d5dbcb37a500e22079c8230a5b1e9a4273ca824d65bdbc2749ddb82d6acbb4",
+        "salt": "00112233445566778899aabbccddeeff2"
+       }
+      ],
+      "last_step": 0
+     }
+    }
+   },
+   "key_file": "not a key",
+   "has_password": true,
+   "attempts": [
+    {
+     "name": "six digits",
+     "password": "correct horse",
+     "code": "309848",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "71670f93759ab06f123852d83956102170c35f2a989522707f152fb305189659",
+      "password_sha256": "4104d36f8da2c254349f85836793ebe029e0c957063a34c91c2e9203187b5631",
+      "code_sha256": "84c60e563934531546cdc3c8f35a5b31d67121c568f238a6f39daa3444b76196",
+      "password_ok": true,
+      "totp_step": null
+     }
+    },
+    {
+     "name": "recovery still works",
+     "password": "correct horse",
+     "code": "abcd efgh",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "71670f93759ab06f123852d83956102170c35f2a989522707f152fb305189659",
+      "password_sha256": "4104d36f8da2c254349f85836793ebe029e0c957063a34c91c2e9203187b5631",
+      "code_sha256": "e94296ea2b540dcc7e8d3c73c507d24bbdd9f54afb5c441db3cdddc1f8f3cfbe",
+      "password_ok": true,
+      "totp_step": null
+     }
+    },
+    {
+     "name": "no code",
+     "password": "correct horse",
+     "code": "",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "71670f93759ab06f123852d83956102170c35f2a989522707f152fb305189659",
+      "password_sha256": "4104d36f8da2c254349f85836793ebe029e0c957063a34c91c2e9203187b5631",
+      "code_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "password_ok": true,
+      "totp_step": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "short key file",
+   "settings": {
+    "auth": {
+     "username": "owner",
+     "password_hash": "2174a8e5b9135716d9a0e9c6933dfca9c8d70351397ac9903e5c9eb39fc8b916",
+     "salt": "00112233445566778899aabbccddeeff",
+     "totp": {
+      "enabled": true,
+      "secret": "enc:gAAAAABrNjyO8SKnVpe_zQN-5mZy7qMNMrTxbl94YnyiXviJUxveLEGLsAa0UWPQ1GBw6UrZyZ5FaFJvcVtRuwNDXt6e2o3FrDn2MIqQaOtSOhJXZn1YWnQ=",
+      "recovery": [
+       {
+        "hash": "ca8567696ada821e3e17e0efc6ae7a7b240d9bde035b25e277eb68a60c8759b3",
+        "salt": "00112233445566778899aabbccddeeff0"
+       },
+       {
+        "hash": "a707afb44126943906f97ef37dc0cb1ed5c626fad2de89caaaaafaafc510a477",
+        "salt": "00112233445566778899aabbccddeeff1"
+       },
+       {
+        "hash": "52d5dbcb37a500e22079c8230a5b1e9a4273ca824d65bdbc2749ddb82d6acbb4",
+        "salt": "00112233445566778899aabbccddeeff2"
+       }
+      ],
+      "last_step": 0
+     }
+    }
+   },
+   "key_file": "c2hvcnQ=",
+   "has_password": true,
+   "attempts": [
+    {
+     "name": "six digits",
+     "password": "correct horse",
+     "code": "309848",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "71670f93759ab06f123852d83956102170c35f2a989522707f152fb305189659",
+      "password_sha256": "4104d36f8da2c254349f85836793ebe029e0c957063a34c91c2e9203187b5631",
+      "code_sha256": "84c60e563934531546cdc3c8f35a5b31d67121c568f238a6f39daa3444b76196",
+      "password_ok": true,
+      "totp_step": null
+     }
+    },
+    {
+     "name": "recovery still works",
+     "password": "correct horse",
+     "code": "abcd efgh",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "71670f93759ab06f123852d83956102170c35f2a989522707f152fb305189659",
+      "password_sha256": "4104d36f8da2c254349f85836793ebe029e0c957063a34c91c2e9203187b5631",
+      "code_sha256": "e94296ea2b540dcc7e8d3c73c507d24bbdd9f54afb5c441db3cdddc1f8f3cfbe",
+      "password_ok": true,
+      "totp_step": null
+     }
+    },
+    {
+     "name": "no code",
+     "password": "correct horse",
+     "code": "",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "71670f93759ab06f123852d83956102170c35f2a989522707f152fb305189659",
+      "password_sha256": "4104d36f8da2c254349f85836793ebe029e0c957063a34c91c2e9203187b5631",
+      "code_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "password_ok": true,
+      "totp_step": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "no key file",
+   "settings": {
+    "auth": {
+     "username": "owner",
+     "password_hash": "2174a8e5b9135716d9a0e9c6933dfca9c8d70351397ac9903e5c9eb39fc8b916",
+     "salt": "00112233445566778899aabbccddeeff",
+     "totp": {
+      "enabled": true,
+      "secret": "enc:gAAAAABrNjyO8SKnVpe_zQN-5mZy7qMNMrTxbl94YnyiXviJUxveLEGLsAa0UWPQ1GBw6UrZyZ5FaFJvcVtRuwNDXt6e2o3FrDn2MIqQaOtSOhJXZn1YWnQ=",
+      "recovery": [
+       {
+        "hash": "ca8567696ada821e3e17e0efc6ae7a7b240d9bde035b25e277eb68a60c8759b3",
+        "salt": "00112233445566778899aabbccddeeff0"
+       },
+       {
+        "hash": "a707afb44126943906f97ef37dc0cb1ed5c626fad2de89caaaaafaafc510a477",
+        "salt": "00112233445566778899aabbccddeeff1"
+       },
+       {
+        "hash": "52d5dbcb37a500e22079c8230a5b1e9a4273ca824d65bdbc2749ddb82d6acbb4",
+        "salt": "00112233445566778899aabbccddeeff2"
+       }
+      ],
+      "last_step": 0
+     }
+    }
+   },
+   "key_file": null,
+   "has_password": true,
+   "attempts": [
+    {
+     "name": "six digits",
+     "password": "correct horse",
+     "code": "309848",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "71670f93759ab06f123852d83956102170c35f2a989522707f152fb305189659",
+      "password_sha256": "4104d36f8da2c254349f85836793ebe029e0c957063a34c91c2e9203187b5631",
+      "code_sha256": "84c60e563934531546cdc3c8f35a5b31d67121c568f238a6f39daa3444b76196",
+      "password_ok": true,
+      "totp_step": null
+     }
+    },
+    {
+     "name": "recovery still works",
+     "password": "correct horse",
+     "code": "abcd efgh",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "71670f93759ab06f123852d83956102170c35f2a989522707f152fb305189659",
+      "password_sha256": "4104d36f8da2c254349f85836793ebe029e0c957063a34c91c2e9203187b5631",
+      "code_sha256": "e94296ea2b540dcc7e8d3c73c507d24bbdd9f54afb5c441db3cdddc1f8f3cfbe",
+      "password_ok": true,
+      "totp_step": null
+     }
+    },
+    {
+     "name": "no code",
+     "password": "correct horse",
+     "code": "",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "71670f93759ab06f123852d83956102170c35f2a989522707f152fb305189659",
+      "password_sha256": "4104d36f8da2c254349f85836793ebe029e0c957063a34c91c2e9203187b5631",
+      "code_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "password_ok": true,
+      "totp_step": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "key file with a line end",
+   "settings": {
+    "auth": {
+     "username": "owner",
+     "password_hash": "2174a8e5b9135716d9a0e9c6933dfca9c8d70351397ac9903e5c9eb39fc8b916",
+     "salt": "00112233445566778899aabbccddeeff",
+     "totp": {
+      "enabled": true,
+      "secret": "enc:gAAAAABrNjyO8SKnVpe_zQN-5mZy7qMNMrTxbl94YnyiXviJUxveLEGLsAa0UWPQ1GBw6UrZyZ5FaFJvcVtRuwNDXt6e2o3FrDn2MIqQaOtSOhJXZn1YWnQ=",
+      "recovery": [
+       {
+        "hash": "ca8567696ada821e3e17e0efc6ae7a7b240d9bde035b25e277eb68a60c8759b3",
+        "salt": "00112233445566778899aabbccddeeff0"
+       },
+       {
+        "hash": "a707afb44126943906f97ef37dc0cb1ed5c626fad2de89caaaaafaafc510a477",
+        "salt": "00112233445566778899aabbccddeeff1"
+       },
+       {
+        "hash": "52d5dbcb37a500e22079c8230a5b1e9a4273ca824d65bdbc2749ddb82d6acbb4",
+        "salt": "00112233445566778899aabbccddeeff2"
+       }
+      ],
+      "last_step": 0
+     }
+    }
+   },
+   "key_file": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=\r\n",
+   "has_password": true,
+   "attempts": [
+    {
+     "name": "current",
+     "password": "correct horse",
+     "code": "309848",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "8e968b287f127790eae1a329d460ddcc3db78f580bc66dd00ef9316eee40018f",
+      "password_sha256": "4104d36f8da2c254349f85836793ebe029e0c957063a34c91c2e9203187b5631",
+      "code_sha256": "84c60e563934531546cdc3c8f35a5b31d67121c568f238a6f39daa3444b76196",
+      "password_ok": true,
+      "totp_step": 60000000
+     }
+    }
+   ]
+  },
+  {
+   "name": "damaged token",
+   "settings": {
+    "auth": {
+     "username": "owner",
+     "password_hash": "2174a8e5b9135716d9a0e9c6933dfca9c8d70351397ac9903e5c9eb39fc8b916",
+     "salt": "00112233445566778899aabbccddeeff",
+     "totp": {
+      "enabled": true,
+      "secret": "enc:gAAAAABrNjyO8SKnVpe_zQN-5mZy7qMNMrTxbl94YnyiXviJUxveLEGLsAa0UWPQ1GBw6UrZyZ5FaFJvcVtRuwNDXt6e2o3FrDn2MIqQaOtSOhAXZn1YWnQ=",
+      "recovery": [
+       {
+        "hash": "ca8567696ada821e3e17e0efc6ae7a7b240d9bde035b25e277eb68a60c8759b3",
+        "salt": "00112233445566778899aabbccddeeff0"
+       },
+       {
+        "hash": "a707afb44126943906f97ef37dc0cb1ed5c626fad2de89caaaaafaafc510a477",
+        "salt": "00112233445566778899aabbccddeeff1"
+       },
+       {
+        "hash": "52d5dbcb37a500e22079c8230a5b1e9a4273ca824d65bdbc2749ddb82d6acbb4",
+        "salt": "00112233445566778899aabbccddeeff2"
+       }
+      ],
+      "last_step": 0
+     }
+    }
+   },
+   "key_file": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+   "has_password": true,
+   "attempts": [
+    {
+     "name": "six digits",
+     "password": "correct horse",
+     "code": "309848",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "71670f93759ab06f123852d83956102170c35f2a989522707f152fb305189659",
+      "password_sha256": "4104d36f8da2c254349f85836793ebe029e0c957063a34c91c2e9203187b5631",
+      "code_sha256": "84c60e563934531546cdc3c8f35a5b31d67121c568f238a6f39daa3444b76196",
+      "password_ok": true,
+      "totp_step": null
+     }
+    },
+    {
+     "name": "recovery still works",
+     "password": "correct horse",
+     "code": "abcd efgh",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "71670f93759ab06f123852d83956102170c35f2a989522707f152fb305189659",
+      "password_sha256": "4104d36f8da2c254349f85836793ebe029e0c957063a34c91c2e9203187b5631",
+      "code_sha256": "e94296ea2b540dcc7e8d3c73c507d24bbdd9f54afb5c441db3cdddc1f8f3cfbe",
+      "password_ok": true,
+      "totp_step": null
+     }
+    },
+    {
+     "name": "no code",
+     "password": "correct horse",
+     "code": "",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "71670f93759ab06f123852d83956102170c35f2a989522707f152fb305189659",
+      "password_sha256": "4104d36f8da2c254349f85836793ebe029e0c957063a34c91c2e9203187b5631",
+      "code_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "password_ok": true,
+      "totp_step": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "plain prefix, typed by hand",
+   "settings": {
+    "auth": {
+     "username": "owner",
+     "password_hash": "2174a8e5b9135716d9a0e9c6933dfca9c8d70351397ac9903e5c9eb39fc8b916",
+     "salt": "00112233445566778899aabbccddeeff",
+     "totp": {
+      "enabled": true,
+      "secret": "plain:jbsw y3dp ehpk 3pxp",
+      "recovery": [
+       {
+        "hash": "ca8567696ada821e3e17e0efc6ae7a7b240d9bde035b25e277eb68a60c8759b3",
+        "salt": "00112233445566778899aabbccddeeff0"
+       },
+       {
+        "hash": "a707afb44126943906f97ef37dc0cb1ed5c626fad2de89caaaaafaafc510a477",
+        "salt": "00112233445566778899aabbccddeeff1"
+       },
+       {
+        "hash": "52d5dbcb37a500e22079c8230a5b1e9a4273ca824d65bdbc2749ddb82d6acbb4",
+        "salt": "00112233445566778899aabbccddeeff2"
+       }
+      ],
+      "last_step": 0
+     }
+    }
+   },
+   "key_file": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+   "has_password": true,
+   "attempts": [
+    {
+     "name": "current",
+     "password": "correct horse",
+     "code": "309848",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "5ed7b814de466701ab4b1a35ce59728fef9addab71666e8f75671d7dbdad4219",
+      "password_sha256": "4104d36f8da2c254349f85836793ebe029e0c957063a34c91c2e9203187b5631",
+      "code_sha256": "84c60e563934531546cdc3c8f35a5b31d67121c568f238a6f39daa3444b76196",
+      "password_ok": true,
+      "totp_step": 60000000
+     }
+    }
+   ]
+  },
+  {
+   "name": "no prefix",
+   "settings": {
+    "auth": {
+     "username": "owner",
+     "password_hash": "2174a8e5b9135716d9a0e9c6933dfca9c8d70351397ac9903e5c9eb39fc8b916",
+     "salt": "00112233445566778899aabbccddeeff",
+     "totp": {
+      "enabled": true,
+      "secret": "JBSWY3DPEHPK3PXP",
+      "recovery": [
+       {
+        "hash": "ca8567696ada821e3e17e0efc6ae7a7b240d9bde035b25e277eb68a60c8759b3",
+        "salt": "00112233445566778899aabbccddeeff0"
+       },
+       {
+        "hash": "a707afb44126943906f97ef37dc0cb1ed5c626fad2de89caaaaafaafc510a477",
+        "salt": "00112233445566778899aabbccddeeff1"
+       },
+       {
+        "hash": "52d5dbcb37a500e22079c8230a5b1e9a4273ca824d65bdbc2749ddb82d6acbb4",
+        "salt": "00112233445566778899aabbccddeeff2"
+       }
+      ],
+      "last_step": 0
+     }
+    }
+   },
+   "key_file": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+   "has_password": true,
+   "attempts": [
+    {
+     "name": "current",
+     "password": "correct horse",
+     "code": "309848",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "8e968b287f127790eae1a329d460ddcc3db78f580bc66dd00ef9316eee40018f",
+      "password_sha256": "4104d36f8da2c254349f85836793ebe029e0c957063a34c91c2e9203187b5631",
+      "code_sha256": "84c60e563934531546cdc3c8f35a5b31d67121c568f238a6f39daa3444b76196",
+      "password_ok": true,
+      "totp_step": 60000000
+     }
+    }
+   ]
+  },
+  {
+   "name": "secret of odd length",
+   "settings": {
+    "auth": {
+     "username": "owner",
+     "password_hash": "2174a8e5b9135716d9a0e9c6933dfca9c8d70351397ac9903e5c9eb39fc8b916",
+     "salt": "00112233445566778899aabbccddeeff",
+     "totp": {
+      "enabled": true,
+      "secret": "plain:JBSWY3DPEHPK3PXPJB",
+      "recovery": [
+       {
+        "hash": "ca8567696ada821e3e17e0efc6ae7a7b240d9bde035b25e277eb68a60c8759b3",
+        "salt": "00112233445566778899aabbccddeeff0"
+       },
+       {
+        "hash": "a707afb44126943906f97ef37dc0cb1ed5c626fad2de89caaaaafaafc510a477",
+        "salt": "00112233445566778899aabbccddeeff1"
+       },
+       {
+        "hash": "52d5dbcb37a500e22079c8230a5b1e9a4273ca824d65bdbc2749ddb82d6acbb4",
+        "salt": "00112233445566778899aabbccddeeff2"
+       }
+      ],
+      "last_step": 0
+     }
+    }
+   },
+   "key_file": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+   "has_password": true,
+   "attempts": [
+    {
+     "name": "current",
+     "password": "correct horse",
+     "code": "359224",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "639b4bfb351fb83d704e1994b7ae76f9ef2772bc3bcfbb734188a257cce28acb",
+      "password_sha256": "4104d36f8da2c254349f85836793ebe029e0c957063a34c91c2e9203187b5631",
+      "code_sha256": "aedd3faee4e9744712e96e079e4af6e1ddbdc589d5517af35a09b935ebf199e9",
+      "password_ok": true,
+      "totp_step": 60000000
+     }
+    }
+   ]
+  },
+  {
+   "name": "setup not confirmed",
+   "settings": {
+    "auth": {
+     "username": "owner",
+     "password_hash": "2174a8e5b9135716d9a0e9c6933dfca9c8d70351397ac9903e5c9eb39fc8b916",
+     "salt": "00112233445566778899aabbccddeeff",
+     "totp": {
+      "enabled": false,
+      "secret": "enc:gAAAAABrNjyO8SKnVpe_zQN-5mZy7qMNMrTxbl94YnyiXviJUxveLEGLsAa0UWPQ1GBw6UrZyZ5FaFJvcVtRuwNDXt6e2o3FrDn2MIqQaOtSOhJXZn1YWnQ=",
+      "recovery": [
+       {
+        "hash": "ca8567696ada821e3e17e0efc6ae7a7b240d9bde035b25e277eb68a60c8759b3",
+        "salt": "00112233445566778899aabbccddeeff0"
+       },
+       {
+        "hash": "a707afb44126943906f97ef37dc0cb1ed5c626fad2de89caaaaafaafc510a477",
+        "salt": "00112233445566778899aabbccddeeff1"
+       },
+       {
+        "hash": "52d5dbcb37a500e22079c8230a5b1e9a4273ca824d65bdbc2749ddb82d6acbb4",
+        "salt": "00112233445566778899aabbccddeeff2"
+       }
+      ],
+      "last_step": 0
+     }
+    }
+   },
+   "key_file": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+   "has_password": true,
+   "attempts": [
+    {
+     "name": "current",
+     "password": "correct horse",
+     "code": "309848",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "257135a44dc9a24c714b609023e3a78ef773cda7367ff60524008e2ad72aaf4a",
+      "password_sha256": "4104d36f8da2c254349f85836793ebe029e0c957063a34c91c2e9203187b5631",
+      "code_sha256": "84c60e563934531546cdc3c8f35a5b31d67121c568f238a6f39daa3444b76196",
+      "password_ok": true,
+      "totp_step": null
+     }
+    },
+    {
+     "name": "recovery",
+     "password": "correct horse",
+     "code": "ABCD-EFGH",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "257135a44dc9a24c714b609023e3a78ef773cda7367ff60524008e2ad72aaf4a",
+      "password_sha256": "4104d36f8da2c254349f85836793ebe029e0c957063a34c91c2e9203187b5631",
+      "code_sha256": "fc83f19a14cf51776f2520dfa572b08b093af1e22b3f28d2fe1edf8097198c65",
+      "password_ok": true,
+      "totp_step": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "enabled without a secret",
+   "settings": {
+    "auth": {
+     "username": "owner",
+     "password_hash": "2174a8e5b9135716d9a0e9c6933dfca9c8d70351397ac9903e5c9eb39fc8b916",
+     "salt": "00112233445566778899aabbccddeeff",
+     "totp": {
+      "enabled": true,
+      "secret": "",
+      "recovery": [
+       {
+        "hash": "ca8567696ada821e3e17e0efc6ae7a7b240d9bde035b25e277eb68a60c8759b3",
+        "salt": "00112233445566778899aabbccddeeff0"
+       },
+       {
+        "hash": "a707afb44126943906f97ef37dc0cb1ed5c626fad2de89caaaaafaafc510a477",
+        "salt": "00112233445566778899aabbccddeeff1"
+       },
+       {
+        "hash": "52d5dbcb37a500e22079c8230a5b1e9a4273ca824d65bdbc2749ddb82d6acbb4",
+        "salt": "00112233445566778899aabbccddeeff2"
+       }
+      ],
+      "last_step": 0
+     }
+    }
+   },
+   "key_file": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+   "has_password": true,
+   "attempts": [
+    {
+     "name": "current",
+     "password": "correct horse",
+     "code": "309848",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "71670f93759ab06f123852d83956102170c35f2a989522707f152fb305189659",
+      "password_sha256": "4104d36f8da2c254349f85836793ebe029e0c957063a34c91c2e9203187b5631",
+      "code_sha256": "84c60e563934531546cdc3c8f35a5b31d67121c568f238a6f39daa3444b76196",
+      "password_ok": true,
+      "totp_step": null
+     }
+    },
+    {
+     "name": "recovery",
+     "password": "correct horse",
+     "code": "ABCD-EFGH",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "71670f93759ab06f123852d83956102170c35f2a989522707f152fb305189659",
+      "password_sha256": "4104d36f8da2c254349f85836793ebe029e0c957063a34c91c2e9203187b5631",
+      "code_sha256": "fc83f19a14cf51776f2520dfa572b08b093af1e22b3f28d2fe1edf8097198c65",
+      "password_ok": true,
+      "totp_step": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "totp is null",
+   "settings": {
+    "auth": {
+     "username": "owner",
+     "password_hash": "2174a8e5b9135716d9a0e9c6933dfca9c8d70351397ac9903e5c9eb39fc8b916",
+     "salt": "00112233445566778899aabbccddeeff",
+     "totp": null
+    }
+   },
+   "key_file": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+   "has_password": true,
+   "attempts": [
+    {
+     "name": "current",
+     "password": "correct horse",
+     "code": "309848",
+     "unix_seconds": 1800000015,
+     "expected": {
+      "v": 1,
+      "auth": "7fed92ad40aa3d0fecf3943412864483cef0aeb1c696929a58df3c432edac408",
+      "password_sha256": "4104d36f8da2c254349f85836793ebe029e0c957063a34c91c2e9203187b5631",
+      "code_sha256": "84c60e563934531546cdc3c8f35a5b31d67121c568f238a6f39daa3444b76196",
+      "password_ok": true,
+      "totp_step": null
+     }
+    }
+   ]
+  },
+  {
+   "name": "no password",
+   "settings": {
+    "auth": {
+     "username": "",
+     "password_hash": "",
+     "salt": ""
+    }
+   },
+   "key_file": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+   "has_password": false,
+   "attempts": [
+    {
+     "name": "any",
+     "password": "correct horse",
+     "code": "",
+     "unix_seconds": 1800000015,
+     "expected": null
+    }
+   ]
+  },
+  {
+   "name": "empty object",
+   "settings": {},
+   "key_file": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+   "has_password": false,
+   "attempts": [
+    {
+     "name": "any",
+     "password": "correct horse",
+     "code": "",
+     "unix_seconds": 1800000015,
+     "expected": null
+    }
+   ]
+  }
+ ]
+}
