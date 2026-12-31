@@ -184,13 +184,13 @@ run(main._bo_vao_hom_thu("", "Kết nối POS hỏng lần 99", kind="system", s
 check("...and the next one of that kind is filtered as muted", items()["Kết nối POS hỏng lần 99"].get("why") == "muted")
 check("an invalid reaction is refused", client.post("/inbox/react", json={"id": pos["id"], "value": "fire"}).status_code == 400)
 
-eng = next(x for x in inbox.danh_sach(300) if x["title"] == "Javis chưa dùng được lần 1")
+eng = next(x for x in inbox.danh_sach(300) if x["title"] == "ThinkOS chưa dùng được lần 1")
 r = client.post("/inbox/react", json={"id": eng["id"], "axis": "not_needed"}).json()
 mute = next((c for c in r.get("changes") or [] if c["kind"] == "kind"), {})
 check("'Not needed' on an urgent kind is the owner's own rule (Core never silences urgent by itself)",
       mute.get("set_by") == "owner" and mute.get("to") == "mute", r)
-run(main._bo_vao_hom_thu("", "Javis chưa dùng được lần 100", kind="system", source="engine", level="urgent"))
-check("...so that urgent kind is now filtered", items()["Javis chưa dùng được lần 100"].get("why") == "muted")
+run(main._bo_vao_hom_thu("", "ThinkOS chưa dùng được lần 100", kind="system", source="engine", level="urgent"))
+check("...so that urgent kind is now filtered", items()["ThinkOS chưa dùng được lần 100"].get("why") == "muted")
 check("undo puts the rule back", client.post("/notify/policy/undo", json={"id": mute.get("id")}).json().get("ok") and
       not [x for x in NP.status()["rules"] if x["key"] == mute.get("target")])
 
