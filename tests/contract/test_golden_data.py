@@ -37,7 +37,7 @@ def test_encryption_samples(expected, key):
 
 
 def test_settings_file_holds_only_encrypted_secrets(expected, key):
-    text = (golden_data.STATE_DIR / "golden_settings.json").read_text(encoding="utf-8")
+    text = (golden_data.STATE_DIR / "settings.golden.json").read_text(encoding="utf-8")
     settings = json.loads(text)
     for path, secret in expected["secrets"].items():
         section, name = path.split(".", 1)
@@ -50,7 +50,7 @@ def test_settings_file_holds_only_encrypted_secrets(expected, key):
 
 
 def test_password_hash_rule(expected):
-    auth = json.loads((golden_data.STATE_DIR / "golden_settings.json").read_text(encoding="utf-8"))["auth"]
+    auth = json.loads((golden_data.STATE_DIR / "settings.golden.json").read_text(encoding="utf-8"))["auth"]
     computed = hashlib.pbkdf2_hmac("sha256", expected["login"]["password"].encode(), auth["salt"].encode(), 120_000).hex()
     assert auth["password_hash"] == computed
 
@@ -62,7 +62,7 @@ def test_brain_files_are_untouched(expected):
 
 
 def test_chat_store_opens_alone(expected):
-    path = (golden_data.STATE_DIR / "golden_chats.db").as_uri() + "?mode=ro&immutable=1"
+    path = (golden_data.STATE_DIR / "conversations.golden.db").as_uri() + "?mode=ro&immutable=1"
     connection = sqlite3.connect(path, uri=True)
     try:
         assert connection.execute("PRAGMA integrity_check").fetchone() == ("ok",)
@@ -89,7 +89,7 @@ def test_server_never_shows_the_golden_secrets(expected, golden_client):
     body, text = response.json(), response.text
     assert body["workspace_name"] == "Trường Tư Duy"
     assert "enc:" not in text and "password_hash" not in text
-    stored = json.loads((golden_data.STATE_DIR / "golden_settings.json").read_text(encoding="utf-8"))["auth"]
+    stored = json.loads((golden_data.STATE_DIR / "settings.golden.json").read_text(encoding="utf-8"))["auth"]
     assert stored["password_hash"] not in text and stored["salt"] not in text
     for path, secret in expected["secrets"].items():
         assert secret not in text, path
