@@ -204,7 +204,9 @@ check("the partners group is first in the background load", /UU_TIEN = \["congvi
 //    2891 (2026-12-30, +1.2 KB): the 20 member routes of an account that runs a brain (account-mode.js, whose fetch net
 //    needs every name before the page draws) and its Settings page in the menu (console.js, rail-layout.js). The page
 //    itself is the lazy group "memberbrain".
-const CEILING = 2891 * 1024;
+//    2892 (2026-12-31, +0.5 KB): the ThinkOS name in start-up strings and the update channel wording landed together;
+//    each fit alone.
+const CEILING = 2892 * 1024;
 const size = eager.reduce((sum, f) => sum + fs.statSync(path.join(ROOT, "dashboard", f)).size, 0);
 check("start-up JS stays under " + Math.round(CEILING / 1024) + " KB (3,572 KB before 2026-11-23, 3,208 KB after)", size <= CEILING,
   Math.round(size / 1024) + " KB in " + eager.length + " files");
