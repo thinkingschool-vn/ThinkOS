@@ -1,9 +1,20 @@
-//! ThinkOS HTTP server: configuration, routes and the serve loop. `main.rs` only wires them together.
+//! The server in front of the Python one: it takes every connection, keeps Python running and forwards to it. `main.rs`
+//! only wires the parts together. See `docs/dev/rust/dot-2-dac-ta.md`.
 
-mod app;
-mod config;
+pub mod body;
+mod headers;
+mod health;
+mod proxy;
+mod python;
 mod serve;
+mod sign_in;
+pub mod static_files;
+mod tunnel;
+mod upstream;
 
-pub use app::router;
-pub use config::{Config, ConfigError};
-pub use serve::{ServeError, bind, serve, shutdown_signal};
+pub use proxy::{App, CurrentUpstream};
+pub use python::{PythonError, PythonSide, RestartPolicy, supervise};
+pub use serve::{Listeners, ServeError, bind, run, serve, serve_with, shutdown_signal};
+pub use sign_in::Judge;
+pub use thinkos_config::{Config, ConfigError};
+pub use upstream::Upstream;
