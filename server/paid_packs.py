@@ -5,7 +5,7 @@ public Store index. The core still needs three things for it: a Store card with 
 owner signs in ("I have bought it" on the Staff page, or the shop's `#license-code=` link), and an update notice.
 
 - `CATALOG`: the pack id, the product id (the same word: the cloud only serves a pack whose product is its id), the
-  name, the Buy link (https on my.javisos.com, as packs_store._buy_url wants) and the API origin.
+  name, the Buy link (https on the shop's host, as packs_store._buy_url wants) and the API origin. Empty in ThinkOS.
 - An index entry with the same id always wins: these entries are only used for an id the index does not list
   (`missing_from`). Stale or failed index: what it still lists counts as listed.
 - Without a saved code the entry has no version and no fingerprint: the card offers only Buy and "I have bought it".
@@ -38,24 +38,12 @@ from typing import Optional
 
 from config import STATE_DIR
 
-API_ORIGIN = "https://api.javisos.com"
-BUY_URL = "https://my.javisos.com/buy"
-
-CATALOG = {
-    "javis.business": {
-        "product": "javis.business",
-        "name": {"vi": "Javis Business", "en": "Javis Business"},
-        "icon": "/static/logos/javis-business.svg",
-        "description": {
-            "vi": "Cho nhiều người dùng chung một máy Javis: mỗi người một tài khoản, một Sub Brain riêng và đúng quyền "
-                  "chủ máy cấp.",
-            "en": "Lets several people share one Javis: each person gets an account, an own Sub Brain and exactly the "
-                  "rights the owner gives.",
-        },
-        "buy_url": BUY_URL,
-        "api_origin": API_ORIGIN,
-    },
-}
+# ThinkOS sells no packs: both addresses are empty and the catalog lists nothing, so no function here ever asks the
+# network. Kept, switched off, for a shop of its own: an entry is {"<pack id>": {"product", "name", "icon",
+# "description", "buy_url", "api_origin"}} (tests/python/_paid_shop.py holds a full one).
+API_ORIGIN = ""
+BUY_URL = ""
+CATALOG: dict = {}
 
 CACHE = STATE_DIR / "paid-packs-latest.json"
 TTL = 6 * 3600          # packs_store.TTL: no more often than the index itself
@@ -74,7 +62,7 @@ _KEY_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 def is_api_url(url: str) -> bool:
     """True for an address on the Javis cloud's API origin (the host paid packs are served from)."""
     u = str(url or "").strip()
-    return u == API_ORIGIN or u.startswith(API_ORIGIN + "/")
+    return bool(API_ORIGIN) and (u == API_ORIGIN or u.startswith(API_ORIGIN + "/"))
 
 
 def latest_url(pid: str) -> str:

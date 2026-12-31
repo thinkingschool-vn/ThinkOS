@@ -38,26 +38,17 @@ from urllib.parse import parse_qsl, urljoin, urlparse
 
 from config import STATE_DIR
 import localefmt
+import release_channel
 
 CACHE = STATE_DIR / "packs-store-cache.json"
 TTL = 6 * 3600
 FORMAT = "javis-pack-index"
 FORMAT_VERSION = 1
 
-# Kho mặc định. Người dùng đổi được trong Cài đặt, nên đây chỉ là điểm khởi đầu.
-#
-# Kho nằm ở REPO RIÊNG chứ không trong repo Javis OS, và đó là điểm mấu chốt của cả tầng này:
-# thêm một gói vào kho không còn dính gì tới việc ra bản mới của app. Người phát hành đẩy một
-# commit vào `javis-store`, và mọi máy đang chạy Javis thấy ngay ở lần làm mới danh mục kế tiếp.
-#
-# Tách repo còn mở được đường đóng góp: người lạ gửi Pull Request vào kho, chủ kho đọc mã rồi mới
-# trộn - mà không ai phải có quyền ghi vào mã nguồn Javis.
-#
-# Read through git.javisos.com (0.685.0): Javis's own address, backed by GitHub, then GitLab, then a Cloudflare R2
-# copy, so the store still opens when one provider is down or locks the account.
-STORE_MAC_DINH = "https://git.javisos.com/javis-store/raw/index.json"
-# Earlier defaults. A machine that saved one of these in Settings still gets the default store, not a dead GitHub URL.
-LEGACY_STORE_URLS = ("https://raw.githubusercontent.com/blogminhquy/javis-store/main/index.json",)
+# ThinkOS has no default remote store: the bundled packs and "Install from .zip" are all there is until the operator
+# writes their own index address into settings `packs.store_url`. With no address nothing is fetched. The upstream
+# author's store reads as no address too, so settings saved by an older install do not bring it back.
+STORE_MAC_DINH = ""
 
 # Loại năng lực một mục trong kho mang lại. Đây là thứ chia lưới thành các tab "Trợ lý /
 # Kỹ năng / Quy trình / Công cụ", nên nó là trường quan trọng nhất về mặt trưng bày.
@@ -121,12 +112,11 @@ def _listed_channels(v) -> list:
     return [str(x) for x in v[:20] if isinstance(x, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,64}", x)]
 
 
-# Paid packs (2026-12-22). `paid: {"product": "javis.business", "buy_url": "https://my.javisos.com/buy?..."}` marks a
-# pack sold through the Javis cloud: its card offers Buy and Enter code instead of Install until a code is saved. The
-# Buy link must be https on my.javisos.com exactly (the shop), anything else is dropped and the card keeps only Enter
-# code. Other keys are dropped. The download itself stays an ordinary `download.url` (api.javisos.com), sent the saved
-# code as its Bearer token by packs_fetch.
-PAID_BUY_HOST = "my.javisos.com"
+# Paid packs (2026-12-22). `paid: {"product": "...", "buy_url": "https://<shop>/buy?..."}` marks a pack sold through a
+# shop: its card offers Buy and Enter code instead of Install until a code is saved. ThinkOS has no shop, so
+# PAID_BUY_HOST is empty and `paid` is dropped from every entry: the pack is an ordinary one. With a shop host set, the
+# Buy link must be https on exactly that host, anything else is dropped and the card keeps only Enter code.
+PAID_BUY_HOST = ""
 _PRODUCT_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
 _URL_BAD = re.compile(r"[\s\"'<>\\`\x00-\x1f\x7f]")
 
@@ -153,7 +143,7 @@ def _buy_url(v) -> str:
 
 def _paid(v) -> dict:
     """`paid` of an index entry: {} for a free pack, else {product, buy_url} with buy_url "" when it was not safe."""
-    if not isinstance(v, dict):
+    if not PAID_BUY_HOST or not isinstance(v, dict):
         return {}
     product = v.get("product") if isinstance(v.get("product"), str) else ""
     if not _PRODUCT_RE.match(product):
@@ -217,9 +207,13 @@ def _lam_sach(m: dict) -> dict:
 
 
 def _doc_cache() -> dict:
+    """The kept catalog of the store in use. A catalog of another store (or of none, when no store is set) is not it."""
+    u = url_kho()
+    if not u:
+        return {}
     try:
         d = json.loads(CACHE.read_text(encoding="utf-8"))
-        return d if isinstance(d, dict) else {}
+        return d if isinstance(d, dict) and d.get("url", u) == u else {}
     except Exception:
         return {}
 
@@ -235,10 +229,11 @@ def _ghi_cache(d: dict) -> None:
 
 
 def url_kho() -> str:
+    """The index address in use, "" when there is no store."""
     try:
         import config as cfgmod
         u = ((cfgmod.read_settings().get("packs") or {}).get("store_url") or "").strip()
-        return STORE_MAC_DINH if (not u or u in LEGACY_STORE_URLS) else u
+        return STORE_MAC_DINH if (not u or release_channel.is_upstream(u)) else u
     except Exception:
         return STORE_MAC_DINH
 
@@ -247,7 +242,11 @@ async def lay(lam_moi: bool = False) -> dict:
     """Danh sách gói trong kho. Trả {ok, packs, store, stale, error, fetched_at}.
 
     `stale=True` nghĩa là đang vẽ bằng số liệu cũ vì lần lấy mới thất bại. Phải nói ra chứ
-    không im lặng vẽ như thường: người dùng cần biết mình đang nhìn cái gì."""
+    không im lặng vẽ như thường: người dùng cần biết mình đang nhìn cái gì.
+
+    `no_store=True`: no store address is set. Not an error: the page shows what ships with the app."""
+    if not url_kho():
+        return {"ok": True, "packs": [], "store": {}, "stale": False, "no_store": True, "url": ""}
     cache = _doc_cache()
     con_han = (time.time() - float(cache.get("fetched_at") or 0)) < TTL
     if cache.get("packs") and con_han and not lam_moi:

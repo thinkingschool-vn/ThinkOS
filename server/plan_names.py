@@ -81,7 +81,8 @@ def url_danh_ba() -> str:
         return env.strip()
     try:
         import packs_store
-        return urljoin(packs_store.url_kho(), "plan-names.json")
+        store = packs_store.url_kho()
+        return urljoin(store, "plan-names.json") if store else ""
     except Exception:  # noqa: BLE001
         return ""
 
