@@ -91,6 +91,9 @@ class PullRequestJobs(unittest.TestCase):
         run = commands("rust")
         for command in ("cargo fmt --all --check", "--locked -- -D warnings", "cargo test --workspace --locked"):
             self.assertIn(command, run)
+        # The same black-box suite as for Python alone, against the Rust server in front of it.
+        self.assertIn("THINKOS_CONTRACT_SERVER_CMD", run)
+        self.assertIn("pytest -q tests/contract", run)
 
     def test_quick_python_job(self):
         run = commands("python-nhanh")
