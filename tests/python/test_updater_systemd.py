@@ -129,7 +129,7 @@ if hasattr(os, "getuid"):
         ok = updater._launch_systemd_worker(a)
     err = us.read_state().get("error") or ""
     check("no user manager either: Javis is left running and the screen says how to update and how to fix the button",
-          not ok and "Interactive authentication required" in err and "git pull --ff-only" in err
+          not ok and "Interactive authentication required" in err and "&& git merge --ff-only FETCH_HEAD &&" in err
           and "systemctl restart" in err and "enable-linger" in err, err)
 
     us.write_state({"phase": "preparing", "result": None, "error": None})
