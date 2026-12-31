@@ -195,7 +195,7 @@ Rust điều khiển được `claude` trên Windows và dùng được SQLite c
 |---|---|---|
 | Chốt bên ghi `settings.json` | Trước Đợt 2 | Đã chốt, quyết định 8 |
 | Mỗi cơ sở dữ liệu chỉ một bên ghi | Trước Đợt 3 | Đã chốt: Python ghi, tới hết Đợt 3 (`dot-3-dac-ta.md`, mục 1) |
-| Chạy lại 1.1 trên Linux | Trước Đợt 4 | Mở |
+| Chạy lại 1.1 trên Linux | Trước Đợt 4 | Đạt, có thêm tiến trình canh (`dot-4-thu-claude-linux.md`) |
 | Sửa quyết định 6 về plugin | Ngay | Đã sửa |
 
 Đợt 2 chỉ bắt đầu khi Cổng 0 cũng đạt.
