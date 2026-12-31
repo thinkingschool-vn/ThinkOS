@@ -5,6 +5,18 @@ MỌI lượt chat của Javis, có trần ngân sách (`tests/python/test_promp
 dev thì người dùng Javis không bao giờ cần. Để ở đây thì viết bao nhiêu cũng được, không đánh
 thuế lên lượt chat nào cả.
 
+## ThinkOS: những điều thay thế quy ước gốc (từ 2026-12-31)
+
+Phần còn lại của tệp này chép từ dự án gốc Javis OS. Chỗ nào khác với mục này thì theo mục này.
+
+- **Không tự merge.** Mọi thay đổi vào `main` đi qua PR và chờ trưởng kỹ thuật gộp, kể cả khi CI xanh. Không đẩy thẳng
+  `main`, không bật tự gộp.
+- **CI chỉ còn một tệp**, `.github/workflows/ci.yml`: Rust, Python nhanh, JS, Quét khoá bí mật. Các workflow Release,
+  `Claude review`, `image-size` và build image của bản gốc đã bỏ. Cả bộ Python chạy khi bấm **Run workflow**.
+- **Không có máy nào đánh số `changelog.d/` sau khi gộp.** Người phát hành chạy `python tools/release.py` bằng tay.
+- **Quét khoá báo nhầm** thì thêm ngoại lệ hẹp, có lý do, vào `.gitleaks.toml`. Khoá thật thì thu hồi trước.
+- **Không gọi về dịch vụ của tác giả gốc.** `tests/python/test_no_upstream_contact.py` giữ luật này.
+
 ## Việc đầu tiên của phiên: gắn số phiên bản vào tên phiên (từ 2026-11-27)
 
 Chủ repo 27/11/2026: mở danh sách phiên là phải biết phiên nào bắt đầu từ bản nào. Ngay khi đọc

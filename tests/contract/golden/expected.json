@@ -1,0 +1,602 @@
+{
+ "login": {
+  "username": "quản-trị",
+  "password": "golden-contract-mật-khẩu"
+ },
+ "secrets": {
+  "model.openrouter_key": "contract-fake-openrouter-1111",
+  "model.claude_oauth_token": "contract-fake-claude-token-2222",
+  "telegram.token": "contract-fake-telegram-3333",
+  "backup.token": "contract-fake-backup-khoá-4444",
+  "voice.elevenlabs_key": "contract-fake-elevenlabs-5555",
+  "packs.tokens.kho.example": "contract-fake-store-6666"
+ },
+ "encryption": [
+  {
+   "stored": "enc:gAAAAABqsTuHSyYYFVXR0LFJ9dY_-L-rd6eweuS0IlXVn4UFg4iR3X03poUu-HWdJaNDnbwN6rGAidx0AHzfWnnICz5YskNVsF10bMrHzfo6f4Ah_n4JKKI=",
+   "opens_to": "khoá bí mật có dấu 🙂"
+  },
+  {
+   "stored": "plain:khoá chưa mã hoá",
+   "opens_to": "khoá chưa mã hoá"
+  },
+  {
+   "stored": "giá trị cũ không có tiền tố",
+   "opens_to": "giá trị cũ không có tiền tố"
+  },
+  {
+   "stored": "",
+   "opens_to": ""
+  },
+  {
+   "stored": "enc:khong-phai-fernet",
+   "opens_to": ""
+  },
+  {
+   "stored": "enc:gAAAAABqsTuHSyYYFVXR0LFJ9dY_-L-rd6eweuS0IlXVn4UFg4iR3X03poUu-HWdJaNDnbwN6rGAidx0AHzfWnnICz5YskNVsF10bMrHzfo6f4Ah_nAAAA==",
+   "opens_to": ""
+  }
+ ],
+ "brain_sha256": {
+  "Javis/loops/quet-don.md": "9eec30f55f271a31d7db1e1ef4b18f6e574f91f2a5e2598eadca409fa4c7b0dc",
+  "agents/viet-email.md": "c3eb3ab3fe1576e49b5ec1288b759792aae17345d3b71f0f77d4334ceb981d65",
+  "ghi chú/không dấu cách cuối.txt": "2a377ea1021e505e64b941553f4aabb524037bd0c607c4b547b59a7417868fc8",
+  "memory/MEMORY.md": "6bba664b394293d6f9f70a44357b76f016b2e451d908aaf6dafff0333a9cee5c",
+  "memory/facts/xung-ho.md": "fe0f502a2ded8af3fa0f50dc251f27d8fcfffbbb738fd08d6d5ae997eb93b319",
+  "skills/tom-tat-hop/SKILL.md": "09f8aeec188de5755e4da5192f308bbc5c94a3ee02d4dd07e13a33f6882e087b",
+  "wiki/Khách hàng.md": "34bd4041e321967f511c418db11679a54b53e0528bdd28a15cf582dad2477494",
+  "wiki/Phễu bán hàng.md": "4d195a9b8de245174f40c5d0a56feee1a4dae5849e10b4c7151d90deb7ed5805",
+  "wiki/Đơn hàng.md": "ab92f0af1530f743698fcef9f08f6733e6c8603a1b255fab86f0f45089897cf8",
+  "workflows/cham-khach.md": "1f82026dc4bcbb860263ba6f1fd971498eff4bdf5fc9f379f2cd24242b149974"
+ },
+ "observed": {
+  "sessions": [
+   {
+    "id": "golden-0001",
+    "title": "Báo cáo doanh thu tháng 9",
+    "channel": "web",
+    "msg_count": 2,
+    "pinned": 1,
+    "archived": false,
+    "preview": "Cho anh xem doanh thu tháng 9 so với tháng 8 bằng tiếng Việt nhé"
+   },
+   {
+    "id": "golden-0003",
+    "title": "Decomposed letters",
+    "channel": "web",
+    "msg_count": 2,
+    "pinned": 0,
+    "archived": false,
+    "preview": "Tiếng Việt gõ kiểu rời"
+   },
+   {
+    "id": "golden-0002",
+    "title": "Đổi trả đơn hàng",
+    "channel": "web",
+    "msg_count": 2,
+    "pinned": 0,
+    "archived": false,
+    "preview": "Khách hỏi đổi đơn hàng A-B vì sai màu, trả lời sao?"
+   }
+  ],
+  "archived_count": 1,
+  "messages": {
+   "golden-0001": [
+    {
+     "id": 1,
+     "role": "user",
+     "content": "Cho anh xem doanh thu tháng 9 so với tháng 8 bằng tiếng Việt nhé"
+    },
+    {
+     "id": 2,
+     "role": "assistant",
+     "content": "Doanh thu tháng 9 đạt 120 triệu, tăng 50% so với tháng 8.\n\n- Đơn hàng: 340\n- Tồn kho: 25"
+    }
+   ],
+   "golden-0003": [
+    {
+     "id": 5,
+     "role": "user",
+     "content": "Tiếng Việt gõ kiểu rời"
+    },
+    {
+     "id": 6,
+     "role": "assistant",
+     "content": "Dấu \"nháy\" và <thẻ> & ký tự 🙂 giữ nguyên."
+    }
+   ],
+   "golden-0002": [
+    {
+     "id": 3,
+     "role": "user",
+     "content": "Khách hỏi đổi đơn hàng A-B vì sai màu, trả lời sao?"
+    },
+    {
+     "id": 4,
+     "role": "assistant",
+     "content": "Khách được đổi trong 7 ngày. Mã hoa_sen còn hàng, lỗi do kho thì miễn phí vận chuyển."
+    }
+   ],
+   "golden-0004": [
+    {
+     "id": 7,
+     "role": "user",
+     "content": "Ghi chú cũ về đơn hàng năm ngoái"
+    }
+   ]
+  },
+  "search": [
+   {
+    "query": "tiếng Việt",
+    "results": [
+     {
+      "session_id": "golden-0001",
+      "role": "user",
+      "snippet": "…doanh thu tháng 9 so với tháng 8 bằng >>>tiếng<<< >>>Việt<<< nhé",
+      "title": "Báo cáo doanh thu tháng 9",
+      "pinned": 1,
+      "archived": 0
+     },
+     {
+      "session_id": "golden-0005",
+      "role": "user",
+      "snippet": "Soạn email >>>tiếng<<< >>>Việt<<< gửi khách",
+      "title": "Viết email cho khách",
+      "pinned": 0,
+      "archived": 0
+     }
+    ]
+   },
+   {
+    "query": "TIẾNG VIỆT",
+    "results": [
+     {
+      "session_id": "golden-0001",
+      "role": "user",
+      "snippet": "…doanh thu tháng 9 so với tháng 8 bằng >>>tiếng<<< >>>Việt<<< nhé",
+      "title": "Báo cáo doanh thu tháng 9",
+      "pinned": 1,
+      "archived": 0
+     },
+     {
+      "session_id": "golden-0005",
+      "role": "user",
+      "snippet": "Soạn email >>>tiếng<<< >>>Việt<<< gửi khách",
+      "title": "Viết email cho khách",
+      "pinned": 0,
+      "archived": 0
+     }
+    ]
+   },
+   {
+    "query": "tieng viet",
+    "results": [
+     {
+      "session_id": "golden-0003",
+      "role": "user",
+      "snippet": ">>>Tiếng<<< >>>Việt<<< gõ kiểu rời",
+      "title": "Decomposed letters",
+      "pinned": 0,
+      "archived": 0
+     }
+    ]
+   },
+   {
+    "query": "tiếng việt",
+    "results": [
+     {
+      "session_id": "golden-0003",
+      "role": "user",
+      "snippet": ">>>Tiếng<<< >>>Việt<<< gõ kiểu rời",
+      "title": "Decomposed letters",
+      "pinned": 0,
+      "archived": 0
+     }
+    ]
+   },
+   {
+    "query": "đơn hàng",
+    "results": [
+     {
+      "session_id": "golden-0001",
+      "role": "assistant",
+      "snippet": "…tăng 50% so với tháng 8.\n\n- >>>Đơn<<< >>>hàng<<<: 340\n- Tồn kho: 25",
+      "title": "Báo cáo doanh thu tháng 9",
+      "pinned": 1,
+      "archived": 0
+     },
+     {
+      "session_id": "golden-0004",
+      "role": "user",
+      "snippet": "Ghi chú cũ về >>>đơn<<< >>>hàng<<< năm ngoái",
+      "title": "Chat đã cất",
+      "pinned": 0,
+      "archived": 1
+     },
+     {
+      "session_id": "golden-0002",
+      "role": "user",
+      "snippet": "Khách hỏi đổi >>>đơn<<< >>>hàng<<< A-B vì sai màu, trả lời…",
+      "title": "Đổi trả đơn hàng",
+      "pinned": 0,
+      "archived": 0
+     }
+    ]
+   },
+   {
+    "query": "don hang",
+    "results": []
+   },
+   {
+    "query": "\"doanh thu tháng\"",
+    "results": [
+     {
+      "session_id": "golden-0001",
+      "role": "user",
+      "snippet": "Cho anh xem >>>doanh thu tháng<<< 9 so với tháng 8 bằng…",
+      "title": "Báo cáo doanh thu tháng 9",
+      "pinned": 1,
+      "archived": 0
+     },
+     {
+      "session_id": "golden-0001",
+      "role": "assistant",
+      "snippet": ">>>Doanh thu tháng<<< 9 đạt 120 triệu, tăng 50% so với tháng…",
+      "title": "Báo cáo doanh thu tháng 9",
+      "pinned": 1,
+      "archived": 0
+     }
+    ]
+   },
+   {
+    "query": "doanh thu OR tồn kho",
+    "results": [
+     {
+      "session_id": "golden-0001",
+      "role": "assistant",
+      "snippet": ">>>Doanh<<< >>>thu<<< tháng 9 đạt 120 triệu, tăng 50% so với tháng…",
+      "title": "Báo cáo doanh thu tháng 9",
+      "pinned": 1,
+      "archived": 0
+     },
+     {
+      "session_id": "golden-0001",
+      "role": "user",
+      "snippet": "Cho anh xem >>>doanh<<< >>>thu<<< tháng 9 so với tháng 8 bằng…",
+      "title": "Báo cáo doanh thu tháng 9",
+      "pinned": 1,
+      "archived": 0
+     }
+    ]
+   },
+   {
+    "query": "khách*",
+    "results": [
+     {
+      "session_id": "golden-0005",
+      "role": "user",
+      "snippet": "Soạn email tiếng Việt gửi >>>khách<<<",
+      "title": "Viết email cho khách",
+      "pinned": 0,
+      "archived": 0
+     },
+     {
+      "session_id": "golden-0002",
+      "role": "user",
+      "snippet": ">>>Khách<<< hỏi đổi đơn hàng A-B vì sai màu, trả lời…",
+      "title": "Đổi trả đơn hàng",
+      "pinned": 0,
+      "archived": 0
+     },
+     {
+      "session_id": "golden-0002",
+      "role": "assistant",
+      "snippet": ">>>Khách<<< được đổi trong 7 ngày. Mã hoa_sen còn hàng, lỗi…",
+      "title": "Đổi trả đơn hàng",
+      "pinned": 0,
+      "archived": 0
+     }
+    ]
+   },
+   {
+    "query": "lỗi (chưa đóng ngoặc",
+    "results": []
+   },
+   {
+    "query": "dấu \"nháy lẻ",
+    "results": []
+   },
+   {
+    "query": "50%",
+    "results": [
+     {
+      "session_id": "golden-0001",
+      "role": "assistant",
+      "snippet": "u tháng 9 đạt 120 triệu, tăng 50% so với tháng 8.\n\n- Đơn hàng: 340\n- Tồn kho: 25",
+      "title": "Báo cáo doanh thu tháng 9",
+      "pinned": 1,
+      "archived": 0
+     }
+    ]
+   },
+   {
+    "query": "hoa_sen",
+    "results": [
+     {
+      "session_id": "golden-0002",
+      "role": "assistant",
+      "snippet": "…Mã >>>hoa_sen<<< còn hàng, lỗi do kho thì miễn phí vận…",
+      "title": "Đổi trả đơn hàng",
+      "pinned": 0,
+      "archived": 0
+     }
+    ]
+   },
+   {
+    "query": "a-b",
+    "results": [
+     {
+      "session_id": "golden-0002",
+      "role": "user",
+      "snippet": "Khách hỏi đổi đơn hàng A-B vì sai màu, trả lời sao?",
+      "title": "Đổi trả đơn hàng",
+      "pinned": 0,
+      "archived": 0
+     }
+    ]
+   },
+   {
+    "query": "không-có-từ-này",
+    "results": []
+   },
+   {
+    "query": "   ",
+    "results": []
+   }
+  ],
+  "agents": [
+   {
+    "slug": "viet-email",
+    "name": "Viết email",
+    "role": "Soạn email cho khách",
+    "tags": [
+     "Marketing",
+     "Viết nội dung"
+    ],
+    "skills": [
+     "tom-tat-hop"
+    ],
+    "model": "gpt-6-luna",
+    "model_provider": "openai",
+    "prompt": "Viết ngắn, lịch sự, tiếng Việt có dấu."
+   }
+  ],
+  "skills": [
+   {
+    "slug": "tom-tat-hop",
+    "name": "Tóm tắt họp",
+    "description": "Tóm tắt biên bản: thành danh sách việc",
+    "group": "Năng suất",
+    "enabled": true
+   }
+  ],
+  "workflows": [
+   {
+    "slug": "cham-khach",
+    "name": "Chăm khách",
+    "status": "off",
+    "group": "Bán hàng",
+    "description": "Soạn rồi soát email",
+    "steps": [
+     {
+      "agent": "viet-email",
+      "task": "Viết cho {{input}}"
+     }
+    ]
+   }
+  ],
+  "loops": [
+   {
+    "slug": "quet-don",
+    "name": "Quét đơn",
+    "enabled": false,
+    "mode": "suggest",
+    "interval_min": 120
+   }
+  ],
+  "memories": [
+   {
+    "slug": "xung-ho",
+    "type": "preference",
+    "body": "Gọi chủ là anh, xưng em.\n\n**Vì sao:** chủ dặn."
+   }
+  ],
+  "notes": [
+   {
+    "path": "Javis/loops/quet-don.md",
+    "name": "quet-don.md",
+    "folder": "Javis/loops",
+    "fm": {
+     "type": "loop",
+     "name": "Quét đơn",
+     "slug": "quet-don",
+     "enabled": false,
+     "mode": "suggest",
+     "goal": "custom",
+     "interval_min": 120,
+     "updated": "2026-09-01"
+    },
+    "tags": [],
+    "tasks": []
+   },
+   {
+    "path": "agents/viet-email.md",
+    "name": "viet-email.md",
+    "folder": "agents",
+    "fm": {
+     "type": "agent",
+     "name": "Viết email",
+     "slug": "viet-email",
+     "role": "Soạn email cho khách",
+     "tags": [
+      "Marketing",
+      "Viết nội dung"
+     ],
+     "skills": [
+      "tom-tat-hop"
+     ],
+     "model": "gpt-6-luna",
+     "model_provider": "openai",
+     "updated": "2026-09-01"
+    },
+    "tags": [
+     "#Marketing",
+     "#Viết nội dung"
+    ],
+    "tasks": []
+   },
+   {
+    "path": "memory/MEMORY.md",
+    "name": "MEMORY.md",
+    "folder": "memory",
+    "fm": {},
+    "tags": [],
+    "tasks": []
+   },
+   {
+    "path": "memory/facts/xung-ho.md",
+    "name": "xung-ho.md",
+    "folder": "memory/facts",
+    "fm": {
+     "type": "preference",
+     "created": "2026-09-01",
+     "updated": "2026-09-02"
+    },
+    "tags": [],
+    "tasks": []
+   },
+   {
+    "path": "skills/tom-tat-hop/SKILL.md",
+    "name": "SKILL.md",
+    "folder": "skills/tom-tat-hop",
+    "fm": {
+     "name": "Tóm tắt họp",
+     "description": "Tóm tắt biên bản: thành danh sách việc",
+     "group": "Năng suất"
+    },
+    "tags": [],
+    "tasks": []
+   },
+   {
+    "path": "wiki/Khách hàng.md",
+    "name": "Khách hàng.md",
+    "folder": "wiki",
+    "fm": {},
+    "tags": [],
+    "tasks": []
+   },
+   {
+    "path": "wiki/Phễu bán hàng.md",
+    "name": "Phễu bán hàng.md",
+    "folder": "wiki",
+    "fm": {
+     "type": "wiki",
+     "tags": [
+      "bán-hàng"
+     ]
+    },
+    "tags": [
+     "#bán-hàng",
+     "#phễu"
+    ],
+    "tasks": [
+     {
+      "line": 9,
+      "raw": "- [ ] Gọi lại khách 📅 2026-10-01 ⏫",
+      "text": "Gọi lại khách",
+      "checked": false,
+      "tags": [],
+      "priority": 1,
+      "due": "2026-10-01"
+     },
+     {
+      "line": 10,
+      "raw": "- [x] Gửi báo giá",
+      "text": "Gửi báo giá",
+      "checked": true,
+      "tags": [],
+      "priority": 3
+     }
+    ]
+   },
+   {
+    "path": "wiki/Đơn hàng.md",
+    "name": "Đơn hàng.md",
+    "folder": "wiki",
+    "fm": {},
+    "tags": [],
+    "tasks": []
+   },
+   {
+    "path": "workflows/cham-khach.md",
+    "name": "cham-khach.md",
+    "folder": "workflows",
+    "fm": {
+     "type": "workflow",
+     "name": "Chăm khách",
+     "slug": "cham-khach",
+     "status": false,
+     "group": "Bán hàng",
+     "description": "Soạn rồi soát email",
+     "steps": [
+      {
+       "agent": "viet-email",
+       "task": "Viết cho {{input}}"
+      }
+     ],
+     "updated": "2026-09-01"
+    },
+    "tags": [],
+    "tasks": []
+   }
+  ],
+  "graph_nodes": [
+   [
+    "cham-khach",
+    0
+   ],
+   [
+    "khách hàng",
+    2
+   ],
+   [
+    "memory",
+    0
+   ],
+   [
+    "phễu bán hàng",
+    3
+   ],
+   [
+    "quet-don",
+    0
+   ],
+   [
+    "skill",
+    0
+   ],
+   [
+    "viet-email",
+    0
+   ],
+   [
+    "xung-ho",
+    0
+   ],
+   [
+    "đơn hàng",
+    1
+   ]
+  ]
+ }
+}

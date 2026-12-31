@@ -2,8 +2,8 @@
 
     python tests/run.py desktop_installer
 
-The .exe and .dmg are only built on Windows and macOS runners (desktop-installers.yml, which
-also does a real install on Windows). This Linux test guards the invariants whose breakage
+The .exe and .dmg are only built by hand on Windows and macOS (ThinkOS has no installer workflow, see
+test_ci_policy.py). This Linux test guards the invariants whose breakage
 installs fine and fails later, where nobody looks:
 - the shortcut must open Javis WITHOUT restarting it (start-javis.vbs always kills first);
 - the code must be a git clone in a folder the app and the uninstaller agree on, or the
@@ -35,9 +35,8 @@ OPEN_VBS = ROOT / "open-javis.vbs"
 LAUNCHER = PK / "macos" / "launcher.sh"
 BOOT_SH = PK / "macos" / "bootstrap.sh"
 BUILD_DMG = PK / "macos" / "build-dmg.sh"
-WF = ROOT / ".github" / "workflows" / "desktop-installers.yml"
 
-for f in (ISS, BOOT_PS1, OPEN_VBS, LAUNCHER, BOOT_SH, BUILD_DMG, WF,
+for f in (ISS, BOOT_PS1, OPEN_VBS, LAUNCHER, BOOT_SH, BUILD_DMG,
           PK / "assets" / "javis.ico", PK / "assets" / "javis.icns"):
     check(f"exists: {f.relative_to(ROOT)}", f.exists())
 
@@ -47,7 +46,6 @@ boot = BOOT_PS1.read_text(encoding="utf-8")
 vbs = OPEN_VBS.read_text(encoding="utf-8")
 launcher = LAUNCHER.read_text(encoding="utf-8")
 boot_sh = BOOT_SH.read_text(encoding="utf-8")
-wf = WF.read_text(encoding="utf-8")
 install_ps1 = (ROOT / "install.ps1").read_text(encoding="utf-8")
 install_sh = (ROOT / "install.sh").read_text(encoding="utf-8")
 main_py = (ROOT / "server" / "main.py").read_text(encoding="utf-8")
@@ -124,12 +122,6 @@ check("install.sh still installs all four brains (claude, codex, agy, grok)",
 cb = (PK / "check_brains.py").read_text(encoding="utf-8")
 check("check_brains.py uses the server's own finders for all four brains",
       all(f in cb for f in ("find_claude_cli", "find_codex_cli", "find_antigravity_cli", "find_grok_cli")))
-win_job = wf.split("\n  windows:", 1)[1].split("\n  macos:", 1)[0]
-mac_job = wf.split("\n  macos:", 1)[1].split("\n  publish:", 1)[0]
-check("CI installs the CLIs on Windows (no -SkipCli) and checks all four brains",
-      "-SkipCli" not in win_job and "check_brains.py" in win_job)
-check("CI runs the macOS first-run path and checks all four brains",
-      "packaging/macos/bootstrap.sh" in mac_job and "check_brains.py" in mac_job)
 check("macOS launcher has a fallback when Terminal automation is denied",
       "if ! osascript" in launcher and "pbcopy" in launcher and "printf 'JAVIS_HOME=%q bash %q" in launcher)
 
@@ -177,9 +169,6 @@ check("winget installs skip the Microsoft Store source and run quietly under a c
       "--id $id --source winget" in install_ps1 and "function Winget-Install" in install_ps1
       and "--source winget" in boot and "-Quiet" in boot)
 check("vendor installers answer in plain text, not CLIXML", "-OutputFormat Text -EncodedCommand $enc" in install_ps1)
-check("CI runs the real Setup.exe and checks the lines the wizard captured",
-      "dist\\JavisOS-Setup.exe -ArgumentList \"/VERYSILENT" in wf and "the wizard wrote no install.log" in wf
-      and 'Join-Path $env:USERPROFILE "JavisOS"' in wf)
 check("get-javis.ps1 says the rest happens in the Setup window",
       "JAVIS OS Setup" in (PK / "windows" / "get-javis.ps1").read_text(encoding="utf-8"))
 
@@ -208,11 +197,6 @@ check("installer shows the pictures unstretched", "WizardImageStretch=no" in iss
 check("signing is opt-in: SignTool only under #ifdef Sign", "#ifdef Sign\r\nSignTool=javis" in iss_raw.decode("utf-8-sig")
       or "#ifdef Sign\nSignTool=javis" in iss)
 check("the uninstaller is signed together with the setup", "SignedUninstaller=yes" in iss)
-check("CI signs only with the certificate secrets and checks the signature",
-      "secrets.WINDOWS_CERT_PFX_BASE64" in wf and "/DSign" in wf and "Get-AuthenticodeSignature" in wf
-      and 'if ($sig.Status -ne "Valid")' in wf)
-check("CI never prints the certificate to the log (written to a file, removed after)",
-      "WriteAllBytes($pfx" in wf and "Remove-Item $pfx" in wf)
 build_dmg = BUILD_DMG.read_text(encoding="utf-8")
 check(".dmg mounts with the Javis icon (.VolumeIcon.icns + custom-icon flag)",
       ".VolumeIcon.icns" in build_dmg and "-a C" in build_dmg and "UDRW" in build_dmg)
@@ -290,14 +274,9 @@ if shutil.which("bash") and shutil.which("zip") and shutil.which("unzip") and os
 base = "https://git.javisos.com/dl/desktop/"
 PUBLISH = PK / "publish-desktop.sh"
 publish = PUBLISH.read_text(encoding="utf-8")
-check("workflow publishes through packaging/publish-desktop.sh on the fixed 'desktop' release",
-      "run: bash packaging/publish-desktop.sh out" in wf and 'gh release upload desktop "$dmg" --clobber' in publish
-      and 'gh release upload desktop "$exe" --clobber' in publish)
-check("workflow publishes only from main", "github.ref == 'refs/heads/main'" in wf)
+check("publish-desktop.sh uploads to the fixed 'desktop' release",
+      'gh release upload desktop "$dmg" --clobber' in publish and 'gh release upload desktop "$exe" --clobber' in publish)
 check("the desktop release never becomes 'latest'", "--latest=false" in publish)
-check("the publish step knows whether the build was signed, and that 'Run workflow' forces a new .exe",
-      "SIGNED: ${{ secrets.WINDOWS_CERT_PFX_BASE64 != '' || (vars.SIGNPATH_ORGANIZATION_ID != '' && !startsWith(vars.SIGNPATH_SIGNING_POLICY_SLUG, 'test')) }}" in wf
-      and "FORCE: ${{ github.event_name == 'workflow_dispatch' }}" in wf)
 
 # ---- the unsigned .exe keeps its file hash until something inside it changes (2026-11-12) ----
 # Customers: the browser and the antivirus blocked the download. Unsigned, the file is known by
@@ -400,41 +379,7 @@ r = subprocess.run(["bash", "-n", str(PUBLISH)], capture_output=True, text=True)
 check("bash -n packaging/publish-desktop.sh", r.returncode == 0, r.stderr)
 
 # ---- free code signing through SignPath Foundation, and what its terms ask of the installer (2026-11-13) ----
-# The owner chose the free route. SignPath signs only what was built by this workflow, wants a
-# published code signing policy and privacy policy, and an installer that changes nothing unannounced.
-sign_job = wf.split("\n  sign-windows:", 1)[1].split("\n  publish:", 1)[0]
-publish_job = wf.split("\n  publish:", 1)[1]
-check("signing is off until the SignPath variables exist, and never runs for a pull request",
-      "vars.SIGNPATH_ORGANIZATION_ID != ''" in sign_job.split("runs-on:", 1)[0]
-      and "github.event_name != 'pull_request'" in sign_job.split("runs-on:", 1)[0]
-      and "github.ref == 'refs/heads/main'" in sign_job.split("runs-on:", 1)[0])
-check("CANARY: a signing request is sent only when the publish is going to replace the .exe "
-      "(each request waits for a person to approve it)",
-      "run: bash packaging/publish-desktop.sh --plan" in sign_job
-      and sign_job.count("if: steps.plan.outputs.replace == 'true'") == 3)
-check("SignPath signs the artifact of the windows job of the same run",
-      "signpath/github-action-submit-signing-request@v3" in sign_job
-      and "github-artifact-id: ${{ needs.windows.outputs.artifact-id }}" in sign_job
-      and "artifact-id: ${{ steps.upload.outputs.artifact-id }}" in win_job and "id: upload" in win_job)
-check("the SignPath token is a secret, never a variable or a literal",
-      "api-token: ${{ secrets.SIGNPATH_API_TOKEN }}" in sign_job)
-check("the signed file is checked before it is handed on",
-      "Get-AuthenticodeSignature" in sign_job and 'if ($sig.Status -ne "Valid")' in sign_job)
-# SignPath's test-signing policy (2026-11-23): a self-signed certificate, so the check accepts it,
-# but it must never reach the release. The job keeps it under its own artifact name, reports
-# signed=false, and the publish fingerprint stays unsigned.
-check("CANARY: a test-signed .exe is kept on the run, never published",
-      "TEST_SIGNING: ${{ startsWith(vars.SIGNPATH_SIGNING_POLICY_SLUG, 'test') }}" in sign_job
-      and "signed: ${{ steps.plan.outputs.replace == 'true' && !startsWith(vars.SIGNPATH_SIGNING_POLICY_SLUG, 'test') }}" in sign_job
-      and "'JavisOS-Setup-testsigned' || 'JavisOS-Setup-signed'" in sign_job
-      and "name: JavisOS-Setup-testsigned" not in publish_job)
-check("CANARY: publish picks artifacts by name (signed and unsigned .exe share one file name)",
-      "merge-multiple" not in publish_job and publish_job.count("actions/download-artifact@v4") == 3
-      and "name: JavisOS-Setup-signed" in publish_job
-      and "cp -f out-signed/JavisOS-Setup.exe out/JavisOS-Setup.exe" in publish_job)
-check("CANARY: a failed signing stops the publish, a skipped one does not",
-      "always()" in publish_job and "needs.sign-windows.result == 'success' || needs.sign-windows.result == 'skipped'"
-      in publish_job and "needs.windows.result == 'success' && needs.macos.result == 'success'" in publish_job)
+# SignPath wants a published code signing policy and privacy policy, and an installer that changes nothing unannounced.
 if shutil.which("bash") and os.name != "nt" and in_git:
     with tempfile.TemporaryDirectory() as tmp:
         bindir = os.path.join(tmp, "bin")
@@ -491,7 +436,7 @@ for f in (ROOT / "docs" / "code-signing-policy.md", ROOT / "PRIVACY.md"):
     check(f"{f.name} has no em/en dash", "\u2014" not in t and "\u2013" not in t)
 
 # ---- repo rule: no long dashes ----
-for f in (ISS, BOOT_PS1, OPEN_VBS, LAUNCHER, BOOT_SH, BUILD_DMG, WF, PUBLISH, PK / "make_icons.py", PK / "check_brains.py"):
+for f in (ISS, BOOT_PS1, OPEN_VBS, LAUNCHER, BOOT_SH, BUILD_DMG, PUBLISH, PK / "make_icons.py", PK / "check_brains.py"):
     s = f.read_text(encoding="utf-8-sig")
     check(f"{f.name} has no em/en dash", "—" not in s and "–" not in s)
 

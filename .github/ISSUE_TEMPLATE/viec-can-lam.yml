@@ -1,0 +1,38 @@
+name: Việc cần làm
+description: Tính năng mới, cải tiến hoặc phần chuyển sang Rust.
+title: "[Việc] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: why
+    attributes:
+      label: Vì sao cần?
+      description: Ai đang gặp khó khăn gì.
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Thế nào là xong?
+      description: Kết quả kiểm tra được, mỗi dòng một ý.
+    validations:
+      required: true
+  - type: textarea
+    id: data
+    attributes:
+      label: Thay đổi dữ liệu
+      description: Bảng, file trạng thái, cấu hình. Không có thì để trống.
+  - type: dropdown
+    id: risk
+    attributes:
+      label: Mức rủi ro
+      options:
+        - thấp
+        - vừa
+        - cao
+    validations:
+      required: true
+  - type: textarea
+    id: questions
+    attributes:
+      label: Câu hỏi còn mở
