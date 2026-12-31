@@ -182,7 +182,7 @@ check("Javis never sets IS_SANDBOX by itself", "IS_SANDBOX=1" not in INSTALL.rep
 
 # ---- 3. update.sh: root updates the files as the account that owns them ----
 _u0 = UPDATE.index('AS_OWNER=""')
-_u1 = UPDATE.index('echo "==> Pulling the latest code from GitHub..."')
+_u1 = UPDATE.index('echo "==> Pulling the latest code from ')
 OWNER_BLOCK = UPDATE[_u0:_u1]
 U_STUBS = r'''
 set -euo pipefail
@@ -216,7 +216,7 @@ check("no .venv yet: the folder and .git decide", "AS_OWNER=[runuser -u javis" i
 check("a normal user running update.sh: unchanged", "AS_OWNER=[]" in owner("1000"))
 check("an owner with no account entry: unchanged", "AS_OWNER=[]" in owner("0", "ghost", "ghost", "ghost"))
 check("the pull and the pip install go through the owner",
-      "$AS_OWNER git pull --ff-only" in UPDATE and "$AS_OWNER ./.venv/bin/pip install -r requirements.txt" in UPDATE)
+      "$AS_OWNER git fetch " in UPDATE and "$AS_OWNER git merge --ff-only FETCH_HEAD" in UPDATE and "$AS_OWNER ./.venv/bin/pip install -r requirements.txt" in UPDATE)
 check("the restart of the service itself stays with root", '$SUDO systemctl restart "$NAME"' in UPDATE)
 
 # ---- 4. the docs say it ----
