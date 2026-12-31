@@ -67,9 +67,9 @@ From this version a first install needs no activation code: whoever opens the Ja
 2. Start Javis. At boot it creates the admin from these two variables and **closes** the create-account screen entirely. Opening the app takes you straight to the sign-in screen.
 3. Sign in with the user and password you just set.
 
-**Way 2. Use an activation code (only with `JAVIS_REQUIRE_SETUP_CODE=1`)**
+**Way 2. Use an activation code (with `JAVIS_REQUIRE_SETUP_CODE=1`, or under a host name the server does not know)**
 
-1. The code waits in the logs on the line `JAVIS ACTIVATION CODE`, valid for 24 hours. Or run `python server/admin_setup.py` in the Javis directory on the server. For Docker Compose, run `docker compose exec javis python server/admin_setup.py`. Use the same environment and state directory as Javis.
+1. The code waits in the logs on the line `ThinkOS ACTIVATION CODE`, valid for 24 hours. Or run `python server/admin_setup.py` in the Javis directory on the server. For Docker Compose, run `docker compose exec javis python server/admin_setup.py`. Use the same environment and state directory as Javis.
 2. Open the HTTPS dashboard and enter the nine digits, username and password (at least eight characters). Confirm your password and select **Continue**.
 3. A code works once and expires after 15 minutes or five failed attempts. Run the command again to replace it. Keep the code private.
 

@@ -36,6 +36,7 @@ BRAIN = Path(tempfile.mkdtemp(prefix="javis-createbrain-")).resolve()
 (BRAIN / "Projects").mkdir()
 
 _orig_brain_root = main._brain_root
+main.BRAINS_DIR = BRAIN.parent           # the brain is one of the list
 main._brain_root = lambda brain: str(BRAIN)
 os.environ["JAVIS_FILES_ROOT"] = "brain"   # paths below are relative to the brain
 

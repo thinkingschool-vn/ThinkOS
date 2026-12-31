@@ -124,6 +124,9 @@ check("tests/run.py gives tests no live state folder and no admin password",
 # ============================================================
 # 2. A fresh install still opens the account form, from anywhere
 # ============================================================
+# Since 2026-12-31 a name the server does not know needs the code (DNS rebinding); the owner's own name does not.
+check("fresh install, a name the server does not know: the code is asked", status().get("activation_required") is True)
+os.environ["DOMAIN_NAME"] = "javis.example.com"
 st = status()
 check("fresh install: needs setup, not locked", st.get("needs_setup") is True and st.get("setup_locked") is False, st)
 check("fresh install asks no activation code by default (2026-12-14)", st.get("activation_required") is False, st)

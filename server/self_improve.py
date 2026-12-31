@@ -1432,6 +1432,7 @@ class LoopFeature:
                 except ValueError:
                     pass
             if brain:
+                self.deps.brain_root(brain)     # a folder a request may not name is refused here, before it is kept
                 cfg["brain"] = brain
             self.write_config(cfg)
             return {"ok": True, "config": cfg}

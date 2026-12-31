@@ -32,6 +32,8 @@ class GraphDeps:
     """Thứ duy nhất module này cần từ main: gốc brain mặc định và đường dẫn vault."""
     default_brain_dir: Callable[[], Path]
     vault_path: Callable[[], str]
+    # Raises ValueError for a folder a request may not name as its brain (main._check_requested_brain).
+    check_brain: Callable[[str], None] = lambda path: None
 
 
 _DEPS: GraphDeps = None
@@ -40,6 +42,7 @@ _DEPS: GraphDeps = None
 def _resolve_graph_roots(source: str, path: str = None):
     """Chuyển lựa chọn nguồn (all|brain|vault|path) → danh sách thư mục root để quét."""
     if path:
+        _DEPS.check_brain(path)
         return [path]
     if source == "brain":
         return [str(_DEPS.default_brain_dir())]
@@ -284,9 +287,13 @@ def _make_router() -> APIRouter:
         if cfgmod.gate_active() and not cfgmod.valid_session(ws.cookies.get("javis_session", "")):
             await ws.close(code=1008)
             return
-        await ws.accept()
         qp = ws.query_params
-        roots = _resolve_graph_roots(qp.get("source", "all"), qp.get("path") or None)
+        try:
+            roots = _resolve_graph_roots(qp.get("source", "all"), qp.get("path") or None)
+        except ValueError:
+            await ws.close(code=1008)
+            return
+        await ws.accept()
         known = await asyncio.to_thread(_scan_md_mtimes, roots)   # baseline lúc kết nối → chỉ báo cái sinh ra sau đó
         queue: asyncio.Queue = asyncio.Queue()
         loop = asyncio.get_running_loop()

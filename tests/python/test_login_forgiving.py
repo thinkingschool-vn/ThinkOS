@@ -160,7 +160,7 @@ cfg = c.read_settings()
 cfg.pop("auth", None)
 c.write_settings(cfg, clear_account=True)
 c.release_owner()
-r = TestClient(main.app).post("/auth/setup", data={"username": "x", "password": "        "})
+r = TestClient(main.app, base_url="http://localhost:7777").post("/auth/setup", data={"username": "x", "password": "        "})
 check(f"setup: an all-space password is refused ({r.status_code})", r.status_code == 400)
 check("setup: and nothing was stored", not c.auth_enabled())
 

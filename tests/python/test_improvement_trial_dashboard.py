@@ -132,6 +132,7 @@ class DashboardTests(unittest.TestCase):
         self.targets = [self.target()]
         (self.brain / "agents").mkdir()
         (self.brain / "workflows").mkdir()
+        self.stack.enter_context(patch.object(H, "BRAINS_DIR", self.root))     # this brain is one of the list
         self.stack.enter_context(patch.object(H.system_sync, "_SYNCED_ROOTS", {str(self.brain)}))
         self.stack.enter_context(patch.object(H.system_sync, "_MIRROR_SIG", {str(self.brain): H.system_sync._mirror_signature(self.brain / "skills")}))
         self.stack.enter_context(patch.object(H.system_sync, "_MIRROR_RETRY", {}))

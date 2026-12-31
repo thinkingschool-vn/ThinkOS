@@ -2252,7 +2252,7 @@ async def auth_status(request: Request):
     owner = authed and _status_user(request, authed) == identity.OWNER_ID
     return {"needs_setup": not enabled, "auth_required": enabled or require,
             "require_login": require, "authed": authed,
-            "activation_required": not enabled and not _on_this_machine(request) and admin_setup.code_required(),
+            "activation_required": not enabled and _setup_code_needed(request),
             # The wizard's "This device is verified" line: only true for a browser on the machine itself.
             "this_device": _on_this_machine(request),
             "setup_step": cfg.get("setup_step", 0) if owner and not cfg.get("setup_done") else 0,
@@ -2327,6 +2327,16 @@ def _setup_profile(cfg, raw):
     return True
 
 
+def _setup_code_needed(request) -> bool:
+    """Must the first account come with the code of the server's log? Asked by JAVIS_REQUIRE_SETUP_CODE, and always
+    under a host name this server does not know (2026-12-31): a web page can point its own name at the owner's machine
+    (DNS rebinding) and fill in the form from the owner's browser. It can fake a forwarding header, not the Host. An
+    address, localhost, DOMAIN_NAME and JAVIS_ALLOWED_HOSTS need no code."""
+    if _on_this_machine(request):
+        return False
+    return admin_setup.code_required() or not web_security.known_host(request.headers.get("host"))
+
+
 def _create_admin(request, username, password, setup_token, onboarding, db, cfg, profile=""):
     if not cfgmod.auth_enabled(cfg) and cfgmod.restore_admin_from_env():
         cfg = cfgmod.read_settings()
@@ -2349,14 +2359,14 @@ def _create_admin(request, username, password, setup_token, onboarding, db, cfg,
             "here. The owner gets back in either way: set JAVIS_ADMIN_PASSWORD (the VPS Environment or the .env "
             "file) and restart ThinkOS, or run python tools/reset_auth.py on the server and set a new password "
             "within 24 hours.")}, status_code=403)
-    password = cfgmod.clean_password(password)
-    if len(password) < 8:
-        return JSONResponse({"ok": False, "error": localefmt.chu("Mật khẩu tối thiểu 8 ký tự", "Password must be at least 8 characters")}, status_code=400)
     # A first install needs no code since 2026-12-14 (admin_setup.code_required); the locked case above stays closed.
-    if not _on_this_machine(request) and admin_setup.code_required() and not admin_setup.verify(db, setup_token):
+    if _setup_code_needed(request) and not admin_setup.verify(db, setup_token):
         return JSONResponse({"ok": False, "activation_required": True, "error": localefmt.chu(
             "Mã không đúng hoặc đã hết hạn. Hãy lấy mã mới trên máy chủ.",
             "Incorrect or expired code. Get a new code on the server.")}, status_code=403)
+    password = cfgmod.clean_password(password)
+    if len(password) < 8:
+        return JSONResponse({"ok": False, "error": localefmt.chu("Mật khẩu tối thiểu 8 ký tự", "Password must be at least 8 characters")}, status_code=400)
     db.execute("DELETE FROM activation")
     if onboarding == "1" and not cfg.get("setup_done") and not cfgmod.owner_known(cfg):
         # Step 1 of the wizard (language, timezone, names) came with the form: go on to the AI step. A page from before
@@ -12388,7 +12398,8 @@ async def health(request: Request):
     out = {"status": "ok", "claude_cli_available": cli is not None}
     # 2026-11-10: the probe is public (watchdog, uptime checks, the CLI). The two absolute paths, which usually give
     # away the OS user and the install folder, go only to the owner's signed-in session or to this machine itself.
-    if (not cfgmod.gate_active() or _direct_local_request(request)
+    # 2026-12-31: before there is an account, a page that rebinds its name to this machine is not this machine.
+    if (not (cfgmod.gate_active() or _network_request(request)) or _on_this_machine(request)
             or cfgmod.session_user(request.cookies.get("javis_session", "")) == identity.OWNER_ID):
         out["claude_cli"] = cli or "NOT FOUND"
         out["cwd"] = CLAUDE_CWD
@@ -12403,6 +12414,7 @@ import routes.graph as graph_routes   # noqa: E402
 graph_routes.register(app, graph_routes.GraphDeps(
     default_brain_dir=lambda: _default_brain_dir(),
     vault_path=lambda: OBSIDIAN_VAULT_PATH,
+    check_brain=lambda path: _check_requested_brain(path),
 ))
 
 
@@ -12483,6 +12495,40 @@ def _scaffold_own_sub_brain(root) -> None:
 own_sub_brain.set_hooks(scaffold=_scaffold_own_sub_brain, changed=lambda: _brain_paths_changed())
 
 
+class BrainOutsideFileArea(ValueError):
+    """The `brain` of a request is a folder this server does not open to requests (see `_check_requested_brain`)."""
+
+
+@app.exception_handler(BrainOutsideFileArea)
+async def _brain_outside_file_area(_request: Request, exc: BrainOutsideFileArea):
+    return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+
+
+def _check_requested_brain(brain: str) -> None:
+    """Security fix 2026-12-31: `brain` of a request could name any folder of the machine, and that folder then was the
+    brain: its files read, saved over, exported, put in git (the state folder with settings.json and .secret_key, for
+    one). On a server whose file area is locked (JAVIS_FILES_ROOT, or unset with sign-in required) a request may name a
+    brain of the list, the default brain, or a folder inside the ceiling the operator set. Refused out loud, never
+    swapped for the default brain: a save would land in a brain nobody named.
+
+    Asked here, in the one resolver every route goes through. A running turn, and the server's own work, keep the rules
+    of brain_scope.py: neither reads this name from a request."""
+    if identity.connection() is None or turn_context.current() is not None:
+        return
+    area = os.getenv("JAVIS_FILES_ROOT", "").strip()
+    if area.lower() in ("drive", "root") or (not area and not cfgmod.require_login()):
+        return
+    root = Path(brain).resolve()
+    if brain_scope.listed(brain, BRAINS_DIR) or root == Path(_default_brain_dir()).resolve():
+        return
+    if area.lower() not in ("", "brain", "vault") and Path(area).expanduser().is_dir():
+        ceiling = Path(area).expanduser().resolve()
+        if root == ceiling or ceiling in root.parents:
+            return
+    raise BrainOutsideFileArea(localefmt.chu("Thư mục này không phải brain trong danh sách",
+                                             "This folder is not a brain in the list"))
+
+
 def _brain_root(brain: str) -> str:
     if not brain or brain == "brain":
         return str(_default_brain_dir())
@@ -12490,6 +12536,7 @@ def _brain_root(brain: str) -> str:
     # account may not, and gets the default brain, as for a folder that is gone. Only the turn decides: a request with
     # no turn is gated by its route class, and a public route serves records the owner made.
     if _BRAIN_IS_DIR.get(brain) and not brain_scope.listed(brain, BRAINS_DIR):
+        _check_requested_brain(brain)
         turn = turn_context.current()
         who = identity.turn_account(turn)
         brain_scope.note(brain, BRAINS_DIR, ("refused:" if who else "") + "chat:" + sys._getframe(1).f_code.co_name,
