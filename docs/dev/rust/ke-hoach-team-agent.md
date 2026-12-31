@@ -175,7 +175,7 @@ Bỏ mã đã thay, làm bộ cài Windows và Docker, viết hướng dẫn chu
 ## 7. Khi nào dừng
 
 - Cổng 1 không đạt cả 1.1 lẫn 1.2.
-- Số đo sau Đợt 3 không tốt hơn Python ở khởi động và RAM.
+- Sau Đợt 3, các route đã chuyển sang Rust không nhanh hơn Python khi đo trên cùng máy, cùng brain mẫu. (Trưởng kỹ thuật sửa ngày 2026-12-31. Tiêu chí cũ là khởi động và RAM, nhưng Python còn chạy đủ phía sau tới Đợt 6 nên hai số đó chưa thể giảm. Vẫn đo và ghi lại ở mỗi đợt.)
 - Hai đợt liên tiếp phát sinh lỗi mất dữ liệu.
 
 ## 8. Cần anh Việt quyết
