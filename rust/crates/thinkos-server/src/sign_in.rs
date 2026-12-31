@@ -4,7 +4,7 @@
 use std::{
     collections::HashMap,
     fmt,
-    net::{IpAddr, Ipv6Addr},
+    net::IpAddr,
     sync::{Arc, Mutex, PoisonError},
     thread,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
@@ -22,11 +22,16 @@ use thinkos_config::{SettingsReader, judge};
 use thinkos_types::bridge::SignInVerdict;
 use tokio::{sync::Semaphore, time::timeout_at};
 
-use crate::body::{Replayed, RequestBody};
+use crate::{
+    body::{Replayed, ResponseBody},
+    gate::visitor,
+};
 
 const MAX_BODY: usize = 64 * 1024;
 /// A form that arrives slower than this goes on as it comes, without a check.
 const READ_AHEAD_TIME: Duration = Duration::from_secs(5);
+/// Longer than any code: neither side has to look at it.
+const MAX_CODE: usize = 64;
 /// Each holds up to `MAX_BODY` for a caller nobody knows yet.
 const READ_AHEADS_AT_A_TIME: usize = 32;
 /// A check is slow on purpose. More at a time would let strangers keep every core busy; on a small machine even two would.
@@ -79,7 +84,9 @@ pub struct Attempt {
 
 impl Attempt {
     pub fn answered(mut self, answer: StatusCode) {
-        self.counted = answer != StatusCode::TOO_MANY_REQUESTS;
+        // Python counts what its sign-in route answers. Anything else, a refusal by one of the layers in front of that route
+        // among them, was counted by nobody.
+        self.counted = matches!(answer, StatusCode::OK | StatusCode::UNAUTHORIZED);
     }
 }
 
@@ -139,7 +146,7 @@ impl SignIn {
         request: &request::Parts,
         body: Incoming,
         settings: &SettingsReader,
-    ) -> Result<(Option<HeaderValue>, RequestBody), hyper::Error> {
+    ) -> Result<(Option<HeaderValue>, ResponseBody), hyper::Error> {
         let Some(kind) = FormKind::of(request) else {
             return Ok((None, body.boxed_unsync()));
         };
@@ -183,16 +190,6 @@ impl SignIn {
         })
         .await
         .ok()?
-    }
-}
-
-/// Who counts as one caller: an IPv4 address or an IPv6 /64, as in `server/login_guard.py`.
-fn visitor(address: IpAddr) -> IpAddr {
-    match address {
-        IpAddr::V6(v6) if v6.to_ipv4_mapped().is_none() => {
-            IpAddr::V6(Ipv6Addr::from_bits(v6.to_bits() & (u128::MAX << 64)))
-        }
-        other => other,
     }
 }
 
@@ -278,7 +275,7 @@ impl Form {
             password: password.filter(|password| !password.is_empty())?,
             code: code.unwrap_or_default(),
         };
-        form.code.is_ascii().then_some(form)
+        (form.code.is_ascii() && form.code.len() <= MAX_CODE).then_some(form)
     }
 }
 
@@ -350,8 +347,14 @@ mod tests {
         let sign_in = SignIn::default();
         let address = |text: &str| text.parse::<IpAddr>().unwrap();
         let answered = |caller, status| sign_in.attempt(address(caller)).answered(status);
-        answered("192.0.2.1", StatusCode::UNAUTHORIZED);
-        assert!(!sign_in.is_refused(address("192.0.2.1")));
+        for counted in [StatusCode::OK, StatusCode::UNAUTHORIZED] {
+            answered("192.0.2.1", counted);
+            assert!(!sign_in.is_refused(address("192.0.2.1")));
+        }
+        for (caller, status) in [("192.0.2.3", 403), ("192.0.2.4", 400), ("192.0.2.5", 500)] {
+            answered(caller, StatusCode::from_u16(status).unwrap());
+            assert!(sign_in.is_refused(address(caller)), "{status}");
+        }
         answered("192.0.2.1", StatusCode::TOO_MANY_REQUESTS);
         answered("2001:db8::1", StatusCode::TOO_MANY_REQUESTS);
         assert!(sign_in.is_refused(address("192.0.2.1")));
@@ -472,6 +475,16 @@ mod tests {
             ],
         ] {
             assert_eq!(multipart(&form).await, None, "{form:?}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_code_too_long_for_a_code_gets_no_check() {
+        let form =
+            |length| Bytes::from(format!("username=a&password=b&code={}", "1".repeat(length)));
+        for (length, checked) in [(MAX_CODE, true), (MAX_CODE + 1, false)] {
+            let parsed = Form::parse(FormKind::UrlEncoded, form(length)).await;
+            assert_eq!(parsed.is_some(), checked, "{length}");
         }
     }
 }

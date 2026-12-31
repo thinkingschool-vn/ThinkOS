@@ -1010,7 +1010,6 @@ dependencies = [
  "form_urlencoded",
  "futures-util",
  "getrandom",
- "http-body",
  "http-body-util",
  "httpdate",
  "hyper",

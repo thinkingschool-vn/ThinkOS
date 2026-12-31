@@ -12,7 +12,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Optional
 
 import totp
@@ -25,9 +25,9 @@ _DIGEST = re.compile(r"[0-9a-f]{64}")
 
 @dataclass(frozen=True)
 class Verdict:
-    auth: str
-    password_sha256: str
-    code_sha256: str
+    auth: str = field(repr=False)              # digests: one of them is a fast hash of the password
+    password_sha256: str = field(repr=False)
+    code_sha256: str = field(repr=False)
     password_ok: bool
     totp_step: Optional[int]   # the time step of the matching 6-digit code
 

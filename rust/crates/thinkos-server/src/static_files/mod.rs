@@ -9,23 +9,17 @@ mod request;
 mod validators;
 
 use std::{
-    convert::Infallible,
     path::{Path, PathBuf},
-    pin::Pin,
     sync::Arc,
-    task::{Context, Poll},
 };
 
-use bytes::Bytes;
-use http_body::Frame;
-use http_body_util::BodyExt;
 use hyper::{
     HeaderMap, Response, StatusCode,
     header::{self, HeaderName, HeaderValue},
     http::request::Parts,
 };
 
-use crate::body::{ResponseBody, empty, full};
+use crate::body::{ResponseBody, empty, full, none};
 use compress::GzipCache;
 use file::FoundFile;
 use request::StaticRequest;
@@ -92,13 +86,7 @@ impl Inner {
             headers.insert(header::CACHE_CONTROL, HeaderValue::from_static(rule));
         }
         if validators.is_not_modified(&request.conditions) {
-            return Some(respond(
-                StatusCode::NOT_MODIFIED,
-                headers,
-                NoBody
-                    .map_err(|never: Infallible| match never {})
-                    .boxed_unsync(),
-            ));
+            return Some(respond(StatusCode::NOT_MODIFIED, headers, none()));
         }
 
         headers.insert(
@@ -128,25 +116,6 @@ impl Inner {
         };
         headers.insert(header::CONTENT_LENGTH, HeaderValue::from(body.len()));
         Some(respond(StatusCode::OK, headers, full(body)))
-    }
-}
-
-/// The body of a 304. It has no known size: with one, `Content-Length: 0` would claim that the file is empty.
-struct NoBody;
-
-impl http_body::Body for NoBody {
-    type Data = Bytes;
-    type Error = Infallible;
-
-    fn poll_frame(
-        self: Pin<&mut Self>,
-        _context: &mut Context<'_>,
-    ) -> Poll<Option<Result<Frame<Bytes>, Infallible>>> {
-        Poll::Ready(None)
-    }
-
-    fn is_end_stream(&self) -> bool {
-        true
     }
 }
 

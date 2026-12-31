@@ -6,7 +6,7 @@ use std::{
 use thiserror::Error;
 
 const DEFAULT_HOST: &str = "127.0.0.1";
-const DEFAULT_PORT: u16 = 7777;
+const DEFAULT_PORT: u16 = 7787;
 
 const BRIDGE_SCRIPT: [&str; 2] = ["server", "thinkos_bridge.py"];
 #[cfg(windows)]
@@ -18,7 +18,7 @@ pub const USAGE: &str = "\
 Usage: thinkos-server [options]
 
   --host <address>    address to listen on (THINKOS_HOST, default 127.0.0.1)
-  --port <number>     port to listen on (THINKOS_PORT, default 7777)
+  --port <number>     port to listen on (THINKOS_PORT, default 7787)
   --python <path>     Python of the server (THINKOS_PYTHON, default .venv in the app root)
   --app-root <dir>    folder holding server/ and dashboard/ (THINKOS_APP_ROOT, default searched upwards)
   -h, --help          show this text
@@ -290,7 +290,7 @@ mod tests {
 
     #[test]
     fn listens_on_loopback_by_default() {
-        assert_eq!(load(&[]), config("127.0.0.1", 7777));
+        assert_eq!(load(&[]), config("127.0.0.1", 7787));
     }
 
     #[test]
@@ -354,7 +354,7 @@ mod tests {
     fn a_blank_flag_counts_as_not_set() {
         let env = [("THINKOS_HOST", "::1")];
         let config = run(&["--host= ", "--port", ""], &env).unwrap();
-        assert_eq!((config.host.as_str(), config.port), ("::1", 7777));
+        assert_eq!((config.host.as_str(), config.port), ("::1", 7787));
     }
 
     #[test]

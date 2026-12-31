@@ -23755,6 +23755,11 @@ async def do_update(request: Request):
     return await _update_core(accept_packs=accept)
 
 
+# Set by thinkos_bridge.py. Taken out of the environment, or a second ThinkOS started from the terminal in the app would
+# believe it too.
+_BEHIND_RUST = os.environ.pop("THINKOS_BEHIND_RUST", "") == "1"
+
+
 async def _update_core(accept_packs: bool = False):
     """The body of POST /update, which only the Update button calls: nothing in Javis starts an update by itself
     (owner, 23/11/2026). Returns a dict, or a JSONResponse when it refuses."""
@@ -23766,6 +23771,17 @@ async def _update_core(accept_packs: bool = False):
     if not release_channel.configured():     # before the claim: no state, no network, no git
         return JSONResponse({"ok": False, "no_channel": True, "current": _read_version(), "latest": None,
                              "error": release_channel.none_text()}, status_code=409)
+
+    # The updater stops and starts whatever holds the public port. Behind the Rust server that is not this process, so the
+    # old code would go on running and the update still be called a success.
+    if _BEHIND_RUST and _deploy_mode() != "docker":
+        manual = "git pull" if os.name == "nt" else "./update.sh"
+        return JSONResponse({"ok": False, "current": _read_version(), "latest": None, "manual": manual,
+                             "error": localefmt.chu(
+                                 "ThinkOS đang chạy sau máy chủ Rust nên chưa tự cập nhật được từ đây. Hãy dừng ThinkOS, "
+                                 "cập nhật thủ công rồi mở lại.",
+                                 "ThinkOS runs behind the Rust server and cannot update itself from here yet. Stop ThinkOS, "
+                                 "update it manually, then start it again.")}, status_code=409)
 
     st = _read_update_state()
     if st.get("phase") in _UPDATE_ACTIVE and _update_recent(st.get("started_at")):

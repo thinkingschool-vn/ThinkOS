@@ -23,7 +23,7 @@ Dừng bằng Ctrl+C. Máy chủ ngừng nhận, báo Python tắt êm, chờ t�
 | Biến | Tên cũ vẫn nhận | Mặc định |
 |---|---|---|
 | `THINKOS_HOST` | `JAVIS_HOST` | `127.0.0.1` (chỉ máy này truy cập được) |
-| `THINKOS_PORT` | `JAVIS_PORT` | `7777` |
+| `THINKOS_PORT` | `JAVIS_PORT` | `7787` |
 | `THINKOS_APP_ROOT` | | tìm `server/thinkos_bridge.py` từ thư mục hiện tại, rồi từ chỗ tệp chạy, đi ngược lên |
 | `THINKOS_PYTHON` | | Python trong `.venv` của `THINKOS_APP_ROOT` |
 | `RUST_LOG` | | `info` |

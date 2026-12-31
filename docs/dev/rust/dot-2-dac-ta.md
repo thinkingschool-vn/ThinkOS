@@ -55,6 +55,7 @@ Thứ tự: uvicorn (`proxy_headers=False`) -> lớp kiểm khóa -> `ProxyHeade
 - uvicorn đặt `timeout_keep_alive` 75 giây. Rust bỏ kết nối rảnh sau 60 giây, để không gửi vào kết nối vừa bị đóng.
 - Chạy `thinkos_bridge.py` không có khóa trên stdin thì thoát với lỗi rõ, không bao giờ chạy hở.
 - `python server/main.py` và `uvicorn main:app` vẫn chạy như cũ (đường quay lại).
+- Chạy sau Rust thì nút cập nhật trong app từ chối (trừ Docker), vì `updater.py` dừng và mở tiến trình giữ cổng công khai, tức là Rust chứ không phải Python.
 
 ### 2.4 Kết quả kiểm đăng nhập
 
@@ -71,7 +72,7 @@ Rust đọc `settings.json`, giải mã khóa 2FA, kiểm, rồi chuyển **nguy
 - Mã khôi phục luôn để Python kiểm. Rust không biết tên đăng nhập có đúng không, nên băm thêm sau khi mật khẩu đúng là để lộ điều đó qua thời gian trả lời. Vì vậy Rust luôn băm đúng hai lần.
 - Python chỉ dùng kết quả khi nó là **đúng** và **cả ba** giá trị SHA-256 khớp với thứ chính nó đọc được. Còn lại thì tự kiểm như cũ. Bước TOTP phải gần giờ hiện tại, lớn hơn `last_step` hiện tại, và do Python tiêu.
 - Khóa sau nhiều lần sai, nhật ký, phiên, cookie, câu báo lỗi, tài khoản khác chủ: vẫn là mã Python cũ.
-- Rust không gửi kết quả khi: cả form chưa tới trong 5 giây, đang có 32 form khác được đọc, trong 60 giây qua Python đã trả 429 cho người gọi đó hoặc họ ngắt trước khi có câu trả lời, hết chỗ kiểm (tối đa 2 việc cùng lúc), form lạ, trường lặp, thân quá 64 KiB, `settings.json` hỏng, kiểu dữ liệu lạ, `code` có ký tự ngoài ASCII.
+- Rust không gửi kết quả khi: cả form chưa tới trong 5 giây, đang có 32 form khác được đọc, trong 60 giây qua người gọi đó có một lượt mà Python không đếm (câu trả lời khác 200 và 401, hoặc họ ngắt trước khi có câu trả lời), mã dài quá 64 ký tự, hết chỗ kiểm (tối đa 2 việc cùng lúc), form lạ, trường lặp, thân quá 64 KiB, `settings.json` hỏng, kiểu dữ liệu lạ, `code` có ký tự ngoài ASCII.
 - Đổi mật khẩu, bật/tắt 2FA, tạo tài khoản: chuyển thẳng sang Python, vì cả thao tác là ghi.
 
 ### 2.5 Tệp tĩnh
@@ -92,7 +93,11 @@ Kết quả (mã, thân, `content-type`, `etag`, `last-modified`, `cache-control
 - WebSocket: chuyển lời bắt tay, chỉ khi Python trả 101 mới nối hai đầu và chép byte. Không đọc khung. Lời từ chối của Python trả nguyên cho người gọi. Chỉ `Upgrade: websocket` với `GET` được nâng cấp.
 - Không yêu cầu nào đã tới Python được gửi lại, kể cả `GET`.
 - Python không trả lời được: 502. Không đặt hạn cho câu trả lời (workflow chạy lâu). Nối tới Python quá 5 giây là lỗi.
+- Tối đa 1.024 yêu cầu cùng lúc sang Python, 128 cho một địa chỉ công khai (IPv6 tính theo /64). Địa chỉ nội bộ chỉ chịu mức chung, vì có thể là tunnel hay proxy của nhiều người. Hết chỗ: 503 kèm `Retry-After: 1`.
+- Người gọi ngừng gửi thân quá 120 giây, gửi nhỏ giọt dưới 256 byte mỗi giây quá lâu, hoặc thân hỏng: 400. Kết nối sang Python bị bỏ dở thì đóng bằng reset, để không giữ cổng của máy.
+- Mở mọi địa chỉ (`0.0.0.0`, `::`) thì phải mở được cả loopback ở cổng đó, để không có chương trình khác đứng ở `127.0.0.1`.
 - Có hạn đọc header 30 giây để kết nối treo không giữ chỗ.
+- `GET /health` có 16 chỗ để dành: chỗ thường hết thì vẫn hỏi được máy chủ còn sống không, để bộ canh không khởi động lại nhầm.
 - `GET /healthz` do Rust trả, không cần Python: `status` là Rust còn sống, `ready` là Python đã sẵn sàng.
 - Nhật ký không ghi query, cookie, khóa hay thân.
 

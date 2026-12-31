@@ -2,6 +2,7 @@
 //! only wires the parts together. See `docs/dev/rust/dot-2-dac-ta.md`.
 
 pub mod body;
+mod gate;
 mod headers;
 mod health;
 mod proxy;

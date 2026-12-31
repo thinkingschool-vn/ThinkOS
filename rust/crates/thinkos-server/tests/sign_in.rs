@@ -194,21 +194,21 @@ async fn a_form_finished_after_python_went_is_not_sent_to_its_old_port() {
 }
 
 #[tokio::test]
-async fn after_too_many_attempts_a_caller_is_not_checked() {
-    let rig = echo_rig().await;
-    let request = post("/auth/login", FORM, "username=a&password=p");
-    for expected in [true, false] {
-        let mut caller = rig.call(&request).await;
-        let mut python = rig.accept().await;
-        let head = python.read_head().await;
-        assert_eq!(head.has("x-thinkos-sign-in"), expected);
-        python.read(21).await;
-        python
-            .send(
-                "HTTP/1.1 429 Too Many Requests\r\ncontent-length: 0\r\nconnection: close\r\n\r\n",
-            )
-            .await;
-        assert_eq!(caller.read_head().await.status(), 429);
+async fn after_an_answer_that_nobody_counts_a_caller_is_not_checked() {
+    for status in [429, 403] {
+        let rig = echo_rig().await;
+        let request = post("/auth/login", FORM, "username=a&password=p");
+        for expected in [true, false] {
+            let mut caller = rig.call(&request).await;
+            let mut python = rig.accept().await;
+            let head = python.read_head().await;
+            assert_eq!(head.has("x-thinkos-sign-in"), expected, "{status}");
+            python.read(21).await;
+            let answer =
+                format!("HTTP/1.1 {status} No\r\ncontent-length: 0\r\nconnection: close\r\n\r\n");
+            python.send(answer).await;
+            assert_eq!(caller.read_head().await.status(), status);
+        }
     }
 }
 

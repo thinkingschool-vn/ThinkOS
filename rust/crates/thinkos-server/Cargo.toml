@@ -12,7 +12,6 @@ bytes.workspace = true
 flate2.workspace = true
 form_urlencoded.workspace = true
 getrandom.workspace = true
-http-body.workspace = true
 http-body-util.workspace = true
 httpdate.workspace = true
 hyper.workspace = true
