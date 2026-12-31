@@ -867,7 +867,7 @@ def _ban_kho_chinh_thuc(pid: str, sha: str) -> bool:
     hash found there were published by the Javis store, not chosen by whoever built the zip."""
     try:
         import packs_store
-        if packs_store.url_kho() != packs_store.STORE_MAC_DINH:
+        if not packs_store.STORE_MAC_DINH or packs_store.url_kho() != packs_store.STORE_MAC_DINH:
             return False
         for m in (packs_store._doc_cache().get("packs") or []):
             if isinstance(m, dict) and m.get("id") == pid:

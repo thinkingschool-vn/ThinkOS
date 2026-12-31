@@ -23,6 +23,7 @@ import threading
 import time
 
 os.environ["JAVIS_STATE_DIR"] = tempfile.mkdtemp(prefix="javis-release-feed-")
+os.environ["THINKOS_UPDATE_REPO"] = "acme/thinkos"   # a configured release channel (none is configured by default)
 
 fails = []
 
@@ -340,6 +341,8 @@ os.environ["JAVIS_RELEASE_FEED_URL"] = ""
 rf.forget()
 ok, rows = run("boot", "0.9.0")
 check('JAVIS_RELEASE_FEED_URL="" means never ask', not ok and rows == [] and rf.latest() == "")
+check("and a release file kept from an earlier address is not read", rf.text("CHANGELOG.md") is None
+      and rf.stamp("CHANGELOG.md") is None and (rf.folder() / "CHANGELOG.md").is_file())
 asyncio.run(asyncio.wait_for(rf.run_forever(lambda: "0.9.0", lambda: NAMES), 2))
 check("the background task ends at once without an address", True)
 

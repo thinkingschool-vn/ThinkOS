@@ -1,12 +1,15 @@
 """Sign in to a paid Store pack with the purchase email and a 6-digit code (2026-12-22).
 
+ThinkOS sells nothing, so there is no cloud to sign in to (packs_fetch.CLOUD_HOST is empty): every step answers
+`{"ok": false, "kind": "disabled"}` before anything is sent. The rest describes the flow with a host set.
+
 The owner types the email they bought with; the Javis cloud mails a 6-digit code; the owner types it; the cloud answers
 with a machine token for this install. The core only forwards and stores: it checks the shape of what the owner typed,
-calls one fixed host, saves the token exactly where the JB key goes (`packs.tokens["api.javisos.com"]`, encrypted at
+calls one fixed host, saves the token exactly where the JB key goes (`packs.tokens[<CLOUD_HOST>]`, encrypted at
 rest, see packs_fetch.save_cloud_code) and tells the page what happened in a short `kind`. It decides nothing about
 licences or permissions; the paid pack does that with `ctx.cloud_code()`.
 
-- Calls go from this server to `https://api.javisos.com/api/activate/<start|verify|move|handoff>` and nowhere else; the
+- Calls go from this server to `https://<CLOUD_HOST>/api/activate/<start|verify|move|handoff>` and nowhere else; the
   browser never talks to that host. No redirects are followed, 10 seconds at most.
 - Every call carries this install's id (install_ping.install_id()); start carries the screen language, verify the app
   version.
@@ -28,8 +31,6 @@ import time
 
 import httpx
 
-CLOUD_HOST = "api.javisos.com"
-BASE_URL = "https://" + CLOUD_HOST + "/api/activate/"
 ACTIONS = ("start", "verify", "move", "handoff")
 TIMEOUT = 10.0
 
@@ -118,11 +119,14 @@ def _int(v, lo=0, hi=2 ** 40) -> int | None:
 
 async def _post(action: str, body: dict) -> tuple:
     """(HTTP status, JSON object or None). Status 0: no answer."""
+    import packs_fetch
     if action not in ACTIONS:
         raise ValueError(action)
+    if not packs_fetch.CLOUD_HOST:
+        return 0, None
     try:
         async with httpx.AsyncClient(timeout=TIMEOUT, follow_redirects=False, transport=_TRANSPORT) as client:
-            r = await client.post(BASE_URL + action, json=body, headers={"Accept": "application/json"})
+            r = await client.post(f"https://{packs_fetch.CLOUD_HOST}/api/activate/{action}", json=body, headers={"Accept": "application/json"})
     except Exception as e:  # noqa: BLE001 - any transport failure reads "network"
         print(f"[license signin] {action}: {type(e).__name__}", file=sys.stderr)
         return 0, None
@@ -174,6 +178,9 @@ def _read_answer(action: str, status: int, data) -> dict:
 
 async def call(action: str, fields: dict) -> dict:
     """One sign-in step. `fields` is already checked by the route. The local limit is checked here."""
+    import packs_fetch
+    if not packs_fetch.CLOUD_HOST:
+        return _fail("disabled")
     wait = throttle(action)
     if wait:
         return _fail("throttled", retry_after=wait)

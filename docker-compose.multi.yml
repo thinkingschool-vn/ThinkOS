@@ -6,9 +6,7 @@
 #
 # CÁCH DÙNG - mỗi bản một THƯ MỤC RIÊNG:
 #
-#   mkdir -p ~/javis-shop && cd ~/javis-shop
-#   curl -fsSLO https://git.javisos.com/javis-os/raw/docker-compose.yml
-#   curl -fsSLO https://git.javisos.com/javis-os/raw/docker-compose.multi.yml
+#   git clone https://github.com/thinkingschool-vn/ThinkOS.git ~/javis-shop && cd ~/javis-shop
 #   cat > .env <<'EOF'
 #   JAVIS_NAME=javis-shop
 #   JAVIS_HOST_PORT=7777

@@ -5,12 +5,16 @@ permission code for those features. It only draws a few locked items: the item s
 a lock at its right edge, and a tap opens a short intro page. Decided 2026-12-21: locks live in this one file and are
 few, never spread over the app.
 
+ThinkOS sells no pack, so nothing is advertised: while there is no paid-pack server (packs_fetch.CLOUD_HOST is empty)
+`locked()` draws no item and `on_catalog()` announces none. The slot ids stay known, because a plugin installed
+locally may still declare `unlocks: staff`.
+
 - `SLOTS`: the known slots. Today one: `staff` (Staff and permissions), in the System group after Settings.
 - Unlocking: a bundled or pack plugin whose menu item declares `unlocks: staff` (plugin_menu.menu_of checks the id,
   plugins_host checks the source). Its item then stands where the locked item stood and the locked item is gone.
 - The intro page has two states. `upgrade` when the Store catalog lists the slot's pack (read from the catalog cache
   the Store already keeps, packs_store._doc_cache: no network here), `soon` otherwise. The upgrade link is the
-  entry's own `listing.purchase_url` or `homepage` when it is an https address on javisos.com, else
+  entry's own `listing.purchase_url` or `homepage` when it is an https address on UPGRADE_HOST, else
   `DEFAULT_UPGRADE_URL` (the Store address is the owner's setting, so another store may list the pack). When the
   entry is a paid pack (`paid` in the catalog, 2026-12-22) the item carries `store: true` and "Upgrade" opens the
   pack's own Store card instead: buying there carries the install id and the return address, and the code is saved
@@ -38,8 +42,8 @@ SLOTS = {
 }
 ID_PREFIX = "lock:"                # the menu id of a locked item in the dashboard: "lock:<slot>"
 CHANNEL_PREFIX = "locked:"         # bell channel; a tap opens the slot's page (notifications.js)
-DEFAULT_UPGRADE_URL = "https://javisos.com/business"
-UPGRADE_HOST = "javisos.com"       # the upgrade link must stay on this site or a subdomain of it
+DEFAULT_UPGRADE_URL = ""
+UPGRADE_HOST = ""       # the upgrade link must stay on this site or a subdomain of it
 URL_MAX = 300
 _URL_BAD = re.compile(r"[\s\"'<>\\`\x00-\x1f\x7f]")
 
@@ -49,8 +53,8 @@ def known(slot) -> bool:
 
 
 def _https(value) -> str:
-    """An https address on javisos.com safe to open in a new tab, or "" (catalog text is written by strangers)."""
-    if not isinstance(value, str):
+    """An https address on UPGRADE_HOST safe to open in a new tab, or "" (catalog text is written by strangers)."""
+    if not UPGRADE_HOST or not isinstance(value, str):
         return ""
     url = value.strip()
     if not url.startswith("https://") or len(url) > URL_MAX or _URL_BAD.search(url):
@@ -61,6 +65,12 @@ def _https(value) -> str:
         return ""
     host = host.lower()
     return url if host == UPGRADE_HOST or host.endswith("." + UPGRADE_HOST) else ""
+
+
+def advertised() -> bool:
+    """Whether this app sells the packs behind the slots at all."""
+    import packs_fetch
+    return bool(packs_fetch.CLOUD_HOST)
 
 
 def catalog_entry(packs, slot: str) -> Optional[dict]:
@@ -126,6 +136,8 @@ def set_notify(slot: str, on: bool) -> None:
 def locked(items: Iterable[dict], packs=None) -> List[dict]:
     """The locked items the owner's menu draws: every known slot no loaded plugin item unlocks, with its page state.
     `packs` is the Store catalog; left out, the cached one (no network)."""
+    if not advertised():
+        return []
     done = unlocked_by(items)
     todo = [s for s in SLOTS if s not in done]
     if not todo:
@@ -166,6 +178,8 @@ def on_catalog(packs) -> List[dict]:
     """Called with a fresh Store catalog (pack_updates.check). For each slot the owner asked to hear about whose pack
     is now listed: one bell notice, then the flag is cleared, so it never rings twice. A pack already installed only
     clears the flag. Returns the notices added."""
+    if not advertised():
+        return []
     flags = _notify_flags()
     out = []
     for slot in SLOTS:

@@ -750,6 +750,7 @@
   {"method": "POST", "path": "/chat/stream", "auth": "not_probed", "reason": "only GET is probed"},
   {"method": "POST", "path": "/chat/jobs", "auth": "not_probed", "reason": "only GET is probed"},
   {"method": "GET", "path": "/chat/jobs/{job_id}", "auth": "sign_in", "status": 401},
+  {"method": "GET", "path": "/sync/javis_sync.py", "auth": "public", "status": 200},
   {"method": "POST", "path": "/chat/external", "auth": "not_probed", "reason": "only GET is probed"},
   {"method": "POST", "path": "/telegram/send-file", "auth": "not_probed", "reason": "only GET is probed"},
   {"method": "POST", "path": "/sessions/{session_id}/compact", "auth": "not_probed", "reason": "only GET is probed"},

@@ -19,6 +19,9 @@
 */
 (function () {
   "use strict";
+  // ThinkOS asks nobody for a star: no repository, no question to the server, no card (server/star_nudge.py).
+  var REPO = "";
+  function tenKho() { var p = REPO.split("/"); return esc(p[0]) + " / <b>" + esc(p[1] || "") + "</b>"; }
   var DOI = { heart: 1200, work: 8000, load: 15000, manual: 0 };
   var NGHI_HOI = 30 * 60 * 1000;      // server bảo "chưa" thì 30 phút không hỏi lại cùng lý do
   var lanHoi = {};
@@ -98,12 +101,12 @@
       + (laDienThoai() ? '<span class="sn-gh-cham" aria-hidden="true"></span>' : CON_TRO) + "</span>";
     if (laDienThoai()) {
       return '<div class="sn-gh sn-gh-dt" aria-hidden="true">'
-        + '<div class="sn-gh-ten"><span class="sn-gh-ava"></span>blogminhquy / <b>javis-os</b></div>'
+        + '<div class="sn-gh-ten"><span class="sn-gh-ava"></span>' + tenKho() + '</div>'
         + '<div class="sn-gh-mota">Javis OS</div>'
         + '<div class="sn-gh-hang">' + nutStar + '<span class="sn-gh-nut">' + ic("git-branch") + " Fork</span></div></div>";
     }
     return '<div class="sn-gh" aria-hidden="true">'
-      + '<div class="sn-gh-ten"><span class="sn-gh-ava"></span>blogminhquy / <b>javis-os</b> <span class="sn-gh-pub">Public</span></div>'
+      + '<div class="sn-gh-ten"><span class="sn-gh-ava"></span>' + tenKho() + ' <span class="sn-gh-pub">Public</span></div>'
       + '<div class="sn-gh-hang"><span class="sn-gh-nut">' + ic("eye") + ' Watch</span><span class="sn-gh-nut">' + ic("git-branch")
       + " Fork</span>" + nutStar + "</div></div>";
   }
@@ -183,14 +186,14 @@
     the = el;
 
     var mo = function () {
-      try { window.open(d.url || "https://git.javisos.com/javis-os", "_blank", "noopener"); } catch (e) {}
+      try { window.open(d.url, "_blank", "noopener"); } catch (e) {}
       post("/star-nudge/action", { action: "opened" });
       el.querySelector(".sn-moi").hidden = true;
       el.querySelector(".sn-cho").hidden = false;
     };
     el.querySelector(".sn-go").onclick = mo;
     el.querySelector(".sn-molai").onclick = function () {
-      try { window.open(d.url || "https://git.javisos.com/javis-os", "_blank", "noopener"); } catch (e) {}
+      try { window.open(d.url, "_blank", "noopener"); } catch (e) {}
     };
     el.querySelector(".sn-xong").onclick = function () {
       post("/star-nudge/action", { action: "done" });
@@ -218,7 +221,7 @@
 
   /** Một khoảnh khắc vui vừa tới. Đợi một nhịp cho người dùng đọc xong, rồi mới hỏi server. */
   function moment(lyDo) {
-    if (!DOI.hasOwnProperty(lyDo) || the) return;
+    if (!REPO || !DOI.hasOwnProperty(lyDo) || the) return;
     if (lyDo === "manual") { clearTimeout(cho); return hoi("manual"); }
     if (lanHoi[lyDo] && Date.now() - lanHoi[lyDo] < NGHI_HOI) return;
     if (cho) return;                       // đã có một khoảnh khắc đang chờ hiện
@@ -258,6 +261,7 @@
     b.setAttribute("aria-label", t("star.go"));
   }
   function batDau() {
+    if (!REPO) return;
     ganNutGoc();
     moment("load");
   }
@@ -270,6 +274,7 @@
 
   /** Thẻ "Ủng hộ Javis" cố định trên trang Cập nhật (console.js gắn nút bấm). */
   function theUngHo() {
+    if (!REPO) return "";
     return '<div class="sn-ho"><div class="sn-lv">' + linhVat("vui") + "</div>"
       + '<div class="sn-ho-chu"><b>' + esc(t("star.support_title")) + "</b><span>" + esc(t("star.support_body")) + "</span></div>"
       + '<button type="button" class="sn-go">' + ic("star") + " " + esc(t("star.go")) + "</button></div>";

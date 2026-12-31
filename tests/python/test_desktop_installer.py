@@ -210,10 +210,10 @@ gsh = GET_SH.read_text(encoding="utf-8")
 check("get-javis.ps1 is pure ASCII (piped into Windows PowerShell 5.1)", GET_PS1.read_bytes().isascii())
 check("get-javis.ps1 runs inside & { } so `irm | iex` leaves no settings in the person's session",
       gps.split("# ===", 2)[-1].lstrip().split("\n", 1)[-1].lstrip().startswith("& {"))
-check("get-javis.ps1 downloads the published setup and opens it",
-      REL + "JavisOS-Setup.exe" in gps and "Start-Process -FilePath $out" in gps)
-check("get-javis.sh downloads the published .zip and unpacks it keeping permissions",
-      REL + "JavisOS-macOS.zip" in gsh and 'ditto -x -k' in gsh)
+check("get-javis.ps1 downloads the setup the operator names and opens it",
+      "$url = $env:THINKOS_INSTALLER_URL" in gps and REL not in gps and "Start-Process -FilePath $out" in gps)
+check("get-javis.sh downloads the .zip the operator names and unpacks it keeping permissions",
+      'URL="${THINKOS_INSTALLER_URL:-}"' in gsh and REL not in gsh and 'ditto -x -k' in gsh)
 check("get-javis.sh gives the installer the keyboard back (stdin is the curl pipe)", "< /dev/tty" in gsh)
 check("get-javis.sh only replaces the app bundle, never ~/JavisOS (the brain)",
       'rm -rf "${DEST}/JAVIS OS.app"' in gsh and not any("rm -rf" in ln and "JavisOS" in ln and ".app" not in ln
@@ -420,7 +420,7 @@ check("the code signing policy carries the SignPath wording, the team roles and 
       and "Committers and reviewers" in policy and "Approvers" in policy and "## Privacy policy" in policy
       and "will not transfer any information to other networked systems unless specifically requested" in policy)
 check("the privacy policy says what Javis fetches on its own, auto-updates included",
-      "pypi.org" in privacy and "git.javisos.com" in privacy and "JAVIS_CLAUDE_AUTO_UPDATE=0" in privacy
+      "pypi.org" in privacy and "THINKOS_UPDATE_REPO" in privacy and "javisos.com" not in privacy and "JAVIS_CLAUDE_AUTO_UPDATE=0" in privacy
       and "JAVIS_AGY_AUTO_UPDATE=0" in privacy)
 check("the privacy policy names switches that exist",
       '_ENV = "JAVIS_CLAUDE_AUTO_UPDATE"' in (ROOT / "server" / "claude_update.py").read_text(encoding="utf-8")

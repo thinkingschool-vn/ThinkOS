@@ -22,6 +22,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "server"))
+import release_channel  # noqa: E402
 import update_state as us  # noqa: E402
 import winproc  # noqa: E402
 
@@ -413,18 +414,16 @@ def drop_update_stash(stash_oid, restored):
 
 
 def release_source():
-    """The same official release branch that /version checks in main.py.
-
-    git.javisos.com (0.685.0) serves the branch from GitHub, GitLab or the Cloudflare R2 copy, whichever answers, so
-    updates keep working when one provider is down or locks the account."""
-    return "https://git.javisos.com/javis-os.git", "main"
+    """(git address, branch) of the configured release channel, the one /version checks. ("", "") when there is none:
+    then nothing here may fetch, merge or restart."""
+    url = release_channel.git_url()
+    return (url, release_channel.BRANCH) if url else ("", "")
 
 
 def _switch_to_rebuilt_history(branch):
     """Move onto a release branch whose history was rebuilt, when nothing local would be lost.
 
-    The release history moved once (0.685.0: from GitHub to git.javisos.com, rebuilt from 0.671.4), so a plain merge
-    refuses it as unrelated. When this checkout's tree is exactly the tree of one commit in the new history, the
+    A release channel may be published with a rebuilt git history, and a plain merge refuses that as unrelated. When this checkout's tree is exactly the tree of one commit in the new history, the
     checkout holds no local commit the release lacks, and switching the branch to the release loses nothing. The old
     commits stay in the reflog, so the automatic rollback still finds them. Return the git result, or None when the
     trees do not match (local commits, or a release older than the new history) and the merge error stands.
@@ -451,6 +450,8 @@ def merge_release():
     reapplies its stash. If abort fails, leave the backup untouched for manual recovery.
     """
     remote, branch = release_source()
+    if not remote:
+        return subprocess.CompletedProcess(["git", "fetch"], 1, "", release_channel.none_text()), True
     before = _head_hien_tai()
     if not before or remote.startswith("-") or branch.startswith("-"):
         error = _chu("Không xác định được HEAD hoặc nguồn phát hành hợp lệ.",
@@ -535,12 +536,12 @@ def chan_doan_pull_hong(loi: str, nhanh: str = "", theo_doi: str = "",
                     "The release branch history and the current branch have diverged, so Git could not "
                     "merge. Your commits are still on the current branch; see update.log to fix it by hand.")
     if "unrelated histories" in thap:
-        return _chu("Nhánh phát hành đã chuyển sang lịch sử git mới (git.javisos.com) và máy này có commit riêng "
-                    "hoặc đang ở bản cũ hơn 0.671.4, nên updater không tự chuyển. Commit riêng giữ nguyên. Chuyển "
+        return _chu("Nhánh phát hành có lịch sử git khác và máy này có commit riêng hoặc một bản không nằm trong "
+                    "lịch sử đó, nên updater không tự chuyển. Commit riêng giữ nguyên. Chuyển "
                     f"bằng tay: git fetch {remote} {branch}, rồi git rebase --onto FETCH_HEAD <commit gốc> nếu có "
                     "commit riêng, hoặc git checkout -B main FETCH_HEAD nếu không có.",
-                    "The release branch moved to a new git history (git.javisos.com) and this machine has its own "
-                    "commits or runs a release older than 0.671.4, so the updater does not switch by itself. Your "
+                    "The release branch has a different git history and this machine has its own commits or a release "
+                    "that is not in that history, so the updater does not switch by itself. Your "
                     f"commits are kept. Switch by hand: git fetch {remote} {branch}, then git rebase --onto FETCH_HEAD "
                     "<base commit> if you have your own commits, or git checkout -B main FETCH_HEAD if not.")
     if "you are not currently on a branch" in thap or nhanh == "HEAD":
@@ -723,6 +724,7 @@ def _systemd_worker_command(a, service_name, user=False):
         f"--setenv=JAVIS_PORT={a.port}",
         f"--setenv=JAVIS_STATE_DIR={us.STATE_DIR}",
         f"--setenv=JAVIS_HOST={os.getenv('JAVIS_HOST', '127.0.0.1')}",
+        f"--setenv={release_channel.ENV_REPO}={release_channel.repo()}",
         f"--setenv=HOME={os.getenv('HOME', str(Path.home()))}",
         f"--setenv=PATH={os.getenv('PATH', '')}",
         sys.executable, str(Path(__file__).resolve()),
@@ -778,10 +780,11 @@ def _launch_systemd_worker(a):
             log(f"  systemd-run --user: {user_error[:400]}")
             error = f"{error[:300]} | --user: {user_error[:200]}"
         user = os.getenv("USER") or os.getenv("LOGNAME") or str(os.getuid())
+        remote, branch = release_source()
         hint = _chu(
-            f" Cập nhật tay: cd {ROOT} && git pull --ff-only && .venv/bin/python -m pip install -r requirements.txt "
+            f" Cập nhật tay: cd {ROOT} && git fetch {remote} {branch} && git merge --ff-only FETCH_HEAD && .venv/bin/python -m pip install -r requirements.txt "
             f"&& sudo systemctl restart {service_name}. Để nút Cập nhật chạy được: sudo loginctl enable-linger {user}.",
-            f" Update by hand: cd {ROOT} && git pull --ff-only && .venv/bin/python -m pip install -r requirements.txt "
+            f" Update by hand: cd {ROOT} && git fetch {remote} {branch} && git merge --ff-only FETCH_HEAD && .venv/bin/python -m pip install -r requirements.txt "
             f"&& sudo systemctl restart {service_name}. To make the Update button work: sudo loginctl enable-linger {user}.")
     reason = _chu("Không chạy được updater độc lập; Javis vẫn được giữ nguyên. ",
                   "Could not start an independent updater; Javis has been left running. ")
@@ -808,6 +811,14 @@ def main():
                     help="Worker under the user's systemd: restart the service by signal, not systemctl")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
+
+    if not release_source()[0]:
+        # Before anything is stopped: no channel means no fetch, no merge and no restart.
+        log(release_channel.none_text())
+        if not a.dry_run:
+            us.write_state({"phase": "idle", "result": "error", "error": release_channel.none_text(),
+                            "finished_at": _now()})
+        return 1
 
     if a.dry_run:
         remote, branch = release_source()

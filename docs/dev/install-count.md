@@ -38,7 +38,8 @@ redirect followed. The request goes through the machine's proxy (`HTTPS_PROXY` /
 
 ## The switch
 
-Settings key `install_ping`, default `true`. The owner changes it with the switch at the bottom of the Settings page
+Settings key `install_ping`, default `false`. The switch is drawn only when an address is configured
+(`install_count_available` in `GET /settings`). The owner changes it with the switch at the bottom of the Settings page
 (General tab, next to the version), saved through `POST /settings` section `general` (owner only). Members never see
 it: the member dashboard has no Settings page. Off means no request at all, not even an "off" message, and no file is
 written.
@@ -51,10 +52,9 @@ updates; deleting the file makes a new one.
 
 ## The address
 
-`install_ping.PING_URL` is `https://api.javisos.com/api/ping`, the counting server (task CL8, live since 2026-12-18).
-The environment variable `JAVIS_INSTALL_PING_URL` replaces it whenever it is set, even to an empty value: a
-self-hosted counter, a local stand-in for tests, or `""` for no address (nothing sent, no file written). Only `http://`
-and `https://` addresses are used.
+ThinkOS has no counting server, so there is no built-in address. The environment variable `JAVIS_INSTALL_PING_URL` is
+the only source: an operator's own counter, or a local stand-in for tests. Unset or empty means no address: nothing is
+sent and no file is written, whatever the switch says. Only `http://` and `https://` addresses are used.
 
 Tests never reach the real server: `tests/python/_paths.py` and `tests/run.py` set `JAVIS_INSTALL_PING_URL=""` for
 every test file, and `test_install_ping.py` points it at a local server and refuses any other address in its sender.

@@ -42,6 +42,7 @@ import packs_store  # noqa: E402
 
 SHA = "ab" * 32
 _cache = {"packs": [{"id": "javis.gate", "download": {"sha256": SHA}}]}
+packs_store.STORE_MAC_DINH = "https://store.example.com/raw/index.json"   # ThinkOS ships no default store
 packs_store._doc_cache = lambda: _cache
 packs_store.url_kho = lambda: packs_store.STORE_MAC_DINH
 bat = pack_install._bat_sau_cai

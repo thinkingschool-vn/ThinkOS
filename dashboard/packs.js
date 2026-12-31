@@ -1021,14 +1021,18 @@
 
   // ---- Paid packs (2026-12-22) ----
   //
+  // ThinkOS sells no packs: SHOP_HOST is empty, the server drops `paid` from every entry and the links of a shop
+  // (`#license-code=`, `#license-handoff=`) do nothing. What follows describes the flow with a shop set.
+  //
   // A pack the catalog marks `paid` (server: packs_store._paid) is sold by the Javis cloud. Until an activation code is
   // saved its card offers "Buy" (the shop, with this install's id and the way back here) and "Enter code" instead of
-  // "Install". The code is saved once, as the Store token of api.javisos.com only (POST /packs/license-code); from then
+  // "Install". The code is saved once, as the Store token of that cloud only (POST /packs/license-code); from then
   // "Install" and every update go the usual way and the server sends the code with each download. The page never gets
   // the code back: the catalog only says `license.code_saved`.
   const CODE_RE = /^JB-[A-Z0-9]{4}-[A-Z0-9]{4}$/;
-  const RENEW_URL = "https://my.javisos.com/";
-  const isPaid = g => !!(g && g.nguon !== "app" && g.paid && g.paid.product);
+  const SHOP_HOST = "";
+  const RENEW_URL = SHOP_HOST ? "https://" + SHOP_HOST + "/" : "";
+  const isPaid = g => !!(SHOP_HOST && g && g.nguon !== "app" && g.paid && g.paid.product);
 
   // The code in its one written form (upper case, no spaces), or "" when it is not one.
   function licenseCode(raw) {
@@ -1054,10 +1058,10 @@
   // Parsed, not glued: any `install` or `return` the catalog link already carries is removed before ours are set, so a
   // link cannot point the shop at another install or send the code back to another page.
   function buyHref(buyUrl, installId, returnUrl) {
-    if (!/^[0-9a-f]{32}$/.test(String(installId || ""))) return "";
+    if (!SHOP_HOST || !/^[0-9a-f]{32}$/.test(String(installId || ""))) return "";
     let url;
     try { url = new URL(String(buyUrl || "")); } catch (e) { return ""; }
-    if (url.protocol !== "https:" || String(url.hostname).toLowerCase() !== "my.javisos.com" || url.username
+    if (url.protocol !== "https:" || String(url.hostname).toLowerCase() !== SHOP_HOST || url.username
         || url.password || (url.port && url.port !== "443") || url.hash) return "";
     url.searchParams.delete("install");
     url.searchParams.delete("return");
@@ -1206,7 +1210,7 @@
   async function acceptLicenseLink(hash, deps) {
     deps = deps || {};
     dropLicenseFragment();
-    const code = licenseFromHash(hash);
+    const code = SHOP_HOST ? licenseFromHash(hash) : "";
     if (!code) return "none";
     const saved = deps.saved !== undefined ? !!deps.saved : await codeSavedNow();
     const yes = await (deps.ask || hoi)({
@@ -1688,7 +1692,7 @@
   async function acceptHandoffLink(hash, deps) {
     deps = deps || {};
     dropLicenseFragment();
-    const nonce = handoffFromHash(hash);
+    const nonce = SHOP_HOST ? handoffFromHash(hash) : "";
     if (!nonce) return "none";
     const cat = await (deps.get || getJson)("/packs/store" + brainQuery("?"));
     if (cat) markPaid(cat);
@@ -1988,6 +1992,7 @@
     const nhoConTro = ghiConTro(host);
     host.innerHTML =
       (d.stale ? '<div class="conn-guide" style="border-left:3px solid var(--warn,#e0a33e);padding-left:10px;margin-bottom:12px">' + tw("store.stale") + '</div>' : "")
+      + (d.no_store ? '<div class="conn-guide" style="margin-bottom:12px">' + tw("store.no_store") + '</div>' : "")
       + bannerSignin
       + bangMoi
       // The Store's own navbar: kind tabs on the left, Refresh and Install from .zip on the right,

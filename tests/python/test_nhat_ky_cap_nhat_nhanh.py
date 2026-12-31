@@ -24,6 +24,7 @@ import sys
 import tempfile
 
 os.environ["JAVIS_STATE_DIR"] = tempfile.mkdtemp(prefix="javis-changelog-test-")
+os.environ["JAVIS_RELEASE_FEED_URL"] = "http://127.0.0.1:9/raw"   # an address, so the kept files count; nothing is asked
 
 import main  # noqa: E402
 
@@ -124,6 +125,7 @@ async def chay():
         await main.changelog_index(limit=20)
     check("gọi thêm 5 lần nữa KHÔNG ra mạng, không parse lại", _dem["mang"] == 0 and _dem["parse"] == 1)
 
+    os.environ["JAVIS_RELEASE_FEED_URL"] = ""
     await main.changelog_index(limit=20, refresh=True)
     check("refresh=True khi không có địa chỉ để hỏi: vẫn không ra mạng", _dem["mang"] == 0)
 

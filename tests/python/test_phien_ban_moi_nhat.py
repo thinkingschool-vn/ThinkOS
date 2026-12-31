@@ -15,8 +15,10 @@ import asyncio
 import os
 import tempfile
 
+os.environ["JAVIS_RELEASE_FEED_URL"] = "http://127.0.0.1:9/raw"   # an address, so the kept files count; httpx is faked below
 os.environ.setdefault("JAVIS_STATE_DIR", tempfile.mkdtemp(prefix="javis-banmoi-"))
 
+os.environ["THINKOS_UPDATE_REPO"] = "acme/thinkos"   # a configured release channel (none is configured by default)
 import httpx  # noqa: E402
 import main  # noqa: E402
 

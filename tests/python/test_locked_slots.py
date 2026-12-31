@@ -36,6 +36,10 @@ os.environ["JAVIS_ENABLE_USER_PLUGINS"] = "true"
 
 import locked_slots as ls  # noqa: E402
 import plugin_menu as pm  # noqa: E402
+import _paid_shop  # noqa: E402
+
+_paid_shop.turn_on()   # ThinkOS ships the paid store off; this file checks the kept code with a shop set
+_paid_shop.store_on()
 
 _fails = []
 

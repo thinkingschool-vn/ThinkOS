@@ -35,6 +35,7 @@ def check(name, cond):
     if not cond:
         _fails.append(name)
 
+os.environ["THINKOS_UPDATE_REPO"] = "acme/thinkos"   # a configured release channel (none is configured by default)
 import main  # noqa: E402
 
 # ============================================================
@@ -77,6 +78,10 @@ async def _lydo_ok():
     return ""
 
 main._deploy_mode = lambda: "docker"
+_r0 = asyncio.run(main.version_info())
+check("image tự dựng từ mã nguồn -> nói đúng là tự dựng, không nút", _r0.get("self_update_off") == "self_built"
+      and _r0.get("can_self_update") is False)
+os.environ["JAVIS_IMAGE_SOURCE"] = "registry.example.com/thinkos"   # image kéo từ kho riêng của người vận hành
 main._watchtower_ly_do = _lydo_off
 _r = asyncio.run(main.version_info())
 check("/version có trường self_update_off", "self_update_off" in _r)
@@ -127,39 +132,26 @@ check("thiếu mã lý do vẫn có câu dự phòng",
       re.search(r'docker compose up -d --pull always', CON) is not None)
 
 # ============================================================
-# 4. Tiền đề: Watchtower ĐI KÈM SẴN, cài mới là cập nhật được ngay
+# 4. ThinkOS: compose dựng image từ mã nguồn, không kéo và không có Watchtower
 # ============================================================
-# Đây là thay đổi của 0.55.56, và chủ repo báo đúng cái giá của thiết kế cũ (2026-09-08): "một
-# số cài đặt hostinger mới không tự động cập nhật, bị thiếu watchtower". Trước đó Watchtower
-# nằm trong `profiles: ["update"]` của compose VPS (lệnh `docker compose up -d` KHÔNG bật nó)
-# và không có mặt trong compose Hostinger - tức nút cập nhật chỉ hiện trên số ít máy, mà một
-# cái nút như vậy thì coi như không có.
-#
-# Canh thẳng vào file compose, vì mọi lời khuyên trong app đều dựa trên tiền đề này: ngày nào
-# ai đó đẩy Watchtower về sau một profile nữa thì câu chữ ở dashboard thành sai, không ai báo.
-COMPOSE = io.open(os.path.join(ROOT, "docker-compose.yml"), encoding="utf-8").read()
-check("CANARY: watchtower KHÔNG còn nấp sau profile (up -d là phải có nút)",
-      re.search(r'watchtower:[\s\S]{0,600}profiles:', COMPOSE) is None)
-HOST = io.open(os.path.join(ROOT, "docker-compose.hostinger.yml"), encoding="utf-8").read()
-check("CANARY: stack Hostinger CÓ service watchtower",
-      re.search(r'^\s{2}watchtower:', HOST, re.M) is not None)
-check("CANARY: Hostinger đặt WATCHTOWER_TOKEN cho app (thiếu là app tưởng không có Watchtower)",
-      "WATCHTOWER_TOKEN" in HOST)
-# Tự cập nhật (không cần bấm nút) phải TẮT mặc định: bật ngầm là app tự khởi động lại giữa
-# chừng một việc nền, không ai chọn điều đó.
-for _f, _t in (("docker-compose.yml", COMPOSE), ("docker-compose.hostinger.yml", HOST)):
-    check(f"{_f}: có cửa bật tự cập nhật theo chu kỳ", "WATCHTOWER_HTTP_API_PERIODIC_POLLS" in _t)
-    check(f"CANARY: {_f} để tự cập nhật TẮT mặc định",
-          "JAVIS_AUTO_UPDATE:-false" in _t)
+for _f in ("docker-compose.yml", "docker-compose.hostinger.yml"):
+    _t = io.open(os.path.join(ROOT, _f), encoding="utf-8").read()
+    check(f"{_f}: không còn service watchtower", re.search(r"^\s{2}watchtower:", _t, re.M) is None)
+    check(f"{_f}: dựng image tại chỗ", re.search(r"^    build:", _t, re.M) is not None)
 
 # Tài liệu phải ghi cùng một lệnh - lệch nhau là người dùng gõ theo tài liệu rồi vẫn không có nút.
 # Lệnh `--profile update` nay là ĐƯỜNG LUI cho stack cũ, không còn là câu trả lời chính, nhưng
 # vẫn phải có mặt: người đang chạy compose cũ mà không được chỉ lệnh nào thì vẫn tắc như cũ.
-for f in ("DEPLOY.md", "docs/01-bat-dau-thiet-lap.md", "docs/17-khac-phuc-su-co.md"):
+for f in ("docs/01-bat-dau-thiet-lap.md", "docs/17-khac-phuc-su-co.md"):
     t = io.open(os.path.join(ROOT, f), encoding="utf-8").read()
     check(f"{f} ghi đúng lệnh bật Watchtower cho stack cũ",
           "docker compose --profile update up -d" in t)
     check(f"{f} nói cách TỰ cập nhật khỏi bấm nút", "JAVIS_AUTO_UPDATE" in t)
+
+# DEPLOY.md đã viết lại cho ThinkOS: dựng từ mã nguồn, cập nhật theo kênh tự đặt, không có Watchtower.
+_dp = io.open(os.path.join(ROOT, "DEPLOY.md"), encoding="utf-8").read()
+check("DEPLOY.md chỉ cách đặt kênh cập nhật, không nhắc Watchtower",
+      "THINKOS_UPDATE_REPO=" in _dp and "watchtower" not in _dp.lower())
 
 _sc = io.open(os.path.join(ROOT, "docs", "17-khac-phuc-su-co.md"), encoding="utf-8").read()
 check("tài liệu sự cố có bảng phân biệt ba kiểu 'not found'",

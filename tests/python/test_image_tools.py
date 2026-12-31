@@ -31,12 +31,10 @@ def check(name, cond, extra=None):
 
 
 OFFICIAL = deploy_info.OFFICIAL_IMAGE
-check("the official image lives on git.javisos.com", OFFICIAL == "git.javisos.com/javis-os")
+check("ThinkOS names no published image", OFFICIAL == "")
 for f in ("docker-compose.yml", "docker-compose.hostinger.yml", "docker-compose.build.yml"):
     images = re.findall(r"^\s*image:\s*(\S+)", (ROOT / f).read_text(encoding="utf-8"), re.M)
-    check(f"{f} runs the official image", f"{OFFICIAL}:latest" in images, images)
-check("build.sh publishes to the official image by default",
-      "${JAVIS_IMAGE:-" + OFFICIAL + "}" in (ROOT / "tools/image/build.sh").read_text(encoding="utf-8"))
+    check(f"{f} runs the image built on this machine", "thinkos:local" in images, images)
 leftover = subprocess.run(["git", "-C", str(ROOT), "grep", "-l", "ghcr.io/blogminhquy", "--", "server", "dashboard",
                            "docker-compose*.yml", "Dockerfile", "README.md", "DEPLOY.md", "DEPLOY.en.md"],
                           capture_output=True, text=True).stdout.split()
@@ -102,9 +100,9 @@ os.environ.pop("JAVIS_PUSH_TOKEN")
 check("installers are published with the type a browser expects",
       publish_download.TYPES[".exe"] == "application/vnd.microsoft.portable-executable"
       and publish_download.TYPES[".zip"] == "application/zip")
-check("the installer links point at git.javisos.com/dl/desktop/",
-      'URL="https://git.javisos.com/dl/desktop/JavisOS-macOS.zip"' in (ROOT / "packaging/macos/get-javis.sh").read_text(encoding="utf-8")
-      and '"https://git.javisos.com/dl/desktop/JavisOS-Setup.exe"' in (ROOT / "packaging/windows/get-javis.ps1").read_text(encoding="utf-8"))
+check("the one-line installers have no built-in address",
+      'URL="${THINKOS_INSTALLER_URL:-}"' in (ROOT / "packaging/macos/get-javis.sh").read_text(encoding="utf-8")
+      and "$url = $env:THINKOS_INSTALLER_URL" in (ROOT / "packaging/windows/get-javis.ps1").read_text(encoding="utf-8"))
 
 if fails:
     print(f"\nFAIL - test_image_tools: {len(fails)} failed: {fails}")

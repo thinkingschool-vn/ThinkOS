@@ -20,6 +20,7 @@ sys.path.insert(0, str(ROOT / "server"))
 import _paths  # noqa: E402,F401  - thư mục tạm riêng, tự xoá khi thoát (xem _paths.py)
 
 os.environ["JAVIS_STATE_DIR"] = tempfile.mkdtemp(prefix="javis-upd-systemd-")
+os.environ["THINKOS_UPDATE_REPO"] = "acme/thinkos"   # a configured release channel (none is configured by default)
 import updater  # noqa: E402
 import update_state as us  # noqa: E402
 
@@ -128,7 +129,7 @@ if hasattr(os, "getuid"):
         ok = updater._launch_systemd_worker(a)
     err = us.read_state().get("error") or ""
     check("no user manager either: Javis is left running and the screen says how to update and how to fix the button",
-          not ok and "Interactive authentication required" in err and "git pull --ff-only" in err
+          not ok and "Interactive authentication required" in err and "&& git merge --ff-only FETCH_HEAD &&" in err
           and "systemctl restart" in err and "enable-linger" in err, err)
 
     us.write_state({"phase": "preparing", "result": None, "error": None})

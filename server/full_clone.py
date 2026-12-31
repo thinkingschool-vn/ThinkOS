@@ -4,7 +4,7 @@ The desktop installers clone Javis with `git clone --filter=blob:none`: every co
 checked-out version. git then downloads older contents on its own, the moment a command needs them, and it does so
 with a separate round trip to the release host for every commit it walks. `git log -p`, `git log --stat`, `git blame`
 or `git log -S` over a history of three thousand commits is three thousand downloads. On 2026-12-21 four machines sent
-7,328 `info/refs` and 6,543 `git-upload-pack` requests to git.javisos.com that way, one of them 3,089 in 72 minutes,
+7,328 `info/refs` and 6,543 `git-upload-pack` requests to the release host that way, one of them 3,089 in 72 minutes,
 and the release host ran out of its daily request allowance.
 
 So the server asks for the rest of the history in ONE download, a while after it starts, and then takes the filter
@@ -29,6 +29,7 @@ import time
 from pathlib import Path
 from typing import List, Optional
 
+import release_channel
 import winproc
 from config import STATE_DIR
 
@@ -73,7 +74,8 @@ def _git(root: Path, args: List[str], timeout: int = QUICK_TIMEOUT) -> Optional[
 
 
 def filtered_remotes(root: Path = ROOT) -> List[str]:
-    """Names of the remotes this checkout fetches from with a filter. Empty for a full clone or a folder without git."""
+    """Names of the remotes this checkout fetches from with a filter, upstream ones left out. Empty for a full clone or
+    a folder without git."""
     if not (Path(root) / ".git").exists():
         return []
     r = _git(root, ["config", "--local", "--get-regexp", r"^remote\..*\.partialclonefilter$"])
@@ -83,8 +85,12 @@ def filtered_remotes(root: Path = ROOT) -> List[str]:
     for line in (r.stdout or "").splitlines():
         key = line.split(" ", 1)[0]
         name = key[len("remote."):-len(".partialclonefilter")]
-        if name and not name.startswith("-") and name not in names:
-            names.append(name)
+        if not name or name.startswith("-") or name in names:
+            continue
+        url = _git(root, ["config", "--local", "--get", f"remote.{name}.url"])
+        if url is not None and release_channel.is_upstream(url.stdout):
+            continue       # an old Javis clone: this server never contacts the upstream author by itself
+        names.append(name)
     return names
 
 

@@ -387,8 +387,15 @@ txt, err = setup({})
 out = json.loads(txt) if not err else {}
 cmd = out.get("command", "")
 check("the address comes from the domain in Settings", "--url https://javis.example.com " in cmd, txt[:300])
-check("one shell command: download the script and install", cmd.startswith("curl -fsSL https://git.javisos.com/javis-os/raw/")
+check("one shell command: download the script and install", cmd.startswith("curl -fsSL https://javis.example.com/sync/javis_sync.py ")
       and "javis_sync.py install" in cmd and out.get("shell") == "sh", cmd)
+from fastapi.testclient import TestClient  # noqa: E402
+_real_gate = main.cfgmod.gate_active
+main.cfgmod.gate_active = lambda *a, **k: True
+_got = TestClient(main.app, base_url="https://javis.example.com").get("/sync/javis_sync.py")
+main.cfgmod.gate_active = _real_gate
+check("this server hands out that script, unchanged and without a session", _got.status_code == 200
+      and _got.content == (ROOT / "tools" / "javis-sync" / "javis_sync.py").read_bytes(), _got.status_code)
 tok = cmd.split("--token ")[-1].strip()
 check("the token is a sync token named after the outside AI", [t["name"] for t in main.cfgmod.list_api_tokens()
                                                                if t.get("scope") == "sync"] == ["Javis Sync (Claude Code)"])

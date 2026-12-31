@@ -100,10 +100,9 @@ _AUTH_HEADERS = ("Authorization", "PRIVATE-TOKEN")
 # more without it. Reports of 2026-12-02: "Không tìm thấy tệp ở địa chỉ này (404)" when installing from the store.
 _RETRY_WITHOUT_TOKEN = (401, 403, 404)
 
-# The two homes of the official store, same files: git.javisos.com (Cloudflare, which reads GitHub, GitLab and R2) and
-# GitHub itself. A download that fails on one is asked from the other; the fingerprint check after it still applies.
-_STORE_HOMES = ("https://git.javisos.com/javis-store/raw/",
-                "https://raw.githubusercontent.com/blogminhquy/javis-store/main/")
+# Homes of the official store that hold the same files: a download that fails on one is asked from the other, and the
+# fingerprint check after it still applies. ThinkOS has no official store, so the list is empty.
+_STORE_HOMES = ()
 
 
 def store_alternates(url: str) -> list:
@@ -111,16 +110,19 @@ def store_alternates(url: str) -> list:
     u = str(url or "")
     for i, home in enumerate(_STORE_HOMES):
         if u.startswith(home):
-            return [_STORE_HOMES[1 - i] + u[len(home):]]
+            return [h + u[len(home):] for j, h in enumerate(_STORE_HOMES) if j != i]
     return []
 
 
 # ---- Paid Store packs (2026-12-22) ----
-# A paid pack's zip is served by the Javis cloud at https://api.javisos.com/api/packs/<id>/<version>.zip and only with
+# ThinkOS sells nothing: CLOUD_HOST is empty, which switches off paid packs, activation codes and the purchase sign-in
+# (paid_packs.py, license_signin.py, locked_slots.py) at this one place. What follows describes them with a host set.
+#
+# A paid pack's zip is served by the cloud at https://<CLOUD_HOST>/api/packs/<id>/<version>.zip and only with
 # `Authorization: Bearer <activation code>`. The core keeps no licence logic: it stores the code the owner pasted as the
 # Store token of this one host (settings `packs.tokens`, encrypted at rest like every token there), and the fetcher
 # sends it like any other host token, so it never rides to another host and a redirect to another host drops it.
-CLOUD_HOST = "api.javisos.com"
+CLOUD_HOST = ""
 CODE_RE = re.compile(r"^JB-[A-Z0-9]{4}-[A-Z0-9]{4}$")
 
 
@@ -130,13 +132,22 @@ def normalize_code(raw) -> str:
     return s if CODE_RE.match(s) else ""
 
 
+def is_cloud(host) -> bool:
+    """True when `host` is the paid packs' server. Never true while there is none."""
+    return bool(CLOUD_HOST) and str(host or "").lower() == CLOUD_HOST
+
+
 def cloud_code() -> str:
     """The activation code saved for the Javis cloud, or ""."""
+    if not CLOUD_HOST:
+        return ""
     return token_cho("https://" + CLOUD_HOST + "/")
 
 
 def save_cloud_code(code: str) -> None:
     """Save (or, with "", forget) the activation code as the Store token of CLOUD_HOST only. Never logged."""
+    if not CLOUD_HOST:
+        return
     import config as cfgmod
     cfg = cfgmod.read_settings()
     tokens = dict((cfg.get("packs") or {}).get("tokens") or {})
@@ -150,12 +161,11 @@ def save_cloud_code(code: str) -> None:
 
 def _license_error(status: int, had_token: bool) -> LoiTai:
     """A 401 or 403 from the Javis cloud, in words the owner can act on. `license` tells the Store page which button
-    to offer: "missing" and "wrong" open the code form, "refused" points to my.javisos.com."""
+    to offer: "missing" and "wrong" open the code form, "refused" points to the shop."""
     if status == 403:
         # The cloud answers 403 for an expired, cancelled or revoked licence alike: the words do not guess which.
         kind = "refused"
-        e = LoiTai(localefmt.chu("Mã không dùng được cho gói này nữa, xem ở my.javisos.com",
-                                 "The code no longer works for this pack, see my.javisos.com"))
+        e = LoiTai(localefmt.chu("Mã không dùng được cho gói này nữa.", "The code no longer works for this pack."))
     elif had_token:
         kind = "wrong"
         e = LoiTai(localefmt.chu("Mã chưa đúng. Kiểm lại mã rồi nhập lại.",
@@ -175,7 +185,7 @@ async def tai(url: str, *, header: dict = None, tran: int = MAX_TAI) -> bytes:
     except LoiTai as e:
         # The Javis cloud never serves a paid pack without its code, so asking it again without the code only hides
         # the reason, whatever the status.
-        if (urlparse(str(url or "").strip()).hostname or "").lower() == CLOUD_HOST:
+        if is_cloud(urlparse(str(url or "").strip()).hostname):
             raise
         if getattr(e, "status", None) in _RETRY_WITHOUT_TOKEN and getattr(e, "had_token", False):
             return await _fetch_once(url, header=header, tran=tran, token=False)
@@ -218,7 +228,7 @@ async def _fetch_once(url: str, *, header: dict = None, tran: int = MAX_TAI, tok
                                 hd.update(header_xac_thuc(hien))
                         continue
                     had_token = any(k in hd for k in _AUTH_HEADERS)
-                    if r.status_code == 404 and httpx.URL(hien).host == CLOUD_HOST:
+                    if r.status_code == 404 and is_cloud(httpx.URL(hien).host):
                         raise _with_status(LoiTai(localefmt.chu(
                             "Phiên bản này của gói chưa có hoặc không còn trên máy chủ. Làm mới Javis Store rồi thử lại.",
                             "This version of the pack is not available on the server. Refresh the Javis Store and try again.")),
@@ -226,7 +236,7 @@ async def _fetch_once(url: str, *, header: dict = None, tran: int = MAX_TAI, tok
                     if r.status_code == 404:
                         raise _with_status(LoiTai(localefmt.chu("Không tìm thấy tệp ở địa chỉ này (404)",
                                                            "No file found at this address (404)")), 404, had_token)
-                    if r.status_code in (401, 403) and httpx.URL(hien).host == CLOUD_HOST:
+                    if r.status_code in (401, 403) and is_cloud(httpx.URL(hien).host):
                         raise _license_error(r.status_code, had_token)
                     if r.status_code in (401, 403):
                         raise _with_status(LoiTai(localefmt.chu("Không có quyền tải tệp này (%d)",
