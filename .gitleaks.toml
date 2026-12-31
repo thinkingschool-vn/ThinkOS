@@ -23,3 +23,10 @@ condition = "AND"
 regexTarget = "line"
 paths = ['''^rust/crates/thinkos-config/tests/fixtures/parity\.json$''']
 regexes = ['''"(password_hash|password|password_sha256|code_sha256|auth|hash|secret|key_file|recovery)"\s*:''']
+
+[[allowlists]]
+description = "Khoá bịa trong test giả mạo header của cầu nối: máy chủ phải từ chối nó"
+condition = "AND"
+regexTarget = "line"
+paths = ['''^tests/contract/bridge_forgery\.py$''']
+regexes = ['''^MADE_UP_KEY = "0123456789abcdef" \* 4$''']
