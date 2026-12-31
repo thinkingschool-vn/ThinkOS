@@ -101,11 +101,10 @@ def announce():
     """At server start, when the first account still needs a code: put a fresh one in the server's log.
 
     A new owner on a VPS panel (Hostinger's Docker Manager, for one) opens the Logs of Javis with one click and copies
-    the code, with no terminal and no command to remember. Only on a server other devices can reach (config.require_login)
-    or with JAVIS_REQUIRE_SETUP_CODE on; the server already has an owner, is locked, or takes its password from JAVIS_ADMIN_PASSWORD: nothing is printed.
+    the code, with no terminal and no command to remember. Any server may be opened under a name it does not know, so
+    every one without an owner prints it; the server already has an owner, is locked, or
+    takes its password from JAVIS_ADMIN_PASSWORD: nothing is printed.
     Returns the code, or None."""
-    if not (code_required() or config.require_login()):
-        return None
     try:
         code = issue(START_LIFETIME)
     except ValueError:

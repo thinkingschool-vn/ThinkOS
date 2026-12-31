@@ -80,3 +80,44 @@ def test_brain_parameter_does_not_allow_writes_elsewhere(owner, launched):
     response = owner.post("/files/write", data={"brain": str(outside), "path": "planted.md", "content": "x"})
     assert response.status_code == 400
     assert not (outside / "planted.md").exists()
+
+
+# Any route that takes a brain, not only the file area: these read, wrote or ran git in the folder named (2026-12-31).
+READ_ROUTES = ("/agents", "/skills", "/workflows", "/loops", "/memory/items", "/javis/index", "/slash/memory", "/export",
+               "/resonance/agents", "/graph", "/graph/counts")
+WRITE_ROUTES = (
+    ("/files/taskadd", {"path": "note.md", "text": "planted"}), ("/skills/delete", {"slug": "canary"}),
+    ("/workflows/delete", {"slug": "canary"}), ("/loops/delete", {"slug": "canary"}), ("/loop/config", {}),
+    ("/studio/seed", {}), ("/learn/enable", {}), ("/brain/migrate", {}), ("/vault/init", {}), ("/my-tasks", {"title": "x"}))
+
+
+@pytest.fixture
+def stray_folder(launched):
+    """A folder of this machine, laid out like a brain, that is in no brain list."""
+    folder = Path(launched.state_dir).parent / "stray"
+    for name in ("agents/canary.md", "workflows/canary.md", "skills/canary/SKILL.md", "Javis/loops/canary.md",
+                 "memory/MEMORY.md", "memory/facts/canary.md", "note.md"):
+        (folder / name).parent.mkdir(parents=True, exist_ok=True)
+        (folder / name).write_text(f"---\nname: {CANARY}\ndescription: {CANARY}\n---\n{CANARY}\n", encoding="utf-8")
+    return folder
+
+
+def _content(folder):
+    return {str(p.relative_to(folder)): p.read_bytes() if p.is_file() else None for p in folder.rglob("*")}
+
+
+@pytest.mark.parametrize("route", READ_ROUTES)
+def test_no_route_reads_a_folder_that_is_not_a_brain(owner, stray_folder, route):
+    before = _content(stray_folder)
+    response = owner.get(route, params={"brain": str(stray_folder), "path": str(stray_folder)})
+    assert response.status_code != 200
+    assert CANARY not in response.text
+    assert _content(stray_folder) == before
+
+
+@pytest.mark.parametrize("route,fields", WRITE_ROUTES)
+def test_no_route_changes_a_folder_that_is_not_a_brain(owner, stray_folder, route, fields):
+    before = _content(stray_folder)
+    response = owner.post(route, params={"brain": str(stray_folder)}, data={"brain": str(stray_folder), **fields})
+    assert response.status_code != 200
+    assert _content(stray_folder) == before

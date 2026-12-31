@@ -202,7 +202,7 @@ _log = io.StringIO()
 with contextlib.redirect_stdout(_log):
     check("a server other devices reach prints a code, for an unknown name", bool(admin_setup.announce()))
     os.environ["JAVIS_REQUIRE_LOGIN"] = "0"
-    check("a local install prints none", admin_setup.announce() is None and _log.getvalue().count("ACTIVATION") == 1)
+    check("so does a local install, which a proxy may serve", bool(admin_setup.announce()))
     os.environ["JAVIS_REQUIRE_LOGIN"] = "1"
 r = fresh.post(route, data=dict(form, username="moi"))
 check("the first account is made from another device without a code", r.status_code == 200 and r.json().get("ok"), r.text)

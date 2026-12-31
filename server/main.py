@@ -12414,6 +12414,7 @@ import routes.graph as graph_routes   # noqa: E402
 graph_routes.register(app, graph_routes.GraphDeps(
     default_brain_dir=lambda: _default_brain_dir(),
     vault_path=lambda: OBSIDIAN_VAULT_PATH,
+    check_brain=lambda path: _check_requested_brain(path),
 ))
 
 
@@ -12494,6 +12495,40 @@ def _scaffold_own_sub_brain(root) -> None:
 own_sub_brain.set_hooks(scaffold=_scaffold_own_sub_brain, changed=lambda: _brain_paths_changed())
 
 
+class BrainOutsideFileArea(ValueError):
+    """The `brain` of a request is a folder this server does not open to requests (see `_check_requested_brain`)."""
+
+
+@app.exception_handler(BrainOutsideFileArea)
+async def _brain_outside_file_area(_request: Request, exc: BrainOutsideFileArea):
+    return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+
+
+def _check_requested_brain(brain: str) -> None:
+    """Security fix 2026-12-31: `brain` of a request could name any folder of the machine, and that folder then was the
+    brain: its files read, saved over, exported, put in git (the state folder with settings.json and .secret_key, for
+    one). On a server whose file area is locked (JAVIS_FILES_ROOT, or unset with sign-in required) a request may name a
+    brain of the list, the default brain, or a folder inside the ceiling the operator set. Refused out loud, never
+    swapped for the default brain: a save would land in a brain nobody named.
+
+    Asked here, in the one resolver every route goes through. A running turn, and the server's own work, keep the rules
+    of brain_scope.py: neither reads this name from a request."""
+    if identity.connection() is None or turn_context.current() is not None:
+        return
+    area = os.getenv("JAVIS_FILES_ROOT", "").strip()
+    if area.lower() in ("drive", "root") or (not area and not cfgmod.require_login()):
+        return
+    root = Path(brain).resolve()
+    if brain_scope.listed(brain, BRAINS_DIR) or root == Path(_default_brain_dir()).resolve():
+        return
+    if area.lower() not in ("", "brain", "vault") and Path(area).expanduser().is_dir():
+        ceiling = Path(area).expanduser().resolve()
+        if root == ceiling or ceiling in root.parents:
+            return
+    raise BrainOutsideFileArea(localefmt.chu("Thư mục này không phải brain trong danh sách",
+                                             "This folder is not a brain in the list"))
+
+
 def _brain_root(brain: str) -> str:
     if not brain or brain == "brain":
         return str(_default_brain_dir())
@@ -12501,6 +12536,7 @@ def _brain_root(brain: str) -> str:
     # account may not, and gets the default brain, as for a folder that is gone. Only the turn decides: a request with
     # no turn is gated by its route class, and a public route serves records the owner made.
     if _BRAIN_IS_DIR.get(brain) and not brain_scope.listed(brain, BRAINS_DIR):
+        _check_requested_brain(brain)
         turn = turn_context.current()
         who = identity.turn_account(turn)
         brain_scope.note(brain, BRAINS_DIR, ("refused:" if who else "") + "chat:" + sys._getframe(1).f_code.co_name,
@@ -15301,28 +15337,6 @@ _TEXT_EXTS = {".md", ".txt", ".json", ".yaml", ".yml", ".csv", ".js", ".ts", ".p
               ".html", ".css", ".toml", ".ini", ".log", ".sh", ".bat", ".xml", ".svg", ".env"}
 
 
-class BrainOutsideFileArea(ValueError):
-    """The `brain` of a file request is a folder the file area does not hold (see `_files_ceiling`)."""
-
-
-@app.exception_handler(BrainOutsideFileArea)
-async def _brain_outside_file_area(_request: Request, exc: BrainOutsideFileArea):
-    return JSONResponse({"error": str(exc)}, status_code=400)
-
-
-def _check_brain_in_file_area(broot: Path, ceiling: Path = None) -> None:
-    """Security fix 2026-12-31: with the file area locked, `brain` could name any folder of the machine, and that folder
-    became the area (the state folder with settings.json and .secret_key, for one). Allowed: a brain of the list, the
-    default brain, or a folder inside the ceiling the operator set. Refused out loud, never swapped for the default
-    brain: a save would land in a brain nobody named."""
-    if brain_scope.listed(broot, BRAINS_DIR) or broot == Path(_default_brain_dir()).resolve():
-        return
-    if ceiling is not None and (broot == ceiling or ceiling in broot.parents):
-        return
-    raise BrainOutsideFileArea(localefmt.chu("Thư mục này không phải brain trong danh sách",
-                                             "This folder is not a brain in the list"))
-
-
 def _files_ceiling(brain: str) -> Path:
     """Ranh giới trên của File Manager (không cho 'Lên' quá đây). Brain LUÔN nằm trong trần.
     JAVIS_FILES_ROOT: `brain`/`vault` = khoá trong brain | `drive`/`root` = ổ đĩa chứa brain |
@@ -15341,13 +15355,10 @@ def _files_ceiling(brain: str) -> Path:
             cand = Path(env).expanduser()
             if cand.is_dir():
                 ceil = cand.resolve()
-                _check_brain_in_file_area(broot, ceil)
     elif not cfgmod.require_login():
         ceil = Path(broot.anchor or broot)      # localhost = chủ máy → tới ổ đĩa
     if ceil is None:
         ceil = broot                            # public / cấu hình lạ → khoá brain
-    if ceil == broot:
-        _check_brain_in_file_area(broot)
     try:
         broot.relative_to(ceil)                 # brain phải trong trần, else fallback brain
     except ValueError:
