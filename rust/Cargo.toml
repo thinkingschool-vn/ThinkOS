@@ -1,6 +1,11 @@
 [workspace]
 resolver = "3"
-members = ["crates/thinkos-types", "crates/thinkos-config", "crates/thinkos-server"]
+members = [
+    "crates/thinkos-types",
+    "crates/thinkos-config",
+    "crates/thinkos-store",
+    "crates/thinkos-server",
+]
 
 [workspace.package]
 version = "0.1.0"
@@ -24,10 +29,14 @@ http-body-util = "0.1"
 httpdate = "1"
 hyper = { version = "1", features = ["client", "http1", "server"] }
 hyper-util = { version = "0.1", features = ["client-legacy", "http1", "tokio"] }
+# Order of insertion is the order of the keys of an answer, as with a Python dict.
+indexmap = "2"
 libtest-mimic = "0.8"
 md-5 = "0.11"
 multer = "3"
 pbkdf2 = "0.13"
+# bundled: the SQLite with FTS5 is the same on every machine.
+rusqlite = { version = "0.44", features = ["bundled", "cache", "hooks"] }
 # preserve_order: tool inputs keep the key order the model wrote, as Python dicts do.
 serde_json = { version = "1", features = ["preserve_order"] }
 serde = { version = "1", features = ["derive"] }
@@ -49,6 +58,7 @@ tokio = { version = "1", features = [
     "time",
 ] }
 thinkos-config = { path = "crates/thinkos-config" }
+thinkos-store = { path = "crates/thinkos-store" }
 thinkos-types = { path = "crates/thinkos-types" }
 tower-service = "0.3"
 tracing = "0.1"
