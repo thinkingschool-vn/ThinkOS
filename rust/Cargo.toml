@@ -4,6 +4,7 @@ members = [
     "crates/thinkos-types",
     "crates/thinkos-config",
     "crates/thinkos-store",
+    "crates/thinkos-brain",
     "crates/thinkos-server",
 ]
 
@@ -31,6 +32,7 @@ hyper = { version = "1", features = ["client", "http1", "server"] }
 hyper-util = { version = "0.1", features = ["client-legacy", "http1", "tokio"] }
 # Order of insertion is the order of the keys of an answer, as with a Python dict.
 indexmap = "2"
+junction = "1"
 libtest-mimic = "0.8"
 md-5 = "0.11"
 multer = "3"
@@ -57,12 +59,14 @@ tokio = { version = "1", features = [
     "sync",
     "time",
 ] }
+thinkos-brain = { path = "crates/thinkos-brain" }
 thinkos-config = { path = "crates/thinkos-config" }
 thinkos-store = { path = "crates/thinkos-store" }
 thinkos-types = { path = "crates/thinkos-types" }
 tower-service = "0.3"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+unicode-normalization = "0.1"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
