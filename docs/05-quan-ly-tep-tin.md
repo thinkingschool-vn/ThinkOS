@@ -34,7 +34,7 @@ Cách chỉnh biến môi trường xem [Cấu hình .env](16-cau-hinh-env.md).
 
 ## Mở ở đâu trong Javis
 
-1. Mở dashboard Javis (mặc định ở cổng 7777).
+1. Mở dashboard Javis (mặc định ở cổng 7787).
 2. Trên rail điều hướng bên trái, mở nhóm **Bộ não** rồi bấm mục **Tệp tin**.
 3. Trang hiện ô tìm kiếm ở trên cùng, dưới đó là thanh công cụ, dưới nữa là danh sách file/thư mục. Lần đầu vào, Javis hiển thị thư mục gốc của brain đang chọn.
 

@@ -17,14 +17,14 @@ services:
       - path: .env
         required: false
     ports:
-      - "${JAVIS_HOST_PORT:-7777}:7777"
+      - "${JAVIS_HOST_PORT:-7787}:7787"
     volumes:
       - javis-data:/data
       - javis-brains:/brains      # đổi sang  ./brains:/brains  nếu muốn git-backup (chown -R 10001 ./brains)
       - claude-auth:/home/javis/.claude
       - codex-auth:/home/javis/.codex
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request,os,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:'+os.getenv('JAVIS_PORT','7777')+'/health',timeout=4).status==200 else 1)"]
+      test: ["CMD", "python", "-c", "import urllib.request,os,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:'+os.getenv('JAVIS_PORT','7787')+'/health',timeout=4).status==200 else 1)"]
       interval: 30s
       timeout: 5s
       retries: 3

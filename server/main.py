@@ -23849,7 +23849,7 @@ async def _update_core(accept_packs: bool = False):
     try:
         py = _sys.executable
         updater = str(PROJECT_ROOT / "server" / "updater.py")
-        port = os.getenv("JAVIS_PORT", "7777")
+        port = os.getenv("JAVIS_PORT", "7787")
         args = [py, updater, "--old-sha", old_sha, "--old-version", cur,
                 "--target", latest or "", "--port", str(port),
                 "--server-pid", str(os.getpid())]
@@ -34829,9 +34829,9 @@ def _tg_chat_busy(chat) -> bool:
 
 def _javis_port() -> int:
     try:
-        return int(os.getenv("JAVIS_PORT", "7777"))
+        return int(os.getenv("JAVIS_PORT", "7787"))
     except ValueError:
-        return 7777
+        return 7787
 
 
 def _tg_compact_bg(sess, prov, api_key, api_model):
@@ -35010,7 +35010,7 @@ def _tg_lich_su_kho(store, conv_sid, text, before=(), with_notes=None):
     `session_id` của Claude Code / Codex / Grok / Antigravity. Restart server (bấm nút cập
     nhật là restart) xoá sạch chúng, nên lượt kế mở mạch TAY KHÔNG dù bản ghi vẫn còn nguyên
     trong SQLite. Người dùng báo đúng triệu chứng đó ngày 28/08/2026: mỗi lần cập nhật là
-    phải dạy lại từ cách xưng hô tới quy ước đặt tên file, trong khi localhost:7777 không sao
+    phải dạy lại từ cách xưng hô tới quy ước đặt tên file, trong khi localhost:7787 không sao
     (trình duyệt giữ `session_id` và dashboard đọc lại transcript mỗi lượt).
 
     Trả về `(danh sách tin, tóm tắt đã nén)`. Bỏ lượt user ĐANG hỏi - `_tg_answer` đã ghi nó
@@ -44402,7 +44402,7 @@ if __name__ == "__main__":
     # 127.0.0.1: chỉ máy này truy cập được (an toàn - tránh người khác trong mạng LAN
     # chạy Claude full quyền trên máy + vault của bạn). Đổi qua JAVIS_HOST nếu cần.
     host = os.getenv("JAVIS_HOST", "127.0.0.1")
-    port = int(os.getenv("JAVIS_PORT", "7777"))
+    port = int(os.getenv("JAVIS_PORT", "7787"))
     uvicorn.run("main:app", host=host, port=port, reload=False, ws_per_message_deflate=ws_compat.wanted())
 
 
@@ -45398,7 +45398,7 @@ import routes.browser as browser_routes  # noqa: E402
 browser_routes.register(app, browser_routes.BrowserDeps(
     has_session=lambda r: cfgmod.valid_session(r.cookies.get("javis_session", "")),
     brain_root=_brain_root, kept_files=_kept_files, state_dir=lambda: cfgmod.STATE_DIR,
-    javis_port=lambda: int(os.getenv("JAVIS_PORT", "7777") or 7777)))
+    javis_port=lambda: int(os.getenv("JAVIS_PORT", "7787") or 7787)))
 
 
 # ── Own Sub Brains of accounts (D11, 2026-12-18, own_sub_brain.py) ─────────────────────────────────────────────────

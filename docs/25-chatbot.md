@@ -650,7 +650,7 @@ Lỗi nào cũng có `code` để máy đọc và `error` để người đọc.
 Ví dụ:
 
 ```bash
-curl -s http://javis:7777/chatbot-api/v1/turn \
+curl -s http://javis:7787/chatbot-api/v1/turn \
   -H "Authorization: Bearer jvc_..." -H "Content-Type: application/json" \
   -d '{"message_id":"mgr-1","conversation_id":"mgr-user-123","user":{"id":"123","name":"Nguyễn Văn A"},"scopes":["vai:nhan-vien"],"text":"Concept Khu vườn trên mây cần chuẩn bị gì?"}'
 ```

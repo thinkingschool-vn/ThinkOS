@@ -1817,7 +1817,7 @@ async def single_tool_plan(provider, api_key, model, messages, reasoning, tool_s
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
     headers.update(provider_presets.session_headers(url))
     if provider == "openrouter":
-        headers.update({"HTTP-Referer": "http://localhost:7777", "X-Title": "ThinkOS"})
+        headers.update({"HTTP-Referer": "http://localhost:7787", "X-Title": "ThinkOS"})
     payload = {
         "model": actual_model, "messages": list(messages), "tools": [tool_spec],
         "tool_choice": {"type": "function", "function": {"name": fn}},
@@ -1892,7 +1892,7 @@ async def _openrouter_stream_once(api_key, model, messages, reasoning="off", fas
     headers = {
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
-        "HTTP-Referer": "http://localhost:7777",
+        "HTTP-Referer": "http://localhost:7787",
         "X-Title": "ThinkOS",
     }
     if _is_claude_model(model):
@@ -3261,7 +3261,7 @@ async def gemini_chat_with_mcp(api_key, model, messages, reasoning, mcp_tools, m
 async def openrouter_chat_with_mcp(api_key, model, messages, reasoning, mcp_tools, mcp_route):
     model = running_model("openrouter", model)
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json",
-               "HTTP-Referer": "http://localhost:7777", "X-Title": "ThinkOS"}
+               "HTTP-Referer": "http://localhost:7787", "X-Title": "ThinkOS"}
     extra = _openrouter_thinking(model, reasoning)
     extra.update(fast_mode.compat_params("openrouter", fast_mode.current()))   # Fast mode (0.164.0)
     yield {"type": "meta", "model": model}

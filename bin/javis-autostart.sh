@@ -1,19 +1,19 @@
 #!/bin/bash
 # ============================================================
-# JAVIS OS - macOS auto-start (LaunchAgent) installer
+# ThinkOS - macOS auto-start (LaunchAgent) installer
 #   ./bin/javis-autostart.sh install     # start at login (default)
 #   ./bin/javis-autostart.sh uninstall    # remove
 #
-# Generates ~/Library/LaunchAgents/vn.minhquy.javis-os.plist with paths
+# Generates ~/Library/LaunchAgents/vn.thinkingschool.thinkos.plist with paths
 # computed for THIS machine (nothing hardcoded in the repo).
 # ============================================================
 set -u
 
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-# Nhãn PHẢI khớp mặc định của updater.py/watchdog.sh (com.javis.os): update trên Mac nhận
+# Nhãn PHẢI khớp mặc định của updater.py/watchdog.sh (vn.thinkingschool.thinkos): update trên Mac nhận
 # diện launchd qua đúng nhãn này để đổi ca bằng kickstart -k; lệch nhãn là updater tưởng
-# không có launchd, kill PID + nohup -> KeepAlive respawn giành cổng 7777.
-LABEL="${JAVIS_LAUNCHD_LABEL:-com.javis.os}"
+# không có launchd, kill PID + nohup -> KeepAlive respawn giành cổng 7787.
+LABEL="${JAVIS_LAUNCHD_LABEL:-vn.thinkingschool.thinkos}"
 PLIST="${HOME}/Library/LaunchAgents/${LABEL}.plist"
 # 0.306.0: agent thứ hai, chạy MỘT LẦN mỗi lần đăng nhập: chờ server lên rồi mở dashboard trên trình duyệt
 # (chủ repo 24/10/2026: "cài khởi động cùng trình duyệt"). Tách khỏi agent server vì agent đó KeepAlive: gắn việc
@@ -21,7 +21,7 @@ PLIST="${HOME}/Library/LaunchAgents/${LABEL}.plist"
 # JAVIS_AUTOSTART_OPEN=0 thì chỉ chạy nền, không mở gì.
 OPEN_LABEL="${LABEL}.open"
 OPEN_PLIST="${HOME}/Library/LaunchAgents/${OPEN_LABEL}.plist"
-PORT="${JAVIS_PORT:-7777}"
+PORT="${JAVIS_PORT:-7787}"
 PY="${APP_DIR}/.venv/bin/python"
 ACTION="${1:-install}"
 
@@ -29,7 +29,7 @@ if [ "${ACTION}" = "uninstall" ]; then
   launchctl unload "${PLIST}" 2>/dev/null || true
   launchctl unload "${OPEN_PLIST}" 2>/dev/null || true
   rm -f "${PLIST}" "${OPEN_PLIST}"
-  echo "JAVIS OS auto-start removed."
+  echo "ThinkOS auto-start removed."
   exit 0
 fi
 
@@ -73,7 +73,7 @@ PLISTEOF
 
 launchctl unload "${PLIST}" 2>/dev/null || true
 launchctl load "${PLIST}"
-echo "JAVIS OS auto-start installed -> http://127.0.0.1:${PORT}"
+echo "ThinkOS auto-start installed -> http://127.0.0.1:${PORT}"
 
 launchctl unload "${OPEN_PLIST}" 2>/dev/null || true
 if [ "${JAVIS_AUTOSTART_OPEN:-1}" = "0" ]; then

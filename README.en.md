@@ -23,9 +23,9 @@ You need Git. The script installs the Python, Node and CLIs that are missing.
 | macOS, Linux | `git clone https://github.com/thinkingschool-vn/ThinkOS.git && cd ThinkOS && ./install.sh` |
 | Docker | `docker compose -f docker-compose.build.yml up -d --build` (in the source folder) |
 
-Open http://localhost:7777, create your account and connect a model on the **Models** page. If you install another CLI while ThinkOS is running, restart ThinkOS.
+Open http://localhost:7787, create your account and connect a model on the **Models** page. If you install another CLI while ThinkOS is running, restart ThinkOS.
 
-On Windows, double-click `JAVIS OS.bat` to open it later; `javis-autostart.bat` starts it with the computer.
+On Windows, double-click `ThinkOS.bat` to open it later; `javis-autostart.bat` starts it with the computer.
 
 Other ways to install: [QUICKSTART.en.md](QUICKSTART.en.md). Environment variables: [docs/en/16-env-configuration.md](docs/en/16-env-configuration.md).
 

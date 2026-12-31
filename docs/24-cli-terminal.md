@@ -63,7 +63,7 @@ Cấu hình lưu ở `~/.javis/config.json`, quyền `600` (chỉ chủ máy đ�
 ### Nhiều Javis cùng lúc
 
 ```bash
-javis login http://localhost:7777 --name nha
+javis login http://localhost:7787 --name nha
 javis login https://javis.congty.com --name congty --brain brain-cty
 javis --profile congty "tuần này bên công ty thế nào"
 javis profiles          # xem các hồ sơ đã lưu, dấu * là mặc định
@@ -150,9 +150,9 @@ Nếu máy bạn đã cài Javis (clone repo về):
 javis up
 ```
 
-Nó tìm bản cài (qua biến `JAVIS_HOME`, thư mục hiện tại, hoặc `~/javis-os`), bật lên rồi lưu sẵn hồ sơ `local` để lần sau `javis "..."` là chạy. Javis đang chạy sẵn rồi thì nó nhận ra và không bật thêm cái thứ hai.
+Nó tìm bản cài (qua biến `THINKOS_HOME`, thư mục hiện tại, hoặc `~/ThinkOS`), bật lên rồi lưu sẵn hồ sơ `local` để lần sau `javis "..."` là chạy. Javis đang chạy sẵn rồi thì nó nhận ra và không bật thêm cái thứ hai.
 
-Không tìm thấy bản cài thì nó nói thẳng: **`javis up` không chứa server bên trong**, và chỉ ba cách xử lý (đặt `JAVIS_HOME`, chạy từ trong thư mục Javis, hoặc `javis login` tới một Javis ở nơi khác).
+Không tìm thấy bản cài thì nó nói thẳng: **`javis up` không chứa server bên trong**, và chỉ ba cách xử lý (đặt `THINKOS_HOME`, chạy từ trong thư mục Javis, hoặc `javis login` tới một Javis ở nơi khác).
 
 ## Quản lý token
 

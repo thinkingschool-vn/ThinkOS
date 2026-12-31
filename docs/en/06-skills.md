@@ -102,7 +102,7 @@ How to choose: if you need **instructions** for working with existing tools, wri
 
 ## Where to find it in Javis
 
-Open the dashboard (port 7777 by default), look at the left navigation, open the **Capabilities** group and click **Skills**. That group has 4 items: Agents, Skills, Workflows, Plugins.
+Open the dashboard (port 7787 by default), look at the left navigation, open the **Capabilities** group and click **Skills**. That group has 4 items: Agents, Skills, Workflows, Plugins.
 
 The top of the page has a status line such as "7 skills · 7 on": the total and how many are switched on. Skills come from the current brain's `skills/` folder.
 

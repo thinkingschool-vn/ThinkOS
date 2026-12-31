@@ -12,7 +12,7 @@ This file pins what now exists:
 4. settings.json account block edited outside Javis: every session ends, the event is logged and alerted.
 5. JAVIS_RESET_2FA turns 2FA off once per value.
 6. AI engines are refused when a command or a tool call touches a secret file (secret_guard.py).
-7. Hostinger compose: port 7777 listens on 127.0.0.1 once DOMAIN_NAME is set.
+7. Hostinger compose: port 7787 listens on 127.0.0.1 once DOMAIN_NAME is set.
 """
 from _paths import ROOT, SERVER  # noqa: E402,F401
 import json
@@ -50,7 +50,7 @@ def set_account(pw="matkhau123", user="owner"):
 
 def client(ip="203.0.113.10", ua="Mozilla/5.0 (Windows NT 10.0) Chrome/130.0"):
     # Peer 127.0.0.1 + X-Forwarded-For: a request coming through Caddy on the same machine.
-    cl = TestClient(main.app, base_url="http://127.0.0.1:7777", client=("127.0.0.1", 50000))
+    cl = TestClient(main.app, base_url="http://127.0.0.1:7787", client=("127.0.0.1", 50000))
     cl.headers.update({"x-forwarded-for": ip, "user-agent": ua})
     return cl
 
@@ -237,11 +237,11 @@ check("claude_cli installs the hook where it builds every Claude engine",
       "claude_secret_hook.install()" in (ROOT / "server" / "claude_cli.py").read_text(encoding="utf-8"))
 
 # ============================================================
-# 7. Hostinger compose: 7777 only on 127.0.0.1 once a domain serves HTTPS
+# 7. Hostinger compose: 7787 only on 127.0.0.1 once a domain serves HTTPS
 # ============================================================
 yml = (ROOT / "docker-compose.hostinger.yml").read_text(encoding="utf-8")
-check("Hostinger compose binds 7777 to 127.0.0.1 when DOMAIN_NAME is set",
-      '"${DOMAIN_NAME:+127.0.0.1:}${JAVIS_HOST_PORT:-7777}:7777"' in yml)
+check("Hostinger compose binds 7787 to 127.0.0.1 when DOMAIN_NAME is set",
+      '"${DOMAIN_NAME:+127.0.0.1:}${JAVIS_HOST_PORT:-7787}:7787"' in yml)
 
 # ============================================================
 # 8. Dashboard: Security tab with devices and history

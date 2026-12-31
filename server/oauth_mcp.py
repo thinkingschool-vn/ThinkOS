@@ -114,7 +114,7 @@ def _meta_token_error(tk, redirect_uri=""):
     e = (tk or {}).get("error") or {}
     msg = e.get("message") or (json.dumps(tk, ensure_ascii=False)[:200] if tk
                                else localefmt.chu("không rõ", "unknown"))
-    rd = redirect_uri or "http://localhost:7777/connect/oauth/callback"
+    rd = redirect_uri or "http://localhost:7787/connect/oauth/callback"
     return localefmt.chu(
         f"Facebook từ chối: {msg}. Kiểm tra: (1) 'Valid OAuth Redirect URIs' trong app khớp CHÍNH XÁC "
         f"{rd} (dùng 'localhost' KHÔNG phải 127.0.0.1); (2) App đang ở Development Mode và bạn là "
@@ -458,8 +458,8 @@ def is_loopback(uri) -> bool:
 
 def _lands_here(redirect_uri, loop) -> bool:
     """A browser whose own callback is `redirect_uri` also reaches the loopback callback `loop`: it runs on the Javis
-    machine at the same port. A dashboard reached through a tunnel on another port (ssh -L 8080:localhost:7777) is
-    loopback too, but nothing answers on 127.0.0.1:7777 there, so it still needs the paste box."""
+    machine at the same port. A dashboard reached through a tunnel on another port (ssh -L 8080:localhost:7787) is
+    loopback too, but nothing answers on 127.0.0.1:7787 there, so it still needs the paste box."""
     if not (is_loopback(redirect_uri) and is_loopback(loop)):
         return False
     try:
@@ -478,7 +478,7 @@ def loopback_redirect() -> str:
     loopback address (RFC 8252 section 7.3), so Javis registers that one instead. In a browser on the machine running
     Javis the provider sends it straight back here; anywhere else the page fails to load and the owner pastes its
     address into Javis (`finish_from_url`)."""
-    port = str(os.getenv("JAVIS_PORT", "7777") or "7777").strip()
+    port = str(os.getenv("JAVIS_PORT", "7787") or "7787").strip()
     return f"http://127.0.0.1:{port}/connect/oauth/callback"
 
 

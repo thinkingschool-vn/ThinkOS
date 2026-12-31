@@ -11,7 +11,7 @@ chỗ chặn nằm hết ở FILE CÀI ĐẶT, và đều là cùng một loại
 
 Năm cái tên toàn cục đó:
   1. `container_name: javis`            -> bản hai chết ngay lúc `up` ("name is already in use")
-  2. cổng máy chủ `7777:7777`           -> bản hai chết ("port is already allocated")
+  2. cổng máy chủ `7787:7787`           -> bản hai chết ("port is already allocated")
   3. tên router/service Traefik `javis` -> bản sau đè bản trước, một trong hai tên miền chết
   4. `/etc/systemd/system/javis.service`-> install.sh bản hai ghi đè dịch vụ bản một
   5. `~/.codex/javis.config.toml`       -> hai bản native chung $HOME ghi đè profile của nhau,
@@ -74,8 +74,8 @@ BAN2 = {"JAVIS_NAME": "javis-shop", "JAVIS_HOST_PORT": "7778",
 for f in ("docker-compose.yml", "docker-compose.build.yml", "docker-compose.hostinger.yml"):
     j = load(f)["services"]["javis"]
     check(f"{f}: mặc định vẫn là container 'javis'", j["container_name"] == "javis")
-    check(f"{f}: mặc định vẫn nghe cổng 7777 công khai",
-          any(str(p).endswith("7777:7777") and not str(p).startswith("127.")
+    check(f"{f}: mặc định vẫn nghe cổng 7787 công khai",
+          any(str(p).endswith("7787:7787") and not str(p).startswith("127.")
               for p in j["ports"]))
 
 # ============================================================
@@ -84,7 +84,7 @@ for f in ("docker-compose.yml", "docker-compose.build.yml", "docker-compose.host
 vps = load("docker-compose.yml", BAN2)["services"]
 check("compose VPS: container mang tên của bản", vps["javis"]["container_name"] == "javis-shop")
 check("compose VPS: cổng máy chủ đổi theo bản",
-      any("7778:7777" in str(p) for p in vps["javis"]["ports"]))
+      any("7778:7787" in str(p) for p in vps["javis"]["ports"]))
 check("compose VPS: chỉ MỘT binding cổng (khai thêm ở override là Docker báo cổng đã chiếm)",
       len(vps["javis"]["ports"]) == 1)
 check("compose VPS: tunnel mang tên của bản", vps["tunnel"]["container_name"] == "javis-shop-tunnel")
@@ -94,7 +94,7 @@ check("Hostinger: không có Watchtower", "watchtower" not in load("docker-compo
 host = load("docker-compose.hostinger.yml", BAN2)["services"]["javis"]
 check("Hostinger: container mang tên của bản", host["container_name"] == "javis-shop")
 check("Hostinger: cổng dự phòng đổi theo bản",
-      any("7778:7777" in str(p) for p in host["ports"]))
+      any("7778:7787" in str(p) for p in host["ports"]))
 nhan = " ".join(host["labels"])
 for phan in ("routers.javis-shop.rule", "routers.javis-shop.service=javis-shop",
              "services.javis-shop.loadbalancer"):
@@ -126,7 +126,7 @@ check("multi: giữ CẢ mạng default (khai networks ở service là THAY danh
 check("multi: gắn nhãn tên miền cho proxy tự phát hiện",
       msvc["labels"]["caddy"] == "shop.tencuaban.com")
 check("multi: nhãn trỏ đúng cổng trong container",
-      "7777" in str(msvc["labels"]["caddy.reverse_proxy"]))
+      "7787" in str(msvc["labels"]["caddy.reverse_proxy"]))
 # Cái bẫy đắt nhất của compose nhiều file: `ports` bị NỐI CHỒNG chứ không thay thế.
 check("multi: KHÔNG khai lại ports (nối chồng là hai binding cùng một cổng)",
       "ports" not in msvc)
@@ -141,18 +141,18 @@ check("bản Caddy cũ nói rõ nó chỉ dành cho máy chạy MỘT bản",
 # 4. Native: tên dịch vụ systemd + cổng đều theo bản
 # ============================================================
 ins = src("install.sh")
-check("install.sh: tên dịch vụ lấy từ JAVIS_NAME", 'SVC="${JAVIS_NAME:-javis}"' in ins)
-check("install.sh: cổng lấy từ JAVIS_PORT", 'PORT="${JAVIS_PORT:-7777}"' in ins)
+check("install.sh: tên dịch vụ lấy từ JAVIS_NAME", 'SVC="${JAVIS_NAME:-thinkos}"' in ins)
+check("install.sh: cổng lấy từ JAVIS_PORT", 'PORT="${JAVIS_PORT:-7787}"' in ins)
 check("install.sh: ghi unit theo tên bản, không đè javis.service",
       '/etc/systemd/system/$SVC.service' in ins)
-check("install.sh: không còn --port 7777 đóng cứng", "--port 7777" not in ins)
+check("install.sh: không còn --port 7787 đóng cứng", "--port 7787" not in ins)
 check("install.sh: chặn tên có ký tự lạ trước khi ghi vào /etc/systemd",
       "JAVIS_NAME may only contain" in ins)
 
 upd = src("update.sh")
 check("update.sh: đọc JAVIS_NAME từ .env của thư mục đang đứng", "JAVIS_NAME" in upd)
 check("update.sh: restart ĐÚNG dịch vụ của bản mình, không phải 'javis' cứng",
-      'systemctl restart "$NAME"' in upd)
+      'systemctl restart "$SERVICE"' in upd and 'SERVICE="${JAVIS_NAME:-thinkos}"' in upd)
 check("update.sh: dò container theo tên bản", 'grep -qx "$NAME"' in upd)
 
 # ============================================================
@@ -161,14 +161,14 @@ check("update.sh: dò container theo tên bản", 'grep -qx "$NAME"' in upd)
 os.environ.pop("JAVIS_PORT", None)
 import mcp_hub  # noqa: E402
 
-check("cổng mặc định giữ nguyên tên 'javis' (máy đang chạy không phải sinh file mới)",
-      mcp_hub.codex_profile_name() == "javis")
+check("cổng mặc định giữ nguyên tên 'thinkos'",
+      mcp_hub.codex_profile_name() == "thinkos")
 os.environ["JAVIS_PORT"] = "7778"
-check("cổng khác => profile khác, không đè nhau", mcp_hub.codex_profile_name() == "javis-7778")
+check("cổng khác => profile khác, không đè nhau", mcp_hub.codex_profile_name() == "thinkos-7778")
 check("đường dẫn file đi theo tên profile",
-      mcp_hub.codex_profile_path().name == "javis-7778.config.toml")
+      mcp_hub.codex_profile_path().name == "thinkos-7778.config.toml")
 os.environ.pop("JAVIS_PORT", None)
-check("bỏ biến thì quay lại tên cũ", mcp_hub.codex_profile_name() == "javis")
+check("bỏ biến thì quay lại tên cũ", mcp_hub.codex_profile_name() == "thinkos")
 
 # Hai nơi ghi profile (hub bật / hub tắt) phải dùng CHUNG một tên, lệch nhau là Codex đọc
 # một file mà Javis ghi file kia.

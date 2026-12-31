@@ -96,10 +96,10 @@ def systemd_service_name(env_name=None, cgroup=None):
         except OSError:
             cgroup = ""
     match = re.search(r"(?:^|/)([A-Za-z0-9._-]+)\.service(?:/|$)", cgroup or "", re.MULTILINE)
-    return match.group(1) if match else "javis"
+    return match.group(1) if match else "thinkos"
 
 
-LAUNCHD_LABEL = os.getenv("JAVIS_LAUNCHD_LABEL", "com.javis.os")
+LAUNCHD_LABEL = os.getenv("JAVIS_LAUNCHD_LABEL", "vn.thinkingschool.thinkos")
 
 
 def _launchd_target():
@@ -112,7 +112,7 @@ def has_launchd_job():
     Bài học 14/08/2026: updater kill PID server -> launchd KeepAlive respawn ngay tức thì,
     trong khi updater cũng Popen một bản uvicorn của riêng nó -> hai tiến trình giành cổng
     7777, javis.log đầy "[Errno 48] address already in use". Nhãn job đổi được qua env
-    JAVIS_LAUNCHD_LABEL (mặc định com.javis.os)."""
+    JAVIS_LAUNCHD_LABEL (mặc định vn.thinkingschool.thinkos)."""
     if sys.platform != "darwin":
         return False
     try:
@@ -263,7 +263,7 @@ def start_server(mode, port=""):
                 return
         # Still nothing: stop the running copy and let KeepAlive bring the new code up. Do not start a uvicorn of our
         # own while launchd may still do it, a copy outside launchd is exactly what held the port on 2026-11-19.
-        pids = [p for p in _pids_on_port(port or "7777") if p != os.getpid()]
+        pids = [p for p in _pids_on_port(port or "7787") if p != os.getpid()]
         log(_chu("launchctl không đổi ca được: dừng bản đang chạy để launchd KeepAlive tự bật lại.",
                  "launchctl could not swap the server: stopping the running copy so launchd KeepAlive restarts it.")
             if pids else _chu("launchctl không đổi ca được và không có bản nào đang chạy.",
@@ -273,7 +273,7 @@ def start_server(mode, port=""):
         # Last resort: if launchd does not bring a server up (the plist is left over from an old install, or the
         # agent was switched off), Javis must not stay down until someone opens it by hand. A copy outside launchd
         # is still better than none, and port_guard hands the port back to launchd once its own copy starts.
-        if not _wait_for_listener(port or "7777", LAUNCHD_RESPAWN_WAIT_S):
+        if not _wait_for_listener(port or "7787", LAUNCHD_RESPAWN_WAIT_S):
             log(_chu("launchd không bật lại ThinkOS: khởi động trực tiếp để ThinkOS không nằm chết.",
                      "launchd did not bring ThinkOS back: starting it directly so it does not stay down."))
             _start_nohup(port)
@@ -301,7 +301,7 @@ def _start_nohup(port=""):
     host = os.getenv("JAVIS_HOST", "127.0.0.1")
     logf = open(us.STATE_DIR / "javis.log", "a", encoding="utf-8")
     subprocess.Popen(   # noqa: JAVIS_CONSOLE - server mới phải sống lâu hơn updater
-        [venv_python(), "-m", "uvicorn", "main:app", "--host", host, "--port", str(port or "7777")],
+        [venv_python(), "-m", "uvicorn", "main:app", "--host", host, "--port", str(port or "7787")],
         cwd=str(ROOT / "server"), stdout=logf, stderr=subprocess.STDOUT,
         start_new_session=True,
         env={**os.environ, "JAVIS_STATE_DIR": os.getenv("JAVIS_STATE_DIR", str(us.STATE_DIR))})
@@ -802,7 +802,7 @@ def main():
     ap.add_argument("--old-sha", default="")
     ap.add_argument("--old-version", default="")
     ap.add_argument("--target", default="")
-    ap.add_argument("--port", default=os.getenv("JAVIS_PORT", "7777"))
+    ap.add_argument("--port", default=os.getenv("JAVIS_PORT", "7787"))
     ap.add_argument("--server-pid", type=int, default=0,
                     help="PID server đang chạy (để chế độ nohup kill đúng tiến trình)")
     ap.add_argument("--systemd-worker", action="store_true",

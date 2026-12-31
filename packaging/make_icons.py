@@ -5,7 +5,7 @@
 
 Writes packaging/assets/javis.ico (Windows installer and shortcuts) and
 packaging/assets/javis.icns (macOS app bundle and the .dmg volume icon), plus a copy of
-the .icns inside the in-repo "JAVIS OS.app", and the Windows setup wizard pictures:
+the .icns inside the in-repo "ThinkOS.app", and the Windows setup wizard pictures:
 wizard-<pct>.bmp (the tall panel on the first and last page) and wizard-small-<pct>.bmp
 (the corner logo on the pages between), one per display scale Inno Setup picks from.
 The outputs are committed, so CI and users never need Pillow for this; rerun it only when
@@ -68,7 +68,7 @@ def main() -> None:
     img = Image.open(SRC).convert("RGBA")
     img.save(OUT / "javis.ico", sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
     img.save(OUT / "javis.icns")
-    res = ROOT / "JAVIS OS.app" / "Contents" / "Resources"
+    res = ROOT / "ThinkOS.app" / "Contents" / "Resources"
     res.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(OUT / "javis.icns", res / "javis.icns")
     for pct in SCALES:

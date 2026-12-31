@@ -110,7 +110,7 @@ Script không mở lại bộ cài đặt lần đầu (model, kênh, khoá API 
 
 Chạy bằng Docker/Hostinger (từ 0.77.1): đổi `JAVIS_ADMIN_PASSWORD` (và `JAVIS_ADMIN_USER` nếu muốn) trong ô Environment rồi Redeploy. Lúc khởi động, Javis thấy giá trị env khác lần trước nên đặt lại tài khoản admin theo nó: 2FA giữ nguyên, mọi phiên đăng nhập cũ bị huỷ. Env để nguyên thì không có gì thay đổi, nên mật khẩu bạn đổi trong dashboard không bị env ghi đè mỗi lần khởi động lại.
 
-VPS cài thẳng bằng `install.sh` (systemd): SSH vào máy chủ, sửa dòng `JAVIS_ADMIN_PASSWORD` trong file `.env` ở thư mục cài Javis thành mật khẩu mới (chưa có thì thêm), rồi chạy `sudo systemctl restart javis`. Javis đặt lại tài khoản theo giá trị mới như trên Hostinger.
+VPS cài thẳng bằng `install.sh` (systemd): SSH vào máy chủ, sửa dòng `JAVIS_ADMIN_PASSWORD` trong file `.env` ở thư mục cài Javis thành mật khẩu mới (chưa có thì thêm), rồi chạy `sudo systemctl restart thinkos`. Javis đặt lại tài khoản theo giá trị mới như trên Hostinger.
 
 Cách thủ công (máy không dùng env):
 
@@ -178,17 +178,17 @@ Dấu hiệu: tên đăng nhập lạ, mật khẩu đúng mà báo sai, mã 2FA
 3. **Đăng nhập, mở Tài khoản > Bảo mật.** Xem lịch sử đăng nhập (IP, thiết bị, giờ) và bấm **Đăng xuất mọi thiết bị khác**.
 4. **Bật lại 2FA** bằng điện thoại của bạn, cất 8 mã khôi phục vào nơi an toàn.
 5. **Xoá `JAVIS_ADMIN_PASSWORD` và `JAVIS_RESET_2FA` khỏi ô Environment** rồi Redeploy. Tài khoản không bị ảnh hưởng. Mật khẩu nằm ở ô đó dạng chữ thường nên đừng để lâu.
-6. **Tìm đường vào của kẻ lạ.** Người sửa được file cài đặt đã vào được máy chủ: kiểm tra SSH key lạ (`cat /root/.ssh/authorized_keys`), đổi mật khẩu root (`passwd`), đổi mật khẩu và bật 2FA cho tài khoản Hostinger, chặn cổng 7777 ở tường lửa nếu đã có tên miền HTTPS.
+6. **Tìm đường vào của kẻ lạ.** Người sửa được file cài đặt đã vào được máy chủ: kiểm tra SSH key lạ (`cat /root/.ssh/authorized_keys`), đổi mật khẩu root (`passwd`), đổi mật khẩu và bật 2FA cho tài khoản Hostinger, chặn cổng 7787 ở tường lửa nếu đã có tên miền HTTPS.
 7. **Đổi các khoá kết nối** lưu trong Javis (POS, Cloudflare, Gmail, Zalo, API key), ưu tiên cái chạm tới tiền và dữ liệu khách: người vào được máy chủ có thể đã đọc chúng.
 8. **Rà xem có để lại gì không**: việc định kỳ, nhắc hẹn, agent, plugin, MCP lạ; trên máy chủ chạy `crontab -l`.
 
-Từ bản này, compose Hostinger tự đóng cổng 7777 ra Internet khi đã đặt `DOMAIN_NAME` (chỉ còn HTTPS qua tên miền). Chưa đặt tên miền thì cổng vẫn mở như cũ vì đó là đường vào duy nhất.
+Từ bản này, compose Hostinger tự đóng cổng 7787 ra Internet khi đã đặt `DOMAIN_NAME` (chỉ còn HTTPS qua tên miền). Chưa đặt tên miền thì cổng vẫn mở như cũ vì đó là đường vào duy nhất.
 
 ## Chặn CSRF và DNS-rebinding
 
 Đây là lớp bảo vệ chạy ngầm, bạn không phải bật gì, nhưng nên biết nó tồn tại vì đôi khi nó là thủ phạm của lỗi 403 khó hiểu.
 
-Vấn đề nó giải: dashboard nghe ở `localhost:7777`. Khi bạn **chưa** đặt mật khẩu, một trang web bất kỳ đang mở trong trình duyệt của bạn vẫn có thể bắn request POST tới `http://localhost:7777/...`. Trình duyệt chặn trang đó ĐỌC kết quả, nhưng không chặn request chạy, nên hành động vẫn xảy ra. Kẻ tấn công cũng có thể trỏ một tên miền của chúng về `127.0.0.1` để lách kiểm tra nguồn gốc.
+Vấn đề nó giải: dashboard nghe ở `localhost:7787`. Khi bạn **chưa** đặt mật khẩu, một trang web bất kỳ đang mở trong trình duyệt của bạn vẫn có thể bắn request POST tới `http://localhost:7787/...`. Trình duyệt chặn trang đó ĐỌC kết quả, nhưng không chặn request chạy, nên hành động vẫn xảy ra. Kẻ tấn công cũng có thể trỏ một tên miền của chúng về `127.0.0.1` để lách kiểm tra nguồn gốc.
 
 Javis chặn hai đường đó bằng một cổng gác đứng trước cả cổng đăng nhập:
 
@@ -312,7 +312,7 @@ Về cookie `secure`: mặc định Javis **không** ép cookie `secure` để c
 
 - **Luôn đặt admin trước khi công khai.** Cách chắc nhất là đặt `JAVIS_ADMIN_USER` + `JAVIS_ADMIN_PASSWORD` khi deploy, để server không có lúc nào trống admin.
 - **Đặt mật khẩu đủ dài.** Tối thiểu 8 ký tự; dùng cụm dài, khó đoán.
-- **Chạy qua HTTPS khi truy cập từ xa.** Dùng tên miền riêng (ví dụ Hostinger `*.hstgr.cloud`) hoặc Cloudflare Tunnel thay vì phơi cổng 7777 thô ra Internet. Cách trỏ tên miền và bật HTTPS xem [Thương hiệu & tên miền riêng](15-thuong-hieu-ten-mien.md).
+- **Chạy qua HTTPS khi truy cập từ xa.** Dùng tên miền riêng (ví dụ Hostinger `*.hstgr.cloud`) hoặc Cloudflare Tunnel thay vì phơi cổng 7787 thô ra Internet. Cách trỏ tên miền và bật HTTPS xem [Thương hiệu & tên miền riêng](15-thuong-hieu-ten-mien.md).
 - **Khi tự chạy tunnel**, giữ nguyên Host hoặc tiêu đề chuyển tiếp của proxy để Javis nhận diện truy cập từ xa. Hãy đặt sẵn mật khẩu trước khi mở tunnel, đặc biệt nếu proxy thay Host bằng localhost và xóa mọi tiêu đề chuyển tiếp.
 - **Bật xác thực 2 lớp (2FA) ngay sau lần đăng nhập đầu.** Lộ mật khẩu thì kẻ lạ vẫn thiếu mã TOTP trên điện thoại bạn.
 - **Sao lưu `.secret_key` cùng `settings.json`.** Thiếu một trong hai là phải nhập lại toàn bộ API key.

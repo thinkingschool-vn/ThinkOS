@@ -1,22 +1,22 @@
 #!/bin/bash
 # ============================================================
-# JAVIS OS - first install on a Mac (JAVIS OS.app opens Terminal on this file).
+# ThinkOS - first install on a Mac (ThinkOS.app opens Terminal on this file).
 #
-#   bash bootstrap.sh            # installs into ~/JavisOS (JAVIS_HOME to change it)
+#   bash bootstrap.sh            # installs into ~/ThinkOS (THINKOS_HOME to change it)
 #
 # Checks and installs what the Mac lacks, WITHOUT Homebrew (most Macs do not have it):
 #   1. Git: Apple's Command Line Tools. macOS shows its own "Install" dialog for them.
 #   2. Python >= 3.10: macOS only ships 3.9, so if none is found, uv (astral.sh) downloads a
 #      standalone Python 3.12 into the home folder. No admin rights, nothing system wide.
-#   3. Clones Javis into ~/JavisOS. A clone, not a copy, because the Update button in the app
+#   3. Clones ThinkOS into ~/ThinkOS. A clone, not a copy, because the Update button in the app
 #      updates with git (server/updater.py).
 #   4. install.sh does the rest: Node (nodejs.org build when there is no brew), the four CLI
-#      brains, the venv, .env, the admin account, the login auto-start, then opens Javis.
+#      brains, the venv, .env, the admin account, the login auto-start, then opens ThinkOS.
 # Running it again is safe: every step that is already done is skipped.
 # ============================================================
 set -u
 
-JAVIS_HOME="${JAVIS_HOME:-$HOME/JavisOS}"
+THINKOS_HOME="${THINKOS_HOME:-$HOME/ThinkOS}"
 REPO="${JAVIS_REPO:-https://github.com/thinkingschool-vn/ThinkOS.git}"
 BRANCH="${JAVIS_BRANCH:-main}"
 
@@ -27,17 +27,17 @@ warn() { echo -e "    ${YELLOW}[!]${NC} $*"; }
 fail() {
   echo -e "    ${RED}[LOI]${NC} $*"
   echo ""
-  echo "Cai dat chua xong. Sua xong thi mo lai JAVIS OS, cac buoc da xong se duoc bo qua."
-  echo "Setup did not finish. Fix the line above, then open JAVIS OS again."
+  echo "Cai dat chua xong. Sua xong thi mo lai ThinkOS, cac buoc da xong se duoc bo qua."
+  echo "Setup did not finish. Fix the line above, then open ThinkOS again."
   exit 1
 }
 
-export PATH="$HOME/.local/bin:$HOME/.javis/node/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+export PATH="$HOME/.local/bin:$HOME/.thinkos/node/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 echo ""
 echo " =========================================="
-echo "  JAVIS OS - kiem tra va cai nhung gi may con thieu"
-echo "  Thu muc cai: $JAVIS_HOME"
+echo "  ThinkOS - kiem tra va cai nhung gi may con thieu"
+echo "  Thu muc cai: $THINKOS_HOME"
 echo " =========================================="
 
 # ---------------------------------------------------------------- [A] git
@@ -52,7 +52,7 @@ if ! xcode-select -p >/dev/null 2>&1 || ! git --version >/dev/null 2>&1; then
     sleep 5
   done
 fi
-git --version >/dev/null 2>&1 || fail "Chua co Git. Chay: xcode-select --install, cai xong roi mo lai JAVIS OS."
+git --version >/dev/null 2>&1 || fail "Chua co Git. Chay: xcode-select --install, cai xong roi mo lai ThinkOS."
 ok "$(git --version)"
 
 # ---------------------------------------------------------------- [B] python
@@ -66,7 +66,7 @@ have_py() {
   return 1
 }
 if ! have_py; then
-  warn "Chua co Python 3.10+ (macOS chi kem 3.9). Dang tai Python 3.12 rieng cho Javis (uv)..."
+  warn "Chua co Python 3.10+ (macOS chi kem 3.9). Dang tai Python 3.12 rieng cho ThinkOS (uv)..."
   if ! command -v uv >/dev/null 2>&1; then
     curl -LsSf https://astral.sh/uv/install.sh | env UV_NO_MODIFY_PATH=1 sh >/dev/null 2>&1 || true
   fi
@@ -79,30 +79,30 @@ if ! have_py; then
     fi
   fi
 fi
-have_py || fail "Chua cai duoc Python 3.12. Tai o https://www.python.org/downloads/macos/ roi mo lai JAVIS OS."
+have_py || fail "Chua cai duoc Python 3.12. Tai o https://www.python.org/downloads/macos/ roi mo lai ThinkOS."
 for c in python3.12 python3.11 python3.13 python3.10 python3; do
   if command -v "$c" >/dev/null 2>&1 && py_ok "$c"; then ok "$("$c" --version) ($(command -v "$c"))"; break; fi
 done
 
 # ---------------------------------------------------------------- [C] source
-step C "Tai Javis ve may"
-if [ -d "$JAVIS_HOME/.git" ]; then
-  ok "Da co ban Javis o $JAVIS_HOME, giu nguyen (cap nhat bang nut Cap nhat trong app)"
+step C "Tai ThinkOS ve may"
+if [ -d "$THINKOS_HOME/.git" ]; then
+  ok "Da co ban ThinkOS o $THINKOS_HOME, giu nguyen (cap nhat bang nut Cap nhat trong app)"
 else
-  if [ -e "$JAVIS_HOME" ] && [ -n "$(ls -A "$JAVIS_HOME" 2>/dev/null)" ]; then
-    fail "Thu muc $JAVIS_HOME da co file nhung khong phai ban Javis tai bang git. Doi ten no roi mo lai JAVIS OS."
+  if [ -e "$THINKOS_HOME" ] && [ -n "$(ls -A "$THINKOS_HOME" 2>/dev/null)" ]; then
+    fail "Thu muc $THINKOS_HOME da co file nhung khong phai ban ThinkOS tai bang git. Doi ten no roi mo lai ThinkOS."
   fi
   # blob:none keeps every commit (the updater merges and rolls back on them) and downloads
   # file contents only when needed.
-  git clone --filter=blob:none --branch "$BRANCH" "$REPO" "$JAVIS_HOME" || fail "Khong tai duoc Javis (kiem tra mang Internet)."
-  ok "Da tai ve $JAVIS_HOME"
+  git clone --filter=blob:none --branch "$BRANCH" "$REPO" "$THINKOS_HOME" || fail "Khong tai duoc ThinkOS (kiem tra mang Internet)."
+  ok "Da tai ve $THINKOS_HOME"
 fi
 
 # ---------------------------------------------------------------- [D] install.sh
 step D "Cai Node, cac bo nao AI, thu vien va tu khoi dong (vai phut)"
-cd "$JAVIS_HOME" || fail "Khong vao duoc $JAVIS_HOME"
+cd "$THINKOS_HOME" || fail "Khong vao duoc $THINKOS_HOME"
 bash ./install.sh || fail "install.sh bao loi, doc cac dong phia tren."
 
 echo ""
-ok "Xong. Lan sau mo Javis bang JAVIS OS trong Launchpad hoac thu muc Applications."
-echo "    Done. Next time, open JAVIS OS from Launchpad or Applications. You can close this window."
+ok "Xong. Lan sau mo ThinkOS bang ThinkOS trong Launchpad hoac thu muc Applications."
+echo "    Done. Next time, open ThinkOS from Launchpad or Applications. You can close this window."

@@ -18,8 +18,8 @@ Setup has four steps. Once your account exists, reloading the page resumes unfin
 
 ## Where to find it
 
-- On a personal machine, open a browser at `http://localhost:7777` (7777 is the default port).
-- On a VPS or Docker, use the address your provider gave you, e.g. `http://<vps-ip>:7777` or an HTTPS link like `https://<app>.<vps>.hstgr.cloud`.
+- On a personal machine, open a browser at `http://localhost:7787` (7787 is the default port).
+- On a VPS or Docker, use the address your provider gave you, e.g. `http://<vps-ip>:7787` or an HTTPS link like `https://<app>.<vps>.hstgr.cloud`.
 
 Once setup is done, the related items sit on the navigation rail on the left. The rail has 7 groups, and **you have to open a group before its items appear**:
 
@@ -38,7 +38,7 @@ Choose the interface language, time zone, your name and the assistant's name. Pi
 
 ### Step 2. Account
 
-On the computer running Javis, open `http://localhost:7777` for automatic verification. If you set `JAVIS_ADMIN_PASSWORD`, sign in with the existing account.
+On the computer running Javis, open `http://localhost:7787` for automatic verification. If you set `JAVIS_ADMIN_PASSWORD`, sign in with the existing account.
 
 From this version a first install needs no activation code: whoever opens the Javis link before an account exists can create the owner account, so open the link and create yours right after installing (or preset `JAVIS_ADMIN_PASSWORD`). If a stranger got there first, set `JAVIS_ADMIN_PASSWORD` and `JAVIS_RESET_2FA=1` in your deploy configuration (Hostinger: the Environment box) and Redeploy; Javis resets the account to your password and signs every session out. A plain restart is not enough. That person had full control of Javis, so on a fresh machine with no data yet the safest way is to delete its data (the volumes) and install again; on a machine that already holds data, go through the accounts, connections, plugins and scheduled work. To require a code as before, set `JAVIS_REQUIRE_SETUP_CODE=1`. Javis then prints a code to its logs on the line `JAVIS ACTIVATION CODE` at each start (it works for 24 hours), or run `docker compose exec javis python server/admin_setup.py` for a 15-minute code.
 
@@ -140,11 +140,11 @@ Detail: [Chat & voice](../02-tro-chuyen-va-giong-noi.md) and [Branding & domains
 
 ### General tab: Start with Windows
 
-This group **only appears on the Windows build**; the Docker/Linux build hides it entirely. The **Auto-start Javis** card shows the state ("On" or "Off") and has a single button: **Enable auto-start** or **Disable auto-start**. When on, Javis runs in the background as soon as you sign in to Windows, and `localhost:7777` is ready.
+This group **only appears on the Windows build**; the Docker/Linux build hides it entirely. The **Auto-start Javis** card shows the state ("On" or "Off") and has a single button: **Enable auto-start** or **Disable auto-start**. When on, Javis runs in the background as soon as you sign in to Windows, and `localhost:7787` is ready.
 
 #### When the card says "On but not running"
 
-If you boot the machine and `localhost:7777` reports **ERR_CONNECTION_REFUSED**, reopen this page. Javis checks three causes and writes the cause straight under the card, because none of the three leaves an error anywhere:
+If you boot the machine and `localhost:7787` reports **ERR_CONNECTION_REFUSED**, reopen this page. Javis checks three causes and writes the cause straight under the card, because none of the three leaves an error anywhere:
 
 - **Windows is blocking this startup entry.** In Task Manager's **Startup** tab, pressing Disable deletes nothing - it just sets a flag telling Windows to skip the entry. Plenty of "clean up your PC, speed up boot" tools set the same flag without asking. Pressing **Enable auto-start** again clears it.
 - **The install folder moved** and the startup command still points at the old path. Press enable again to update it.
@@ -256,7 +256,7 @@ From this version a first install needs no activation code: whoever opens the Ja
 - **Update says "Already updating, hold on.":** another update is in flight. Wait for it to finish and try again.
 - **Docker/VPS says the Docker image is still being packaged:** the new version was just released and its image is usually ready 2 to 5 minutes later. Try again in a few minutes. If Watchtower finishes without replacing the version, the page shows why and the button works again right away.
 - **No "⬆ Update now" button:** you are on Docker without Watchtower running, which since 0.55.56 means the stack was built from an older compose file. The Updates panel says exactly what your machine is missing. On a self-managed VPS, fetch the current `docker-compose.yml` and run `docker compose up -d --pull always`; on Hostinger, hit Redeploy in Docker Manager. Sticking with the old file? `docker compose --profile update up -d` starts Watchtower on its own.
-- **The port is right but nothing loads:** check that the address really is `http://localhost:7777` (or the VPS IP with port 7777). If you just changed code, restart the server and try again.
+- **The port is right but nothing loads:** check that the address really is `http://localhost:7787` (or the VPS IP with port 7787). If you just changed code, restart the server and try again.
 
 Still stuck? See [Troubleshooting & FAQ](../17-khac-phuc-su-co.md).
 

@@ -42,7 +42,7 @@ check("unit name: a JAVIS_NAME with odd characters is ignored",
       updater.systemd_service_name("bad name;rm", CG_V2) == "javis-shop")
 check("unit name: read from the cgroup (v2 and v1)", updater.systemd_service_name("", CG_V2) == "javis-shop"
       and updater.systemd_service_name("", CG_V1) == "javis")
-check("unit name: a terminal session falls back to javis", updater.systemd_service_name("", CG_USER) == "javis")
+check("unit name: a terminal session falls back to thinkos", updater.systemd_service_name("", CG_USER) == "thinkos")
 
 
 def unit_files(text):

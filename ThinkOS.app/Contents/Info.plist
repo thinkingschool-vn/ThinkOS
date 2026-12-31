@@ -3,11 +3,11 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleName</key>
-    <string>JAVIS OS</string>
+    <string>ThinkOS</string>
     <key>CFBundleDisplayName</key>
-    <string>JAVIS OS</string>
+    <string>ThinkOS</string>
     <key>CFBundleIdentifier</key>
-    <string>vn.minhquy.javis-os</string>
+    <string>vn.thinkingschool.thinkos</string>
     <key>CFBundleVersion</key>
     <string>1.0</string>
     <key>CFBundleShortVersionString</key>

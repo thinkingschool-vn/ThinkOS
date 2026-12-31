@@ -34,7 +34,7 @@ Nói ngắn: skill là **tri thức cách làm**, plugin là **mã chạy thật
 
 ## Mở ở đâu trong Javis
 
-Mở dashboard (mặc định tại cổng 7777), nhìn thanh điều hướng bên trái, bấm nhóm **Năng lực** để mở ra, rồi bấm mục **Plugins**. Trang mở thẳng vào danh sách plugin.
+Mở dashboard (mặc định tại cổng 7787), nhìn thanh điều hướng bên trái, bấm nhóm **Năng lực** để mở ra, rồi bấm mục **Plugins**. Trang mở thẳng vào danh sách plugin.
 
 Ngay dưới tiêu đề là ba khối giới thiệu:
 

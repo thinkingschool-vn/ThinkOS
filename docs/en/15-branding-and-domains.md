@@ -7,7 +7,7 @@ This page covers two things: changing Javis's logo/avatar to your own image, and
 ## What this feature is
 
 - **Avatar (logo):** replace the default JAVIS OS image with your own. The new image appears immediately in the top left corner, in the sidebar, on the sign-in screen, in the welcome window, and becomes the browser tab icon (favicon) too.
-- **Custom domain (HTTPS):** instead of opening Javis by IP and port (something like `http://12.34.56.78:7777`), you use a memorable domain with the HTTPS padlock. Javis obtains the HTTPS certificate itself (On-Demand TLS through Caddy), and there is an **Enable SSL** button to request the certificate on demand rather than waiting.
+- **Custom domain (HTTPS):** instead of opening Javis by IP and port (something like `http://12.34.56.78:7787`), you use a memorable domain with the HTTPS padlock. Javis obtains the HTTPS certificate itself (On-Demand TLS through Caddy), and there is an **Enable SSL** button to request the certificate on demand rather than waiting.
 
 One important note up front: the **Custom domain** section only works when you deploy Javis with Docker on a VPS with ports 80/443 open. If you run Javis on a personal machine (Windows, macOS), use the **Remote access** section right below it instead: Javis sets up a Cloudflare Tunnel itself, with HTTPS and even your own domain, no VPS needed. See [Remote access on a Windows or macOS computer](#remote-access-on-a-windows-or-macos-computer). Deploy details in [.env configuration](16-env-configuration.md) and the `DEPLOY.md` file in the project folder.
 
@@ -108,7 +108,7 @@ You need a free Cloudflare account and a domain that uses Cloudflare DNS.
 
 1. Go to [one.dash.cloudflare.com](https://one.dash.cloudflare.com), **Networks**, **Tunnels**, click **Create a tunnel**, pick **Cloudflared** and give it a name.
 2. On the connector install step, copy the command (the Windows or the Mac one, either works). **You do not need to run it**: paste the whole line into the **Cloudflare tunnel token** box in Javis, and Javis picks the token out of it.
-3. On the **Public Hostname** step: pick a subdomain (for example `javis.yourdomain.com`), set Service to **HTTP** and put the service address Javis shows in the URL box (by default `127.0.0.1:7777`, with a copy button).
+3. On the **Public Hostname** step: pick a subdomain (for example `javis.yourdomain.com`), set Service to **HTTP** and put the service address Javis shows in the URL box (by default `127.0.0.1:7787`, with a copy button).
 4. Back in Javis, pick **Your own domain** and click **Turn on remote access**. Once the status reads **Running**, Javis reads the hostname you set and shows the link `https://javis.yourdomain.com`.
 
 The token is stored encrypted, never sent back to the browser, and handed to `cloudflared` through an environment variable rather than on the command line.
@@ -120,7 +120,7 @@ Best when only you use it: the link is not on the Internet at all, and only devi
 1. Install [Tailscale](https://tailscale.com/download) on the computer running Javis and on your phone, signed in to the same account.
 2. In Javis pick **Tailscale** and click **Turn on remote access**. Javis runs `tailscale serve` itself, no commands needed.
 3. The first time, Tailscale may ask to switch HTTPS on for your network: Javis shows an **Open the HTTPS page** link; click it, then **Enable**. Javis retries on its own.
-4. Open the `https://machine-name.tailnet-name.ts.net` link on a phone with Tailscale on.
+4. Open the `https://machine-name.tailnet-name.ts.net:8443` link on a phone with Tailscale on.
 
 The Tailscale link keeps working while Javis restarts; **Turn off** removes only what Javis added and leaves your other Tailscale settings alone. People outside your Tailscale network cannot open it, so it does not serve share links or webhooks from outside services; use Option 1 or 2 for those.
 
@@ -195,7 +195,7 @@ A Hostinger VPS already runs the Traefik reverse proxy handling SSL, and Traefik
 1. Point DNS: the record `A  <your domain> → <Hostinger VPS IP>`.
 2. Deploy with the compose file carrying Hostinger's Traefik labels: `docker-compose.hostinger.yml` (Docker Manager → Compose → URL).
 3. Click **Copy variable** in the wizard, set `DOMAIN_NAME=<your domain>` in Docker Manager then click **Redeploy**. The wizard also shows the current Traefik route so you can compare.
-4. Open `https://<domain>`; Traefik requests the certificate on the first visit. No more entering through `:7777`.
+4. Open `https://<domain>`; Traefik requests the certificate on the first visit. No more entering through `:7787`.
 
 If you try to click Enable SSL on Hostinger (through the API, say), Javis refuses and states plainly that Hostinger manages HTTPS through Traefik, so set `DOMAIN_NAME` in Docker Manager and Redeploy.
 

@@ -1,5 +1,5 @@
 ' ============================================
-'  Javis OS - chạy NGẦM (ẩn cửa sổ cmd)
+'  ThinkOS - chạy NGẦM (ẩn cửa sổ cmd)
 '  Double-click file này (hoặc start-javis.bat) để bật server ở chế độ nền.
 '  Log ghi vào server\javis.log. Dừng bằng stop-javis.bat.
 ' ============================================
@@ -35,11 +35,13 @@ Err.Clear
 On Error GoTo 0
 
 ' Chạy server ẩn (0 = cửa sổ ẩn, False = không chờ). Output -> server\javis.log
-sh.Run "cmd /c cd /d """ & root & """ && .venv\Scripts\python.exe server\main.py > server\javis.log 2>&1", 0, False
+' The full path, with "/" before main.py, on purpose: stop-javis.ps1 finds the server of THIS folder by it, and
+' the stop script of a Javis OS install kills every python whose command line has "server\main.py".
+sh.Run "cmd /c cd /d """ & root & """ && .venv\Scripts\python.exe """ & root & "\server/main.py"" > server\javis.log 2>&1", 0, False
 
 ' 0.306.0: /open = cho server len roi MO dashboard (luc dang nhap may, luc cai xong). Chu repo 24/10/2026:
 ' "cai javis tren win hoac mac thi cai khoi dong cung trinh duyet". Khong co /open (nut Cap nhat, start-javis.bat)
-' thi van chay ngam nhu cu, khong bat cua so nao. Mo dang cua so app giong JAVIS OS.bat; chu trong file nay chi
+' thi van chay ngam nhu cu, khong bat cua so nao. Mo dang cua so app giong ThinkOS.bat; chu trong file nay chi
 ' dung ASCII vi wscript doc file theo ANSI codepage.
 If WScript.Arguments.Count > 0 Then
   If LCase(WScript.Arguments(0)) = "/open" Then MoDashboard
@@ -48,7 +50,7 @@ End If
 Sub MoDashboard()
   Dim port, url, i, http, ok, cands, c
   port = sh.ExpandEnvironmentStrings("%JAVIS_PORT%")
-  If port = "%JAVIS_PORT%" Or port = "" Then port = "7777"
+  If port = "%JAVIS_PORT%" Or port = "" Then port = "7787"
   url = "http://127.0.0.1:" & port
   ok = False
   For i = 1 To 60

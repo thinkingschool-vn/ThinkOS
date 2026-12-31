@@ -23,12 +23,12 @@ ThinkOS publishes no ready-made image: the VPS builds it from the source, which 
 
 On the Hostinger VPS go to **Docker Manager → Compose**, paste the content of
 [`docker-compose.hostinger.yml`](docker-compose.hostinger.yml), fill in Environment and **Deploy**. Open the app at
-`http://<vps-ip>:7777` (the IP is in hPanel → VPS) and you get the **create admin account** screen.
+`http://<vps-ip>:7787` (the IP is in hPanel → VPS) and you get the **create admin account** screen.
 
-> 🌐 **Want a PRIVATE LINK with HTTPS (dropping `:7777` so the mic and voice work) WITHOUT buying a
+> 🌐 **Want a PRIVATE LINK with HTTPS (dropping `:7787` so the mic and voice work) WITHOUT buying a
 > domain?** Use `docker-compose.hostinger.yml` and set `DOMAIN_NAME=javis.<vps-hostname>.hstgr.cloud`;
 > see **"The default link + HTTPS on Hostinger"** in the HTTPS section below. This base compose file
-> is only reachable by IP:7777.
+> is only reachable by IP:7787.
 
 **3 things to do once:**
 1. **Put the source on the VPS** as the 🔑 note above says, so the image build can read it.
@@ -56,7 +56,7 @@ git clone https://github.com/thinkingschool-vn/ThinkOS.git javis && cd javis
 docker compose run --rm javis claude auth login --claudeai   # SIGN CLAUDE IN ONCE (link + code)
 docker compose up -d                                          # build the image from the source and run
 ```
-Open `http://<vps-ip>:7777` (or through a tunnel, below) and you get the create-admin screen.
+Open `http://<vps-ip>:7787` (or through a tunnel, below) and you get the create-admin screen.
 
 Everyday commands:
 ```bash
@@ -72,7 +72,7 @@ Every note, vault and setting lives in Docker volumes (`javis-data`, `claude-aut
 ### 🔒 Automatic HTTPS
 
 > ⚠️ **Voice and the mic REQUIRE HTTPS.** Browsers only grant microphone and camera permission over
-> `https://` (or on localhost), so opening `http://<ip>:7777` always blocks the mic with no manual
+> `https://` (or on localhost), so opening `http://<ip>:7787` always blocks the mic with no manual
 > override. **No HTTPS certificate is issued for a bare IP**, so making the mic work means one of the
 > ways below (a domain or a tunnel).
 >
@@ -111,7 +111,7 @@ you **must set a `DOMAIN_NAME` variable**:
 > stay empty. The gateway reads the VPS name (`srvXXXX.hstgr.cloud`) and issues HTTPS for both
 > `javis.srvXXXX.hstgr.cloud` and `srvXXXX.hstgr.cloud` itself (since 0.304.0; whichever points at the machine gets a
 > certificate). **Settings → Domain** says whether the link works yet or is still waiting for its certificate. **Open** reaches
-> `http://<ip>:7777`, and the page moves to that HTTPS link as soon as it works and answers as this Javis. Add
+> `http://<ip>:7787`, and the page moves to that HTTPS link as soon as it works and answers as this Javis. Add
 > `?stay=1` to the IP link to stay. Apps installed from Hostinger's Catalog (e.g. `omniroute-xxxx.srv....hstgr.cloud`)
 > are told the VPS name at install time; a "Compose from URL" deploy is not, so the Open button cannot carry that link.
 > On the Ubuntu 24 template with Traefik, set `DOMAIN_NAME` once: open Javis by IP → **Settings → Domain** shows
@@ -127,8 +127,8 @@ you **must set a `DOMAIN_NAME` variable**:
 >
 > **Traefik does not handle updates.** Traefik (or Caddy) only provides HTTPS for the domain. Updates: see the end of this page.
 
-> Without `DOMAIN_NAME` it still deploys (running temporarily on `:7777` with no HTTPS), and since 0.302.0 the
-> **Open** button goes to `http://<vps-ip>:7777` instead of `localhost` (Open follows the domain in the Traefik
+> Without `DOMAIN_NAME` it still deploys (running temporarily on `:7787` with no HTTPS), and since 0.302.0 the
+> **Open** button goes to `http://<vps-ip>:7787` instead of `localhost` (Open follows the domain in the Traefik
 > label, which used to say `localhost`). Don't know the VPS hostname? Open Javis by IP → **Settings → Domain**: Javis
 > looks it up and shows the line `DOMAIN_NAME=javis.srvXXXX.hstgr.cloud` with a copy button. No Environment box?
 > Click **Manage → edit the .yaml** and change the two label lines to `- traefik.enable=true` and
@@ -146,7 +146,7 @@ you **must set a `DOMAIN_NAME` variable**:
 You no longer set `DOMAIN` at run time; enable Caddy once then declare the domain in the interface.
 1. Enable Caddy (On-Demand TLS): `docker compose -f docker-compose.yml -f docker-compose.https.yml up -d`
    *(needs Docker Compose v2.23.1+, check with `docker compose version`)*
-2. Open `http://<vps-ip>:7777` → **Settings → Voice, branding and access → Domain and SSL** → enter
+2. Open `http://<vps-ip>:7787` → **Settings → Voice, branding and access → Domain and SSL** → enter
    `javis.yourname.com` → **Save and check**.
 3. The wizard shows the exact DNS record to create (A: `javis.yourname.com → <vps-ip>`) with a copy
    button. Point the DNS then wait for propagation.
@@ -175,7 +175,7 @@ and no instance sees another's brain or accounts.
 | `JAVIS_HOST_PORT` | One host port can only be held by one container | `port is already allocated` |
 | `DOMAIN_NAME` | Each link must point at exactly one instance | Two instances fighting over one link |
 
-Leaving all three empty gives `javis` plus port `7777`, which is **exactly the old install**, so
+Leaving all three empty gives `javis` plus port `7787`, which is **exactly the old install**, so
 running a single instance needs no change at all.
 
 ### On Hostinger Docker Manager
@@ -207,7 +207,7 @@ Then give each instance **its own folder**:
 git clone https://github.com/thinkingschool-vn/ThinkOS.git ~/javis-shop && cd ~/javis-shop
 cat > .env <<'EOF'
 JAVIS_NAME=javis-shop
-JAVIS_HOST_PORT=7777
+JAVIS_HOST_PORT=7787
 JAVIS_BIND=127.0.0.1
 DOMAIN_NAME=shop.yourname.com
 JAVIS_ADMIN_USER=admin
@@ -229,7 +229,7 @@ not need restarting.
 > passwords). If empty, create each account right after its instance starts.
 
 > `JAVIS_BIND=127.0.0.1` pulls the port back to loopback because the proxy handles HTTPS. You can
-> still get in to debug with `ssh -L 7777:localhost:7777 user@<vps-ip>` while DNS has not propagated.
+> still get in to debug with `ssh -L 7787:localhost:7787 user@<vps-ip>` while DNS has not propagated.
 
 **Updating** is still `./update.sh` in each folder; the script reads the `.env` of the folder you are
 standing in so it only touches that instance. If the first instance runs `docker-compose.https.yml`
@@ -245,7 +245,7 @@ JAVIS_NAME=javis-shop JAVIS_PORT=7778 ./install.sh
 ```
 
 The systemd service becomes `javis-shop.service` (`journalctl -u javis-shop -f`) rather than
-overwriting the previous instance's `javis.service`. HTTPS is handled by whichever nginx or Caddy the
+overwriting the previous instance's `thinkos.service`. HTTPS is handled by whichever nginx or Caddy the
 machine already runs.
 
 ### What is shared and what is private
@@ -275,7 +275,7 @@ Open the Javis interface from another machine with NO open ports and NO domain:
 **A stable URL (your own domain, `*.hstgr.cloud` style):** create a *named tunnel* in Cloudflare Zero
 Trust (free), take the token, put `TUNNEL_TOKEN=...` into `.env`, change the `tunnel` service's
 `command` line to the `run --token` variant (commented out in `docker-compose.yml`), and point it at
-`http://javis:7777`. A quick tunnel changes its URL on every restart; a named tunnel gives a stable one.
+`http://javis:7787`. A quick tunnel changes its URL on every restart; a named tunnel gives a stable one.
 
 ---
 
@@ -292,12 +292,12 @@ in, run once:
 ```bash
 claude auth login --claudeai
 ```
-Managing the service: `journalctl -u javis -f` · `sudo systemctl restart javis`
+Managing the service: `journalctl -u thinkos -f` · `sudo systemctl restart thinkos`
 
 **Installing as root on Linux:** a fresh install no longer runs Javis as root. The script creates a
-regular account `javis` and runs the service under it, because Claude Code refuses Full access under
+regular account `thinkos` and runs the service under it, because Claude Code refuses Full access under
 root. A clone inside `/root` (no other account can enter it) is moved to `/opt/<folder name>`. Sign in
-to Claude on the Models page, or with `su - javis -c 'claude auth login --claudeai'`. Updating is still
+to Claude on the Models page, or with `su - thinkos -c 'claude auth login --claudeai'`. Updating is still
 `./update.sh` run as root. A machine installed earlier keeps the account it has. Options:
 `JAVIS_USER=<name>` picks the account name, `JAVIS_INSTALL_DIR=<folder>` picks where the clone moves,
 `JAVIS_RUN_AS_ROOT=1` keeps the old behaviour (it then needs `IS_SANDBOX=1` in `.env`, only on a
@@ -308,7 +308,7 @@ machine dedicated to Javis, since the AI gets the whole machine).
 ## Way 3 - Windows (a personal machine)
 
 Double-click `setup.bat` (which shows a window) or `start-javis.vbs` (which runs in the background).
-Stop it with `stop-javis.bat`. Open http://localhost:7777
+Stop it with `stop-javis.bat`. Open http://localhost:7787
 
 ---
 
@@ -317,7 +317,7 @@ Stop it with `stop-javis.bat`. Open http://localhost:7777
 | Variable | Meaning | Default |
 |---|---|---|
 | `JAVIS_HOST` | The listening address. `127.0.0.1` = this machine only; `0.0.0.0` = everywhere (Docker sets this itself) | `127.0.0.1` |
-| `JAVIS_PORT` | The port | `7777` |
+| `JAVIS_PORT` | The port | `7787` |
 | `JAVIS_STATE_DIR` | Where Javis writes state (settings, sessions, loop configuration) | `server/` (Docker: `/data/state`) |
 | `OBSIDIAN_VAULT_PATH` | The main Second Brain vault | `vault/` in the repo (Docker: `/data/vault`) |
 | `BRAIN_PATH` | The brain folder | `brain/` in the repo (Docker: `/data/brain`) |
@@ -347,12 +347,12 @@ cd javis && ./update.sh
 
 The script runs `git pull` then:
 - **Docker**: `docker compose build && docker compose up -d`, and data in the volumes is NOT lost.
-- **Native (systemd)**: `pip install -r requirements.txt` plus `systemctl restart javis`.
+- **Native (systemd)**: `pip install -r requirements.txt` plus `systemctl restart thinkos`.
 
 To force a mode: `./update.sh docker` or `./update.sh native`. The manual equivalent:
 ```bash
 git pull && docker compose build && docker compose up -d          # Docker
-git pull && ./.venv/bin/pip install -r requirements.txt && sudo systemctl restart javis   # Native
+git pull && ./.venv/bin/pip install -r requirements.txt && sudo systemctl restart thinkos   # Native
 ```
 
 On your Windows machine, pushing code to GitHub: `git add -A && git commit -m "..." && git push`

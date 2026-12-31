@@ -1,12 +1,12 @@
 ' ============================================
-'  JAVIS OS - open like an app (what the Desktop and Start menu shortcuts run)
+'  ThinkOS - open like an app (what the Desktop and Start menu shortcuts run)
 '
-'  Javis already running: only opens the window. Not running: starts it hidden through
+'  ThinkOS already running: only opens the window. Not running: starts it hidden through
 '  start-javis.vbs /open, which waits for the server and then opens the window.
 '
 '  Why not point the shortcut straight at start-javis.vbs: that script ALWAYS stops the old
 '  instance first, so clicking the icon a second time would restart the server and kill every
-'  job running in the background. Same rule as "JAVIS OS.bat", minus the black console window.
+'  job running in the background. Same rule as "ThinkOS.bat", minus the black console window.
 '
 '  ASCII only: wscript reads this file with the ANSI codepage.
 ' ============================================
@@ -17,7 +17,7 @@ Set sh = CreateObject("WScript.Shell")
 root = fso.GetParentFolderName(WScript.ScriptFullName)
 
 port = sh.ExpandEnvironmentStrings("%JAVIS_PORT%")
-If port = "%JAVIS_PORT%" Or port = "" Then port = "7777"
+If port = "%JAVIS_PORT%" Or port = "" Then port = "7787"
 url = "http://127.0.0.1:" & port
 
 If ServerUp() Then

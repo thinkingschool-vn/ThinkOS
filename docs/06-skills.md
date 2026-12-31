@@ -102,7 +102,7 @@ Chọn thế nào: cần **hướng dẫn** làm việc bằng công cụ sẵn 
 
 ## Mở ở đâu trong Javis
 
-Mở dashboard (mặc định tại cổng 7777), nhìn thanh điều hướng bên trái, mở nhóm **Năng lực** rồi bấm mục **Skills**. Nhóm này có 4 mục: Agents, Skills, Workflows, Plugins.
+Mở dashboard (mặc định tại cổng 7787), nhìn thanh điều hướng bên trái, mở nhóm **Năng lực** rồi bấm mục **Skills**. Nhóm này có 4 mục: Agents, Skills, Workflows, Plugins.
 
 Đầu trang có dòng trạng thái, ví dụ "7 kỹ năng · 7 đang bật": tổng số skill và bao nhiêu cái đang bật. Skill lấy từ thư mục `skills/` của brain hiện tại.
 

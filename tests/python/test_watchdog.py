@@ -34,8 +34,8 @@ check("cú pháp bash hợp lệ", _syntax.returncode == 0, _syntax.stderr)
 SRC = WD.read_text(encoding="utf-8")
 check("kick bằng launchctl kickstart -k (SIGTERM bị phớt thì launchd tự SIGKILL)",
       "kickstart -k" in SRC)
-check("LaunchAgent riêng com.javis.watchdog, không đè lên job chính com.javis.os",
-      "com.javis.watchdog" in SRC and "StartInterval" in SRC)
+check("LaunchAgent riêng vn.thinkingschool.thinkos.watchdog, không đè lên job chính vn.thinkingschool.thinkos",
+      "vn.thinkingschool.thinkos.watchdog" in SRC and "StartInterval" in SRC)
 check("nhãn job chính đổi được qua JAVIS_LAUNCHD_LABEL (đồng bộ với updater.py)",
       "JAVIS_LAUNCHD_LABEL" in SRC)
 

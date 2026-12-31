@@ -48,7 +48,7 @@ services:
       JAVIS_REQUIRE_SETUP_CODE: ${JAVIS_REQUIRE_SETUP_CODE:-}
       JAVIS_RESET_2FA: ${JAVIS_RESET_2FA:-}
     ports:
-      # Cổng MÁY CHỦ lấy từ biến (trong container vẫn luôn là 7777). Bản thứ hai đặt
+      # Cổng MÁY CHỦ lấy từ biến (trong container vẫn luôn là 7787). Bản thứ hai đặt
       # JAVIS_HOST_PORT=7778 là hết đụng cổng.
       #
       # JAVIS_BIND = địa chỉ nghe trên máy chủ. Mặc định 0.0.0.0 (y như trước: mở ra Internet, vào
@@ -58,7 +58,7 @@ services:
       # Vì sao là BIẾN chứ không phải một dòng ports trong file override: compose NỐI CHỒNG danh
       # sách ports của các file -f chứ không thay thế, nên khai lại ở override là ra hai binding
       # cùng một cổng và Docker báo "port is already allocated".
-      - "${JAVIS_BIND:-0.0.0.0}:${JAVIS_HOST_PORT:-7777}:7777"
+      - "${JAVIS_BIND:-0.0.0.0}:${JAVIS_HOST_PORT:-7787}:7787"
     volumes:
       - javis-data:/data                       # state: settings/mật khẩu/sessions/loop (có secret → KHÔNG git)
       - javis-brains:/brains                   # MỌI second brain (kiến thức của bạn) - bền qua mọi update
@@ -69,7 +69,7 @@ services:
       - claude-auth:/home/javis/.claude        # token đăng nhập Claude (giữ qua mọi update!)
       - codex-auth:/home/javis/.codex          # token đăng nhập ChatGPT/Codex (codex login - giữ qua update)
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request,os,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:'+os.getenv('JAVIS_PORT','7777')+'/health',timeout=4).status==200 else 1)"]
+      test: ["CMD", "python", "-c", "import urllib.request,os,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:'+os.getenv('JAVIS_PORT','7787')+'/health',timeout=4).status==200 else 1)"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -86,7 +86,7 @@ services:
       - javis
     # `javis` ở đây là TÊN SERVICE trong compose, không phải tên container - mỗi project có mạng
     # riêng nên tên này không đụng nhau giữa các bản, giữ nguyên là đúng.
-    command: tunnel --no-autoupdate --url http://javis:7777
+    command: tunnel --no-autoupdate --url http://javis:7787
     # URL cố định: tạo named tunnel ở Cloudflare Zero Trust → TUNNEL_TOKEN env → đổi command thành:
     #   command: tunnel --no-autoupdate run --token ${TUNNEL_TOKEN}
 

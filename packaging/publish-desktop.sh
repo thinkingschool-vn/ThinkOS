@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # ============================================================
-# JAVIS OS - publish the desktop installers on the fixed "desktop" release.
+# ThinkOS - publish the desktop installers on the fixed "desktop" release.
 #
-#   bash packaging/publish-desktop.sh <folder holding JavisOS-Setup.exe and JavisOS-macOS.dmg>
+#   bash packaging/publish-desktop.sh <folder holding ThinkOS-Setup.exe and ThinkOS-macOS.dmg>
 #   bash packaging/publish-desktop.sh --plan
 #
 # Called by the publish job of .github/workflows/desktop-installers.yml (needs gh and GH_TOKEN).
@@ -20,7 +20,7 @@
 # customers reported the download being blocked while the file was being replaced for those
 # (2026-11-12).
 #
-# JavisOS-Setup.inputs on the release remembers what the published .exe was built from:
+# ThinkOS-Setup.inputs on the release remembers what the published .exe was built from:
 #   <fingerprint> <version>
 # FORCE=true (the "Run workflow" button) replaces the .exe no matter what.
 # SIGNED=true|false is part of the fingerprint, so the first signed build always goes out.
@@ -32,8 +32,8 @@ if [ "${1:-}" = "--plan" ]; then
   mode=plan
 else
   out="${1:?usage: publish-desktop.sh <folder with the two installers> | --plan}"
-  exe="$out/JavisOS-Setup.exe"
-  dmg="$out/JavisOS-macOS.dmg"
+  exe="$out/ThinkOS-Setup.exe"
+  dmg="$out/ThinkOS-macOS.dmg"
   for f in "$exe" "$dmg"; do
     [ -f "$f" ] || { echo "missing: $f" >&2; exit 1; }
   done
@@ -57,10 +57,10 @@ have_v=""
 exe_published=0
 if gh release view desktop >/dev/null 2>&1; then
   exists=1
-  line="$(gh release download desktop --pattern JavisOS-Setup.inputs --output - 2>/dev/null | head -n 1 || true)"
+  line="$(gh release download desktop --pattern ThinkOS-Setup.inputs --output - 2>/dev/null | head -n 1 || true)"
   have="${line%% *}"
   have_v="${line#* }"
-  if gh release view desktop --json assets --jq '.assets[].name' | grep -qx 'JavisOS-Setup.exe'; then
+  if gh release view desktop --json assets --jq '.assets[].name' | grep -qx 'ThinkOS-Setup.exe'; then
     exe_published=1
   fi
 else
@@ -70,11 +70,11 @@ fi
 if [ "${FORCE:-false}" != "true" ] && [ -n "$have" ] && [ "$have" = "$want" ] && [ "$exe_published" = 1 ]; then
   replace_exe=0
   exe_v="$have_v"
-  echo "JavisOS-Setup.exe: nothing inside it changed since ${exe_v}, keeping the published file (same hash)"
+  echo "ThinkOS-Setup.exe: nothing inside it changed since ${exe_v}, keeping the published file (same hash)"
 else
   replace_exe=1
   exe_v="$v"
-  echo "JavisOS-Setup.exe: publishing the build from ${v}"
+  echo "ThinkOS-Setup.exe: publishing the build from ${v}"
 fi
 
 if [ "$mode" = plan ]; then
@@ -85,14 +85,14 @@ if [ "$mode" = plan ]; then
   exit 0
 fi
 
-notes="Desktop installers for JAVIS OS. They install the newest Javis on first run.
+notes="Desktop installers for ThinkOS. They install the newest ThinkOS on first run.
 
-- Windows 10/11: JavisOS-Setup.exe (built from ${exe_v})
-- macOS 11+: JavisOS-macOS.dmg (built from ${v})
+- Windows 10/11: ThinkOS-Setup.exe (built from ${exe_v})
+- macOS 11+: ThinkOS-macOS.dmg (built from ${v})
 
 Steps: QUICKSTART.md (Tiếng Việt) or QUICKSTART.en.md (English)."
 if [ "$exists" = 0 ]; then
-  gh release create desktop --title "JAVIS OS - Windows & macOS installers" --notes "$notes" --latest=false
+  gh release create desktop --title "ThinkOS - Windows & macOS installers" --notes "$notes" --latest=false
 else
   gh release edit desktop --notes "$notes"
 fi
@@ -102,8 +102,8 @@ if [ "$replace_exe" = 1 ]; then
   gh release upload desktop "$exe" --clobber
   # Last, and only after the .exe is up: a failed upload must not leave a fingerprint that
   # makes the next run keep the old file.
-  printf '%s %s\n' "$want" "$v" > "$out/JavisOS-Setup.inputs"
-  gh release upload desktop "$out/JavisOS-Setup.inputs" --clobber
+  printf '%s %s\n' "$want" "$v" > "$out/ThinkOS-Setup.inputs"
+  gh release upload desktop "$out/ThinkOS-Setup.inputs" --clobber
 fi
 
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then

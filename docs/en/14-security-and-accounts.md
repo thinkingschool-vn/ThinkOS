@@ -174,17 +174,17 @@ Signs: an unknown username, the right password reported wrong, your 2FA codes no
 3. **Sign in, open Account > Security.** Read the sign-in history (IP, device, time) and press **Sign out all other devices**.
 4. **Turn 2FA on again** with your phone and keep the 8 recovery codes somewhere safe.
 5. **Remove `JAVIS_ADMIN_PASSWORD` and `JAVIS_RESET_2FA` from the Environment box** and redeploy. The account is not affected. The password sits there in plain text, so do not leave it.
-6. **Find how they got in.** Whoever edited the settings file had access to the server: look for unknown SSH keys (`cat /root/.ssh/authorized_keys`), change the root password (`passwd`), change the password of the Hostinger account and turn on its 2FA, block port 7777 at the firewall once an HTTPS domain works.
+6. **Find how they got in.** Whoever edited the settings file had access to the server: look for unknown SSH keys (`cat /root/.ssh/authorized_keys`), change the root password (`passwd`), change the password of the Hostinger account and turn on its 2FA, block port 7787 at the firewall once an HTTPS domain works.
 7. **Rotate the connection keys** stored in Javis (POS, Cloudflare, Gmail, Zalo, API keys), money and customer data first: someone on the server may have read them.
 8. **Look for anything left behind**: unknown recurring jobs, reminders, agents, plugins, MCP servers; on the server run `crontab -l`.
 
-From this version the Hostinger compose closes port 7777 to the Internet once `DOMAIN_NAME` is set (HTTPS through the domain only). Without a domain the port stays open as before, since it is the only way in.
+From this version the Hostinger compose closes port 7787 to the Internet once `DOMAIN_NAME` is set (HTTPS through the domain only). Without a domain the port stays open as before, since it is the only way in.
 
 ## Blocking CSRF and DNS rebinding
 
 This layer runs in the background and needs nothing turned on, but it is worth knowing about because it is occasionally the culprit behind a puzzling 403.
 
-The problem it solves: the dashboard listens on `localhost:7777`. When you have **not** set a password, any web page open in your browser can still fire a POST request at `http://localhost:7777/...`. The browser stops that page from READING the result, but it does not stop the request from running, so the action still happens. An attacker can also point one of their domains at `127.0.0.1` to slip past origin checks.
+The problem it solves: the dashboard listens on `localhost:7787`. When you have **not** set a password, any web page open in your browser can still fire a POST request at `http://localhost:7787/...`. The browser stops that page from READING the result, but it does not stop the request from running, so the action still happens. An attacker can also point one of their domains at `127.0.0.1` to slip past origin checks.
 
 Javis blocks both paths with a gate standing in front of the login gate itself:
 
@@ -308,7 +308,7 @@ About the `secure` cookie: by default Javis does **not** force it, so it runs ov
 
 - **Always set the admin before going public.** The surest way is setting `JAVIS_ADMIN_USER` + `JAVIS_ADMIN_PASSWORD` at deploy time, so the server is never without an admin.
 - **Use a long enough password.** At least 8 characters; a long, hard to guess phrase is better.
-- **Run over HTTPS for remote access.** Use a custom domain (a Hostinger `*.hstgr.cloud` name, say) or Cloudflare Tunnel rather than exposing raw port 7777 to the Internet. How to point a domain and enable HTTPS: [Branding and custom domains](15-branding-and-domains.md).
+- **Run over HTTPS for remote access.** Use a custom domain (a Hostinger `*.hstgr.cloud` name, say) or Cloudflare Tunnel rather than exposing raw port 7787 to the Internet. How to point a domain and enable HTTPS: [Branding and custom domains](15-branding-and-domains.md).
 - **For a self-managed tunnel**, preserve the original Host or proxy forwarding headers so Javis can recognize remote access. Set a password before exposing the tunnel, especially if a proxy rewrites Host to localhost and strips all forwarding headers.
 - **Turn on two-factor (2FA) right after the first sign-in.** If the password leaks, a stranger still lacks the TOTP code on your phone.
 - **Back up `.secret_key` alongside `settings.json`.** Missing either one means re-entering every API key.
@@ -336,7 +336,7 @@ You are calling the Javis API from another page (a script, an extension, a third
 **You forgot the password.**
 On Docker or Hostinger (since 0.77.1): change `JAVIS_ADMIN_PASSWORD` (and `JAVIS_ADMIN_USER` if you like) in the Environment box and redeploy. At startup Javis sees the env value differs from last time and resets the admin to it; 2FA stays on and every old session is signed out. Leaving the env unchanged changes nothing, so a password you set in the dashboard is not overwritten on every restart.
 
-A VPS installed directly with `install.sh` (systemd): SSH in, set the `JAVIS_ADMIN_PASSWORD` line of the `.env` file in the Javis install folder to the new password (add it if missing), then run `sudo systemctl restart javis`. Javis resets the account to the new value, as on Hostinger.
+A VPS installed directly with `install.sh` (systemd): SSH in, set the `JAVIS_ADMIN_PASSWORD` line of the `.env` file in the Javis install folder to the new password (add it if missing), then run `sudo systemctl restart thinkos`. Javis resets the account to the new value, as on Hostinger.
 
 On Windows and Mac the Javis install folder ships **`reset-auth.bat`** (Windows) and **`reset-auth.command`** (Mac). Double-click it and the old password is gone; open Javis again and set a new one on the Account page. Still signed in? Go to **Account** and click **Forgot your current password?** so Javis opens the right folder. If the script is not usable: edit or delete the `auth` section of `settings.json` in the state folder (Docker: `/data/state`) then restart; or set the admin again with `JAVIS_ADMIN_PASSWORD` after deleting the old `auth` section. Delete it by hand without `JAVIS_ADMIN_PASSWORD` and only a browser on the machine running Javis can create the new account (see section C).
 

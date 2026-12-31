@@ -12,7 +12,7 @@ Three modes, picked in Settings:
 - token: a named tunnel the owner creates in Cloudflare Zero Trust. They paste its token (or the whole install command
   Cloudflare shows, we pick the token out of it), and the public hostname they set there stays fixed.
 - tailscale (0.244.0): the owner installs Tailscale and signs in themselves; Javis asks the local tailscaled to proxy
-  https://<machine>.<tailnet>.ts.net to this server (`tailscale serve`). Only devices in the owner's tailnet can open
+  https://<machine>.<tailnet>.ts.net:8443 to this server (`tailscale serve`). Only devices in the owner's tailnet can open
   it, so nothing is exposed to the Internet at all.
 
 Javis downloads the right `cloudflared` build for the machine on first use (Windows x64/ARM, macOS Intel/Apple
@@ -210,9 +210,9 @@ def install_binary() -> str:
 
 def local_port() -> int:
     try:
-        return int(os.getenv("JAVIS_PORT", "7777"))
+        return int(os.getenv("JAVIS_PORT", "7787"))
     except ValueError:
-        return 7777
+        return 7787
 
 
 def local_target() -> str:
@@ -239,7 +239,7 @@ def ingress_rules(line: str):
 
     cloudflared logs the rules the owner set in the Cloudflare dashboard as an escaped JSON string:
     config="{\\"ingress\\":[{\\"hostname\\":\\"javis.example.com\\", \\"originRequest\\":{},
-    \\"service\\":\\"http://localhost:7777\\"}, ...]}"
+    \\"service\\":\\"http://localhost:7787\\"}, ...]}"
     Reading them back lets Settings show the real address without asking the owner to type it a second time.
     """
     if "Updated to new configuration" not in (line or ""):
@@ -272,7 +272,7 @@ def open_hosts(rules) -> list:
 
 
 def service_points_here(service: str) -> bool:
-    """Whether an ingress service such as http://localhost:7777 reaches this Javis."""
+    """Whether an ingress service such as http://localhost:7787 reaches this Javis."""
     m = re.match(r"^https?://(\[[^\]]+\]|[^/:]+)(?::(\d+))?", (service or "").strip().lower())
     if not m:
         return False
@@ -343,7 +343,10 @@ def kill_stray() -> bool:
 
 TS_SERVE_TIMEOUT = 25
 TS_ENABLE_RE = re.compile(r"https://login\.tailscale\.com/\S+")
-TS_URL_RE = re.compile(r"https://[a-z0-9-]+(?:\.[a-z0-9-]+)*\.ts\.net", re.I)
+# Not 443: tailscaled keeps ONE handler per port for the whole computer, and a Javis OS install uses 443. Taking it over
+# would point that address here, and switching it off would cut the other app's remote access.
+TS_HTTPS_PORT = 8443
+TS_URL_RE = re.compile(r"https://[a-z0-9-]+(?:\.[a-z0-9-]+)*\.ts\.net(?::\d+)?", re.I)
 TS_STATUS_TTL = 10.0
 # Seconds between attempts while Tailscale is missing, signed out or waiting for HTTPS to be enabled.
 TS_RETRY_EVERY = 15
@@ -417,13 +420,13 @@ def tailscale_info(binary: str = None) -> dict:
 
 
 def tailscale_serve_on(binary: str, target: str) -> dict:
-    """Ask tailscaled to proxy https://<machine>.ts.net to `target`.
+    """Ask tailscaled to proxy https://<machine>.ts.net:8443 to `target`.
 
     The first time on a tailnet, Tailscale has to switch HTTPS certificates on: the command then prints a
     login.tailscale.com link and waits for the owner to click Enable. We return that link for Settings to show and
     try again later, instead of hanging a request on it.
     """
-    rc, out = _ts_run(binary, ["serve", "--bg", "--https=443", target], timeout=TS_SERVE_TIMEOUT)
+    rc, out = _ts_run(binary, ["serve", "--bg", f"--https={TS_HTTPS_PORT}", target], timeout=TS_SERVE_TIMEOUT)
     enable = TS_ENABLE_RE.search(out)
     url = TS_URL_RE.search(out)
     return {"ok": rc == 0, "url": url.group(0).lower() if url else "",
@@ -431,8 +434,8 @@ def tailscale_serve_on(binary: str, target: str) -> dict:
 
 
 def tailscale_serve_off(binary: str) -> bool:
-    """Remove only the :443 handler Javis added, never the owner's other serve or funnel entries (`serve reset` would)."""
-    rc, _ = _ts_run(binary, ["serve", "--https=443", "off"], timeout=15)
+    """Remove only the handler ThinkOS added, never the owner's other serve or funnel entries (`serve reset` would)."""
+    rc, _ = _ts_run(binary, ["serve", f"--https={TS_HTTPS_PORT}", "off"], timeout=15)
     return rc == 0
 
 
@@ -743,7 +746,7 @@ class TunnelManager:
                     return
                 continue
             self._serving_bin = ts
-            self.url = res["url"] or (("https://" + info["dns_name"]) if info.get("dns_name") else "")
+            self.url = res["url"] or ((f"https://{info['dns_name']}:{TS_HTTPS_PORT}") if info.get("dns_name") else "")
             self.state, self.error, self.since = "running", "", time.time()
             last_check = last_status = time.time()
             while not stop.is_set():

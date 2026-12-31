@@ -1,6 +1,6 @@
-# JAVIS OS - macOS launchers
+# ThinkOS - macOS launchers
 
-Portable helpers to run JAVIS OS natively on macOS (no Docker), so you can
+Portable helpers to run ThinkOS natively on macOS (no Docker), so you can
 start it like a normal app.
 
 ## Prereqs (once)
@@ -14,10 +14,10 @@ start it like a normal app.
 
 ## Run
 
-- **`JAVIS OS.app`** (repo root) - double-click in Finder to start the server and
-  open `http://127.0.0.1:7777`. Keep the `.app` inside the repo folder (it finds
+- **`ThinkOS.app`** (repo root) - double-click in Finder to start the server and
+  open `http://127.0.0.1:7787`. Keep the `.app` inside the repo folder (it finds
   the repo relative to its own location).
-- **`Start JAVIS OS.command`** / **`Stop JAVIS OS.command`** - double-clickable
+- **`Start ThinkOS.command`** / **`Stop ThinkOS.command`** - double-clickable
   Finder alternatives.
 - **`bin/javis-start.sh`** / **`bin/javis-stop.sh`** - the underlying scripts.
 - **`bin/javis-autostart.sh [install|uninstall]`** - run the server at login via a
@@ -30,7 +30,7 @@ start it like a normal app.
 
 - Every script resolves the repo location from its own path, so the repo can live
   anywhere.
-- Default port is `7777`; override with the `JAVIS_PORT` environment variable.
+- Default port is `7787`; override with the `JAVIS_PORT` environment variable.
 - Bound to `127.0.0.1` (local only). Because it's `localhost`, the browser allows
   the microphone, so voice works without HTTPS. Use Chrome or Edge for speech
   recognition.

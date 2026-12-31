@@ -508,7 +508,7 @@ Every error carries a `code` for machines and an `error` for people. `conversati
 Example:
 
 ```bash
-curl -s http://javis:7777/chatbot-api/v1/turn \
+curl -s http://javis:7787/chatbot-api/v1/turn \
   -H "Authorization: Bearer jvc_..." -H "Content-Type: application/json" \
   -d '{"message_id":"mgr-1","conversation_id":"mgr-user-123","user":{"id":"123","name":"Nguyen Van A"},"scopes":["vai:nhan-vien"],"text":"What does the Cloud Garden concept need?"}'
 ```

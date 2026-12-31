@@ -1,10 +1,10 @@
 # ============================================================
-# JAVIS OS - CAI MOT LAN TREN WINDOWS
+# ThinkOS - CAI MOT LAN TREN WINDOWS
 #
 #   powershell -ExecutionPolicy Bypass -File install.ps1
 #
 # Cai het trong mot luot: Python deps (venv) + BON bo nao CLI chay bang goi thue bao
-# (claude, codex, agy, grok) + .env + giai phong port 7777, roi bat server.
+# (claude, codex, agy, grok) + .env + giai phong port 7787, roi bat server.
 #
 # Vi sao co file nay: truoc day nguoi dung Windows phai tu di bon duong khac nhau (setup.bat
 # chi cai claude + codex; agy va grok phai tu mo PowerShell go tung lenh cua nha cung cap),
@@ -16,10 +16,10 @@
 #   2. Cai CLI xong ma PATH cua PHIEN HIEN TAI chua co -> buoc tong ket bao "chua cai" cho
 #      mot CLI vua cai xong. Refresh-Path doc lai PATH tu registry sau moi lan cai.
 #
-# QUAN TRONG: Javis doc PATH LUC NO BAT. Cai them CLI sau khi server dang chay thi phai
-# khoi dong lai Javis moi thay (stop-javis.bat roi start-javis.vbs).
+# QUAN TRONG: ThinkOS doc PATH LUC NO BAT. Cai them CLI sau khi server dang chay thi phai
+# khoi dong lai ThinkOS moi thay (stop-javis.bat roi start-javis.vbs).
 #
-# KHONG DUOC DUNG CHO BAN PHIM: JavisOS-Setup.exe chay file nay AN (khong co cua so den) va
+# KHONG DUOC DUNG CHO BAN PHIM: ThinkOS-Setup.exe chay file nay AN (khong co cua so den) va
 # hien tung dong ngay trong man hinh Setup. Moi chuong trinh ngoai (winget, npm, pip, script
 # cai cua nha cung cap) di qua Invoke-Capped: cho dung tien trinh do, co gioi han thoi gian.
 #
@@ -54,7 +54,7 @@ function Refresh-Path {
   $env:PATH = (@($m, $u) | Where-Object { $_ }) -join ";"
   # Where the vendor installers drop agy and grok when they do not (or not yet) write PATH.
   # The server searches the same folders (antigravity_cli.py, grok_cli.py), so the summary
-  # below should not call a CLI "missing" that Javis will find anyway.
+  # below should not call a CLI "missing" that ThinkOS will find anyway.
   foreach ($d in @((Join-Path $env:USERPROFILE ".local\bin"),
                    (Join-Path $env:LOCALAPPDATA "agy\bin"),
                    (Join-Path $env:LOCALAPPDATA "Programs\antigravity"),
@@ -115,7 +115,7 @@ function Winget-Install($id, $extra) {
 
 Line ""
 Line " =========================================="
-Line "  JAVIS OS - cai dat tren Windows"
+Line "  ThinkOS - cai dat tren Windows"
 Line " =========================================="
 
 # ---------------------------------------------------------------- [1] Python
@@ -163,7 +163,7 @@ function Find-Python {
 Step 1 "Kiem tra Python"
 if (-not (Find-Python)) {
   if ($script:PyWrongArch) {
-    Warn "Python dang co tren may la ban $($script:PyWrongArch), thu vien cua Javis can ban 64-bit (win-amd64). Cai them Python 3.12 64-bit rieng cho Javis, ban cu de nguyen."
+    Warn "Python dang co tren may la ban $($script:PyWrongArch), thu vien cua ThinkOS can ban 64-bit (win-amd64). Cai them Python 3.12 64-bit rieng cho ThinkOS, ban cu de nguyen."
   }
   if (Have "winget") {
     Line "    Chua co Python 64-bit, dang cai bang winget (1-3 phut)..."
@@ -302,17 +302,12 @@ if ((-not (Test-Path ".env")) -and (Test-Path "env.example")) {
   Ok ".env da co"
 }
 
-# ---------------------------------------------------------------- [5] port 7777
-Step 5 "Giai phong port 7777"
-$conns = Get-NetTCPConnection -LocalPort 7777 -State Listen -ErrorAction SilentlyContinue
-if ($conns) {
-  foreach ($c in $conns) {
-    try { Stop-Process -Id $c.OwningProcess -Force -ErrorAction Stop; Ok "Da tat tien trinh cu PID $($c.OwningProcess)" }
-    catch { Warn "Khong tat duoc PID $($c.OwningProcess) - dong tay roi chay lai." }
-  }
-} else {
-  Ok "Port 7777 dang trong"
-}
+# ---------------------------------------------------------------- [5] ban cu
+Step 5 "Tat ban ThinkOS dang chay (neu co)"
+# stop-javis.ps1 only stops the server of this folder. Another program on the port (a Javis OS install, for one)
+# is reported, never killed.
+$stop = Join-Path $Root "stop-javis.ps1"
+Invoke-Capped -File (Join-Path $PSHOME "powershell.exe") -Arguments "-NoProfile -ExecutionPolicy Bypass -File `"$stop`"" -Minutes 2 | Out-Null
 
 # ---------------------------------------------------------------- tong ket
 Refresh-Path
@@ -335,19 +330,19 @@ foreach ($it in @(
 }
 Line ""
 Line "  Dang nhap tung bo nao NGAY TRONG trang Models cua dashboard - khong can go lenh."
-Line "  Cai them CLI sau nay thi phai KHOI DONG LAI Javis (stop-javis.bat roi start-javis.vbs),"
+Line "  Cai them CLI sau nay thi phai KHOI DONG LAI ThinkOS (stop-javis.bat roi start-javis.vbs),"
 Line "  vi tien trinh dang chay giu PATH cua luc no bat."
 Line ""
 
 # ---------------------------------------------------------------- [5b] tu khoi dong
 # 0.306.0, chu repo 24/10/2026: "mac dinh cai javis tren win hoac mac thi cai khoi dong cung trinh duyet".
-# Dang nhap may la Javis tu chay nen roi tu mo dashboard. Tat: -NoAutostart, javis-autostart.bat uninstall,
+# Dang nhap may la ThinkOS tu chay nen roi tu mo dashboard. Tat: -NoAutostart, javis-autostart.bat uninstall,
 # hoac nut trong trang Cai dat.
 if (-not $NoAutostart) {
   $as = Join-Path $Root "javis-autostart.ps1"
   if (Test-Path $as) {
     $asCode = Invoke-Capped -File (Join-Path $PSHOME "powershell.exe") -Arguments "-NoProfile -ExecutionPolicy Bypass -File `"$as`" install" -Minutes 2 -Quiet
-    if ($asCode -eq 0) { Ok "Tu khoi dong cung Windows: BAT (dang nhap may la Javis tu mo)" }
+    if ($asCode -eq 0) { Ok "Tu khoi dong cung Windows: BAT (dang nhap may la ThinkOS tu mo)" }
     else { Warn "Chua bat duoc tu khoi dong. Bat sau: javis-autostart.bat install" }
   }
   # Watchdog: server dies or hangs mid-session -> restarted within ~3 minutes (javis-watchdog.ps1).
@@ -364,7 +359,7 @@ if ($NoStart) {
   Line "  Cai xong. Bat server: start-javis.vbs (chay nen) hoac setup.bat (hien cua so)."
   exit 0
 }
-Step 6 "Bat Javis"
+Step 6 "Bat ThinkOS"
 $vbs = Join-Path $Root "start-javis.vbs"
 if (Test-Path $vbs) {
   # /open: cho server len roi mo dashboard luon (0.306.0).
@@ -375,5 +370,5 @@ if (Test-Path $vbs) {
   Ok "Server dang chay"
 }
 Line ""
-Line "  Mo: http://localhost:7777"
+Line "  Mo: http://localhost:7787"
 Line ""
