@@ -120,7 +120,7 @@ fake.add_branch("acme/app", short2, "OLD3.md", "old squashed job of chat 2\n")
 w.commit_all(str(wt2), "huy hiệu Hostinger")
 S().ensure(SID2, "acme/app", brain=BRAIN, worktree=str(wt2), base_branch="main")
 S().update(SID2, "acme/app", branch=short2, exec="stuck", title="huy hiệu Hostinger",
-           stuck_reason="Nhánh trên GitHub có commit mà máy này không có, Javis không ghi đè.",
+           stuck_reason="Nhánh trên GitHub có commit mà máy này không có, ThinkOS không ghi đè.",
            gate={"ship_failed": {"kind": "diverged", "tries": 23, "at": 0, "next_at": 0, "task": "huy hiệu Hostinger"}})
 posted.clear()
 try:

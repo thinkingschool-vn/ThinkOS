@@ -149,7 +149,7 @@ async def main_flow():
           all(n in txt for n in ('"Brain Default"', '"Cá Nhân"', '"Work"', '"Công Việc Phụ"')), txt)
     check("nothing was written anywhere", not any(written(b, "x.md") for b in (WORK, PERSONAL, DEFAULT, SIDE)))
     txt, err = await call("javis_write_file", {"path": "x.md", "content": "X", "brain": str(_OUTSIDE)})
-    check("an existing folder that is not a brain is refused", err and "not the path of a Javis brain" in txt, txt)
+    check("an existing folder that is not a brain is refused", err and "not the path of a ThinkOS brain" in txt, txt)
     check("and nothing is written there", not (_OUTSIDE / "x.md").exists())
     txt, err = await call("javis_write_file", {"path": "x.md", "content": "X", "brain": str(_BRAINS)})
     check("BRAINS_DIR itself is not a brain", err and not (_BRAINS / "x.md").exists(), txt)

@@ -415,7 +415,7 @@ print(count() - n)
     srv.shutdown()
     srv.server_close()
     p = run(READ_URI)
-    check("Javis not answering: the script stops and says so", p[0] == 1 and "Javis did not give this brain's inbox" in p[2], p)
+    check("Javis not answering: the script stops and says so", p[0] == 1 and "ThinkOS did not give this brain's inbox" in p[2], p)
     import coding_terminal  # noqa: E402
     as_turn(turn("dashboard", assistant="lan"), lambda: coding_terminal.chay("export KEPT=1", "s9", [str(A)], brain_root=str(A)))
     out = as_turn(turn("dashboard", la_chu=True), lambda: coding_terminal.chay(

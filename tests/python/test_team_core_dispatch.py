@@ -200,7 +200,7 @@ check("kênh hỏng: không đánh dấu đã báo", asyncio.run(api.core_report
 REPORT_OK[0] = True
 SENT.clear()
 n = asyncio.run(api.core_reports())
-check("chờ chủ quyết: báo về, nói rõ Javis không tự duyệt", n == 1 and "Javis không tự duyệt" in SENT[0]["text"]
+check("chờ chủ quyết: báo về, nói rõ Javis không tự duyệt", n == 1 and "ThinkOS không tự duyệt" in SENT[0]["text"]
       and "cần chủ duyệt đăng bài" in SENT[0]["text"], SENT)
 check("cổng duyệt vẫn là của chủ: việc vẫn bị chặn sau khi báo", store.get_task(t2["id"])["status"] == "team_blocked")
 check("việc còn chờ chủ: vẫn theo dõi tiếp", any(t["id"] == t2["id"] for t in store.team_core_watch()))
@@ -240,7 +240,7 @@ JS = (ROOT / "dashboard" / "teams.js").read_text(encoding="utf-8")
 VI = json.loads((ROOT / "dashboard" / "i18n" / "vi.json").read_text(encoding="utf-8"))
 EN = json.loads((ROOT / "dashboard" / "i18n" / "en.json").read_text(encoding="utf-8"))
 check("khung chat nhóm ghi 'qua Javis Core' trên tin Core gửi", "meta.via_core" in JS
-      and VI.get("teams.via_core") == "qua Javis Core" and EN.get("teams.via_core") == "via Javis Core")
+      and VI.get("teams.via_core") == "qua ThinkOS Core" and EN.get("teams.via_core") == "via ThinkOS Core")
 check("host nối báo về bằng _notify_owner", main._TEAM_API.deps.report is _fake_report
       and "report=_notify_owner" in (SERVER / "main.py").read_text(encoding="utf-8"))
 

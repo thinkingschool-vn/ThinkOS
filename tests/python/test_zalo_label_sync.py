@@ -241,13 +241,13 @@ check("taking the label's tag off leaves the other one as the label", tags(b) ==
 # ---- both sides at once ----
 z.get("Regular")["name"] = "Zalo name"
 z.version += 1
-C.update_tag(tag("Regular")["id"], name="Javis name")
+C.update_tag(tag("Regular")["id"], name="ThinkOS name")
 sync("acc", z)
-check("renamed on both sides: Javis wins", bool(z.get("Javis name")) and not z.get("Zalo name") and not tag("Zalo name"), z.names())
+check("renamed on both sides: Javis wins", bool(z.get("ThinkOS name")) and not z.get("Zalo name") and not tag("Zalo name"), z.names())
 z.put("VIP", "u1")
-on(a, "Javis name")
+on(a, "ThinkOS name")
 sync("acc", z)
-check("a chat changed on both sides: Javis wins", z.label_of("u1") == "Javis name" and tags(a) == ["Javis name"])
+check("a chat changed on both sides: Javis wins", z.label_of("u1") == "ThinkOS name" and tags(a) == ["ThinkOS name"])
 z.get("VIP")["name"], z.get("Family")["name"] = "Family", "VIP"      # swapped in the app
 z.version += 1
 before = {n: z.label_of(n) for n in ("u1", "u2", "u3")}
@@ -259,7 +259,7 @@ check("settled after changes on both", settled(z))
 
 # ---- things that go wrong ----
 z.down = True
-C.update_tag(tag("Javis name")["id"], name="Offline edit")
+C.update_tag(tag("ThinkOS name")["id"], name="Offline edit")
 try:
     sync("acc", z)
     check("an unreachable Zalo is an error", False)

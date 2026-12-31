@@ -202,7 +202,7 @@ LEARNING_OFF_NOTE = ("\n\n# === GHI NHỚ MỚI ĐANG TẮT (saving new memories
                      "The user has turned off saving new memories for this brain. Keep using the memory that exists, "
                      "but do NOT create or edit files in memory/ and do not add lines to MEMORY.md. If the user asks "
                      "you to remember something, say clearly that saving memories is off and where to turn it back on "
-                     "(Javis Core, its memory section).")
+                     "(ThinkOS Core, its memory section).")
 
 
 # ── list / edit / forget ──────────────────────────────────────────────────────

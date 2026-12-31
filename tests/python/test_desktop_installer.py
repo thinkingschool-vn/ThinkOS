@@ -244,12 +244,13 @@ for doc in ["QUICKSTART.md", "QUICKSTART.en.md", "README.md", "docs/i18n/vi/READ
     check(f"{doc} offers no command-line desktop install", "get-javis" not in d)
     if "QUICKSTART" in doc:
         desk = d.split("\n## ", 2)[1]
-        check(f"{doc}: the personal computer section links both files and has no command to paste",
-              REL + "JavisOS-Setup.exe" in desk and REL + "JavisOS-macOS.zip" in desk
-              and "```" not in desk, desk[:200])
-        if doc in ("QUICKSTART.md", "QUICKSTART.en.md"):  # translations may name the buttons in their own UI language
-            check(f"{doc}: the personal computer section says how to get past a block",
-                  "Run anyway" in desk and "Open Anyway" in desk and "SignPath Foundation" in desk)
+        if doc in ("QUICKSTART.md", "QUICKSTART.en.md"):   # ThinkOS has no installer of its own yet
+            check(f"{doc}: the personal computer section never sends people to the Javis OS installers",
+                  "javisos.com" not in desk and "install.ps1" in desk and "install.sh" in desk, desk[:200])
+        else:
+            check(f"{doc}: the personal computer section links both files and has no command to paste",
+                  REL + "JavisOS-Setup.exe" in desk and REL + "JavisOS-macOS.zip" in desk
+                  and "```" not in desk, desk[:200])
 
 # ---- the .app bundle actually assembles ----
 dist = ROOT / "dist" / "dmg-stage"
@@ -480,8 +481,7 @@ check("the privacy policy says what Javis fetches on its own, auto-updates inclu
 check("the privacy policy names switches that exist",
       '_ENV = "JAVIS_CLAUDE_AUTO_UPDATE"' in (ROOT / "server" / "claude_update.py").read_text(encoding="utf-8")
       and '"JAVIS_AGY_AUTO_UPDATE"' in (ROOT / "server" / "agy_update.py").read_text(encoding="utf-8"))
-for doc, target in (("README.md", "docs/code-signing-policy.md"), ("QUICKSTART.en.md", "docs/code-signing-policy.md"),
-                    ("QUICKSTART.md", "docs/code-signing-policy.md"),
+for doc, target in (("README.md", "docs/code-signing-policy.md"),
                     ("docs/i18n/vi/README.md", "../../code-signing-policy.md")):
     d = (ROOT / doc).read_text(encoding="utf-8")
     check(f"{doc} links the page under the name 'Code signing policy' (home and download pages must)",
@@ -489,10 +489,6 @@ for doc, target in (("README.md", "docs/code-signing-policy.md"), ("QUICKSTART.e
 for f in (ROOT / "docs" / "code-signing-policy.md", ROOT / "PRIVACY.md"):
     t = f.read_text(encoding="utf-8")
     check(f"{f.name} has no em/en dash", "\u2014" not in t and "\u2013" not in t)
-for doc in ("QUICKSTART.md", "QUICKSTART.en.md"):
-    s = (ROOT / doc).read_text(encoding="utf-8")
-    check(f"{doc} links the Windows installer", base + "JavisOS-Setup.exe" in s)
-    check(f"{doc} links the macOS installer", base + "JavisOS-macOS.zip" in s)
 
 # ---- repo rule: no long dashes ----
 for f in (ISS, BOOT_PS1, OPEN_VBS, LAUNCHER, BOOT_SH, BUILD_DMG, WF, PUBLISH, PK / "make_icons.py", PK / "check_brains.py"):

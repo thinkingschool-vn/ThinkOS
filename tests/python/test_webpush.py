@@ -203,7 +203,7 @@ check("Content-Type là octet-stream", h.get("Content-Type") == "application/oct
 # Đóng vai trình duyệt mở gói ra.
 mo = json.loads(webpush.giai_ma(goi["body"], ua, auth).decode("utf-8"))
 check("CANARY: trình duyệt giải mã ra ĐÚNG nội dung đã gửi",
-      mo["title"] == "Javis" and mo["body"] == "Doanh thu hôm nay 12 đơn", mo)
+      mo["title"] == "ThinkOS" and mo["body"] == "Doanh thu hôm nay 12 đơn", mo)
 # Không có url thì bấm vào thông báo chỉ mở trang chủ, người dùng lại phải tự đi tìm.
 check("gói mang theo đường về đúng mẩu thư", mo["url"] == "/?mo_thu=abc", mo.get("url"))
 check("gói mang tag để tin mới ĐÈ tin cũ, không xếp chồng", mo["tag"] == "javis-abc")

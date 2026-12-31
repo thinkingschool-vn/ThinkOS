@@ -593,7 +593,7 @@ class McpStdioSession:
                     import localefmt
                     mins = int(left // 60) + 1
                     self.last_init_error = localefmt.chu(
-                        f"Kết nối này vừa khởi động hỏng; Javis tự thử lại sau {mins} phút. Bấm kiểm tra, lưu lại kết "
+                        f"Kết nối này vừa khởi động hỏng; ThinkOS tự thử lại sau {mins} phút. Bấm kiểm tra, lưu lại kết "
                         "nối hoặc đăng nhập lại để thử ngay.",
                         f"This connection failed to start; next automatic try in {mins} min. Press test, save the "
                         "connection or sign in again to try now.")
@@ -1119,7 +1119,7 @@ class SessionPool:
         down = self._down.get(key)
         if down and down[1] == h and time.time() - down[0] < _DOWN_TTL:
             return (f"ERROR: nguồn {spec.get('label') or key} vừa không khởi động được "
-                    f"({down[2]}). Javis tạm ngừng gọi nguồn này {_DOWN_TTL} giây, đừng gọi lại "
+                    f"({down[2]}). ThinkOS tạm ngừng gọi nguồn này {_DOWN_TTL} giây, đừng gọi lại "
                     "liên tục: báo người dùng bấm Kiểm tra ở trang Ứng dụng.")
         started = [False]
 

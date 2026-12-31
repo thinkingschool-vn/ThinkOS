@@ -57,7 +57,7 @@ async def _ask(box, args, who) -> str:
         missing = names if args.get("again") else box.values(names)[1]
         if not missing:
             return "Already saved: " + ", ".join(names) + ". Use op=run."
-        return ("This chat is outside the Javis page, so no box can open here. Tell the person to open Javis, Apps page, "
+        return ("This chat is outside the ThinkOS page, so no box can open here. Tell the person to open ThinkOS, Apps page, "
                 "\"Khoá riêng\" (Private keys), add " + ", ".join(missing) + " there and then write here again. "
                 "They must not send the key in this chat.")
     ask = box.open_ask(sid, names, args.get("why"), bool(args.get("again")))

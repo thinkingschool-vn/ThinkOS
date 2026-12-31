@@ -236,9 +236,9 @@ def build_system_prompt(brain: str = "brain", include_memory: bool = True,
         _t = usage_store.summary().get("today", {}).get("total", {})
         if _t.get("in") or _t.get("out"):
             _c = f", ~${_t.get('cost', 0):.4f}" if _t.get("cost") else ""
-            base += (f"\n\n# === MỨC DÙNG HÔM NAY (today's usage, measured by Javis) ===\n"
+            base += (f"\n\n# === MỨC DÙNG HÔM NAY (today's usage, measured by ThinkOS) ===\n"
                      f"{_t.get('in', 0):,} tokens in + {_t.get('out', 0):,} tokens out over "
-                     f"{_t.get('turns', 0)} turns{_c}. Javis MEASURES these tokens ITSELF; they are NOT the "
+                     f"{_t.get('turns', 0)} turns{_c}. ThinkOS MEASURES these tokens ITSELF; they are NOT the "
                      f"subscription plan's quota (most providers do not expose account quotas through the "
                      f"API). Per-provider detail is in the 'Usage' panel of the dashboard.")
     except Exception:
@@ -255,7 +255,7 @@ def _javis_capability_summary(brain: str, skills=None) -> str:
         return ""
     if not any(c.values()):
         return ""
-    parts = ["\n\n# === NĂNG LỰC JAVIS HIỆN CÓ (current capabilities: details and triggers in `Javis/index.md`) ==="]
+    parts = ["\n\n# === NĂNG LỰC ThinkOS HIỆN CÓ (current capabilities: details and triggers in `Javis/index.md`) ==="]
     if c["agents"]:
         parts.append("Agents: " + ", ".join(a["name"] for a in c["agents"][:30]))
     if c["skills"]:
@@ -303,7 +303,7 @@ def _skill_router_block(brain: str, root: str, skills=None) -> str:
     if cut:
         lines.append(f"…(+{cut} more skills not named here; `javis_use_skill(find=...)` finds them)")
     lines.append(
-        "HOW TO USE: a turn may open with \"[Skills that may fit this request...\": the skills Javis ranked best for "
+        "HOW TO USE: a turn may open with \"[Skills that may fit this request...\": the skills ThinkOS ranked best for "
         "it, with their whole description. When the request MATCHES a skill (there, or by its name here), LOAD it "
         "and FOLLOW it - call tool `javis_use_skill(name=<slug>)` if the engine has it; otherwise open "
         f"`{sk_dir}/<slug>/SKILL.md` with a file-reading tool and follow its instructions. To find a skill for a job "
@@ -384,7 +384,7 @@ class MainRenderingTests(unittest.TestCase):
         prompt = main.build_system_prompt(str(self.brain), project_id="project-1", session_id="session-1")
         blocks = ["KERNEL:", "HỒ SƠ NGƯỜI DÙNG", "BỘ NHỚ DÀI HẠN", "GHI NHỚ MỚI ĐANG TẮT", "<PROJECT RULES>",
                   "<SESSION ASSET REFERENCES>", "<CORE ROLE>", "LỚP AGENTIC", main._RESONANCE_GOAL_HINT,
-                  "NĂNG LỰC JAVIS HIỆN CÓ", "SKILL KHẢ DỤNG", "BÂY GIỜ", "NGÔN NGỮ", "MỨC DÙNG HÔM NAY"]
+                  "NĂNG LỰC ThinkOS HIỆN CÓ", "SKILL KHẢ DỤNG", "BÂY GIỜ", "NGÔN NGỮ", "MỨC DÙNG HÔM NAY"]
         self.assertEqual([prompt.index(block) for block in blocks], sorted(prompt.index(block) for block in blocks))
         without_memory = main.build_system_prompt(str(self.brain), include_memory=False)
         # #1349: the profile is a behaviour contract and stays; only the brain's memory index is left out.
@@ -536,8 +536,8 @@ class MainRenderingTests(unittest.TestCase):
         self.assertEqual(R.render_clock_language("FIXED CLOCK", "\nLANGUAGE"), "\n\n# === BÂY GIỜ ===\nFIXED CLOCK\nLANGUAGE")
         self.assertEqual(R.render_usage_block({}), "")
         self.assertEqual(R.render_usage_block({"in": 0, "out": 0, "turns": 2, "cost": 3.0}), "")
-        expected = ("\n\n# === MỨC DÙNG HÔM NAY (today's usage, measured by Javis) ===\n"
-                    "1,234 tokens in + 5 tokens out over 2 turns, ~$0.1200. Javis MEASURES these tokens ITSELF; they "
+        expected = ("\n\n# === MỨC DÙNG HÔM NAY (today's usage, measured by ThinkOS) ===\n"
+                    "1,234 tokens in + 5 tokens out over 2 turns, ~$0.1200. ThinkOS MEASURES these tokens ITSELF; they "
                     "are NOT the subscription plan's quota (most providers do not expose account quotas through the "
                     "API). Per-provider detail is in the 'Usage' panel of the dashboard.")
         self.assertEqual(R.render_usage_block({"in": 1234, "out": 5, "turns": 2, "cost": 0.12}), expected)

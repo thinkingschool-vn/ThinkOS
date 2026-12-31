@@ -130,7 +130,7 @@ def file_refusal(c: dict, name: str) -> Optional[dict]:
     if not channels.can_send_file(channel):
         label = channels.nhan_giao_dien(channel)
         return {"ok": False, "code": "unsupported", "error": localefmt.chu(
-            f"{label} chưa gửi được ảnh hay file từ Javis", f"{label} cannot send images or files from Javis yet")}
+            f"{label} chưa gửi được ảnh hay file từ ThinkOS", f"{label} cannot send images or files from ThinkOS yet")}
     return None
 
 
@@ -375,8 +375,8 @@ async def rename_conversation(conv_id: int, name: str) -> dict:
     if kind:
         remote, err = await channels.rename(channel, _send_account(c), str(c.get("external_chat_id") or ""), new, chat_type)
         if not remote:
-            warning = localefmt.chu(f"Đã đổi tên trong Javis, nhưng {channels.nhan_giao_dien(channel)} không nhận: {err}",
-                                    f"Renamed in Javis, but {channels.nhan_giao_dien(channel)} refused: {err}")
+            warning = localefmt.chu(f"Đã đổi tên trong ThinkOS, nhưng {channels.nhan_giao_dien(channel)} không nhận: {err}",
+                                    f"Renamed in ThinkOS, but {channels.nhan_giao_dien(channel)} refused: {err}")
     stored = conversations.rename_conversation(
         int(c["id"]), new, channel_title=new if remote and kind == "title" else None,
         alias=new if remote and kind == "alias" else None)

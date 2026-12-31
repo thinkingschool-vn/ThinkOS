@@ -88,10 +88,10 @@ def validate_description(desc) -> Optional[str]:
     if len(d) > SKILL_DESC_MAX:
         return localefmt.chu(
             f"description dài {len(d)} ký tự, vượt trần {SKILL_DESC_MAX} (chuẩn Agent Skills). "
-            f"Javis chỉ đọc {SKILL_DESC_MAX} ký tự đầu để tìm skill, phần dư bị bỏ qua. Rút gọn, "
+            f"ThinkOS chỉ đọc {SKILL_DESC_MAX} ký tự đầu để tìm skill, phần dư bị bỏ qua. Rút gọn, "
             "đưa ví dụ chi tiết xuống mục '## Khi nào dùng' trong thân file.",
             f"description is {len(d)} characters, over the {SKILL_DESC_MAX} limit (the Agent Skills "
-            f"standard). Javis reads only the first {SKILL_DESC_MAX} characters to find a skill, so the "
+            f"standard). ThinkOS reads only the first {SKILL_DESC_MAX} characters to find a skill, so the "
             "rest is ignored. Shorten it and move detailed examples into a '## When to use' section in the body.")
     if _DESC_BOILERPLATE_RE.match(d):
         return localefmt.chu(

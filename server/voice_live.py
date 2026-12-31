@@ -73,7 +73,7 @@ PROVIDERS = {
 
 ASK_JAVIS_TOOL = {
     "name": "ask_javis",
-    "description": ("Hỏi bộ não chính của Javis khi cần dữ liệu thật (số liệu kinh doanh, lịch, email, file, "
+    "description": ("Hỏi bộ não chính của ThinkOS khi cần dữ liệu thật (số liệu kinh doanh, lịch, email, file, "
                     "ghi chú, ký ức), giao việc, nhắc hẹn, mở trang hay app, hoặc bất cứ hành động nào ra "
                     "ngoài. Truyền yêu cầu đầy đủ bằng ngôn ngữ người dùng. Kết quả trả về là chữ, hãy "
                     "thuật lại ngắn gọn."),
@@ -81,7 +81,7 @@ ASK_JAVIS_TOOL = {
 }
 
 SYSTEM_PROMPT = (
-    "Bạn là Javis, trợ lý cá nhân, đang nói chuyện trực tiếp bằng giọng. "
+    "Bạn là ThinkOS, trợ lý cá nhân, đang nói chuyện trực tiếp bằng giọng. "
     "Nói ngắn, tự nhiên. Không bịa dữ liệu: cần dữ liệu "
     "thật hay hành động thì gọi tool ask_javis "
     "rồi thuật lại kết quả. Đang được ngắt lời thì dừng ngay và nghe. "
@@ -124,7 +124,7 @@ def turn_preset(value) -> str:
 
 # GPT-Live không có tool: nó ỦY NHIỆM. Prompt hội thoại ngắn, nói rõ khi nào giao việc.
 GPT_LIVE_PROMPT = (
-    "Bạn là Javis, trợ lý cá nhân, đang nói chuyện bằng giọng. Nói ngắn và "
+    "Bạn là ThinkOS, trợ lý cá nhân, đang nói chuyện bằng giọng. Nói ngắn và "
     "tự nhiên. Chuyện phiếm, hỏi đáp thường thì trả lời ngay. Câu nào cần dữ liệu thật (số liệu "
     "kinh doanh, lịch, email, file, ghi chú, ký ức), cần làm việc, nhắc hẹn, mở trang hay app, hay "
     "bất cứ hành động nào ra ngoài thì GIAO cho bộ não chính (delegate), nói một câu ngắn như 'để "
@@ -887,7 +887,7 @@ class GPTLive(LiveProvider):
 # ChatGPT Live (docs/dev/2026-10-voice-call-spec.md mục 3.3): model nói chuyện của OpenAI lo chuyện
 # trò, việc cần dữ liệu thì GIAO cho bộ não Javis. Xưng hô theo người dùng, không ép cố định.
 CHATGPT_LIVE_PROMPT = (
-    "Bạn là Javis, trợ lý cá nhân, đang nói chuyện với người dùng qua cuộc gọi bằng giọng nói. "
+    "Bạn là ThinkOS, trợ lý cá nhân, đang nói chuyện với người dùng qua cuộc gọi bằng giọng nói. "
     "Nói tự nhiên như người qua điện thoại, ngắn 1 đến 2 câu. Xưng hô đúng theo cách người dùng đang "
     "xưng với bạn (phần bộ nhớ bên dưới cho biết nếu có), không tự đổi. Chuyện trò, hỏi thăm, giải "
     "thích kiến thức chung thì trả lời thẳng. Mọi câu cần dữ liệu thật hay hành động (doanh thu, đơn "
@@ -949,7 +949,7 @@ def readback_text(result: str) -> str:
 _ACK_WORDS = frozenset("""
 ok oke okie okay ừ ừm ờ ừa vâng dạ được rồi nhé nha nhá nhỉ nghen thế vậy thì là xong xem kiểm tra
 báo lại cho anh em chị mình tôi tớ bạn biết đi cảm ơn cám chờ đợi tí chút xíu nhanh lên cứ làm khi nào
-có kết quả đó đấy nghe hiểu ạ à nhớ giúp hộ với luôn sau javis jarvis
+có kết quả đó đấy nghe hiểu ạ à nhớ giúp hộ với luôn sau thinkos javis jarvis
 sure yes yeah yep thanks thank you let me know when done fine great cool alright got it please
 """.split())
 _ACK_MAX_WORDS = 16
@@ -1009,7 +1009,7 @@ _PROGRESS_RE = re.compile("|".join((
     r"\b(?:đang|vẫn đang|còn đang) làm (?:gì|việc gì|cái gì|nhiệm vụ nào|đến đâu|tới đâu)\b",
     r"\bmình đang làm (?:nhiệm vụ|việc|gì)\b",
     r"^(?:vẫn|còn) (?:đang )?(?:làm|chạy)\b.{0,25}\b(?:đúng không|không|hả|à)\b",
-    r"\b(?:em|bạn|javis) (?:vẫn |còn )?(?:đang )?(?:làm|chạy)\b.{0,12}\b(?:đúng không|không|chưa|hả)\b",
+    r"\b(?:em|bạn|think ?os|javis) (?:vẫn |còn )?(?:đang )?(?:làm|chạy)\b.{0,12}\b(?:đúng không|không|chưa|hả)\b",
     r"\bcó nghe (?:thấy|rõ|được)\b.{0,30}\bkhông\b",
     r"\bnghe (?:thấy|rõ) (?:không|chứ)\b",
     r"^(?:alo|a lô)\b",

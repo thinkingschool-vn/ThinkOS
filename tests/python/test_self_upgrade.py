@@ -201,7 +201,7 @@ url = SU.report_url("Zalo  ảnh lớn\nbị lỗi", "Gửi ảnh 12 MB thì l�
 q = parse_qs(urlparse(url).query)
 check("link báo lỗi: mở trang tạo issue của repo gốc", url.startswith(f"https://github.com/{SU.SOURCE_REPO}/issues/new?"), url)
 check("link báo lỗi: tiêu đề một dòng, nội dung kèm phiên bản", q["title"] == ["Zalo ảnh lớn bị lỗi"]
-      and q["body"][0].startswith("Gửi ảnh 12 MB") and q["body"][0].endswith("Javis v0.606.1"), q)
+      and q["body"][0].startswith("Gửi ảnh 12 MB") and q["body"][0].endswith("ThinkOS v0.606.1"), q)
 big = SU.report_url("Lỗi dài", "Dòng chẩn đoán dài. " * 2000)
 check("nội dung quá dài: cắt cho vừa link, có ghi chú đã cắt", len(big) <= SU.REPORT_URL_MAX
       and "cut to fit" in parse_qs(urlparse(big).query)["body"][0], len(big))
@@ -308,7 +308,7 @@ check("main: chỉ nối phiên bản, không nối đường chạy cập nhậ
       and src.count("await _update_core(") == 1)
 check("prompt trợ lý: chủ bảo cải tiến thì dùng javis_improve, không ai bảo thì chỉ đề xuất",
       "CHỦ bảo cải tiến" in src and "`javis_improve`" in src)
-check("prompt trợ lý: không tự cập nhật, chỉ sang trang Cập nhật", "Javis KHÔNG tự cập nhật" in src
+check("prompt trợ lý: không tự cập nhật, chỉ sang trang Cập nhật", "ThinkOS KHÔNG tự cập nhật" in src
       and "op=update để máy lên bản mới" not in src)
 plugin_src = (ROOT / "system/plugins/javis-improve/plugin.py").read_text(encoding="utf-8")
 check("op=source không còn dặn gọi op=update sau merge", "op=update để máy này cập nhật" not in plugin_src

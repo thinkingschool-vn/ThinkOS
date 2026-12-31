@@ -153,7 +153,7 @@ def claim_port(argv=None, environ=None, log=None):
     holders = [(p, process_command(p), process_cwd(p)) for p in listener_pids(port) if p != me]
     if decide(holders, managed_by_launchd(environ)) == "stop":
         for pid, cmd, _ in holders:
-            log(f"[port-guard] port {port} is held by a Javis server launchd does not manage (PID {pid}: {cmd[:120]}); "
+            log(f"[port-guard] port {port} is held by a ThinkOS server launchd does not manage (PID {pid}: {cmd[:120]}); "
                 "stopping it so the launchd copy takes over")
             _stop(pid)
         deadline = time.time() + 10

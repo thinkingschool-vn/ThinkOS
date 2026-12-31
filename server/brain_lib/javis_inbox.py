@@ -35,7 +35,7 @@ def refresh(now=False):
         return _last["path"]
     s = settings()
     if not s:
-        raise sqlite3.OperationalError("Javis gave this program no inbox of its own")
+        raise sqlite3.OperationalError("ThinkOS gave this program no inbox of its own")
     import http.client
     from urllib.parse import urlsplit
     try:
@@ -54,7 +54,7 @@ def refresh(now=False):
             raise ValueError("HTTP %s %s" % (r.status, said[:200]))
         path = str(json.loads(said)["copy"])
     except (OSError, ValueError, KeyError, http.client.HTTPException) as e:
-        raise sqlite3.OperationalError("Javis did not give this brain's inbox: %s: %s" % (type(e).__name__, e))
+        raise sqlite3.OperationalError("ThinkOS did not give this brain's inbox: %s: %s" % (type(e).__name__, e))
     _last.update(at=time.monotonic(), path=path)
     return path
 

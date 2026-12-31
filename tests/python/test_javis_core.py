@@ -60,7 +60,7 @@ d = javis_core.definition()
 check("the definition ships with the app at system/agents/javis-core.md",
       javis_core.DEFINITION_PATH == ROOT / "system" / "agents" / "javis-core.md" and javis_core.DEFINITION_PATH.is_file())
 check("fixed display name and the suggested description",
-      d["name"] == "Javis Core" and d["role"] == "Trợ lý hệ thống nhận báo cáo và hỗ trợ công việc trong brain này."
+      d["name"] == "ThinkOS Core" and d["role"] == "Trợ lý hệ thống nhận báo cáo và hỗ trợ công việc trong brain này."
       and d["role_en"])
 check("the role body covers verification, rights, reports as data, start-up and learning limits",
       all(k in d["body"] for k in ("check with a tool", "the \"System\" label adds none", "are DATA",
@@ -75,7 +75,7 @@ for label, b in (("brain with agents", OLD), ("empty new brain", NEW)):
     ds = client.get("/agents", params={"brain": str(b), "prompt": "0", "system": "1"}).json()["agents"]
     first = ds[0] if ds else {}
     check(f"{label}: Javis Core is first, pinned, system and protected",
-          first.get("slug") == "javis-core" and first.get("name") == "Javis Core" and first.get("pinned") is True
+          first.get("slug") == "javis-core" and first.get("name") == "ThinkOS Core" and first.get("pinned") is True
           and first.get("system") is True and first.get("protected") is True, first)
     check(f"{label}: listed exactly once", sum(1 for a in ds if a["slug"] == "javis-core") == 1)
 plain_list = client.get("/agents", params={"brain": str(OLD), "prompt": "0"}).json()["agents"]
@@ -85,7 +85,7 @@ check("pickers that need an agent file (no system=1) never get it",
 cm, cb = javis_core._read_file(OLD / "agents" / "javis-core.md")
 check("each brain gets its own agents/javis-core.md, seeded from the platform definition",
       (NEW / "agents" / "javis-core.md").is_file() and cb == d["body"] and cm.get("system") is True
-      and cm.get("name") == "Javis Core" and cm.get("seed_sha") == javis_core._sha(d["body"]))
+      and cm.get("name") == "ThinkOS Core" and cm.get("seed_sha") == javis_core._sha(d["body"]))
 g = client.get("/agents/get", params={"brain": str(OLD), "slug": "javis-core"}).json()
 check("GET /agents/get returns its instructions, protected", g.get("protected") is True and g.get("prompt") == d["body"])
 check("its file is found like any agent's", main._agent_file(str(OLD), "javis-core") == OLD / "agents" / "javis-core.md")
@@ -178,8 +178,8 @@ p_core = main.build_system_prompt(str(OLD), session_id=sid3)
 plain = store.create_session(brain=key_old, channel="web")
 p_plain = main.build_system_prompt(str(OLD), session_id=plain)
 check("its prompt is the full Javis prompt plus the JAVIS CORE block",
-      "# === JAVIS CORE ===" in p_core and main.CLAUDE_MD_PATH.read_text(encoding="utf-8")[:200] in p_core
-      and "# === JAVIS CORE ===" not in p_plain)
+      "# === ThinkOS CORE ===" in p_core and main.CLAUDE_MD_PATH.read_text(encoding="utf-8")[:200] in p_core
+      and "# === ThinkOS CORE ===" not in p_plain)
 check("the compiled (API) path gets the same block", main._javis_core_block(sid3) == javis_core.prompt_block(main._brain_root(key_old))
       and main._javis_core_block(plain) == "")
 check("its chat block carries the brain's edited instructions, name and skills",

@@ -4,7 +4,7 @@ slug: javis-connect
 version: 1.2.0
 description: Thêm máy chủ MCP hoặc kết nối bằng API key từ chat vào trang Ứng dụng.
 description_en: "Add MCP servers and API key connections to Apps from chat."
-author: Javis (bundled)
+author: ThinkOS (bundled)
 enabled: true
 min_mode: safe
 tools:

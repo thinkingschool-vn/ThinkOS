@@ -353,7 +353,7 @@ class DiscordBot(HangLuot):
                 return       # people talking to each other in a server channel
         if self.chat_ids and meta["user_id"] not in self.chat_ids and chat not in self.chat_ids:
             await self._send(client, chat, localefmt.chu(
-                "Bạn không có quyền dùng bot Javis này.", "You are not allowed to use this Javis bot."))
+                "Bạn không có quyền dùng bot ThinkOS này.", "You are not allowed to use this ThinkOS bot."))
             return
         self._reply_to[chat] = meta["message_id"] if meta["chat_type"] != "private" else None
         if await self._refused(client, chat, meta):

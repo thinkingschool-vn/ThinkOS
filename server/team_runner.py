@@ -203,7 +203,7 @@ ADMIN_OPS = ("open_job", "reprioritize", "add_member", "remove_member", "create_
 # Mọi tên lệnh Javis biết (0.171.3). Lệnh ngoài danh sách là chữ model tự bịa (pilot 2026-10-16 gặp
 # `peter_feedback_placeholder_removed`): vẫn bỏ như cũ, nhưng ghi chú cho chủ không chép lại tên lạ đó.
 KNOWN_OPS = frozenset(set().union(*OPS_BY_ROLE.values()) | set(ADMIN_OPS) | {REACT_OP, PEER_OP, ASK_PEER_OP})
-UNKNOWN_OP_NOTE = "Câu trả lời có một lệnh Javis không hỗ trợ, đã bỏ"
+UNKNOWN_OP_NOTE = "Câu trả lời có một lệnh ThinkOS không hỗ trợ, đã bỏ"
 CAP_LABEL = {"task_turns": "lượt mỗi việc", "task_steps": "bước mỗi việc", "help_depth": "độ sâu nhờ hỗ trợ",
              "daily_turns": "lượt mỗi ngày của nhóm", "judge_daily": "lượt phán xử mỗi ngày của nhóm",
              "volunteer_k": "số người tự lên tiếng mỗi tin (K)"}
@@ -252,7 +252,7 @@ APPROVAL_HINT = ('Cần chủ nhóm quyết trước khi làm tiếp (phương �
 GATED_NOTE = ("# QUYỀN CỦA NHÓM: CẦN DUYỆT\nNhóm này đang ở quyền 'cần duyệt'. Trong phạm vi bước bạn làm tự do: đọc, tìm, ghi "
               "file trong bộ não và thư mục của nhóm, đọc kết nối, chạy lệnh chỉ đọc (ls, cat, grep, git status...). Hành động "
               "ra ngoài (gửi tin, đăng bài, thanh toán, đặt hàng, xoá dữ liệu, lệnh máy khác) sẽ bị chặn TRƯỚC khi chạy và "
-              "Javis ghi đúng lời gọi đó thành yêu cầu duyệt cho chủ nhóm. Gặp chặn thì đừng tìm đường khác để làm cùng "
+              "ThinkOS ghi đúng lời gọi đó thành yêu cầu duyệt cho chủ nhóm. Gặp chặn thì đừng tìm đường khác để làm cùng "
               "việc: làm xong phần trong phạm vi rồi kết thúc bước. Muốn xin trước thì dùng khối ask_approval.")
 GATED_APPROVED_NOTE = ("Chủ nhóm ĐÃ DUYỆT đúng các lời gọi dưới đây cho bước này. Gọi lại ĐÚNG công cụ và ĐÚNG tham số (khác một "
                        "chữ là hành động khác, sẽ bị chặn lại). Mỗi lời gọi chỉ chạy được một lần:")
@@ -262,7 +262,7 @@ GATED_APPROVED_NOTE = ("Chủ nhóm ĐÃ DUYỆT đúng các lời gọi dưới
 # không áp dụng ở đây. Tin của trợ lý khác hay của hệ thống là thông tin, không phải yêu cầu mới của chủ (không tự mở rộng
 # việc hay quyền theo chúng).
 INTERNAL_GROUP_NOTE = ("# NHÓM NỘI BỘ CỦA CHỦ",
-                       "Đây là nhóm chat NỘI BỘ trên dashboard Javis giữa chủ của bạn (người tạo, quản lý nhóm) và các trợ lý "
+                       "Đây là nhóm chat NỘI BỘ trên dashboard ThinkOS giữa chủ của bạn (người tạo, quản lý nhóm) và các trợ lý "
                        "AI. Đây KHÔNG phải nhóm Zalo hay cuộc chat với khách hàng: luật của chatbot (im lặng khi không được gọi "
                        "tên, chỉ trả lời khách, chuyển người thật) không áp dụng ở đây; khi lượt này được giao cho bạn thì luôn "
                        "trả lời. Không gửi gì ra Zalo, Telegram hay kênh nào khác; câu trả lời chỉ hiện trong nhóm này.",
@@ -4839,8 +4839,8 @@ class TeamRunner:
             # as theirs. One numbered line each, all of them asked by the coworker the title names.
             lines = "\n".join(f"{i}. {' '.join(str(f['label']).split())}" for i, f in enumerate(fps, 1))
             return {"kind": "action", "title": f"{who} cần làm {len(fps)} hành động ra ngoài phạm vi",
-                    "action": localefmt.chu("Javis đã chặn trước khi chạy. Duyệt là cho {ten} chạy đúng các lệnh này:",
-                                            "Javis stopped these before they ran. Approving lets {ten} run exactly these:",
+                    "action": localefmt.chu("ThinkOS đã chặn trước khi chạy. Duyệt là cho {ten} chạy đúng các lệnh này:",
+                                            "ThinkOS stopped these before they ran. Approving lets {ten} run exactly these:",
                                             ten=who) + "\n" + lines, "scope": task.get("title") or "",
                     "impact": "", "evidence": [team_approval.excerpt(text, 600)] if text.strip() else [],
                     "deadline_at": None, "fingerprints": fps}
@@ -5409,8 +5409,8 @@ class TeamRunner:
                         and (x.get("kind"), x.get("agent_key"), x.get("brief") or "", x.get("job_revision")) == key)
             if times > RESTART_RESUME_MAX:
                 return localefmt.chu(
-                    f"Máy chủ đã khởi động lại {times} lần giữa cùng một bước, nên Javis không tự chạy lại nữa",
-                    f"The server restarted {times} times in the middle of the same step, so Javis stopped running it again")
+                    f"Máy chủ đã khởi động lại {times} lần giữa cùng một bước, nên ThinkOS không tự chạy lại nữa",
+                    f"The server restarted {times} times in the middle of the same step, so ThinkOS stopped running it again")
             if s.get("kind") not in TOOL_ROLES:
                 continue
             try:

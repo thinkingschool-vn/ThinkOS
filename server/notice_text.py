@@ -45,7 +45,7 @@ PROMPT = (
 # "will / is / let me", then a working verb, with no "đã" (done) in between. English: the usual openers.
 _NARRATION = re.compile(
     r"^(?:"
-    r"(?:để|bây giờ|giờ|trước tiên|đầu tiên)?\s*(?:em|mình|tôi|tớ|javis)\s+"
+    r"(?:để|bây giờ|giờ|trước tiên|đầu tiên)?\s*(?:em|mình|tôi|tớ|think ?os|javis)\s+"
     r"(?:sẽ|đang|xin phép|tiếp tục|cần|bắt đầu|thử)?\s*"
     r"(?:kiểm tra|kiểm|xem|xem lại|đọc|rà|rà soát|tìm|tra|tra cứu|đối chiếu|mở|lấy|soát|chạy|gọi|tải|"
     r"truy vấn|nạp|quét|liệt kê|lọc|so sánh|tổng hợp|phân tích|bắt đầu|tiến hành|thử)\b"

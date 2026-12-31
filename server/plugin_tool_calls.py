@@ -86,7 +86,7 @@ async def call(name: Any, args: Any, vault_root: Optional[str], run: Optional[di
     run = run or _RUN.get() or {"perm": "readonly", "depth": 0}
     name = str(name or "")
     if not _NAME_RE.match(name) or name in _META:
-        return f"ERROR: call_tool needs the name of a tool Javis lists, not {name!r}"
+        return f"ERROR: call_tool needs the name of a tool ThinkOS lists, not {name!r}"
     if args is not None and not isinstance(args, dict):
         return "ERROR: call_tool arguments must be a dict"
     if int(run.get("depth") or 0) >= DEPTH_MAX:

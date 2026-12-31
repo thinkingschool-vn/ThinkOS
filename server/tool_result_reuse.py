@@ -58,7 +58,7 @@ CONTENT_TOOLS = frozenset({
     "javis_query",
 })
 
-REFERENCE_MARK = "[Javis: identical to another result"
+REFERENCE_MARK = "[ThinkOS: identical to another result"
 REFERENCE = (REFERENCE_MARK + " of this same {tool} call (same arguments) in this turn, which is kept in full in "
              "this conversation. Not repeated, to save tokens: use that result.]")
 

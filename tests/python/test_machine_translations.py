@@ -34,7 +34,9 @@ _spec.loader.exec_module(ct)
 LINK = re.compile(r"\]\(([^)\s]+)\)|<img[^>]*\bsrc=\"([^\"]+)\"")
 CODE = re.compile(r"```.*?```|`[^`\n]*`", re.DOTALL)
 HEADING = re.compile(r"^#{1,6}\s+(.+?)\s*#*\s*$", re.M)
-PAIRS = {"README.md": "README.md", "QUICKSTART.md": "QUICKSTART.en.md"}
+# README.md left this list with the move to ThinkOS: it is a short Vietnamese page with README.en.md beside it, and the
+# translated READMEs under docs/i18n/ still describe Javis OS.
+PAIRS = {"QUICKSTART.md": "QUICKSTART.en.md"}
 
 
 def slug(h: str) -> str:
@@ -60,7 +62,7 @@ def anchors(text: str) -> set:
 langs = sorted(p.name for p in (R / "docs" / "i18n").iterdir() if p.is_dir() and p.name not in ct.HAND_KEPT)
 check("there are machine-translated languages", len(langs) >= 3, str(langs))
 
-readme_en = (R / "README.md").read_text(encoding="utf-8")
+readme_en = (R / "README.en.md").read_text(encoding="utf-8")
 quick_en = (R / "QUICKSTART.en.md").read_text(encoding="utf-8")
 
 # Calibrate slug() on the English README, whose anchors GitHub already renders correctly.
@@ -105,8 +107,6 @@ for code in langs:
         check(f"{rel}: same number of sections as {source}", src_sections == own_sections,
               f"{own_sections} vs {src_sections}")
 
-    check(f"README.md language bar links docs/i18n/{code}/README.md",
-          f"(docs/i18n/{code}/README.md)" in readme_en)
     check(f"QUICKSTART.en.md links docs/i18n/{code}/QUICKSTART.md",
           f"(docs/i18n/{code}/QUICKSTART.md)" in quick_en)
 
@@ -128,11 +128,6 @@ with tempfile.TemporaryDirectory() as _d:
 _stale_bars = ct.rewrite_bars(write=False)
 check("language bars are complete and consistent (tools/check_translations.py --bars)",
       not _stale_bars, ", ".join(_stale_bars[:5]))
-
-# The English README must not point at a translation that does not exist.
-for code in re.findall(r"\(docs/i18n/([A-Za-z-]+)/README\.md\)", readme_en):
-    check(f"README.md links an existing docs/i18n/{code}/README.md",
-          (R / "docs" / "i18n" / code / "README.md").is_file())
 
 if _fails:
     print(f"\nFAIL - {len(_fails)} check(s) failed")

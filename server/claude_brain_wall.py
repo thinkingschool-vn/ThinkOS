@@ -62,7 +62,7 @@ def make_hook(home, cwd="", work=(), held=()):
         except Exception as e:  # noqa: BLE001
             print(f"[brain wall] {name}: {type(e).__name__}: {e}", file=sys.stderr)
             why = "" if name in SHELL_TOOLS else (
-                f"Javis could not check which brain this path belongs to ({type(e).__name__}), so the call was refused.")
+                f"ThinkOS could not check which brain this path belongs to ({type(e).__name__}), so the call was refused.")
         if not why:
             return {}
         return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",

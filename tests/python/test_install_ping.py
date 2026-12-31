@@ -351,14 +351,14 @@ for name in ("before-install.en.txt", "before-install.vi.txt"):
 
 vi = json.loads((ROOT / "dashboard" / "i18n" / "vi.json").read_text(encoding="utf-8"))
 en = json.loads((ROOT / "dashboard" / "i18n" / "en.json").read_text(encoding="utf-8"))
-check("vi label", vi.get("settings.install_count") == "Thống kê số máy dùng Javis")
+check("vi label", vi.get("settings.install_count") == "Thống kê số máy dùng ThinkOS")
 check("en label", en.get("settings.install_count") == "Count this install")
 check("vi explanation", vi.get("settings.install_count_info") == (
-    "Mỗi ngày Javis gửi một mã ngẫu nhiên, số phiên bản và việc có đang dùng gói trả phí hay không, để chúng tôi "
-    "biết có bao nhiêu máy đang cài Javis. Không gửi tên, nội dung trò chuyện, file hay dữ liệu nào của bạn."))
+    "Mỗi ngày ThinkOS gửi một mã ngẫu nhiên, số phiên bản và việc có đang dùng gói trả phí hay không, để chúng tôi "
+    "biết có bao nhiêu máy đang cài ThinkOS. Không gửi tên, nội dung trò chuyện, file hay dữ liệu nào của bạn."))
 check("en explanation", en.get("settings.install_count_info") == (
-    "Once a day Javis sends a random ID, its version number and whether a paid add-on is active, so we know "
-    "how many machines run Javis. No names, chats, files or any of your data are sent."))
+    "Once a day ThinkOS sends a random ID, its version number and whether a paid add-on is active, so we know "
+    "how many machines run ThinkOS. No names, chats, files or any of your data are sent."))
 check("the Settings save route stores the switch (section general)",
       re.search(r'if "install_ping" in patch:[^\n]*\n\s+cfg\["install_ping"\] = bool\(patch\["install_ping"\]\)', main_src)
       is not None)

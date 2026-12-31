@@ -179,13 +179,13 @@ def _renew(sess, account: str) -> None:
     had = str(config.get("account_id") or "")
     if had and account != had:
         sess.update(state="error", wrong_account=True, error=localefmt.chu(
-            f"Tài khoản vừa quét không phải tài khoản của kết nối \"{name}\", nên Javis không đổi gì. Quét lại bằng "
+            f"Tài khoản vừa quét không phải tài khoản của kết nối \"{name}\", nên ThinkOS không đổi gì. Quét lại bằng "
             "đúng tài khoản đó. Muốn nối tài khoản khác thì thêm kết nối mới.",
-            f"The account you scanned is not the account of the connection \"{name}\", so Javis changed nothing. Scan "
+            f"The account you scanned is not the account of the connection \"{name}\", so ThinkOS changed nothing. Scan "
             "again with that account. To connect another account, add a new connection.") if account else localefmt.chu(
-            f"Không xác nhận được tài khoản vừa quét có phải của kết nối \"{name}\" không, nên Javis không đổi gì. "
+            f"Không xác nhận được tài khoản vừa quét có phải của kết nối \"{name}\" không, nên ThinkOS không đổi gì. "
             "Bấm thử lại.",
-            f"Javis could not confirm that the account you scanned belongs to the connection \"{name}\", so it changed "
+            f"ThinkOS could not confirm that the account you scanned belongs to the connection \"{name}\", so it changed "
             "nothing. Press try again."))
         return
     config.update(home_dir=sess["home"], account_id=account)
@@ -218,9 +218,9 @@ def _finish(sess, obj):
     if dup:
         name = str(dup.get("label") or account)
         sess.update(state="error", duplicate=True, error=localefmt.chu(
-            f"Tài khoản vừa quét đã kết nối sẵn ở \"{name}\", nên Javis không thêm lần nữa. Nếu kết nối đó đã bị "
+            f"Tài khoản vừa quét đã kết nối sẵn ở \"{name}\", nên ThinkOS không thêm lần nữa. Nếu kết nối đó đã bị "
             "đăng xuất (không còn chạy), bấm Kết nối lại trên thẻ của nó ở trang Ứng dụng.",
-            f"The account you scanned is already connected as \"{name}\", so Javis did not add it again. If that "
+            f"The account you scanned is already connected as \"{name}\", so ThinkOS did not add it again. If that "
             "connection was logged out (it no longer works), press Reconnect on its card on the Apps page."))
         return
     label = str(obj.get("name") or account or sess["label"] or sess["connector_id"]).strip()[:60]
@@ -346,8 +346,8 @@ def start(connector_id: str, label: str | None = None, conn_id: str = "") -> dic
     argv = _argv(con, spec)
     if not argv:
         return {"ok": False, "error": localefmt.chu(
-            "Cần cài Node.js 20+ (lệnh npx) trên máy chạy Javis, tải tại nodejs.org",
-            "Node.js 20+ (the npx command) must be installed on the machine running Javis, from nodejs.org")}
+            "Cần cài Node.js 20+ (lệnh npx) trên máy chạy ThinkOS, tải tại nodejs.org",
+            "Node.js 20+ (the npx command) must be installed on the machine running ThinkOS, from nodejs.org")}
     sid = uuid.uuid4().hex[:10]
     # A reconnect names the folder after the connection id. `config.home_dir` points at it, and `purge` sweeps other
     # folders by connector and slug, so a slug here could match a sibling's.

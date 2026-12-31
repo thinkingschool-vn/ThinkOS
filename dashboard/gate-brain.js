@@ -34,7 +34,7 @@
       : '<span class="gate-brain-name off">' + esc(tr("gate.brain_none")) + "</span>";
     return '<div class="prov-card conn-card gate-card">' +
       '<div class="prov-head"><span class="conn-ico">' + h.ic("log-in") + "</span>" +
-      '<div class="prov-info"><div class="prov-name">Javis Gate</div>' +
+      '<div class="prov-info"><div class="prov-name">ThinkOS Gate</div>' +
       '<div class="prov-status j-clamp2">' + esc(tr("gate.card_desc")) + "</div></div>" + open + "</div>" +
       '<div class="gate-brain-row"><span class="gate-brain-lbl">' + esc(tr("gate.writes_to")) + "</span>" + target +
       h.infoBtn() + "</div>" +

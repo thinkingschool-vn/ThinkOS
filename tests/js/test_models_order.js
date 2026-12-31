@@ -227,7 +227,7 @@ check("plan accounts reorder by drag, by the arrows and by Move up / Move down i
 check("cancel stops a sign-in that never finished", /\/plan-accounts\/login-cancel/.test(B));
 const warn = (VI["models.pacct_warn"] || "") + " " + (VI["models.pacct_warn2"] || "");
 check("the warning is calm and current: a risk, a real case, tell the developer",
-  /nguy cơ/.test(warn) && /đã có người dùng Javis/.test(warn) && /nhà phát triển/.test(warn));
+  /nguy cơ/.test(warn) && /đã có người dùng/.test(warn) && /nhà phát triển/.test(warn));
 
 // ---- 3. loading and words ----
 check("models-order.js loads with the Models page, before the file that calls it",

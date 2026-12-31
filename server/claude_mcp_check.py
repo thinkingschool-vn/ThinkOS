@@ -53,18 +53,18 @@ def problems(init_data) -> list:
 def notice(found) -> str:
     """The line the owner's chat shows for `problems`. PURE."""
     import localefmt
-    vi_server = {"javis": "cổng công cụ Javis (hub)", "javis-plugins": "công cụ plugin (Zalo, ảnh...)"}
-    en_server = {"javis": "the Javis tool hub", "javis-plugins": "the plugin tools (Zalo, images...)"}
+    vi_server = {"javis": "cổng công cụ ThinkOS (hub)", "javis-plugins": "công cụ plugin (Zalo, ảnh...)"}
+    en_server = {"javis": "the ThinkOS tool hub", "javis-plugins": "the plugin tools (Zalo, images...)"}
     vi_status = {"failed": "không nối được", "needs-auth": "cần đăng nhập", "disabled": "đang tắt"}
     en_status = {"failed": "could not connect", "needs-auth": "needs sign-in", "disabled": "is turned off"}
     vi = "; ".join(f"{vi_server.get(n, n)} {vi_status.get(s, s)}" for n, s in found)
     en = "; ".join(f"{en_server.get(n, n)} {en_status.get(s, s)}" for n, s in found)
     return localefmt.chu(
-        f"⚠ Lượt này Claude không có công cụ của Javis: {vi}. Nếu câu trả lời nói không có công cụ thì lý do là "
-        "đường nối này, không phải thiếu kết nối. Gửi lại tin nhắn, Javis sẽ mở tiến trình Claude mới; vẫn bị thì "
+        f"⚠ Lượt này Claude không có công cụ của ThinkOS: {vi}. Nếu câu trả lời nói không có công cụ thì lý do là "
+        "đường nối này, không phải thiếu kết nối. Gửi lại tin nhắn, ThinkOS sẽ mở tiến trình Claude mới; vẫn bị thì "
         "gửi dòng [claude mcp] trong log máy chủ cho nhà phát triển.",
-        f"⚠ Claude has no Javis tools this turn: {en}. If the answer says there are no tools, this link is why, not a "
-        "missing connection. Send the message again and Javis starts a new Claude process; if it keeps happening, send "
+        f"⚠ Claude has no ThinkOS tools this turn: {en}. If the answer says there are no tools, this link is why, not a "
+        "missing connection. Send the message again and ThinkOS starts a new Claude process; if it keeps happening, send "
         "the [claude mcp] line of the server log to the developer.")
 
 

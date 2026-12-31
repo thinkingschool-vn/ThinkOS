@@ -106,7 +106,7 @@ check("chuẩn hoá bỏ qua cách gõ",
 import re as _re          # noqa: E402
 import segno as _segno    # noqa: E402
 
-_uri = totp.otpauth_uri(S, "admin", "Javis OS")
+_uri = totp.otpauth_uri(S, "admin", "ThinkOS")
 for _thua in ("algorithm=", "digits=", "period="):
     check(f"URI KHÔNG nhét tham số mặc định ({_thua!r}) - chỉ làm QR dày thêm",
           _thua not in _uri)
@@ -117,7 +117,7 @@ check("nhưng vẫn đủ phần bắt buộc", _uri.startswith("otpauth://totp/
 _cu = (totp.SO_CHU_SO, totp.CHU_KY)
 try:
     totp.SO_CHU_SO, totp.CHU_KY = 8, 60
-    _u2 = totp.otpauth_uri(S, "admin", "Javis OS")
+    _u2 = totp.otpauth_uri(S, "admin", "ThinkOS")
     check("CANARY: đổi hằng số khác mặc định thì URI PHẢI khai ra",
           "digits=8" in _u2 and "period=60" in _u2)
 finally:
@@ -154,7 +154,7 @@ def _px_moi_o(uri):
     return canh_px / so_o, svg
 
 
-for _ten, _tk in (("Javis OS", "admin"),
+for _ten, _tk in (("ThinkOS", "admin"),
                   ("Cong ty TNHH Thuong mai Dich vu Minh Quy Sai Gon", "nguyenvanadmin")):
     _px, _svg = _px_moi_o(totp.otpauth_uri(S, _tk, _ten))
     check(f"CANARY: mỗi ô >= 7px ở cỡ tự nhiên (workspace {len(_ten)} ký tự) - đang {_px:.1f}px",

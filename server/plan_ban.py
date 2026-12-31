@@ -239,10 +239,10 @@ def _tell(provider: str, account: str, detail: str) -> None:
         import inbox
         import localefmt
         inbox.add(localefmt.chu(
-            f"{name}: {vi_acc} vừa bị nhà cung cấp khoá (báo vi phạm điều khoản). Javis đã tạm ngắt cả thẻ {name} và "
+            f"{name}: {vi_acc} vừa bị nhà cung cấp khoá (báo vi phạm điều khoản). ThinkOS đã tạm ngắt cả thẻ {name} và "
             "KHÔNG tự chuyển sang tài khoản khác của thẻ này; việc mới chạy bằng model kế tiếp trong thứ tự (nếu có). "
             f"Nên làm: kháng nghị theo email của nhà cung cấp. {vi_do}" + (f" Chi tiết: {detail}" if detail else ""),
-            f"{name}: {en_acc} was just locked by its provider (a terms of service violation). Javis paused the whole "
+            f"{name}: {en_acc} was just locked by its provider (a terms of service violation). ThinkOS paused the whole "
             f"{name} card and will NOT move to another account of it; new work runs on the next model in the order "
             f"(if any). What to do: appeal through the provider's email. {en_do}"
             + (f" Details: {detail}" if detail else "")),

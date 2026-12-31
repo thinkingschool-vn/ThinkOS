@@ -386,14 +386,14 @@ def tools_prompt(tools, choice=None) -> str:
     """The protocol and the tool list, as one system message (English, like every prompt Javis sends a model)."""
     lines = [
         "# === TOOLS ===",
-        "You work inside Javis and can use the tools listed below. Javis runs them on the owner's machine and "
+        "You work inside ThinkOS and can use the tools listed below. ThinkOS runs them on the owner's machine and "
         "sends back the result. Use them instead of saying you cannot do something, and instead of running the same "
         "work in your own sandbox: only these tools reach the owner's files and connections.",
         "To call tools, reply with ONLY this block, nothing before or after it:",
         "<tool_calls>",
         '[{"name": "tool_name", "arguments": {"param": "value"}}]',
         "</tool_calls>",
-        "The list may hold several calls. Javis then sends each result in a message that starts with "
+        "The list may hold several calls. ThinkOS then sends each result in a message that starts with "
         "[tool result: tool_name]. Read it, then call more tools or write the final answer as plain text without "
         "the block. Never write a tool result yourself, and never use the block for anything but a real call.",
     ]
@@ -453,7 +453,7 @@ def gateway_messages(messages, tools=None, choice=None) -> list:
     while out and out[-1]["role"] == "system" and len(out) > 1 and any(x["role"] != "system" for x in out):
         tail.insert(0, out.pop()["content"])
     if tail:
-        out.append({"role": "user", "content": "[Javis]\n" + "\n\n".join(tail)})
+        out.append({"role": "user", "content": "[ThinkOS]\n" + "\n\n".join(tail)})
     if not out or out[-1]["role"] != "user":
         out.append({"role": "user", "content": "Continue."})
     return out

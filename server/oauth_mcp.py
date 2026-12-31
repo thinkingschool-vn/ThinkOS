@@ -502,7 +502,7 @@ async def _register(endpoint, redirect_uri):
     try:
         async with httpx.AsyncClient(timeout=20) as client:
             r = await client.post(endpoint, json={
-                "client_name": "Javis OS", "redirect_uris": [redirect_uri],
+                "client_name": "ThinkOS", "redirect_uris": [redirect_uri],
                 "grant_types": ["authorization_code", "refresh_token"],
                 "response_types": ["code"], "token_endpoint_auth_method": "none",
             })
@@ -543,10 +543,10 @@ def _sign_in_refused(conn, redirect_uri, redirect_refused, detail):
     before #2289 every connector was told Meta was rolling out its beta, Webcake included."""
     if redirect_refused:
         msg = localefmt.chu(
-            "Máy chủ đăng nhập này không nhận địa chỉ quay về của Javis (" + redirect_uri + "), kể cả địa chỉ trên "
+            "Máy chủ đăng nhập này không nhận địa chỉ quay về của ThinkOS (" + redirect_uri + "), kể cả địa chỉ trên "
             "chính máy: nó chỉ nhận ứng dụng của một số hãng đã được duyệt. Đây là giới hạn phía nhà cung cấp, không "
             "phải lỗi máy bạn.",
-            "This sign-in server does not accept Javis's return address (" + redirect_uri + "), not even one on the "
+            "This sign-in server does not accept ThinkOS's return address (" + redirect_uri + "), not even one on the "
             "machine itself: it only accepts the apps of a few approved vendors. This is a provider-side limit, not a "
             "problem with your machine.")
     else:
@@ -670,11 +670,11 @@ async def start_auth(conn_id, redirect_uri, _retry=0, after=None):
                     dcr_detail = loop_detail or dcr_detail
         if dcr_mismatch:
             return {"ok": False, "error": localefmt.chu(
-                "Nhà cung cấp trả về một ứng dụng đăng nhập dùng chung không chấp nhận địa chỉ quay về của Javis ("
+                "Nhà cung cấp trả về một ứng dụng đăng nhập dùng chung không chấp nhận địa chỉ quay về của ThinkOS ("
                 + redirect_uri + "). Trang đăng nhập của họ sẽ báo lỗi dù bạn nhập đúng mật khẩu, nên đừng thử lại "
                 "mật khẩu. Đây là giới hạn phía nhà cung cấp: cần họ cho tự đăng ký đúng địa chỉ này. Trong lúc chờ, "
                 "dùng API key hoặc cách kết nối khác nếu nhà cung cấp có.",
-                "The provider answered with a shared sign-in app that does not accept Javis's return address ("
+                "The provider answered with a shared sign-in app that does not accept ThinkOS's return address ("
                 + redirect_uri + "). Their sign-in page will fail even with the right password, so retrying the "
                 "password will not help. This is a provider-side limit: they need to allow registering this address. "
                 "Meanwhile, use an API key or another way to connect if the provider offers one.")}
@@ -843,10 +843,10 @@ async def handle_callback(state, code, error="", error_description=""):
                                                   tk["access_token"])
             if not ll:
                 return {"ok": False, "error": localefmt.chu(
-                    f"Facebook không cấp mã dài hạn ({why}). Mã ngắn hạn chỉ dùng được 1-2 giờ nên Javis không "
+                    f"Facebook không cấp mã dài hạn ({why}). Mã ngắn hạn chỉ dùng được 1-2 giờ nên ThinkOS không "
                     f"lưu nó. Kiểm tra App secret khớp đúng app, rồi bấm Kết nối lại.",
                     f"Facebook did not issue a long-lived token ({why}). A short-lived one lasts only 1-2 hours, so "
-                    f"Javis does not keep it. Check the App secret belongs to this app, then press Connect again.")}
+                    f"ThinkOS does not keep it. Check the App secret belongs to this app, then press Connect again.")}
             tk = ll
         else:
             data = {"grant_type": "authorization_code", "code": code, "redirect_uri": p["redirect_uri"],

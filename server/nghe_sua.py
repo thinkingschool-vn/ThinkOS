@@ -42,7 +42,7 @@ import unicodedata
 
 # Tên trợ lý luôn có mặt, không cần người dùng khai. Bộ từ vựng người dùng thêm nằm ở
 # settings `voice.hotwords` (chuỗi, ngăn bằng dấu phẩy hoặc xuống dòng).
-BASE_VOCABULARY = ("Javis",)
+BASE_VOCABULARY = ("ThinkOS", "Javis")      # the old name stays: people still call it
 # Thuật ngữ AI và sản phẩm hay bị nghe nhầm, đưa vào LỚP SỬA luôn (không chỉ mồi Whisper). "Groq" và
 # "Grok" đều có, nên cả hai được giữ như máy chép; "Grox" gần cả hai như nhau thì để model viết lại quyết (2026-12-27).
 AI_TERMS = ("Javis OS", "Groq", "Grok", "Claude", "ChatGPT", "Gemini", "OpenAI", "OpenRouter",
@@ -295,7 +295,7 @@ def _ten_rieng_hai_chu(toks, i, n, s, term) -> bool:
 
 # Known mishearings, matched by spelling: no sound key involved. The assistant's name often comes out as "Jarvis"
 # (2026-11-06). The AI products below are the ones a Vietnamese ear spells out the same wrong way every time.
-KNOWN_MISHEARINGS = (("Jarvis OS", "Javis OS"), ("Jarvis", "Javis"))
+KNOWN_MISHEARINGS = (("Think OS", "ThinkOS"), ("Thing OS", "ThinkOS"), ("Jarvis OS", "Javis OS"), ("Jarvis", "Javis"))
 _KNOWN_MISHEARINGS_RE = [(re.compile(r"(?<!\w)" + re.escape(a) + r"(?!\w)", re.IGNORECASE), b)
                  for a, b in KNOWN_MISHEARINGS] + [(re.compile(r"(?<![\w/@.])(?:" + a + r")(?![\w/@])", re.IGNORECASE), b)
                  for a, b in (

@@ -137,8 +137,8 @@ def link(full_name: str) -> Dict[str, Any]:
         r = _client().repo(fn)
     except GitHubError as e:
         if e.status == 404:
-            raise BackupLinkError(_c(f"Javis không thấy repository {fn}. Kiểm tra tên, hoặc cho Javis quyền vào repo đó.",
-                                     f"Javis cannot see the repository {fn}. Check the name, or give Javis access to it."))
+            raise BackupLinkError(_c(f"ThinkOS không thấy repository {fn}. Kiểm tra tên, hoặc cho ThinkOS quyền vào repo đó.",
+                                     f"ThinkOS cannot see the repository {fn}. Check the name, or give ThinkOS access to it."))
         raise BackupLinkError(_c(f"Không đọc được repository: {e}", f"Could not read the repository: {e}"))
     if not r.get("private"):
         raise BackupLinkError(_c("Repository này đang công khai. Brain có ghi chú và số liệu riêng, chỉ dùng repository riêng tư.",
@@ -155,7 +155,7 @@ def manual_steps(name: str = DEFAULT_NAME) -> Dict[str, Any]:
     conn = gh.status()
     web = "https://github.com"
     new_url = (f"{web}/new?name={quote(name)}&visibility=private"
-               f"&description={quote('Javis OS brain backup')}")
+               f"&description={quote('ThinkOS brain backup')}")
     return {"manual": True, "new_url": new_url, "name": name,
             "install_url": conn.get("install_url") if conn.get("source") == "app" else ""}
 
@@ -169,7 +169,7 @@ def create(name: str = DEFAULT_NAME) -> Dict[str, Any]:
     cl = _client()
     try:
         r = cl.post("/user/repos", json={"name": name, "private": True, "auto_init": False,
-                                         "description": "Javis OS brain backup"})
+                                         "description": "ThinkOS brain backup"})
     except GitHubError as e:
         if e.status == 422:
             # The name is taken on this account: most often the repo made on another machine. Link it when it is a

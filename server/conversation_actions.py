@@ -75,8 +75,8 @@ def capabilities(c: dict) -> list:
 
 
 def _no(what: str) -> dict:
-    return {"ok": False, "error": localefmt.chu(f"Kênh này không cho {what} qua Javis",
-                                                f"This channel does not allow {what} from Javis")}
+    return {"ok": False, "error": localefmt.chu(f"Kênh này không cho {what} qua ThinkOS",
+                                                f"This channel does not allow {what} from ThinkOS")}
 
 
 def _messenger_creds(c: dict) -> dict:

@@ -179,9 +179,9 @@ class _Bot:
 
 
 _bots_before = (main._TG_BOT, main._ZALO_BOT)
-main._TG_BOT, main._ZALO_BOT = _Bot("JavisNhaMinh_bot", "Javis nhà Minh"), _Bot("Javis Zalo")
+main._TG_BOT, main._ZALO_BOT = _Bot("JavisNhaMinh_bot", "Javis nhà Minh"), _Bot("ThinkOS Zalo")
 r = lan.post("/me/channel-link", json={"channel": "zalo"})
-check("3. the code names the owner's Zalo bot", r.json().get("bot") == {"name": "Javis Zalo", "username": ""}, r.text)
+check("3. the code names the owner's Zalo bot", r.json().get("bot") == {"name": "ThinkOS Zalo", "username": ""}, r.text)
 r = lan.post("/me/channel-link", json={"channel": "telegram"})
 check("3. the code names the owner's Telegram bot, with its username",
       r.json().get("bot") == {"name": "Javis nhà Minh", "username": "JavisNhaMinh_bot"}, r.text)

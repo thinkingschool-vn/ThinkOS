@@ -606,9 +606,9 @@ def cau_thieu_cli(ten: str, nhan: str = "") -> str:
     if lenh:
         cau += f". Cài: {lenh}"
         en += ". Install: " + lenh.replace("  (Windows) hoặc ", "  (Windows) or ")
-    cau += (". Cài rồi vẫn thấy dòng này thì KHỞI ĐỘNG LẠI JAVIS: tiến trình đang chạy giữ "
+    cau += (". Cài rồi vẫn thấy dòng này thì KHỞI ĐỘNG LẠI ThinkOS: tiến trình đang chạy giữ "
             "PATH của lúc nó bật nên không thấy binary vừa cài")
-    en += (". Still seeing this after installing? RESTART JAVIS: the running process keeps the "
+    en += (". Still seeing this after installing? RESTART ThinkOS: the running process keeps the "
            "PATH from when it started, so it cannot see the newly installed binary")
     if os.name == "nt":
         cau += (". Windows: một số installer ghi PATH bằng `setx` và cắt PATH ở 1024 ký tự, "
@@ -620,9 +620,9 @@ def cau_thieu_cli(ten: str, nhan: str = "") -> str:
         # 2026-12-02: a CLI installed from a terminal inside a packaged app (Claude Desktop) lands in that app's
         # private AppData, which Javis outside the app cannot see (see packaged_app_claude).
         cau += (". Cài từ cửa sổ dòng lệnh BÊN TRONG một app (ví dụ Claude Desktop) thì Windows cất CLI vào vùng "
-                "riêng của app đó, Javis chạy ngoài app không thấy: hãy cài lại từ PowerShell mở bằng menu Start")
+                "riêng của app đó, ThinkOS chạy ngoài app không thấy: hãy cài lại từ PowerShell mở bằng menu Start")
         en += (". Installed from a terminal INSIDE an app (for example Claude Desktop)? Windows keeps the CLI in "
-               "that app's private folder, which Javis outside the app cannot see: install it again from a "
+               "that app's private folder, which ThinkOS outside the app cannot see: install it again from a "
                "PowerShell opened from the Start menu")
     return localefmt.chu(cau + ".", en + ".")
 
@@ -1410,17 +1410,17 @@ def _login_verify(env=None) -> dict:
     if sys.platform == "darwin":
         msg = localefmt.chu(
             "Claude báo đăng nhập xong nhưng không lưu được phiên vào Keychain của Mac, nên máy vẫn chưa đăng nhập. "
-            "Mở Terminal trên máy chạy Javis, gõ: claude auth login (nếu Keychain đang khoá thì mở khoá trước: "
+            "Mở Terminal trên máy chạy ThinkOS, gõ: claude auth login (nếu Keychain đang khoá thì mở khoá trước: "
             "security unlock-keychain), xong bấm Kiểm tra lại.",
             "Claude said the sign-in worked but could not save it to the Mac Keychain, so this machine is still "
-            "signed out. Open Terminal on the machine running Javis and run: claude auth login (if the Keychain is "
+            "signed out. Open Terminal on the machine running ThinkOS and run: claude auth login (if the Keychain is "
             "locked, unlock it first: security unlock-keychain), then click Check again.")
     else:
         msg = localefmt.chu(
             "Claude báo đăng nhập xong nhưng không lưu được phiên đăng nhập, nên máy vẫn chưa đăng nhập. Mở terminal "
-            "trên máy chạy Javis, gõ: claude auth login, xong bấm Kiểm tra lại.",
+            "trên máy chạy ThinkOS, gõ: claude auth login, xong bấm Kiểm tra lại.",
             "Claude said the sign-in worked but could not save it, so this machine is still signed out. Open a "
-            "terminal on the machine running Javis and run: claude auth login, then click Check again.")
+            "terminal on the machine running ThinkOS and run: claude auth login, then click Check again.")
     tail = _login_tail()
     return {"ok": False, "error": msg + (f" ({tail})" if tail else "")}
 
@@ -1772,7 +1772,7 @@ def mcp_open_auth_terminal():
         return {"ok": False, "error": cau_thieu_cli("claude", "Claude")}
     try:
         if os.name == "nt":
-            subprocess.Popen('start "Javis - Xac thuc MCP (go /mcp)" cmd /k claude', shell=True)
+            subprocess.Popen('start "ThinkOS - Xac thuc MCP (go /mcp)" cmd /k claude', shell=True)
         else:
             for term in ("x-terminal-emulator", "gnome-terminal", "konsole", "xterm"):
                 if shutil.which(term):
@@ -2303,7 +2303,7 @@ def codex_mcp_open_login_terminal(name):
         return {"ok": False, "error": localefmt.chu("Tên server không hợp lệ", "Invalid server name")}
     try:
         if os.name == "nt":
-            subprocess.Popen(f'start "Javis - Dang nhap MCP Codex" cmd /k codex mcp login {safe}',
+            subprocess.Popen(f'start "ThinkOS - Dang nhap MCP Codex" cmd /k codex mcp login {safe}',
                              shell=True, env=codex_env())
         else:
             for term in ("x-terminal-emulator", "gnome-terminal", "konsole", "xterm"):
@@ -2340,20 +2340,20 @@ def _codex_sandbox_failed(event: dict) -> bool:
 
 
 _NOTE_SANDBOX_HONG = (
-    "⚠ Javis tự kiểm: rào sandbox riêng của Codex (ChatGPT) KHÔNG khởi động được trên máy này (hệ "
+    "⚠ ThinkOS tự kiểm: rào sandbox riêng của Codex (ChatGPT) KHÔNG khởi động được trên máy này (hệ "
     "điều hành chặn user namespace, hay gặp trong container và trên Ubuntu 24.04), nên mọi lệnh đọc/ghi "
     "file của nó đều bị chặn ngay từ đầu. Đây là giới hạn của máy chứ không phải lỗi của lượt chạy, và "
     "thử lại bao nhiêu lần cũng vậy. Hai lối ra: thêm dòng JAVIS_CODEX_SANDBOX=off vào tệp .env trong "
-    "thư mục Javis (bản Docker tự dựng: vào mục environment của compose) rồi khởi động lại Javis, hoặc "
+    "thư mục ThinkOS (bản Docker tự dựng: vào mục environment của compose) rồi khởi động lại ThinkOS, hoặc "
     "chuyển việc nền này sang bộ não Claude. Tắt rào thì việc nền ChatGPT ở mức chỉ đọc không còn bị "
     "chặn ghi file; rào tiền, đơn, đăng bài, gửi tin nằm ở MCP Hub nên vẫn giữ nguyên."
 )
 _NOTE_SANDBOX_HONG_EN = (
-    "⚠ Javis self-check: Codex's own sandbox (ChatGPT) CANNOT start on this machine (the system "
+    "⚠ ThinkOS self-check: Codex's own sandbox (ChatGPT) CANNOT start on this machine (the system "
     "blocks user namespaces, common inside a container and on Ubuntu 24.04), so every file read/write "
     "command it runs is blocked from the start. This is a limit of the machine, not a failure of this run, "
     "and retrying will not change it. Two ways out: add the line JAVIS_CODEX_SANDBOX=off to the .env file "
-    "in the Javis folder (a self-built Docker setup: under environment in compose), then restart Javis, or "
+    "in the ThinkOS folder (a self-built Docker setup: under environment in compose), then restart ThinkOS, or "
     "move this background work to the Claude brain. With the sandbox off, a ChatGPT background job at the "
     "read-only level is no longer stopped from writing files; the money, order, posting and messaging "
     "guards live in the MCP Hub and stay in place."
@@ -2490,22 +2490,22 @@ def codex_error_text(returncode, stderr_lines) -> str:
     hub = next((str(l).strip() for l in stderr_lines if CODEX_REQUIRED_FAIL in str(l)), "")
     if hub:
         return localefmt.chu(
-            "Cổng công cụ của Javis (hub) không lên kịp nên Codex không mở phiên, việc chưa chạy. "
+            "Cổng công cụ của ThinkOS (hub) không lên kịp nên Codex không mở phiên, việc chưa chạy. "
             "Chi tiết từ Codex (exit {code}): {ly_do}",
-            "The Javis tool hub did not come up in time, so Codex did not open a session and the job "
+            "The ThinkOS tool hub did not come up in time, so Codex did not open a session and the job "
             "did not run. Details from Codex (exit {code}): {ly_do}",
             code=returncode, ly_do=hub[hub.find(CODEX_REQUIRED_FAIL):][:240])
     if any("could not find home directory" in str(l).lower() for l in stderr_lines):
         return localefmt.chu(
             "Codex không tìm thấy thư mục người dùng trên máy này nên không đọc được đăng nhập "
-            "ChatGPT. Hay gặp khi Windows đang dùng hồ sơ tạm hoặc Javis được bật bằng một tài "
+            "ChatGPT. Hay gặp khi Windows đang dùng hồ sơ tạm hoặc ThinkOS được bật bằng một tài "
             "khoản khác. Đăng xuất Windows rồi đăng nhập lại (hoặc khởi động lại máy), sau đó bật "
-            "lại Javis bằng chính tài khoản đó.\n\nChi tiết từ Codex (exit "
+            "lại ThinkOS bằng chính tài khoản đó.\n\nChi tiết từ Codex (exit "
             + str(returncode) + "):\n" + raw,
             "Codex could not find the user folder on this computer, so it cannot read the ChatGPT "
-            "sign-in. This usually happens when Windows is on a temporary profile or Javis was "
+            "sign-in. This usually happens when Windows is on a temporary profile or ThinkOS was "
             "started under another account. Sign out of Windows and back in (or restart), then "
-            "start Javis again from that same account.\n\nDetails from Codex (exit "
+            "start ThinkOS again from that same account.\n\nDetails from Codex (exit "
             + str(returncode) + "):\n" + raw)
     return "Codex lỗi (exit " + str(returncode) + "):\n" + raw
 

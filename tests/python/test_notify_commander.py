@@ -149,7 +149,7 @@ check("the same kind rings 3 times in 6 hours, then is filtered as a repeat",
       sum(1 for x in rep if not x.get("filtered")) == 3 and sum(1 for x in rep if x.get("why") == "repeat") == 2, rep)
 for i in range(5):
     run(main._bo_vao_hom_thu("", f"Javis chưa dùng được lần {i + 1}", kind="system", source="engine", level="urgent"))
-rep = [x for x in inbox.danh_sach(300) if x["title"].startswith("Javis chưa dùng được")]
+rep = [x for x in inbox.danh_sach(300) if x["title"].startswith("ThinkOS chưa dùng được")]
 check("an urgent notice is never filtered as a repeat", len(rep) == 5 and not any(x.get("filtered") for x in rep), rep)
 
 # A targeted mute also suppresses the failed-check card in the originating web chat.

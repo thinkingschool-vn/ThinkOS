@@ -48,13 +48,13 @@ HISTORY_CHARS = 60000
 # Opens the system prompt of the turn. In English: the model reads it, the account never does.
 HEAD = (
     "# === SIGNED-IN USER: NOT THE OWNER ===\n"
-    "The person writing in this chat is a signed-in user of this Javis install, not its owner. They chat in a "
+    "The person writing in this chat is a signed-in user of this ThinkOS install, not its owner. They chat in a "
     "confined lane: you have no shell, no command line and no direct access to files on the machine. Your only tools "
-    "are the Javis hub tools listed for this turn: the files of this brain, the connections the owner granted to "
+    "are the ThinkOS hub tools listed for this turn: the files of this brain, the connections the owner granted to "
     "this user at the level granted, and skills. Plugin tools, background work, reminders, loops and team tools are "
     "not available to this user yet. When a request needs one of those, say plainly that this account cannot do it "
     "yet and that the owner can. Never claim to have run a command or opened a file outside these tools. The "
-    "instructions below describe Javis for its owner: where they mention tools or rights this turn does not have, "
+    "instructions below describe ThinkOS for its owner: where they mention tools or rights this turn does not have, "
     "this block wins.\n\n")
 
 
@@ -131,8 +131,8 @@ def no_brain() -> str:
 
 def busy() -> str:
     """The refusal while the account already has as many turns running as it may, or this chat is still answering."""
-    return localefmt.chu("Javis đang trả lời tin trước của bạn. Đợi xong rồi gửi tiếp nhé.",
-                         "Javis is still answering your previous message. Send this one when it is done.")
+    return localefmt.chu("ThinkOS đang trả lời tin trước của bạn. Đợi xong rồi gửi tiếp nhé.",
+                         "ThinkOS is still answering your previous message. Send this one when it is done.")
 
 
 def closed() -> str:
@@ -150,8 +150,8 @@ def partner_refused() -> str:
 def failed() -> str:
     """What the account reads when the engine gave no answer. The engine's own error goes to the server log only: it
     can name the owner's keys, plans and settings."""
-    return localefmt.chu("Javis chưa trả lời được lượt này. Thử lại sau ít phút, nếu vẫn lỗi thì báo chủ máy.",
-                         "Javis could not answer this turn. Try again in a few minutes, and tell the owner if it "
+    return localefmt.chu("ThinkOS chưa trả lời được lượt này. Thử lại sau ít phút, nếu vẫn lỗi thì báo chủ máy.",
+                         "ThinkOS could not answer this turn. Try again in a few minutes, and tell the owner if it "
                          "keeps failing.")
 
 

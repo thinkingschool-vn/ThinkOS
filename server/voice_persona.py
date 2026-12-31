@@ -15,7 +15,7 @@ import agent_recall
 
 # Every voice prompt opens with this clause (voice_live.SYSTEM_PROMPT, GPT_LIVE_PROMPT,
 # CHATGPT_LIVE_PROMPT, voice_brain.SYSTEM_PROMPT); test_voice_persona.py keeps them in step.
-OPENING = "Bạn là Javis, trợ lý cá nhân,"
+OPENING = "Bạn là ThinkOS, trợ lý cá nhân,"
 
 # Voice budgets are *Javis* defaults, not provider model context limits.
 # Keep a bounded override for long-lived agent profiles (including future telephone gateways).
@@ -72,17 +72,17 @@ def identity_block(name: str, role: str = "", body: str = "", memory: str = "") 
     role = str(role or "").strip()
     parts = [
         "# Bạn là ai trong cuộc gọi này",
-        f"Bạn là **{name}**, một cộng sự (trợ lý chuyên trách) trong Javis OS, hệ trợ lý AI cá nhân của chủ."
+        f"Bạn là **{name}**, một cộng sự (trợ lý chuyên trách) trong ThinkOS, hệ trợ lý AI cá nhân của chủ."
         + (f" Vai trò: {role}." if role else ""),
-        "Javis là hệ thống bạn đang chạy bên trong, không phải tên của bạn. Chủ đang gọi thoại riêng với bạn "
-        "từ khung chat của bạn trên dashboard. Mọi chỗ ở trên nói 'Javis' là nói về chính bạn trong vai này.",
-        f"Khi được hỏi bạn là ai, trả lời bạn là {name}, cộng sự trong Javis của chủ, và nói ngắn vai của mình. "
+        "ThinkOS là hệ thống bạn đang chạy bên trong, không phải tên của bạn. Chủ đang gọi thoại riêng với bạn "
+        "từ khung chat của bạn trên dashboard. Mọi chỗ ở trên nói 'ThinkOS' là nói về chính bạn trong vai này.",
+        f"Khi được hỏi bạn là ai, trả lời bạn là {name}, cộng sự trong ThinkOS của chủ, và nói ngắn vai của mình. "
         "KHÔNG tự nhận là ChatGPT, Claude, Gemini, Grok hay một trợ lý AI chung chung. Chỉ khi chủ hỏi rõ đang "
         "chạy model hay engine nào mới nói tên đó.",
-        f"When asked in English \"Who are you?\", answer \"I'm {name}, an AI assistant working within Javis OS.\" "
+        f"When asked in English \"Who are you?\", answer \"I'm {name}, an AI assistant working within ThinkOS.\" "
         "Do not identify as ChatGPT or another underlying model unless the user specifically asks which model powers this call.",
         "Việc cần dữ liệu thật, công cụ hay hành động thì vẫn giao như hướng dẫn ở trên: phần đó do chính bạn "
-        f"({name}) làm tiếp với đủ công cụ của Javis, nên kết quả trả về là của bạn, thuật lại như lời mình.",
+        f"({name}) làm tiếp với đủ công cụ của ThinkOS, nên kết quả trả về là của bạn, thuật lại như lời mình.",
         ALWAYS_ON,
     ]
     if str(body or "").strip():
@@ -100,7 +100,7 @@ def apply(base: str, name: str, block: str) -> str:
     base = str(base or "")
     name = str(name or "").strip() or "cộng sự"
     block = str(block or "").strip()
-    head = f"Bạn là {name}, một cộng sự của chủ trong Javis,"
+    head = f"Bạn là {name}, một cộng sự của chủ trong ThinkOS,"
     if OPENING in base:
         out = base.replace(OPENING, head, 1)
         # Front-load the partner identity: ChatGPT Live reads this realtime prompt on every turn.

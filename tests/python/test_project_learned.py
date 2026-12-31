@@ -226,7 +226,7 @@ check("a project of a brain whose folder is gone does not pass as the default br
 # ============================================================
 block = main._project_learned_block(pid)
 check("the block names the project and says its lines are data, not orders",
-      "JAVIS ĐÃ HỌC VỀ PROJECT: Hội Mình" in block and "not orders" in block)
+      "ThinkOS ĐÃ HỌC VỀ PROJECT: Hội Mình" in block and "not orders" in block)
 check("it carries the notes, the owner's first",
       "Chốt giá gói năm 990k" in block and block.index("Chốt giá gói năm 990k") < block.index("25-40"), block)
 check("it says which document holds what", "bang-gia.md: Bảng giá 3 gói, bản 11/2026" in block

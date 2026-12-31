@@ -1,36 +1,26 @@
-# Javis OS - Quick start
+# ThinkOS - Quick start
 
 ***English** · [Tiếng Việt](QUICKSTART.md) · [简体中文](docs/i18n/zh/QUICKSTART.md) · [Español](docs/i18n/es/QUICKSTART.md) · [日本語](docs/i18n/ja/QUICKSTART.md) · [हिन्दी](docs/i18n/hi/QUICKSTART.md) · [Português](docs/i18n/pt-BR/QUICKSTART.md) · [한국어](docs/i18n/ko/QUICKSTART.md) · [Русский](docs/i18n/ru/QUICKSTART.md) · [Deutsch](docs/i18n/de/QUICKSTART.md) · [Français](docs/i18n/fr/QUICKSTART.md) · [Bahasa Indonesia](docs/i18n/id/QUICKSTART.md) · [Türkçe](docs/i18n/tr/QUICKSTART.md)*
 
-Get Javis OS running in a few minutes. Full guides: [docs/en/](docs/en/README.md).
+Get ThinkOS running in a few minutes. Full guides: [docs/en/](docs/en/README.md).
 
-## Personal computer (Windows, macOS) - download the installer
+## Personal computer (Windows, macOS)
 
-Install Javis like any other app: download one file, open it, and you get a JAVIS OS icon to click every day. The installer checks what the computer is missing (Git, Python, Node, the AI brains) and installs only that.
+The one-file ThinkOS installers for Windows and macOS are not released yet. Until then:
 
-- **Windows 10/11:** download [JavisOS-Setup.exe](https://git.javisos.com/dl/desktop/JavisOS-Setup.exe), double-click it and press Next to the end. The install progress shows inside the Setup window itself, step by step (a few minutes), with no separate black window. When it is done there is a JAVIS OS icon on the Desktop and in the Start menu.
-- **macOS 11 or newer:** download [JavisOS-macOS.zip](https://git.javisos.com/dl/desktop/JavisOS-macOS.zip), open it, drag **JAVIS OS** into **Applications**, then open it from Launchpad. The app is not signed with an Apple Developer ID yet, so macOS blocks the first open: how to allow it is under "blocked" below. On the first open, JAVIS OS shows a window that installs what is missing (a few minutes; it may ask you to set a Javis admin account and for your Mac password once).
+- **Windows 10/11:** follow **Option 3** below, or run `install.ps1` in the source folder. The script checks what the computer is missing (Git, Python, Node, the AI brains) and installs only that.
+- **macOS and Linux:** run `install.sh` in the source folder.
 
-Clicking the icon opens Javis in its own window (no address bar), Javis starts with the computer, and the in-app **Update** button works as usual. Your data lives in the `JavisOS` folder in your user folder; uninstalling the app keeps that folder.
+Then open http://localhost:7777 in Chrome or Edge and press **Open as app** to give ThinkOS its own window.
 
-**Seeing a warning screen the first time is normal.** The Windows installer is code-signed (publisher: SignPath Foundation), but a newly published file has little download history yet, so the browser or Windows can still stop it the first time. The steps below let it through in a few clicks.
-
-What the installers change on your computer, who signs them and what Javis sends where: [Code signing policy](docs/code-signing-policy.md) · [Privacy policy](PRIVACY.md).
-
-If the download or the first open is blocked:
-- Edge or Chrome says "JavisOS-Setup.exe isn't commonly downloaded" and does not save the file: in the Downloads box, hover over that line, click the three dots, choose **Keep**, then **Show more** and **Keep anyway**.
-- Windows shows "Windows protected your PC": click **More info**, check that the publisher reads **SignPath Foundation**, then click **Run anyway**.
-- Your antivirus deletes the file: restore it from the antivirus quarantine (or allow it there), then open it again.
-- macOS says it cannot open the app: go to **System Settings → Privacy & Security**, scroll down, click **Open Anyway**, then open JAVIS OS again.
+What ThinkOS sends where: [Privacy policy](PRIVACY.md).
 
 ## Option 1 - Hostinger VPS (Docker Manager, one click)
-
-> 🛒 **No VPS yet?** [Get a Hostinger VPS here](https://www.hostinger.com?REFERRALCODE=JAVISOS). Docker Manager comes built in, so Javis installs in one click. Once it is ready, come back to the steps below.
 
 1. hPanel → VPS → **Docker Manager** → **Compose** → **Compose from URL**.
 2. Paste this URL:
    ```
-   https://raw.githubusercontent.com/blogminhquy/javis-os/main/docker-compose.hostinger.yml
+   https://raw.githubusercontent.com/thinkingschool-vn/ThinkOS/main/docker-compose.hostinger.yml
    ```
 3. (Optional, for HTTPS + a domain) set this in the **Environment** box:
    ```
@@ -45,8 +35,6 @@ VPS on **Ubuntu 26** or a plain OS without Hostinger's Traefik: paste the same l
 To update: press **⬆ Update now** in the app (Updates page), or **Redeploy** in Docker Manager (image `:latest`, `pull_policy: always`). Brain data stays in the volume.
 
 ## Option 2 - Docker on any machine or VPS
-
-> 🛒 **Need a VPS?** A [Hostinger VPS](https://www.hostinger.com?REFERRALCODE=JAVISOS) runs this option too.
 
 ```
 docker compose -f docker-compose.yml up -d

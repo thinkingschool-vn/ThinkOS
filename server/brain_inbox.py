@@ -256,7 +256,7 @@ def refresh(home) -> Path:
     """The copy of this brain, as the inbox is now. Blocking: call it from a worker thread."""
     home = os.path.realpath(str(home))
     if not source().is_file():
-        raise FileNotFoundError("this Javis has no inbox yet")
+        raise FileNotFoundError("this ThinkOS has no inbox yet")
     import conversations
     conversations.change_rev()               # opened by this version once: its tables and its log are there
     with _lock(home):

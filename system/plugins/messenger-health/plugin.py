@@ -139,9 +139,9 @@ def register(ctx):
     ctx.register_tool(
         name="messenger_check",
         description=("Check a Facebook Page's Messenger bot connection: Page token, permissions, expiry, App secret, "
-                     "the app webhook pointing at Javis with the messages field, the Page subscribed to the app, a bot "
+                     "the app webhook pointing at ThinkOS with the messages field, the Page subscribed to the app, a bot "
                      "on duty, the HTTPS address reachable, and whether the customers' messages of the last 24 hours on "
-                     "the Page actually reached Javis. A quick link follows the running tunnel address. Use when the "
+                     "the Page actually reached ThinkOS. A quick link follows the running tunnel address. Use when the "
                      "Messenger bot does not answer customers or messages seem missing. Returns ok/FAIL/warn rows with "
                      "the fix."),
         handler=_check, min_mode="readonly", schema=_SCHEMA,
@@ -149,7 +149,7 @@ def register(ctx):
     ctx.register_tool(
         name="messenger_repair",
         description=("Repair the Messenger connection: register the Meta app webhook again, subscribe the Page to "
-                     "the app again, file the customers' messages Javis missed in the inbox (the bot does not answer "
+                     "the app again, file the customers' messages ThinkOS missed in the inbox (the bot does not answer "
                      "them), then check again. Changes settings on Meta. Call only when messenger_check reports FAIL on "
                      "the webhook, Page subscription or customer messages rows."),
         handler=_repair, min_mode="full", schema=_SCHEMA,

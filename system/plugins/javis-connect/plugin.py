@@ -152,7 +152,7 @@ def _mo_ta_card(c: dict) -> str:
         if c["id"] == "http-api":
             o.append("  Use a REST base URL, auth_style such as X-API-Key: {key} and a read-only test_path.")
     elif c.get("auth_type") == "oauth":
-        o.append("  Cần ĐĂNG NHẬP (OAuth) nên phải bấm ở trang Ứng dụng, Javis không đăng nhập hộ được.")
+        o.append("  Cần ĐĂNG NHẬP (OAuth) nên phải bấm ở trang Ứng dụng, ThinkOS không đăng nhập hộ được.")
     else:
         ten_o = ", ".join(f.get("label") or f.get("key") for f in (c.get("fields") or []))
         o.append("  Cần điền: " + (ten_o or "không rõ, xem tại trang Ứng dụng") + ".")
@@ -222,7 +222,7 @@ async def _sign_in_link(cid, name, url, perm, error, ctx) -> str:
     except Exception:
         return ""
     if not base:
-        return (f"Đã thêm '{name}' vào trang Ứng dụng, ĐỂ TẮT: máy chủ đòi đăng nhập (401). Javis chưa biết địa chỉ "
+        return (f"Đã thêm '{name}' vào trang Ứng dụng, ĐỂ TẮT: máy chủ đòi đăng nhập (401). ThinkOS chưa biết địa chỉ "
                 "public của mình nên không tạo được link ở đây. Nói người dùng mở trang Ứng dụng, bấm nút Đăng nhập "
                 "trên thẻ của nó. " + _xem_o_dau(cid))
     res = await oauth_mcp.begin_custom_sign_in(
@@ -236,10 +236,10 @@ async def _sign_in_link(cid, name, url, perm, error, ctx) -> str:
         return (f"Added '{name}' to the Apps page, OFF until signed in: this server uses OAuth but only returns "
                 "to the machine's own address (127.0.0.1), so a link here would end on a page that does not load. Tell "
                 "the user to open the Apps page and press Sign in on its card; after signing in, they paste "
-                "the address of the page that did not load into the box Javis opens. " + _xem_o_dau(cid))
+                "the address of the page that did not load into the box ThinkOS opens. " + _xem_o_dau(cid))
     return (f"Đã thêm '{name}' vào trang Ứng dụng, đang TẮT chờ đăng nhập: máy chủ này dùng OAuth. Đưa NGUYÊN link "
             f"này cho người dùng bấm để đăng nhập (dùng một lần, hết hạn sau 10 phút):\n{res['url']}\n"
-            f"Đăng nhập xong kết nối TỰ BẬT ở mức quyền {perm} và Javis tự báo lại vào chat này, không cần làm gì "
+            f"Đăng nhập xong kết nối TỰ BẬT ở mức quyền {perm} và ThinkOS tự báo lại vào chat này, không cần làm gì "
             "thêm. Link hết hạn thì bấm nút Đăng nhập trên thẻ ở trang Ứng dụng. " + _xem_o_dau(cid))
 
 
@@ -422,7 +422,7 @@ async def _add(args, ctx, slots) -> str:
             return ("Chưa đấu gì cả. Dịch vụ này ĐÃ CÓ SẴN trong Kho kết nối, đấu bằng card của nó "
                     "chứ không tự khai:\n" + "\n".join(_mo_ta_card(c) for c in kho[:_FIND_MAX])
                     + "\nNói người dùng mở trang Ứng dụng, tìm card đó rồi bấm Kết nối. "
-                    "Javis không tự đăng nhập hộ được.")
+                    "ThinkOS không tự đăng nhập hộ được.")
         return ("ERROR: thiếu url (MCP chạy qua mạng) hoặc command (MCP chạy bằng lệnh trên máy). "
                 "Hỏi người dùng địa chỉ MCP, hoặc gọi op=find để tra xem Kho kết nối có sẵn dịch vụ này chưa.")
 
@@ -469,8 +469,8 @@ async def _add(args, ctx, slots) -> str:
         mcp_hub.invalidate_cache()
         lenh = " ".join([command] + tham_so)
         return (f"Đã thêm '{ten}' vào trang Ứng dụng nhưng ĐỂ TẮT, vì nguồn này chạy bằng lệnh trên "
-                f"máy chủ Javis: `{lenh}`. Người dùng tự đọc lệnh, thấy ổn thì bật ở trang Ứng dụng "
-                f"(Javis không tự bật loại này). Mức quyền đang đặt: {perm}. " + _xem_o_dau(cid))
+                f"máy chủ ThinkOS: `{lenh}`. Người dùng tự đọc lệnh, thấy ổn thì bật ở trang Ứng dụng "
+                f"(ThinkOS không tự bật loại này). Mức quyền đang đặt: {perm}. " + _xem_o_dau(cid))
 
     try:
         val = await mcp_hub.validate_connection(cid)

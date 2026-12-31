@@ -69,7 +69,7 @@ def _ratio(png: bytes) -> float:
     """Width over height of a PNG, from its header."""
     w, h = int.from_bytes(png[16:20], "big"), int.from_bytes(png[20:24], "big")
     if png[12:16] != b"IHDR" or not 0 < w <= 4096 or not 0 < h <= 4096:
-        raise ValueError(f"{OWN_LOGO} is not a picture Javis can use")
+        raise ValueError(f"{OWN_LOGO} is not a picture ThinkOS can use")
     return w / h
 
 
@@ -102,7 +102,7 @@ def register(slug, plugin_dir, folder, active, star=None, own=None) -> None:
         data = f.read_bytes()
         head = b"<svg " if file.endswith(".svg") else PNG
         if f.is_symlink() or len(data) > MAX_BYTES or not data.startswith(head):
-            raise ValueError(f"{file} is not a picture Javis can use")
+            raise ValueError(f"{file} is not a picture ThinkOS can use")
         pictures[name] = data
     if not pictures or (own and len(pictures) < len(PICTURES)):
         raise ValueError(f"no picture in {folder!r}; known names: {', '.join(PICTURES)}")

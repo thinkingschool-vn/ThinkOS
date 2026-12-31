@@ -96,7 +96,7 @@ async def _call(args):
 
 
 ROUTE = {"tra_doanh_thu": {"call": _call}}
-ASK = [{"role": "system", "content": "Bạn là Javis."}, {"role": "user", "content": "tuần này bán sao rồi"}]
+ASK = [{"role": "system", "content": "Bạn là ThinkOS."}, {"role": "user", "content": "tuần này bán sao rồi"}]
 REJECT = {"error": {"message": "Function tools with reasoning_effort are not supported for gpt-6.2-astra in "
                                "/v1/chat/completions. Please use /v1/responses instead.",
                     "type": "invalid_request_error", "param": "reasoning_effort", "code": None}}
@@ -257,7 +257,7 @@ paths = [s[0] for s in SEEN]
 check("both rounds on /v1/responses", paths == ["/v1/responses", "/v1/responses"], paths)
 b1 = SEEN[0][1]
 check("round 1: reasoning + tools together", b1.get("reasoning") == {"effort": "high"} and b1["tools"][0]["strict"] is False
-      and b1.get("stream") is True and b1.get("instructions") == "Bạn là Javis.")
+      and b1.get("stream") is True and b1.get("instructions") == "Bạn là ThinkOS.")
 check("bearer forwarded", {k.lower(): v for k, v in SEEN[0][2].items()}.get("authorization") == f"Bearer {KEY}")
 check("tool ran with model args", CALLS == [{"ky": "tuan"}])
 b2 = SEEN[1][1]

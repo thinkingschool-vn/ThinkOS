@@ -75,30 +75,30 @@ _HUB_PREFIXES = tuple(f"{a}{GROK_HUB_SERVER}{b}" for a, b in (("mcp__", "__"), (
 # label: the short line on the member's row; text: the warning before the switch is turned on.
 WARNINGS = {
     GROK: {
-        "label": ("Đọc được toàn máy, kể cả khoá của Javis", "Can read the whole machine, Javis's keys included"),
+        "label": ("Đọc được toàn máy, kể cả khoá của ThinkOS", "Can read the whole machine, ThinkOS's keys included"),
         "text": (
-            "Grok Build đọc được mọi file trên máy chạy Javis bằng công cụ riêng của nó, kể cả Brain chính, Sub Brain"
-            " của mọi người, khoá API và khoá của chính Javis. Javis chặn những đường đọc khoá mà nó nhận ra, nhưng "
-            "không chắc chặn hết. Người cầm được khoá đó có thể ra lệnh cho Javis với toàn quyền của chủ máy. Vì vậy "
-            "chỉ cấp cho người bạn tin như tin chính mình. Ghi file và tìm web vẫn đi qua công cụ của Javis, theo "
+            "Grok Build đọc được mọi file trên máy chạy ThinkOS bằng công cụ riêng của nó, kể cả Brain chính, Sub Brain"
+            " của mọi người, khoá API và khoá của chính ThinkOS. ThinkOS chặn những đường đọc khoá mà nó nhận ra, nhưng "
+            "không chắc chặn hết. Người cầm được khoá đó có thể ra lệnh cho ThinkOS với toàn quyền của chủ máy. Vì vậy "
+            "chỉ cấp cho người bạn tin như tin chính mình. Ghi file và tìm web vẫn đi qua công cụ của ThinkOS, theo "
             "đúng quyền của người này.",
-            "Grok Build can read every file on the machine running Javis with its own tools, the main brain, "
-            "everyone's Sub Brain, API keys and Javis's own keys included. Javis blocks the reads of those keys it "
-            "can spot, but it cannot promise to catch them all. Whoever holds such a key can command Javis with the "
+            "Grok Build can read every file on the machine running ThinkOS with its own tools, the main brain, "
+            "everyone's Sub Brain, API keys and ThinkOS's own keys included. ThinkOS blocks the reads of those keys it "
+            "can spot, but it cannot promise to catch them all. Whoever holds such a key can command ThinkOS with the "
             "owner's full rights. So give this only to someone you trust as much as yourself. Writing files and "
-            "searching the web still go through Javis's tools, with this person's own rights."),
+            "searching the web still go through ThinkOS's tools, with this person's own rights."),
     },
     ANTIGRAVITY: {
         "label": ("Dùng công cụ riêng trong thư mục nháp", "Own tools in a scratch folder"),
         "text": (
             "Antigravity dùng được công cụ riêng của nó (tìm trên web, đọc và ghi file) trong một thư mục nháp trống "
             "của riêng người này. Mỗi lần nó muốn ra ngoài thư mục đó hay chạy lệnh trên máy, agy phải xin phép và "
-            "Javis luôn từ chối. Công cụ web của nó chạy từ máy chủ Javis, nên có thể mở được địa chỉ trong mạng nội "
+            "ThinkOS luôn từ chối. Công cụ web của nó chạy từ máy chủ ThinkOS, nên có thể mở được địa chỉ trong mạng nội "
             "bộ của máy đó. Đã đo trên agy 1.5.32 ngày 16/12/2026; bản agy mới có thể khác. Google không hỗ trợ "
             "việc bọc agy trong ứng dụng khác, nên tài khoản Google đang đăng nhập có thể bị khoá.",
             "Antigravity can use its own tools (web search, reading and writing files) in an empty scratch folder of "
             "this person's own. Whenever it tries to reach outside that folder or run a command on the machine, agy "
-            "has to ask and Javis always refuses. Its web tools run from the Javis server, so they may open addresses "
+            "has to ask and ThinkOS always refuses. Its web tools run from the ThinkOS server, so they may open addresses "
             "on that machine's local network. Measured on agy 1.5.32 on 2026-12-16; a newer agy may differ. Google "
             "does not support wrapping agy in another app, so the signed-in Google account may be locked."),
     },
@@ -367,7 +367,7 @@ def grok_args_refusal(name, args, cwd, secrets=()) -> str:
     for s in strings:
         for secret in secrets:
             if secret and len(str(secret)) >= 8 and str(secret) in s:
-                return "an argument carries a key of Javis"
+                return "an argument carries a key of ThinkOS"
     if str(name or "").strip().lower() not in GROK_READ_TOOLS:
         return ""
     if not seen:
@@ -386,7 +386,7 @@ def grok_args_refusal(name, args, cwd, secrets=()) -> str:
         if _KEY_NAME_RE.search(str(s).strip().strip("\"'`").replace("\\", "/").rstrip("/")):
             return "a read of a key file"
         if "\x00" in s or ("\n" in s and "/" in s) or len(s) > 4096:
-            return "a read step with an argument Javis cannot judge"
+            return "a read step with an argument ThinkOS cannot judge"
         p = _resolved(s, cwd)
         if p is None:
             continue
@@ -395,7 +395,7 @@ def grok_args_refusal(name, args, cwd, secrets=()) -> str:
         own = here is not None and _inside(p, here) and not _inside(p, here / ".grok")
         for root in roots:
             if _inside(p, root) and not own:
-                return "a read inside a folder that holds Javis's keys"
+                return "a read inside a folder that holds ThinkOS's keys"
             if p != root and _inside(root, p):
-                return "a read of a folder above one that holds Javis's keys"
+                return "a read of a folder above one that holds ThinkOS's keys"
     return ""

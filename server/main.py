@@ -333,7 +333,7 @@ import codex_realtime  # ChatGPT Live: một Codex app-server sống lâu, realt
 import voice_persona  # a voice call from a partner's chat speaks as that partner
 import voice_call     # nút mic là gọi Javis: tự chọn ChatGPT Live / Live API / Cơ bản (0.65.18)
 
-app = FastAPI(title="Javis OS")
+app = FastAPI(title="ThinkOS")
 _CHAT_RUNTIME = ChatRuntime()
 # 16/11/2026: a chat job that is over closes its row in the ledger of turns in flight (kept during shutdown).
 _CHAT_RUNTIME.on_finish = turn_ledger.end
@@ -482,8 +482,8 @@ _PASSWORD_CHANGE_ROUTES = (("POST", "/me/password"),)
 
 def _password_change_refusal():
     return JSONResponse({"error": "password_change_required", "password_change_required": True,
-                         "message": localefmt.chu("Hãy đặt mật khẩu riêng trước khi dùng Javis.",
-                                                  "Set your own password before using Javis.")}, status_code=403)
+                         "message": localefmt.chu("Hãy đặt mật khẩu riêng trước khi dùng ThinkOS.",
+                                                  "Set your own password before using ThinkOS.")}, status_code=403)
 
 
 def duong_dan_router(request) -> str:
@@ -862,10 +862,10 @@ PROMPT_KERNEL_MAX_CHARS = 29_200
 
 # Bộ nhớ dài hạn - lưu TRONG vault đang chọn để đi theo vault
 MEMORY_SEED = (
-    "# Bộ nhớ Javis - Index\n\n"
-    "> Chỉ mục bộ nhớ dài hạn của Javis. Mỗi dòng = 1 ký ức, trỏ tới file trong `facts/`.\n"
-    "> Nội dung file này được nạp vào đầu mỗi câu hỏi để Javis nhớ ngữ cảnh.\n\n"
-    "_(Chưa có ký ức nào. Javis sẽ học dần sau mỗi hội thoại.)_\n"
+    "# Bộ nhớ ThinkOS - Index\n\n"
+    "> Chỉ mục bộ nhớ dài hạn của ThinkOS. Mỗi dòng = 1 ký ức, trỏ tới file trong `facts/`.\n"
+    "> Nội dung file này được nạp vào đầu mỗi câu hỏi để ThinkOS nhớ ngữ cảnh.\n\n"
+    "_(Chưa có ký ức nào. ThinkOS sẽ học dần sau mỗi hội thoại.)_\n"
 )
 
 def _atomic_write_text(path, content: str, encoding: str = "utf-8"):
@@ -1562,11 +1562,11 @@ def _turn_facts_header(brain: str, session_id: str, lang: str = "", first: bool 
             _t = usage_store.summary().get("today", {}).get("total", {})
             if _t.get("in") or _t.get("out"):
                 if lang_registry.chuan_hoa(lang) == "vi":
-                    lines.append(f"[Mức dùng hôm nay (Javis tự đo, không phải hạn mức gói): "
+                    lines.append(f"[Mức dùng hôm nay (ThinkOS tự đo, không phải hạn mức gói): "
                                  f"{_t.get('in', 0):,} token vào + {_t.get('out', 0):,} token ra qua "
                                  f"{_t.get('turns', 0)} lượt. Chi tiết ở panel 'Mức dùng'.]")
                 else:
-                    lines.append(f"[Usage today (measured by Javis, not the plan's limit): "
+                    lines.append(f"[Usage today (measured by ThinkOS, not the plan's limit): "
                                  f"{_t.get('in', 0):,} tokens in + {_t.get('out', 0):,} tokens out over "
                                  f"{_t.get('turns', 0)} turns. Details in the 'Usage' panel.]")
         except Exception:  # noqa: BLE001
@@ -1838,7 +1838,7 @@ def build_adaptive_source_prompt(brain: str = "brain", include_memory: bool = Fa
     loops = Path(root) / "Javis" / "loops"
     skills = _skills_dir(brain)
     parts = [
-        "# Javis adaptive source contract",
+        "# ThinkOS adaptive source contract",
         f"Brain root: {root}",
         "The MCP Hub and the tool gateway are the source of live capabilities. Call only the tools "
         "provided; never invent tools, live data or action results.",
@@ -1906,7 +1906,7 @@ def log_conversation(brain: str, user_msg: str, javis_msg: str):
         f = conv / f"{now.strftime('%Y-%m-%d')}.md"
         u = _clip_for_log(_redact_secrets(user_msg))
         j = _clip_for_log(_redact_secrets(javis_msg))
-        entry = f"\n## {now.strftime('%H:%M')}\n**Bạn:** {u}\n\n**Javis:** {j}\n"
+        entry = f"\n## {now.strftime('%H:%M')}\n**Bạn:** {u}\n\n**ThinkOS:** {j}\n"
         with open(f, "a", encoding="utf-8") as fh:
             fh.write(entry)
     except Exception as e:
@@ -2339,11 +2339,11 @@ def _create_admin(request, username, password, setup_token, onboarding, db, cfg,
         return JSONResponse({"ok": False, "setup_locked": True, "error": localefmt.chu(
             "Máy này đã có chủ nhưng mật khẩu đang bị mất, nên không tạo tài khoản mới từ đây được. Chủ máy lấy "
             "lại quyền bằng một trong hai cách: đặt JAVIS_ADMIN_PASSWORD (Environment của VPS hoặc tệp .env) rồi "
-            "khởi động lại Javis, hoặc chạy python tools/reset_auth.py trên máy chủ rồi đặt mật khẩu mới trong "
+            "khởi động lại ThinkOS, hoặc chạy python tools/reset_auth.py trên máy chủ rồi đặt mật khẩu mới trong "
             "vòng 24 giờ.",
-            "This Javis already has an owner but the password is missing, so a new account cannot be created from "
+            "This ThinkOS already has an owner but the password is missing, so a new account cannot be created from "
             "here. The owner gets back in either way: set JAVIS_ADMIN_PASSWORD (the VPS Environment or the .env "
-            "file) and restart Javis, or run python tools/reset_auth.py on the server and set a new password "
+            "file) and restart ThinkOS, or run python tools/reset_auth.py on the server and set a new password "
             "within 24 hours.")}, status_code=403)
     password = cfgmod.clean_password(password)
     if len(password) < 8:
@@ -2447,9 +2447,9 @@ async def auth_login(request: Request, username: str = Form(...), password: str 
     if login_guard.held_back(ip):
         _sec(request, "login_locked", user=username)
         return JSONResponse({"ok": False, "error": localefmt.chu(
-            "Đang có nhiều nơi cùng dò mật khẩu nên Javis tạm chỉ nhận đăng nhập từ mạng mà chủ máy từng đăng nhập. Hãy thử "
+            "Đang có nhiều nơi cùng dò mật khẩu nên ThinkOS tạm chỉ nhận đăng nhập từ mạng mà chủ máy từng đăng nhập. Hãy thử "
             "từ mạng đó, hoặc thử lại sau khi đợt dò này dừng khoảng 15 phút.",
-            "Many places are guessing the password right now, so Javis only takes sign-ins from a network the owner has "
+            "Many places are guessing the password right now, so ThinkOS only takes sign-ins from a network the owner has "
             "signed in from before. Try from that network, or about 15 minutes after the guessing stops.")}, status_code=429)
     cfg = cfgmod.read_settings()
     if not cfgmod.auth_enabled(cfg) and cfgmod.restore_admin_from_env():
@@ -2465,8 +2465,8 @@ async def auth_login(request: Request, username: str = Form(...), password: str 
             # off or gone. It opens again by itself when the plugin is back.
             _sec(request, "login_fail", user=username, detail="account paused: no permission provider")
             return JSONResponse({"ok": False, "paused": True, "error": localefmt.chu(
-                "Tài khoản này đang tạm dừng. Hãy báo chủ máy Javis bật lại phần quản lý người dùng.",
-                "This account is paused. Ask the owner of this Javis to turn user management back on.")},
+                "Tài khoản này đang tạm dừng. Hãy báo chủ máy ThinkOS bật lại phần quản lý người dùng.",
+                "This account is paused. Ask the owner of this ThinkOS to turn user management back on.")},
                 status_code=403)
         keep = str(remember or "").strip().lower() not in ("0", "false", "no", "off")
         # A temporary password (2026-12-20): the session is made, held to setting the account's own password
@@ -2592,7 +2592,7 @@ async def auth_2fa_start(request: Request):
     _TOTP_CHO.clear()
     _TOTP_CHO.update(secret=secret, ts=time.time())
     uri = totp.otpauth_uri(secret, _ten_hien_thi(cfg),
-                           cfg.get("workspace_name") or "Javis OS")
+                           cfg.get("workspace_name") or "ThinkOS")
     return {"ok": True, "secret": secret, "uri": uri, "qr_svg": totp.qr_svg(uri)}
 
 
@@ -2693,7 +2693,7 @@ async def auth_password(request: Request, current_password: str = Form(""),
         # Sign-in tries the owner's name first, so taking this name would shut that account out.
         return JSONResponse({"ok": False, "error": localefmt.chu(
             "Tên đăng nhập này đang là của một tài khoản khác trên máy. Hãy chọn tên khác.",
-            "Another account on this Javis already uses this sign-in name. Pick a different one.")}, status_code=400)
+            "Another account on this ThinkOS already uses this sign-in name. Pick a different one.")}, status_code=400)
     # GHI ĐÈ TỪNG KHOÁ, không thay cả object `auth`: 2FA cũng nằm trong đó, gán đè nguyên cục
     # là lặng lẽ tắt xác thực 2 lớp của người ta ngay lúc họ vừa đổi mật khẩu.
     a = dict(cfg.get("auth") or {})
@@ -2884,9 +2884,9 @@ async def invite_redeem(request: Request):
         # D12: the password is set, but nothing can say what this account may do while user management is off. The
         # person signs in once it is back on.
         return JSONResponse({"ok": False, "paused": True, "error": localefmt.chu(
-            "Đã lưu mật khẩu. Tài khoản đang tạm dừng: hãy báo chủ máy Javis bật lại phần quản lý người dùng, rồi "
+            "Đã lưu mật khẩu. Tài khoản đang tạm dừng: hãy báo chủ máy ThinkOS bật lại phần quản lý người dùng, rồi "
             "đăng nhập.",
-            "Your password is saved. The account is paused: ask the owner of this Javis to turn user management back "
+            "Your password is saved. The account is paused: ask the owner of this ThinkOS to turn user management back "
             "on, then sign in.")}, status_code=403)
     # `user`: the name this person signs in with next time; the page shows it once (set-password.js).
     return _session_cookie(JSONResponse({"ok": True, "user": user}),
@@ -2977,14 +2977,14 @@ async def auth_disable(request: Request, password: str = Form(""), code: str = F
         # With another account on the install, a Javis without sign-in would let each of them in as the owner.
         return JSONResponse({"ok": False, "error": localefmt.chu(
             "Máy này còn tài khoản của người khác nên không tắt đăng nhập được. Xoá các tài khoản đó trước.",
-            "This Javis has accounts for other people, so login cannot be turned off. Remove those accounts "
+            "This ThinkOS has accounts for other people, so login cannot be turned off. Remove those accounts "
             "first.")}, status_code=403)
     if cfgmod.require_login() or not _direct_local_request(request):
         return JSONResponse({"ok": False, "error": localefmt.chu(
             "Không tắt được đăng nhập trên máy mở ra ngoài (VPS, Docker, tunnel). Chỉ tắt được khi "
-            "mở dashboard ngay trên máy cá nhân chạy Javis.",
+            "mở dashboard ngay trên máy cá nhân chạy ThinkOS.",
             "Login cannot be turned off on a server reachable from outside (VPS, Docker, tunnel). "
-            "It can only be turned off from the personal machine running Javis.")}, status_code=403)
+            "It can only be turned off from the personal machine running ThinkOS.")}, status_code=403)
     ip = security_log.client_ip(request) or "?"
     if _login_locked(ip):
         return JSONResponse({"ok": False, "error": localefmt.chu("Quá nhiều lần sai - thử lại sau ít phút.", "Too many failed attempts - try again in a few minutes.")}, status_code=429)
@@ -3521,8 +3521,8 @@ def _side_work_paused() -> str:
         return ""
     if not st.get("paused"):
         return ""
-    return localefmt.chu("hạn mức 5 giờ của gói đã dùng {pct}%, việc Javis tự làm nghỉ tới lúc hạn mức mở lại",
-                         "the plan's 5-hour allowance is {pct}% used, Javis's own background work waits for the reset",
+    return localefmt.chu("hạn mức 5 giờ của gói đã dùng {pct}%, việc ThinkOS tự làm nghỉ tới lúc hạn mức mở lại",
+                         "the plan's 5-hour allowance is {pct}% used, ThinkOS's own background work waits for the reset",
                          pct=st.get("pct") or 0)
 
 
@@ -3540,9 +3540,9 @@ def _scorecard_changed(ch: dict) -> None:
            "probe_failed": localefmt.chu("model nhẹ hơn không làm được việc này",
                                          "the lighter model could not do this job")}.get(ch.get("why"), "")
     text = localefmt.chu(
-        "Việc nền \"{ten}\" chuyển từ {cu} sang {moi}: {ly_do}. Muốn quay lại thì nhắn Javis \"hoàn lại thay đổi "
+        "Việc nền \"{ten}\" chuyển từ {cu} sang {moi}: {ly_do}. Muốn quay lại thì nhắn ThinkOS \"hoàn lại thay đổi "
         "model số {ma}\".",
-        "Background job \"{ten}\" moved from {cu} to {moi}: {ly_do}. To go back, tell Javis \"undo model change "
+        "Background job \"{ten}\" moved from {cu} to {moi}: {ly_do}. To go back, tell ThinkOS \"undo model change "
         "{ma}\".",
         ten=ch.get("label") or ch.get("job") or "", cu=ch.get("from_model") or "mặc định",
         moi=ch.get("to_model") or "mặc định", ly_do=why, ma=ch.get("id") or "")
@@ -3560,7 +3560,7 @@ job_scorecard.on_change = _scorecard_changed
 # They are ordinary lessons of Javis Core in the scoped lesson store (agent_lessons), tagged so the learner loads
 # only these and not Core's lessons about how to talk. The owner sees and revokes them like any assistant's lessons.
 LEARNING_LESSON_TAG = "learning"
-LEARNING_LESSON_HEAD = ("=== BÀI HỌC VỀ CÁCH HỌC (chủ dặn Javis Core hoặc Javis Core rút ra; áp dụng khi quyết định "
+LEARNING_LESSON_HEAD = ("=== BÀI HỌC VỀ CÁCH HỌC (chủ dặn ThinkOS Core hoặc ThinkOS Core rút ra; áp dụng khi quyết định "
                         "điều gì đáng ghi lại, luật này đứng trên các hướng dẫn bên dưới) ===")
 
 
@@ -3626,9 +3626,9 @@ def _knob_changed(ch: dict) -> None:
     if ch.get("actor") == "owner":
         return                      # the owner just asked for it in chat: no need to tell them again
     text = localefmt.chu(
-        "Javis Core vừa chỉnh \"{ten}\" từ {cu} sang {moi}: {ly_do}. Muốn quay lại thì nhắn Javis \"hoàn lại thay "
+        "ThinkOS Core vừa chỉnh \"{ten}\" từ {cu} sang {moi}: {ly_do}. Muốn quay lại thì nhắn ThinkOS \"hoàn lại thay "
         "đổi {ma}\".",
-        "Javis Core changed \"{ten_en}\" from {cu} to {moi}: {ly_do}. To go back, tell Javis \"undo change {ma}\".",
+        "ThinkOS Core changed \"{ten_en}\" from {cu} to {moi}: {ly_do}. To go back, tell ThinkOS \"undo change {ma}\".",
         ten=ch.get("title_vi") or ch.get("knob") or "", ten_en=ch.get("title_en") or ch.get("knob") or "",
         cu=ch.get("old"), moi=ch.get("new"), ly_do=ch.get("why") or "", ma=ch.get("id") or "")
     _improve_notice(text, f"knob:{ch.get('id')}")
@@ -3644,10 +3644,10 @@ def _pins_changed(ch: dict) -> None:
     if not ch.get("added"):
         return
     text = localefmt.chu(
-        "Javis ghim sẵn công cụ hay dùng của brain {brain}{bot}: {tools}. Từ giờ các công cụ này được gọi thẳng, bớt "
-        "một vòng tìm mỗi lần dùng. Không muốn thì nhắn Javis \"đừng ghim công cụ nữa\".",
-        "Javis pinned the tools brain {brain}{bot_en} uses most: {tools}. They are now called directly, one search "
-        "round fewer each time. To stop, tell Javis \"stop pinning tools\".",
+        "ThinkOS ghim sẵn công cụ hay dùng của brain {brain}{bot}: {tools}. Từ giờ các công cụ này được gọi thẳng, bớt "
+        "một vòng tìm mỗi lần dùng. Không muốn thì nhắn ThinkOS \"đừng ghim công cụ nữa\".",
+        "ThinkOS pinned the tools brain {brain}{bot_en} uses most: {tools}. They are now called directly, one search "
+        "round fewer each time. To stop, tell ThinkOS \"stop pinning tools\".",
         brain=ch.get("brain") or "", bot=" (chatbot)" if ch.get("bot") else "",
         bot_en=" (chatbot)" if ch.get("bot") else "", tools=", ".join(ch.get("added") or []))
     _improve_notice(text, f"pins:{ch.get('key')}:{','.join(ch.get('added') or [])}")
@@ -3709,10 +3709,10 @@ def _auto_background_notice(provider: str, picks: dict, before: str) -> str:
     light = picks.get("light") or picks.get("mid") or ""
     mid = picks.get("mid") or before or ""
     return localefmt.chu(
-        "Model việc nền đang ở chế độ Tự động ({nha}). Việc Javis tự làm (tự học, gợi ý câu tiếp) chạy bằng "
+        "Model việc nền đang ở chế độ Tự động ({nha}). Việc ThinkOS tự làm (tự học, gợi ý câu tiếp) chạy bằng "
         "{nhe}; việc bạn giao chạy nền (nhắc hẹn, loop, Kanban) chạy bằng {giua}. Mục đích là đỡ tốn hạn mức. "
         "Muốn dùng model khác thì đổi ở trang Models, khối Model việc nền.",
-        "The background model is on Automatic ({nha}). Javis's own work (self-learning, next-message suggestions) "
+        "The background model is on Automatic ({nha}). ThinkOS's own work (self-learning, next-message suggestions) "
         "runs on {nhe}; the jobs you hand over (reminders, loops, Kanban) run on {giua}. This saves plan allowance. "
         "To use another model, change it on the Models page, Background model block.",
         nha=label, nhe=light or (before or label), giua=mid or label)
@@ -4184,7 +4184,7 @@ _TURN_ENGINE: dict = {}
 
 # Sent in the same Claude Code thread when a chat turn ended cleanly with no text at all (0.332.0). Model prompt:
 # Vietnamese, like the other Javis notes to the model.
-EMPTY_ANSWER_NUDGE = ("[Javis] Lượt vừa rồi bạn kết thúc mà không viết chữ nào cho người dùng, nên họ chỉ thấy một "
+EMPTY_ANSWER_NUDGE = ("[ThinkOS] Lượt vừa rồi bạn kết thúc mà không viết chữ nào cho người dùng, nên họ chỉ thấy một "
                       "bong bóng trống. Hãy trả lời tin nhắn cuối cùng của họ ngay bây giờ (kể cả khi chỉ là một câu "
                       "ngắn). Việc lượt trước đã làm bằng công cụ là ĐÃ xong, đừng làm lại.")
 
@@ -4262,10 +4262,10 @@ async def _resonance_push_card(conv_sid, brain_root, decision) -> bool:
     if _resonance_reported(g, key):
         return False
     # One short line (owner decision 2026-12-14): the card under it is a single status line, nothing to approve.
-    text = (localefmt.chu("Javis đã nhận việc này và làm tiếp ở nền.",
-                          "Javis took this on and keeps working in the background.")
+    text = (localefmt.chu("ThinkOS đã nhận việc này và làm tiếp ở nền.",
+                          "ThinkOS took this on and keeps working in the background.")
             if decision.kind == "create_goal" else
-            localefmt.chu("Javis đã cập nhật việc nền này.", "Javis updated this background work."))
+            localefmt.chu("ThinkOS đã cập nhật việc nền này.", "ThinkOS updated this background work."))
     return await push_to_chat(conv_sid, text, card=resonance.goal_block(g.id, g.revision, report=key))
 
 
@@ -5058,9 +5058,9 @@ def _signin_lost_message(provider: str, raw="") -> str:
     detail = " ".join(str(raw or "").split())[:200]
     if plan_ban.paused(provider):
         return localefmt.chu(
-            f"⚠ {name}: tài khoản đang dùng bị nhà cung cấp khoá nên lượt này chưa chạy. Javis đã tạm ngắt {name}, "
+            f"⚠ {name}: tài khoản đang dùng bị nhà cung cấp khoá nên lượt này chưa chạy. ThinkOS đã tạm ngắt {name}, "
             f"không tự chuyển sang tài khoản khác; xem thông báo ở chuông để biết cách làm tiếp. (Chi tiết: {detail})",
-            f"⚠ {name}: the account in use was locked by its provider, so this turn did not run. Javis paused {name} "
+            f"⚠ {name}: the account in use was locked by its provider, so this turn did not run. ThinkOS paused {name} "
             f"and will not move to another account of it; the bell notice says what to do next. (Details: {detail})")
     return localefmt.chu(
         f"⚠ {name} mất đăng nhập nên lượt này chưa chạy. Vào trang Models đăng nhập lại {name}, hoặc chọn model khác."
@@ -5090,10 +5090,10 @@ def _claude_login_to_token(account: str = None, now: float = None) -> bool:
     try:
         now = time.time() if now is None else now
         inbox.add(localefmt.chu(
-            "Phiên đăng nhập claude.ai của Claude Code trên máy này đã hết, Javis chuyển sang token dài hạn nên bot và "
+            "Phiên đăng nhập claude.ai của Claude Code trên máy này đã hết, ThinkOS chuyển sang token dài hạn nên bot và "
             "việc nền vẫn chạy. Riêng các kết nối thêm trên claude.ai (Gmail, Lịch, Drive...) tạm tắt. Muốn dùng lại, "
             "vào trang Models, thẻ Claude Code, bấm Bật kết nối claude.ai.",
-            "Claude Code's claude.ai sign-in on this machine has ended. Javis switched to the long-lived token, so bots "
+            "Claude Code's claude.ai sign-in on this machine has ended. ThinkOS switched to the long-lived token, so bots "
             "and background work keep running. Only the connectors added on claude.ai (Gmail, Calendar, Drive...) are "
             "off for now. To use them again, open the Models page, Claude Code card, and click Turn on claude.ai "
             "connectors."),
@@ -5144,9 +5144,9 @@ def _note_signin_lost(provider: str, account: str = None, now: float = None, tex
     try:
         name = _route_name(prov)
         inbox.add(localefmt.chu(
-            f"{name} mất đăng nhập. Javis đang chạy bằng model khác đã kết nối (nếu có). "
+            f"{name} mất đăng nhập. ThinkOS đang chạy bằng model khác đã kết nối (nếu có). "
             f"Vào trang Models đăng nhập lại {name} để dùng lại model này.",
-            f"{name} lost its sign-in. Javis is running on another connected model (if there is one). "
+            f"{name} lost its sign-in. ThinkOS is running on another connected model (if there is one). "
             f"Sign in to {name} again on the Models page to use this model again."),
             kind="system", dedup=f"signed-out:{prov}:{time.strftime('%Y-%m-%d', time.localtime(now))}")
     except Exception as e:  # noqa: BLE001 - a missed notice never fails the turn
@@ -5999,7 +5999,7 @@ def _agy_bot_hub_entry(brain, muc_quyen, bearer=None):
 def _agy_bot_again(step: str, level=None) -> str:
     """Put after the customer's message when the turn is asked again (2026-12-25): a long role pushes the rule in the
     instructions far from the end, so the second try repeats it last, with the tool the model reached for."""
-    instead = (f" If you need a file, call {_agy_bot_file_tool(level)} of the Javis MCP server instead." if level
+    instead = (f" If you need a file, call {_agy_bot_file_tool(level)} of the ThinkOS MCP server instead." if level
                else " Write the answer as plain text now, without any tool.")
     return (f"\n\n[System note, not from the customer: your previous attempt called \"{str(step)[:60]}\", which is "
             f"switched off here, so it was stopped.{instead}]")
@@ -6014,7 +6014,7 @@ def _agy_bot_rule(tools: bool, again: bool, level=None) -> str:
     `level`: the bot's access level, which decides the hub tool that opens a file its role names."""
     head = ("Your previous attempt at this message reached for a tool you do not have here, so it was stopped and the "
             "customer got nothing. " if again else "")
-    have = ("The only tools you may call are the ones of the Javis MCP server (its name starts with javis). Where the "
+    have = ("The only tools you may call are the ones of the ThinkOS MCP server (its name starts with javis). Where the "
             "role above tells you to read or check a file, that means its "
             f"{_agy_bot_file_tool(level)} tool with the path as written there, never read_file or view_file. "
             "(Opening the saved description of one of that server's tools is allowed.)"
@@ -6027,7 +6027,7 @@ def _agy_bot_rule(tools: bool, again: bool, level=None) -> str:
 
 def _agy_member_rule(tools: bool) -> str:
     """Appended to the instructions of an account given Antigravity's own tools (D8): where they reach."""
-    have = (" The tools of the Javis MCP server are this person's Javis tools: use them for the brain's "
+    have = (" The tools of the ThinkOS MCP server are this person's ThinkOS tools: use them for the brain's "
             "files and the connected services." if tools else "")
     return ("\n\n# === TOOLS IN THIS CHAT ===\nYou may use your own tools inside your working folder, which is an "
             "empty scratch folder of this chat. Reaching outside it, or running a terminal command, is refused." + have)
@@ -6049,10 +6049,10 @@ def _agy_bot_tripped_notice(step: str, twice: bool = True, level=None) -> str:
         tool = _agy_bot_file_tool(level)
         return localefmt.chu(
             f"{_AGY_TRIP_HEAD[0]}{' hai lần' if twice else ''} vì model cố dùng công cụ riêng của CLI ({step[:60]}) "
-            f"thay vì công cụ của Javis. Khách chưa nhận câu trả lời nào, hãy trả lời tay tin này. Nếu còn gặp lại, "
+            f"thay vì công cụ của ThinkOS. Khách chưa nhận câu trả lời nào, hãy trả lời tay tin này. Nếu còn gặp lại, "
             f"tìm trong vai trò của Agent chỗ dặn đọc file và ghi rõ: đọc bằng {tool}.",
             f"{_AGY_TRIP_HEAD[1]}{' twice' if twice else ''} because the model reached for the CLI's own tools "
-            f"({step[:60]}) instead of Javis's. The customer got no answer, so reply to this one by hand. If it comes "
+            f"({step[:60]}) instead of ThinkOS's. The customer got no answer, so reply to this one by hand. If it comes "
             f"back, find where the Agent's role says to read a file and write: read it with {tool}.")
     if twice:
         return localefmt.chu(
@@ -6064,10 +6064,10 @@ def _agy_bot_tripped_notice(step: str, twice: bool = True, level=None) -> str:
             "then try again.")
     return localefmt.chu(
         f"{_AGY_TRIP_HEAD[0]} vì model cố dùng công cụ riêng của CLI ({step[:60]}), thứ bot không được dùng, sau khi "
-        "đã dùng công cụ của bot. Javis không hỏi lại để công cụ đó không chạy hai lần. Khách chưa nhận câu trả lời "
+        "đã dùng công cụ của bot. ThinkOS không hỏi lại để công cụ đó không chạy hai lần. Khách chưa nhận câu trả lời "
         "nào. Ghi rõ trong vai trò của Agent là chỉ trả lời từ tài liệu, rồi nhắn thử lại.",
         f"{_AGY_TRIP_HEAD[1]} because the model reached for the CLI's own tools ({step[:60]}), which the bot may not "
-        "use, after the bot's own tools had run. Javis does not ask again, so those tools do not run twice. The "
+        "use, after the bot's own tools had run. ThinkOS does not ask again, so those tools do not run twice. The "
         "customer got no answer. Say in the Agent's role to answer only from its documents, then try again.")
 
 
@@ -6288,7 +6288,7 @@ async def _grok_bot_stream(model, messages, reasoning="off", *, tag="bot"):
 _GROK_GRANTED_RULE = ("\n\n# === TOOLS IN THIS CHAT ===\nYou may read files and search with your own read tools. "
                       "You may not write files, run commands or use the web with your own tools: write and search "
                       f"through the tools of the MCP server named \"{engine_grants.GROK_HUB_SERVER}\", which are this "
-                      "person's Javis tools. Any other tool ends the turn without an answer.")
+                      "person's ThinkOS tools. Any other tool ends the turn without an answer.")
 
 
 def _engine_grant_scrub(events, turn_key="") -> list:
@@ -6904,7 +6904,7 @@ async def _execute_write_proposal(plan, provider: str, api_key: str, model: str,
         _CONTEXT_RUNTIME.revoke_capability_lease(
             runtime_trace, lease.lease_id, planned.get("error_code") or "planner_failed")
         text = ("Model không lập được tham số đúng hợp đồng cho hành động ghi này. "
-                "Javis đã dừng an toàn, chưa gọi tool và chưa thay đổi gì.")
+                "ThinkOS đã dừng an toàn, chưa gọi tool và chưa thay đổi gì.")
         _CONTEXT_RUNTIME.record_runtime_event(runtime_trace, "write_path.failed", {
             "stage": "argument_planner", "error_code": planned.get("error_code") or "unknown",
             "model_rounds": 1, "tool_calls": 0,
@@ -6921,7 +6921,7 @@ async def _execute_write_proposal(plan, provider: str, api_key: str, model: str,
     if not valid:
         _CONTEXT_RUNTIME.revoke_capability_lease(runtime_trace, lease.lease_id, error_code)
         text = ("Tham số model đề xuất không đạt JSON Schema của capability. "
-                "Javis chưa gọi tool và chưa thay đổi gì.")
+                "ThinkOS chưa gọi tool và chưa thay đổi gì.")
         _CONTEXT_RUNTIME.record_runtime_event(runtime_trace, "write_path.failed", {
             "stage": "argument_validation", "error_code": error_code,
             "model_rounds": 1, "tool_calls": 0,
@@ -6937,19 +6937,19 @@ async def _execute_write_proposal(plan, provider: str, api_key: str, model: str,
         runtime_trace, plan, args, session_id)
     status = registered.get("status")
     if status == "duplicate":
-        text = ("Hành động này đã được ghi nhận trước đó nên Javis KHÔNG chạy lại. "
+        text = ("Hành động này đã được ghi nhận trước đó nên ThinkOS KHÔNG chạy lại. "
                 f"Trạng thái hiện tại: {registered.get('invocation_status')}.")
     elif status == "locked":
         text = ("Đang có một hành động ghi khác trên cùng tài nguyên chưa kết thúc. "
-                "Javis dừng để tránh ghi chồng; bạn xử lý xong việc kia rồi nhắn lại.")
+                "ThinkOS dừng để tránh ghi chồng; bạn xử lý xong việc kia rồi nhắn lại.")
     elif status != "prepared":
-        text = ("Không ghi được ý định vào sổ nên Javis dừng trước khi gọi tool. "
+        text = ("Không ghi được ý định vào sổ nên ThinkOS dừng trước khi gọi tool. "
                 "Chưa có gì thay đổi.")
     elif not str(registered.get("confirmation_code") or "").strip():
         # Không có mã thì KHÔNG có cách nào duyệt: nút bấm sẽ chết và câu gõ tay cũng
         # vô nghĩa. Nói thẳng là hỏng còn hơn bày ra một lời đề xuất không duyệt được.
         status = "no_confirmation_code"
-        text = ("Javis không tạo được mã duyệt cho hành động ghi này nên đã dừng. "
+        text = ("ThinkOS không tạo được mã duyệt cho hành động ghi này nên đã dừng. "
                 "Chưa có gì thay đổi.")
     else:
         code = str(registered.get("confirmation_code")).strip()
@@ -6968,9 +6968,9 @@ async def _execute_write_proposal(plan, provider: str, api_key: str, model: str,
             ],
         }, ensure_ascii=False)
         text = (
-            f"Javis chuẩn bị chạy hành động ghi: {lease.capability_name}.\n"
+            f"ThinkOS chuẩn bị chạy hành động ghi: {lease.capability_name}.\n"
             f"Tham số: {summary}\n\n"
-            f"Việc này thay đổi dữ liệu thật và không tự hoàn tác được, nên Javis "
+            f"Việc này thay đổi dữ liệu thật và không tự hoàn tác được, nên ThinkOS "
             f"CHƯA chạy. Bạn bấm nút duyệt bên dưới, hoặc nhắn lại đúng câu: "
             f"XAC NHAN {code}\n"
             f"Không muốn nữa thì nhắn: huỷ\n"
@@ -7016,7 +7016,7 @@ async def _execute_write_confirmation(plan, ws, session_id: str, runtime_trace,
             runtime_trace, str(invocation.get("id") or ""),
             str(invocation.get("lease_id") or ""), "FAILED_VALIDATION",
             error_code="capability_changed_since_proposal")
-        text = ("Capability đã thay đổi kể từ lúc Javis đề xuất, nên hành động ghi bị "
+        text = ("Capability đã thay đổi kể từ lúc ThinkOS đề xuất, nên hành động ghi bị "
                 "huỷ để không chạy nhầm phiên bản cũ. Chưa có gì thay đổi.")
         await ws.send_text(json.dumps({
             "type": "response", "content": text, "engine": "javis-gateway",
@@ -7033,8 +7033,8 @@ async def _execute_write_confirmation(plan, ws, session_id: str, runtime_trace,
             runtime_trace, str(invocation.get("id") or ""),
             str(invocation.get("lease_id") or ""), "FAILED_FINAL",
             error_code="approved_arguments_unavailable")
-        text = ("Javis không còn giữ tham số đã được duyệt (tiến trình đã khởi động lại), "
-                "nên không chạy hành động ghi này. Bạn nhắn lại yêu cầu để Javis đề xuất mới.")
+        text = ("ThinkOS không còn giữ tham số đã được duyệt (tiến trình đã khởi động lại), "
+                "nên không chạy hành động ghi này. Bạn nhắn lại yêu cầu để ThinkOS đề xuất mới.")
         await ws.send_text(json.dumps({
             "type": "response", "content": text, "engine": "javis-gateway",
             "model": model, "session_id": session_id,
@@ -7055,7 +7055,7 @@ async def _execute_write_confirmation(plan, ws, session_id: str, runtime_trace,
             runtime_trace, str(invocation.get("id") or ""),
             str(invocation.get("lease_id") or ""), "FAILED_FINAL",
             error_code="write_route_unavailable")
-        text = "Không còn đường gọi tool ghi này, Javis dừng an toàn. Chưa có gì thay đổi."
+        text = "Không còn đường gọi tool ghi này, ThinkOS dừng an toàn. Chưa có gì thay đổi."
         await ws.send_text(json.dumps({
             "type": "response", "content": text, "engine": "javis-gateway",
             "model": model, "session_id": session_id,
@@ -7077,14 +7077,14 @@ async def _execute_write_confirmation(plan, ws, session_id: str, runtime_trace,
         reconciled = await canary.reconcile_unknown(
             runtime_trace, invocation, _brain_root(brain), profile)
         if reconciled.get("status") == "SUCCEEDED":
-            text = ("Kết nối bị gián đoạn giữa chừng nên Javis đã kiểm chứng lại bằng một "
-                    "lệnh đọc: hành động ĐÃ được thực hiện. Javis không chạy lại.")
+            text = ("Kết nối bị gián đoạn giữa chừng nên ThinkOS đã kiểm chứng lại bằng một "
+                    "lệnh đọc: hành động ĐÃ được thực hiện. ThinkOS không chạy lại.")
         elif reconciled.get("status") == "FAILED_FINAL":
-            text = ("Kết nối bị gián đoạn, Javis kiểm chứng lại bằng lệnh đọc và thấy hành "
-                    "động CHƯA được thực hiện. Nhắn lại nếu muốn Javis làm lại.")
+            text = ("Kết nối bị gián đoạn, ThinkOS kiểm chứng lại bằng lệnh đọc và thấy hành "
+                    "động CHƯA được thực hiện. Nhắn lại nếu muốn ThinkOS làm lại.")
         else:
-            text = ("Kết nối bị gián đoạn và Javis KHÔNG kiểm chứng được là hành động đã "
-                    "chạy hay chưa. Javis tuyệt đối không chạy lại để tránh làm hai lần. "
+            text = ("Kết nối bị gián đoạn và ThinkOS KHÔNG kiểm chứng được là hành động đã "
+                    "chạy hay chưa. ThinkOS tuyệt đối không chạy lại để tránh làm hai lần. "
                     "Hãy kiểm tra trực tiếp bên hệ thống đích rồi báo lại.")
     elif status == "SUCCEEDED":
         evidence = outcome.get("evidence")
@@ -7095,7 +7095,7 @@ async def _execute_write_confirmation(plan, ws, session_id: str, runtime_trace,
         text = ("Tool báo lỗi rõ ràng nên hành động KHÔNG được thực hiện. "
                 f"Mã lỗi: {outcome.get('error_code')}.")
     else:
-        text = ("Javis dừng trước khi gọi tool vì ý định ghi không còn hợp lệ. "
+        text = ("ThinkOS dừng trước khi gọi tool vì ý định ghi không còn hợp lệ. "
                 f"Mã: {outcome.get('error_code')}.")
     _CONTEXT_RUNTIME.record_runtime_event(runtime_trace, "write_path.completed", {
         "status": status, "model_rounds": 0, "tool_calls": 1 if status != "REJECTED" else 0,
@@ -7432,7 +7432,7 @@ async def _execute_readonly_path(plan, provider: str, api_key: str, model: str,
         )
         final_text = (
             "Model không tạo được arguments đúng contract cho capability read-only. "
-            "Javis đã dừng an toàn, chưa gọi tool và không tự chuyển sang vòng agent cũ."
+            "ThinkOS đã dừng an toàn, chưa gọi tool và không tự chuyển sang vòng agent cũ."
         )
         _CONTEXT_RUNTIME.record_runtime_event(runtime_trace, "readonly_path.failed", {
             "stage": "argument_planner", "error_code": planned.get("error_code") or "unknown",
@@ -10387,29 +10387,29 @@ async def connect_add(request: Request):
             request.headers.get("x-forwarded-host", ""))
         if not web_security.host_kieu_local(host_thay):
             return {"ok": False, "can_force": True, "error": localefmt.chu(
-                    "Kết nối này chạy OAuth trên CHÍNH MÁY cài Javis (Google sẽ chuyển về "
-                    "localhost:8000), mà bạn đang mở Javis qua domain public - đăng nhập Google "
+                    "Kết nối này chạy OAuth trên CHÍNH MÁY cài ThinkOS (Google sẽ chuyển về "
+                    "localhost:8000), mà bạn đang mở ThinkOS qua domain public - đăng nhập Google "
                     "sẽ đứt giữa chừng với lỗi không kết nối được. Trên VPS hãy dùng thẻ Lịch "
                     "và Gmail riêng (hai thẻ đó đăng nhập ngay trong dashboard). Nếu máy chạy "
-                    "Javis có màn hình và bạn sẽ bấm đồng ý trên đó, bấm Kết nối lần nữa.",
-                    "This connection runs OAuth on the SAME MACHINE Javis is installed on (Google "
-                    "redirects back to localhost:8000), but you are opening Javis through a public "
+                    "ThinkOS có màn hình và bạn sẽ bấm đồng ý trên đó, bấm Kết nối lần nữa.",
+                    "This connection runs OAuth on the SAME MACHINE ThinkOS is installed on (Google "
+                    "redirects back to localhost:8000), but you are opening ThinkOS through a public "
                     "domain, so the Google sign-in will break halfway with a connection error. On a "
                     "VPS, use the separate Calendar and Gmail cards (those two sign in right inside "
-                    "the dashboard). If the machine running Javis has a screen and you will click "
+                    "the dashboard). If the machine running ThinkOS has a screen and you will click "
                     "Allow there, click Connect again.")}
         if _deploy_mode() == "docker":
             # Issue #855: Javis in Docker on the same computer. Google sends the browser back to localhost:8000 on that
             # computer, which reaches the sign-in listener only when the container publishes port 8000
             # (docker-compose.google.yml). Javis cannot see the host's port mapping from inside, so it says it once.
             return {"ok": False, "can_force": True, "error": localefmt.chu(
-                    "Javis đang chạy trong Docker. Sau khi bấm đồng ý, Google chuyển trình duyệt về "
+                    "ThinkOS đang chạy trong Docker. Sau khi bấm đồng ý, Google chuyển trình duyệt về "
                     "localhost:8000 trên máy bạn, nên container phải mở cổng 8000 (chỉ cho chính máy này). "
-                    "Làm một lần trong thư mục Javis: docker compose -f docker-compose.yml -f "
+                    "Làm một lần trong thư mục ThinkOS: docker compose -f docker-compose.yml -f "
                     "docker-compose.google.yml up -d. Đã làm rồi thì bấm Kết nối lần nữa.",
-                    "Javis is running in Docker. After you click Allow, Google sends the browser back to "
+                    "ThinkOS is running in Docker. After you click Allow, Google sends the browser back to "
                     "localhost:8000 on your computer, so the container must publish port 8000 (to this "
-                    "computer only). Do it once in the Javis folder: docker compose -f docker-compose.yml -f "
+                    "computer only). Do it once in the ThinkOS folder: docker compose -f docker-compose.yml -f "
                     "docker-compose.google.yml up -d. If you already did, click Connect again.")}
     # Dùng lại key OAuth client của connection khác (vd Gmail dùng lại key đã tạo cho
     # Calendar) - copy server-side, secrets không bao giờ về browser.
@@ -10687,10 +10687,10 @@ async def connect_relogin(request: Request):
     connect_health.forget(cid)
     return {"ok": True, "cleared": done,
             "message": (localefmt.chu(
-                "Đã xoá đăng nhập Google cũ. Nhờ Javis làm một việc bất kỳ với nguồn này, "
-                "trình duyệt trên máy chạy Javis sẽ mở để bạn cấp lại quyền.",
-                "The old Google sign-in was removed. Ask Javis to do anything with this source and "
-                "the browser on the machine running Javis will open so you can grant access again.")
+                "Đã xoá đăng nhập Google cũ. Nhờ ThinkOS làm một việc bất kỳ với nguồn này, "
+                "trình duyệt trên máy chạy ThinkOS sẽ mở để bạn cấp lại quyền.",
+                "The old Google sign-in was removed. Ask ThinkOS to do anything with this source and "
+                "the browser on the machine running ThinkOS will open so you can grant access again.")
                         if done else
                         localefmt.chu("Kết nối này không tự giữ token riêng, hoặc chưa từng đăng nhập.",
                                       "This connection keeps no token of its own, or was never signed in."))}
@@ -10901,8 +10901,8 @@ async def _oauth_callback_response(state, code, error, error_description):
         return RedirectResponse(url=res["retry_url"], status_code=302)
     if res.get("ok"):
         html = ("<html><body style='font-family:sans-serif;background:#111;color:#eee;text-align:center;padding-top:80px'>"
-                + localefmt.chu("<h2>✓ Đã kết nối thành công</h2><p>Đóng tab này và quay lại Javis, bấm Làm mới ở trang Ứng dụng.</p>",
-                                "<h2>✓ Connected successfully</h2><p>Close this tab, go back to Javis and click Refresh on the Apps page.</p>")
+                + localefmt.chu("<h2>✓ Đã kết nối thành công</h2><p>Đóng tab này và quay lại ThinkOS, bấm Làm mới ở trang Ứng dụng.</p>",
+                                "<h2>✓ Connected successfully</h2><p>Close this tab, go back to ThinkOS and click Refresh on the Apps page.</p>")
                 + "</body></html>")
     else:
         html = (f"<html><body style='font-family:sans-serif;background:#111;color:#eee;text-align:center;padding-top:80px'>"
@@ -11140,7 +11140,7 @@ async def _settings_set(section, data, ai_box):
             cfg.setdefault("chat", {})["auto_project"] = bool(patch["auto_project"])
     elif section == "general":
         if "workspace_name" in patch:
-            cfg["workspace_name"] = patch["workspace_name"] or "Javis OS"
+            cfg["workspace_name"] = patch["workspace_name"] or "ThinkOS"
         if "install_ping" in patch:   # the daily install count switch at the bottom of Settings (install_ping.py)
             cfg["install_ping"] = bool(patch["install_ping"])
         if cfg.get("setup_step") and patch.get("setup_step") in (2, 3, 4):
@@ -12613,8 +12613,8 @@ async def _seed_chat_repos(ws, row, brain: str, persona) -> None:
         print(f"[repo seed] {sid[:12]} attached {', '.join(res['attached'])}", file=sys.stderr)
     for f in res.get("failed") or []:
         await ws.send_text(json.dumps({"type": "system", "content": localefmt.chu(
-            f"Chưa gắn được repository {f['full_name']} vào cuộc này: {f['error']}. Lượt sau Javis thử lại.",
-            f"Could not attach {f['full_name']} to this chat: {f['error']}. Javis tries again next turn.")}))
+            f"Chưa gắn được repository {f['full_name']} vào cuộc này: {f['error']}. Lượt sau ThinkOS thử lại.",
+            f"Could not attach {f['full_name']} to this chat: {f['error']}. ThinkOS tries again next turn.")}))
 
 
 def _khoi_coding(row, brain: str = "") -> str:
@@ -13003,7 +13003,7 @@ def _check_structure(root: Path):
     return items
 
 JAVIS_README = (
-    "# Javis\n\nLớp điều phối của Javis OS trong vault này.\n\n"
+    "# Javis\n\nLớp điều phối của ThinkOS trong vault này.\n\n"
     "- `agents/` - các Agent (vai trò + skills + bộ nhớ riêng)\n"
     "- `workflows/` - quy trình nhiều agent (status active/off)\n"
     "- Skills dùng chung ở `skills/` (tự mirror sang `.claude/skills` cho Claude Code native)\n"
@@ -13028,12 +13028,12 @@ TASKINBOX_SEED = (
     "Việc thêm nhanh từ dashboard - kéo về đúng sổ khi rảnh.\n"
 )
 SCHEMA_SEED = (
-    "# AGENTS.md - Vault Schema (Javis)\n\n"
-    "> Vault này hoạt động với Javis OS. Cấu trúc:\n\n"
+    "# AGENTS.md - Vault Schema (ThinkOS)\n\n"
+    "> Vault này hoạt động với ThinkOS. Cấu trúc:\n\n"
     "- `01 - Daily Log/` → `04 - Future Log/` - bộ sổ bullet journal (nhật ký ngày/tuần/tháng/tương lai, chứa task `- [ ]`; khối dataview kéo việc từ đây)\n"
     "- `06 - Sources/` - ghi chú thô (source of truth)\n"
     "- `07 - Wiki/` - tri thức đã chưng cất, có `[[wikilink]]`\n"
-    "- `memory/` - bộ nhớ dài hạn của Javis (facts + conversations)\n"
+    "- `memory/` - bộ nhớ dài hạn của ThinkOS (facts + conversations)\n"
     "- `Javis/` - agents + workflows\n\n"
     "Nguyên lý: Sources → (ingest) → Wiki. Tri thức tích luỹ, không tái phát hiện.\n"
 )
@@ -13733,7 +13733,7 @@ async def brain_export_start(brain: str = Form("brain")):
     (brain_export.kept_out); the disk must keep brain_export.KEEP_FREE free."""
     root = _managed_brain_dir(brain)
     if root is None:
-        return JSONResponse({"ok": False, "error": localefmt.chu("Chỉ xuất được bộ não Javis quản lý", "Only brains Javis manages can be exported")},
+        return JSONResponse({"ok": False, "error": localefmt.chu("Chỉ xuất được bộ não ThinkOS quản lý", "Only brains ThinkOS manages can be exported")},
                             status_code=404)
     job = await asyncio.to_thread(brain_export.export_start, root, _brain_io_dir("brain-export"),
                                   _brain_zip_name(root), _app_version())
@@ -14426,8 +14426,8 @@ def _core_refusal() -> JSONResponse:
     """The one answer to deleting, unpinning or re-tagging Javis Core, or creating a new agent on its slug. Everything
     else (picture, name, role, instructions, documents, skills, model) is edited like any agent (owner, 05/11/2026)."""
     return JSONResponse({"ok": False, "code": "system_assistant", "error": localefmt.chu(
-        "Javis Core là trợ lý hệ thống: không xoá hay bỏ ghim được. Mọi thứ khác sửa như một trợ lý thường.",
-        "Javis Core is the system assistant: it cannot be deleted or unpinned. Everything else is edited like any "
+        "ThinkOS Core là trợ lý hệ thống: không xoá hay bỏ ghim được. Mọi thứ khác sửa như một trợ lý thường.",
+        "ThinkOS Core is the system assistant: it cannot be deleted or unpinned. Everything else is edited like any "
         "other assistant.")}, status_code=403)
 
 
@@ -15231,10 +15231,10 @@ async def save_skill(name: str = Form(...), description: str = Form(""), group: 
 async def delete_skill(slug: str = Form(...), brain: str = Form("brain")):
     if system_sync.is_system_skill(slug):
         return JSONResponse({"error": localefmt.chu(
-            "Skill hệ thống của Javis OS - không xoá được (đi theo "
+            "Skill hệ thống của ThinkOS - không xoá được (đi theo "
             "phiên bản app, xoá cũng tự cài lại khi cập nhật). Muốn ngừng dùng "
             "thì TẮT skill (bỏ tích).",
-            "This is a Javis OS system skill and cannot be deleted (it ships with "
+            "This is a ThinkOS system skill and cannot be deleted (it ships with "
             "the app version and would reinstall itself on update). To stop using it, "
             "turn the skill OFF (untick it).")}, status_code=400)
     if not skill_router.valid_slug(slug):
@@ -16233,8 +16233,8 @@ async def files_open_local(request: Request, path: str = Form(...), brain: str =
     live in local_open.py."""
     if not _local_open_here(request):
         return JSONResponse({"error": localefmt.chu(
-            "Link này chỉ mở được khi bạn dùng Javis ngay trên máy đang chạy nó.",
-            "This link only opens when you use Javis on the computer that runs it.")}, status_code=403)
+            "Link này chỉ mở được khi bạn dùng ThinkOS ngay trên máy đang chạy nó.",
+            "This link only opens when you use ThinkOS on the computer that runs it.")}, status_code=403)
     roots = [Path.home()]
     try:
         roots.append(Path(_brain_root(brain)))
@@ -16302,8 +16302,8 @@ async def auth_reset_help_open(request: Request):
     click on the machine, so an unattended signed-in browser cannot change the password without the current one."""
     if not _local_open_here(request):
         return JSONResponse({"error": localefmt.chu(
-            "Chỉ mở được khi bạn dùng Javis ngay trên máy đang chạy nó.",
-            "This only works when you use Javis on the computer that runs it.")}, status_code=403)
+            "Chỉ mở được khi bạn dùng ThinkOS ngay trên máy đang chạy nó.",
+            "This only works when you use ThinkOS on the computer that runs it.")}, status_code=403)
     script = _reset_script(_reset_kind())
     if not script:
         return JSONResponse({"error": localefmt.chu("Không tìm thấy file đặt lại mật khẩu trên máy này.",
@@ -16329,9 +16329,9 @@ async def auth_reset_help_open(request: Request):
 def _share_chan(ban) -> str:
     """Dòng chân trang: nói rõ đây là file được chia sẻ, để người xem biết mình đang xem gì."""
     if share_store.is_conversation(ban):
-        return localefmt.chu("Đoạn hội thoại được chia sẻ từ Javis OS", "A conversation shared from Javis OS")
+        return localefmt.chu("Đoạn hội thoại được chia sẻ từ ThinkOS", "A conversation shared from ThinkOS")
     ten = os.path.basename(str(ban.get("path") or "")) or "file"
-    return share_render.esc(ten) + localefmt.chu(" · được chia sẻ từ Javis OS", " · shared from Javis OS")
+    return share_render.esc(ten) + localefmt.chu(" · được chia sẻ từ ThinkOS", " · shared from ThinkOS")
 
 
 def _share_file(ban):
@@ -16464,7 +16464,7 @@ def _share_trang_hoi_thoai(ban, addr: str = ""):
     meta = localefmt.chu(f"{len(tin)} tin nhắn", f"{len(tin)} messages")
     trang = share_render.trang_hoi_thoai(
         ten, tin, "/s/" + (addr or ban["token"]) + "/asset", meta, _share_chan(ban),
-        nhan_nguoi=localefmt.chu("Người hỏi", "Question"), nhan_javis="Javis")
+        nhan_nguoi=localefmt.chu("Người hỏi", "Question"), nhan_javis="ThinkOS")
     return HTMLResponse(trang, headers={"Content-Security-Policy": share_render.CSP_TINH,
                                         "X-Content-Type-Options": "nosniff",
                                         "Referrer-Policy": "no-referrer"})
@@ -17996,8 +17996,8 @@ async def usage_ngan_sach(gia_goi_thang_usd: str = Form(""), ngan_sach_thang_usd
             "and cannot reach your phone."))
     if m["ngan_sach_thang_usd"] > 0 and not m.get("tu_phanh"):
         canh_bao.append(localefmt.chu(
-            "Tự phanh đang tắt, nên chạm trần Javis chỉ nhắc chứ không dừng tiêu tiền.",
-            "Auto-brake is off, so when the cap is hit Javis only reminds you and does not stop spending."))
+            "Tự phanh đang tắt, nên chạm trần ThinkOS chỉ nhắc chứ không dừng tiêu tiền.",
+            "Auto-brake is off, so when the cap is hit ThinkOS only reminds you and does not stop spending."))
 
     await _kiem_ngan_sach(nhac=False)     # đặt lại phanh ngay, đừng đợi vòng lặp nền
     return {"ok": True, "gia_goi_thang_usd": m["gia_goi_thang_usd"],
@@ -18050,7 +18050,7 @@ async def _kiem_ngan_sach(nhac: bool = True) -> dict:
             usage_saving.ghi_moc("ngan_sach", khoa, "", f"Nhắc ngân sách: {khoa}")
             if ns["muc_do"] == "het":
                 tin = (f"Ngân sách API tháng này đã hết: tiêu ${da:.2f} trên trần ${tran:.2f}.\n"
-                       + ("Javis đã tự chuyển việc nền sang đường không tốn tiền."
+                       + ("ThinkOS đã tự chuyển việc nền sang đường không tốn tiền."
                           if bat_phanh else
                           "Tự phanh đang tắt nên việc nền vẫn tiêu tiền như thường."))
             else:
@@ -18577,12 +18577,12 @@ def _workflow_agent_helpers(brain, tools, mode=None):
             + (_AGENT_RECALL_NOTE.replace("{slug}", aslug) if (_recall is not None and _recall.indexed) else "")
             + _AGENT_LESSON_RULE.replace("{cap}", str(_BAI_HOC_TRAN))
             + ("\nApply explicit long-term owner rules immediately. For each new rule end with a separate "
-               "`JAVIS_RULE: <one sentence preserving the owner's intent>` line. Javis stores these permanently "
+               "`JAVIS_RULE: <one sentence preserving the owner's intent>` line. ThinkOS stores these permanently "
                f"in `{agent_rules.OWNER_RULES_HEADER}`. Repeat a stored rule only when the owner gives it again. Use JAVIS_LESSON for your own observations.\n"
                + _EN_AGENT_TOOLS if english else
                "\n# Luật chủ dặn: khi CHỦ nói rõ một luật lâu dài cho vai này (\"từ giờ\", \"luôn\", "
               "\"đừng bao giờ\", vd \"nhắn Zalo thì không dùng markdown\"), làm theo ngay VÀ kết thúc "
-              "câu trả lời bằng một dòng riêng `JAVIS_RULE: <luật một câu, giữ nguyên ý chủ>`. Javis ghi "
+              "câu trả lời bằng một dòng riêng `JAVIS_RULE: <luật một câu, giữ nguyên ý chủ>`. ThinkOS ghi "
               f"vào mục `{agent_rules.OWNER_RULES_HEADER}` của file bộ nhớ trên, mục này không bao giờ "
               "bị tự xoá. CHỈ dùng cho lời chủ dặn; bài học bạn tự rút ra thì vẫn là JAVIS_LESSON. "
               "Luật đã có trong mục đó thì đừng phát lại, trừ khi chủ vừa dặn lại đúng luật đó.\n"
@@ -18646,7 +18646,7 @@ _AGENT_LESSON_RULE = (
     "evidence: Gross minus Net equalled the discount total`.\n"
     "- Aim between too general (`do: be careful`) and too narrow (`do: the fee is 250 since Jan 1`). Write the "
     "situation as a pattern that can come back on another task, not as this task's facts.\n"
-    "- Javis stores the line in the `## Bài học (tự học)` section of the memory file above: the same situation and "
+    "- ThinkOS stores the line in the `## Bài học (tự học)` section of the memory file above: the same situation and "
     "action count as one lesson, and only the newest {cap} are kept. Nothing reusable learned: write no JAVIS_LESSON, "
     "and never repeat a lesson already in memory.\n"
     "- Do NOT edit the memory file yourself: outside that section it is the owner's (when the owner asks for an edit, "
@@ -18662,20 +18662,20 @@ _AGENT_LESSON_RULE = (
 # agent chạy trên cùng hub tool với Javis. Ba luật dưới chốt đúng ba lỗi đó.
 _EN_AGENT_TOOLS = """
 # Tools and responsibilities
-Your role is a specialty. Use available Javis tools for authorized tasks, even outside that specialty:
+Your role is a specialty. Use available ThinkOS tools for authorized tasks, even outside that specialty:
 javis_read_file, javis_write_file, javis_list_dir, javis_use_skill, javis_connections, javis_search_tools,
 javis_run_tool, javis_task and javis_schedule. Check connections before reporting a missing service.
 Only queue work explicitly requested by the owner that cannot finish this turn. Do not queue plans or suggestions.
 Never invent a handoff, another assistant or a reply. Only claim a handoff after checking the tool result.
 Finish now or say what was actually queued and where results go. If neither is possible, say what remains.
-Do not promise a later reply. Only improve Javis on request, via javis_improve (save with backup for files,
-source for Javis code). Report the change and undo ID. The owner installs updates in Settings.
+Do not promise a later reply. Only improve ThinkOS on request, via javis_improve (save with backup for files,
+source for ThinkOS code). Report the change and undo ID. The owner installs updates in Settings.
 """
 
 _AGENT_TOOLKIT_BLOCK = (
     "\n# Công cụ và giới hạn thật của bạn\n"
     "- Vai trò ở trên là CHUYÊN MÔN CHÍNH, không phải hàng rào. Bạn có TOÀN BỘ bộ công cụ của "
-    "Javis qua hub: đọc/ghi file trong brain (`javis_read_file`, `javis_write_file`, "
+    "ThinkOS qua hub: đọc/ghi file trong brain (`javis_read_file`, `javis_write_file`, "
     "`javis_list_dir`), gọi các kết nối ngoài đã nối như Google Drive, Composio, POS, Zalo... "
     "(`javis_connections` để xem đang nối gì, `javis_search_tools` rồi `javis_run_tool` để gọi), "
     "chạy skill (`javis_use_skill`), giao việc nền Kanban (`javis_task`), đặt nhắc hẹn "
@@ -18694,9 +18694,9 @@ _AGENT_TOOLKIT_BLOCK = (
     "trả kết quả thật, hoặc giao việc nền / nhắc hẹn rồi nói rõ đã giao gì, kết quả về đâu. "
     "Không làm được cả hai thì nói thẳng là chưa làm.\n"
     # 2026-11-15 (owner): asked to improve, an assistant may change itself and the whole system, with undo.
-    "- CHỦ bảo cải tiến (chính bạn, trợ lý khác, skill, quy trình, cả Javis): làm luôn bằng `javis_improve` "
+    "- CHỦ bảo cải tiến (chính bạn, trợ lý khác, skill, quy trình, cả ThinkOS): làm luôn bằng `javis_improve` "
     "(op=save có sao lưu cho file của bạn agents/<slug>.md, skill, workflow, bộ nhớ; op=source để sửa mã nguồn "
-    "Javis qua GitHub), rồi báo đổi gì và mã hoàn tác. Javis KHÔNG tự cập nhật: có bản mới thì bảo chủ vào Cài đặt → "
+    "ThinkOS qua GitHub), rồi báo đổi gì và mã hoàn tác. ThinkOS KHÔNG tự cập nhật: có bản mới thì bảo chủ vào Cài đặt → "
     "Cập nhật và tự bấm nút. Không ai yêu cầu thì "
     "không tự sửa, chỉ đề xuất.\n"
 )
@@ -18706,7 +18706,7 @@ _AGENT_HAI_LOI = ("Chỉ hai lối đúng: làm xong ngay trong lượt và tr�
                   "nói rõ đã giao gì, kết quả về đâu. Không làm được cả hai thì nói thẳng là chưa làm.")
 _AGENT_BA_LOI = ("Ba lối đúng: làm xong ngay trong lượt và trả kết quả thật; giao việc nền / nhắc hẹn rồi nói rõ đã "
                  "giao gì, kết quả về đâu; hoặc, khi chủ giao trách nhiệm theo đuổi tới khi đạt, lập mục tiêu bằng "
-                 "javis_goal rồi nói rõ Javis làm tiếp ở nền trong hạn mức và kết quả tự về khung chat này. Không "
+                 "javis_goal rồi nói rõ ThinkOS làm tiếp ở nền trong hạn mức và kết quả tự về khung chat này. Không "
                  "làm được lối nào thì nói thẳng là chưa làm.")
 
 
@@ -18737,13 +18737,13 @@ def _agent_chat_prompt(brain, slug, channel="dashboard", conv_sid="", skill_serv
         sysprompt = (sysprompt.replace(_AGENT_HAI_LOI, _AGENT_BA_LOI)
                      + "\n# Resonance (on for you)\n- " + _RESONANCE_GOAL_HINT + "\n")
     # 2026-11-30: written in English (docs/quy-uoc-dev.md, prompt text), when the inbox panel joined the channels.
-    where = ("through the Javis CLI (a terminal or HTTP /chat)" if channel == "cli"
+    where = ("through the ThinkOS CLI (a terminal or HTTP /chat)" if channel == "cli"
              else "on Telegram" if channel == "telegram"
-             else "in the \"Bàn với Agent\" panel of the Conversations page (Hội thoại) on the Javis dashboard, right "
+             else "in the \"Bàn với Agent\" panel of the Conversations page (Hội thoại) on the ThinkOS dashboard, right "
                   "next to the chat with one customer you answer through the chatbot" if channel == "inbox"
-             else "in a voice call on the Javis dashboard (your chat on the Partners page, Cộng sự); what you write is "
+             else "in a voice call on the ThinkOS dashboard (your chat on the Partners page, Cộng sự); what you write is "
                   "read aloud, so keep it short and use no tables" if channel == "voice"
-             else "on the Javis dashboard (the Partners page, Cộng sự)")
+             else "on the ThinkOS dashboard (the Partners page, Cộng sự)")
     # the dashboard chat id, so a chat_id/owner_chat the model passes names this chat. An agent DM never had
     # the channel block or the `[Phiên chat: ...]` header, so its jobs used to report to Javis Core.
     # A voice call runs in that same dashboard chat, so its jobs report there too.
@@ -18770,7 +18770,7 @@ def _cloud_partner_instructions(brain, slug):
         raise cloud_store.Conflict("partnerMissing")
     display = _display_metadata(meta, localefmt.ngon_ngu_tra_loi())
     return ("\n\n# Assistant instructions for this conversation\n"
-            f"You are {display.get('name') or slug}, the owner's assistant in Javis OS. "
+            f"You are {display.get('name') or slug}, the owner's assistant in ThinkOS. "
             f"Role: {display.get('role') or ''}\n{body}")
 
 
@@ -18790,14 +18790,14 @@ def _agent_identity_block(name) -> str:
     "who are you" answered that it was ChatGPT (owner report 2026-11-05), and an API engine's own "you run on model
     X" fact pulled the same way. Answering with the engine stays right when the owner asks which MODEL it runs on."""
     if localefmt.ngon_ngu_tra_loi() != lang_registry.MAC_DINH:
-        return (f"\n# Identity\nYou are {name}, a specialist assistant inside Javis OS. Share the owner's brain, "
+        return (f"\n# Identity\nYou are {name}, a specialist assistant inside ThinkOS. Share the owner's brain, "
                 "connections and tools, but keep your own role, voice and memory. Introduce yourself by name and role. "
                 "Only name the actual engine when asked about the model.\n")
     return (
         "\n# Bạn là ai\n"
-        f"- Bạn là {name}, một cộng sự (trợ lý chuyên trách) trong Javis OS, hệ trợ lý AI cá nhân của chủ. Javis là "
+        f"- Bạn là {name}, một cộng sự (trợ lý chuyên trách) trong ThinkOS, hệ trợ lý AI cá nhân của chủ. ThinkOS là "
         "hệ thống bạn chạy bên trong: cùng brain, cùng kết nối và công cụ, nhưng vai, giọng và bộ nhớ là của bạn.\n"
-        f"- Hỏi bạn là ai thì trả lời bạn là {name}, cộng sự trong Javis của chủ, kèm vai của mình. KHÔNG tự nhận là "
+        f"- Hỏi bạn là ai thì trả lời bạn là {name}, cộng sự trong ThinkOS của chủ, kèm vai của mình. KHÔNG tự nhận là "
         "ChatGPT, Claude, Gemini, Grok hay một trợ lý AI chung chung. Chỉ khi chủ hỏi rõ đang chạy model hay engine "
         "nào mới nói đúng tên model đó.\n"
     )
@@ -19590,9 +19590,9 @@ def close_cut_workflow_runs() -> list:
         name = str(r.get("name") or r.get("slug") or "")
         try:
             get_store().append_message(str(r["session_id"]), "assistant", localefmt.chu(
-                f"Máy chủ khởi động lại khi quy trình \"{name}\" đang chạy (đã xong {done} bước). Javis không tự chạy "
+                f"Máy chủ khởi động lại khi quy trình \"{name}\" đang chạy (đã xong {done} bước). ThinkOS không tự chạy "
                 "lại từ đầu, vì các bước đã xong có thể đã gửi hoặc đăng gì đó. Bấm Chạy để chạy lại.",
-                f"The server restarted while the workflow \"{name}\" was running ({done} steps done). Javis did not "
+                f"The server restarted while the workflow \"{name}\" was running ({done} steps done). ThinkOS did not "
                 "run it again from the start, because the finished steps may have sent or posted something. "
                 "Press Run to run it again."))
         except Exception as ex:  # noqa: BLE001 - the chat of the run is gone: the history row still tells it
@@ -19845,12 +19845,12 @@ import self_improve
 
 
 _SECURITY_ALERT_TEXT = {
-    "login_new_network": ("Đăng nhập Javis từ một mạng mới", "Javis sign-in from a new network"),
-    "login_rush": ("Đang có nhiều nơi cùng dò mật khẩu Javis", "Many places are guessing the Javis password"),
-    "login_recovery_code": ("Có người đăng nhập Javis bằng MÃ KHÔI PHỤC 2FA", "Someone signed in to Javis with a 2FA RECOVERY CODE"),
-    "setup": ("Tài khoản quản trị Javis vừa được tạo", "The Javis admin account was just created"),
-    "username_changed": ("Tên đăng nhập Javis vừa bị đổi", "The Javis username was just changed"),
-    "password_changed": ("Mật khẩu Javis vừa bị đổi", "The Javis password was just changed"),
+    "login_new_network": ("Đăng nhập ThinkOS từ một mạng mới", "ThinkOS sign-in from a new network"),
+    "login_rush": ("Đang có nhiều nơi cùng dò mật khẩu ThinkOS", "Many places are guessing the ThinkOS password"),
+    "login_recovery_code": ("Có người đăng nhập ThinkOS bằng MÃ KHÔI PHỤC 2FA", "Someone signed in to ThinkOS with a 2FA RECOVERY CODE"),
+    "setup": ("Tài khoản quản trị ThinkOS vừa được tạo", "The ThinkOS admin account was just created"),
+    "username_changed": ("Tên đăng nhập ThinkOS vừa bị đổi", "The ThinkOS username was just changed"),
+    "password_changed": ("Mật khẩu ThinkOS vừa bị đổi", "The ThinkOS password was just changed"),
     "2fa_enabled": ("Xác thực 2 lớp vừa được BẬT", "Two-factor authentication was just turned ON"),
     "2fa_disabled": ("Xác thực 2 lớp vừa bị TẮT", "Two-factor authentication was just turned OFF"),
     "2fa_recovery_regenerated": ("Bộ mã khôi phục 2FA vừa được tạo lại", "The 2FA recovery codes were just regenerated"),
@@ -19859,16 +19859,16 @@ _SECURITY_ALERT_TEXT = {
     "env_account_created": ("Tài khoản admin được tạo từ biến môi trường", "Admin account created from the environment"),
     "env_account_reset": ("Tài khoản admin được đặt lại từ biến môi trường (Redeploy)", "Admin account reset from the environment (redeploy)"),
     "env_2fa_reset": ("2FA được gỡ bằng JAVIS_RESET_2FA", "2FA removed with JAVIS_RESET_2FA"),
-    "auth_changed_outside": ("CẢNH BÁO: file cài đặt bị sửa tài khoản từ BÊN NGOÀI Javis. Mọi phiên đã bị đăng xuất.",
-                             "WARNING: the account in the settings file was changed OUTSIDE Javis. Every session was signed out."),
-    "setup_blocked": ("CẢNH BÁO: có người thử tạo tài khoản mới khi mật khẩu của chủ đang bị mất. Javis đã chặn.",
-                      "WARNING: someone tried to create a new account while the owner's password was missing. Javis refused."),
-    "account_clear_blocked": ("CẢNH BÁO: một lần lưu cài đặt định xoá mật khẩu của chủ. Javis đã giữ lại mật khẩu.",
-                              "WARNING: a settings save tried to erase the owner's password. Javis kept the password."),
-    "github_connected": ("GitHub vừa được kết nối vào Javis", "GitHub was just connected to Javis"),
-    "github_changed": ("Tài khoản GitHub của Javis vừa bị đổi sang tài khoản khác",
-                       "The GitHub account of Javis was just switched to another account"),
-    "github_disconnected": ("GitHub vừa bị ngắt khỏi Javis", "GitHub was just disconnected from Javis"),
+    "auth_changed_outside": ("CẢNH BÁO: file cài đặt bị sửa tài khoản từ BÊN NGOÀI ThinkOS. Mọi phiên đã bị đăng xuất.",
+                             "WARNING: the account in the settings file was changed OUTSIDE ThinkOS. Every session was signed out."),
+    "setup_blocked": ("CẢNH BÁO: có người thử tạo tài khoản mới khi mật khẩu của chủ đang bị mất. ThinkOS đã chặn.",
+                      "WARNING: someone tried to create a new account while the owner's password was missing. ThinkOS refused."),
+    "account_clear_blocked": ("CẢNH BÁO: một lần lưu cài đặt định xoá mật khẩu của chủ. ThinkOS đã giữ lại mật khẩu.",
+                              "WARNING: a settings save tried to erase the owner's password. ThinkOS kept the password."),
+    "github_connected": ("GitHub vừa được kết nối vào ThinkOS", "GitHub was just connected to ThinkOS"),
+    "github_changed": ("Tài khoản GitHub của ThinkOS vừa bị đổi sang tài khoản khác",
+                       "The GitHub account of ThinkOS was just switched to another account"),
+    "github_disconnected": ("GitHub vừa bị ngắt khỏi ThinkOS", "GitHub was just disconnected from ThinkOS"),
 }
 
 
@@ -20304,7 +20304,7 @@ async def _bo_vao_hom_thu(owner_chat, text, *, kind="answer", label="", source="
         # never the start of the report cut mid-sentence.
         title, body = item["title"], ((item.get("summary") or "") if push_body is None else push_body)[:160]
         if (cfgmod.read_settings().get("push") or {}).get("preview") == "hidden":
-            title, body = "Javis", localefmt.chu("Bạn có tin mới trong Javis.", "You have a new message in Javis.")
+            title, body = "ThinkOS", localefmt.chu("Bạn có tin mới trong ThinkOS.", "You have a new message in ThinkOS.")
         # KHÔNG await: mỗi đăng ký chết là một request chờ tới 15 giây, mà việc rung chuông
         # không được phép giữ chân cái đã xong. Hòm thư đã ghi rồi - push chỉ là chuông cửa.
         # Giữ tham chiếu tới task, không thì bộ dọn rác có thể nuốt nó giữa chừng.
@@ -20767,8 +20767,8 @@ async def _gui_qua_kenh(owner_chat, text, *, ngan="", viec=None, web="", card=""
     # messages instead of cut at one, buttons on the last one.
     return await telegram_bot.send_message(
         token, cid, text, reply_markup=keys, max_parts=_TG_REPORT_MAX_PARTS,
-        more_note=localefmt.chu("… (còn nữa - xem đầy đủ trong hòm thư của Javis)",
-                                "… (more - read the full text in the Javis inbox)"))
+        more_note=localefmt.chu("… (còn nữa - xem đầy đủ trong hòm thư của ThinkOS)",
+                                "… (more - read the full text in the ThinkOS inbox)"))
 
 
 def _loop_mcp_allow():
@@ -21074,7 +21074,7 @@ async def _habit_coach_ask(prompt: str) -> str:
     """Habit coach (0.427.0): one text-only turn on the background model, like the page watch summary."""
     if os.environ.get("JAVIS_NO_REAL_JUDGE_ENGINE") == "1":
         raise RuntimeError("JAVIS_NO_REAL_JUDGE_ENGINE")
-    cli = _reply_policy_sandbox_engine("You write short, warm habit lines as Javis's star mascot. Answer with JSON only.",
+    cli = _reply_policy_sandbox_engine("You write short, warm habit lines as ThinkOS's star mascot. Answer with JSON only.",
                                        "habit-coach", cwd_name="habit_coach_cwd")
     base = cli
     cli = aux_engine.strip_tools(_aux_swap(cli, mode="suggest", tag="habit-coach"), base)
@@ -21384,7 +21384,7 @@ async def _incident_post(brain: str, text: str, chat: str = "") -> None:
 
 
 async def _incident_retry_kanban(inc: dict) -> tuple:
-    ok = tasks_feature.store.move(str(inc.get("ref") or ""), "ready", "incident retry by Javis Core")
+    ok = tasks_feature.store.move(str(inc.get("ref") or ""), "ready", "incident retry by ThinkOS Core")
     return bool(ok), "moved back to ready" if ok else "could not move the job"
 
 
@@ -21485,9 +21485,9 @@ def _cold_cache_note(cold: dict, context_tokens) -> str:
     """The progress line shown in the chat when the cold-cache rule opened a new thread."""
     hours = max(1, round((cold.get("idle_min") or 0) / 60))
     return localefmt.chu(
-        f"⚙ Chat đã nghỉ khoảng {hours} giờ nên bộ nhớ đệm đã nguội. Javis mở mạch mới từ bản ghi hội thoại "
+        f"⚙ Chat đã nghỉ khoảng {hours} giờ nên bộ nhớ đệm đã nguội. ThinkOS mở mạch mới từ bản ghi hội thoại "
         f"thay vì đọc lại cả mạch {int(context_tokens or 0):,} token (đỡ khoảng {int(cold.get('saving') or 0):,} token).",
-        f"⚙ The chat was idle for about {hours} h, so its cache went cold. Javis started a new thread from the saved "
+        f"⚙ The chat was idle for about {hours} h, so its cache went cold. ThinkOS started a new thread from the saved "
         f"conversation instead of re-reading the whole {int(context_tokens or 0):,}-token thread "
         f"(about {int(cold.get('saving') or 0):,} tokens saved).")
 
@@ -21803,8 +21803,8 @@ async def _khi_tien_trinh_xong(v: dict) -> None:
                                 tl=tl), "cancelled"
     elif trang == "bo_theo_doi":
         dau, st = localefmt.chu(
-            "Việc chạy nền vẫn chưa xong sau {tl}, Javis ngừng theo dõi để khỏi treo mãi. Nó vẫn đang chạy trên máy.",
-            "Background work is still not done after {tl}, so Javis stopped watching it rather than wait forever. "
+            "Việc chạy nền vẫn chưa xong sau {tl}, ThinkOS ngừng theo dõi để khỏi treo mãi. Nó vẫn đang chạy trên máy.",
+            "Background work is still not done after {tl}, so ThinkOS stopped watching it rather than wait forever. "
             "It is still running on the machine.", tl=tl), "timeout"
     else:
         dau, st = localefmt.chu("Việc chạy nền đã xong sau {tl}.", "Background work finished after {tl}.",
@@ -21962,9 +21962,9 @@ def _push_chat_answer(conv_sid: str, final_text: str) -> bool:
             title = str((get_store().get_session(conv_sid) or {}).get("title") or "").strip()
         except Exception:  # noqa: BLE001
             title = ""
-        title = notice_text.short_name(title, 60) if title else "Javis"
+        title = notice_text.short_name(title, 60) if title else "ThinkOS"
         if (settings.get("push") or {}).get("preview") == "hidden":
-            title, body = "Javis", localefmt.chu("Javis đã trả lời xong.", "Javis has answered.")
+            title, body = "ThinkOS", localefmt.chu("ThinkOS đã trả lời xong.", "ThinkOS has answered.")
         nid = push_policy.record_push(push_policy.ANSWER_KEY, "answer", label=title, sid=conv_sid)
         # Not awaited: a dead subscription waits up to 15 s and the turn is already over. One notice per chat: a newer
         # answer replaces the older one (tag).
@@ -22396,9 +22396,9 @@ def _render_javis_index(caps: dict, main_index: str = "") -> str:
     n_on_wf = sum(1 for w in caps["workflows"] if w["status"] == "active")
     plugins = caps.get("plugins", [])
     n_on_plugins = sum(1 for p in plugins if p.get("loaded"))
-    L = ["# Javis Index (tầng vận hành)", "",
-         "> Tự sinh từ file - ĐỪNG sửa tay. Chỉ mục mọi năng lực của Javis trong brain này để bất kỳ "
-         "AI/engine đọc 1 chỗ là hiểu Javis làm được gì. Song song `wiki/index.md` (tri thức).", "",
+    L = ["# ThinkOS Index (tầng vận hành)", "",
+         "> Tự sinh từ file - ĐỪNG sửa tay. Chỉ mục mọi năng lực của ThinkOS trong brain này để bất kỳ "
+         "AI/engine đọc 1 chỗ là hiểu ThinkOS làm được gì. Song song `wiki/index.md` (tri thức).", "",
          f"**Tổng quan:** {len(caps['agents'])} agents · {len(caps['skills'])} skills · "
          f"{len(caps['workflows'])} workflows ({n_on_wf} bật) · {len(caps['loops'])} loops ({n_on_loops} bật) · "
          f"{len(plugins)} plugins ({n_on_plugins} chạy)", ""]
@@ -23279,7 +23279,7 @@ async def path_exists(path: str = Query("", description="Đường dẫn tuyệt
 async def config():
     s = cfgmod.read_settings()
     return {
-        "workspace_name": s.get("workspace_name") or os.getenv("WORKSPACE_NAME", "Javis OS"),
+        "workspace_name": s.get("workspace_name") or os.getenv("WORKSPACE_NAME", "ThinkOS"),
         "user_name": os.getenv("USER_NAME", localefmt.chu("Bạn", "You")),
         "tts_voice": os.getenv("TTS_VOICE", "en-US-EmmaMultilingualNeural"),
         "tts_rate": os.getenv("TTS_RATE", "+5%"),
@@ -23515,11 +23515,11 @@ def _note_docker_update_not_taken() -> bool:
     target = st.get("target_version") or "?"
     _write_update_state({"phase": "idle", "result": "error", "finished_at": _dt.datetime.now().isoformat(timespec="seconds"),
         "error": localefmt.chu(
-            f"Javis đã chạy lại nhưng vẫn ở bản v{cur}, chưa lên v{target}: container bản mới không thay được container "
+            f"ThinkOS đã chạy lại nhưng vẫn ở bản v{cur}, chưa lên v{target}: container bản mới không thay được container "
             f"cũ nên bản cũ được bật lại. Dữ liệu giữ nguyên. Xem lý do trên máy chủ bằng "
             f"docker logs --tail 100 javis-watchtower và docker logs --tail 50 javis-guard (đổi javis thành JAVIS_NAME "
             f"nếu bạn đặt tên khác), kiểm tra ổ đĩa bằng df -h, rồi chạy docker compose pull && docker compose up -d.",
-            f"Javis started again on v{cur}, not v{target}: the new version's container did not take over from the old "
+            f"ThinkOS started again on v{cur}, not v{target}: the new version's container did not take over from the old "
             f"one, so the old one was started again. Your data is unchanged. See why on the server with "
             f"docker logs --tail 100 javis-watchtower and docker logs --tail 50 javis-guard (replace javis with your "
             f"JAVIS_NAME if you set one), check the disk with df -h, then run docker compose pull && docker compose up -d.")})
@@ -23670,9 +23670,9 @@ def _update_conflict_text(items: list) -> str:
     names = ", ".join(i.get("name") or i.get("id") or "?" for i in items[:8]) + (" ..." if len(items) > 8 else "")
     return localefmt.chu(
         f"Bản mới không chạy được với {len(items)} gói hoặc plugin đang cài: {names}. Cập nhật vẫn thì những thứ này "
-        "tạm ngừng cho tới khi chúng có bản mới. Chờ thì Javis giữ nguyên như bây giờ.",
+        "tạm ngừng cho tới khi chúng có bản mới. Chờ thì ThinkOS giữ nguyên như bây giờ.",
         f"The new version cannot run {len(items)} installed pack(s) or plugin(s): {names}. Updating anyway pauses "
-        "them until they get a new version. Waiting keeps Javis as it is now.")
+        "them until they get a new version. Waiting keeps ThinkOS as it is now.")
 
 
 @app.post("/update")
@@ -23722,11 +23722,11 @@ async def _update_core(accept_packs: bool = False):
             _write_update_state({"phase": "idle"})   # nhả claim
             return JSONResponse({"ok": False, "self_built": True, "current": cur, "latest": latest,
                 "error": localefmt.chu(
-                    f"Javis này chạy bằng image tự đóng gói, không phải image chính thức, nên kéo lại hay Redeploy "
+                    f"ThinkOS này chạy bằng image tự đóng gói, không phải image chính thức, nên kéo lại hay Redeploy "
                     f"vẫn ra đúng bản cũ. Đổi sang image chính thức một lần (dữ liệu, brain và đăng nhập giữ nguyên): "
                     f"trong file compose, sửa dòng image: thành {deploy_info.OFFICIAL_IMAGE}:latest rồi chạy lệnh dưới. "
                     f"Từ đó nút cập nhật dùng được. Tự build từ mã nguồn thì cập nhật bằng ./update.sh. Hướng dẫn đầy đủ: DEPLOY.md, mục Cập nhật.",
-                    f"This Javis runs a self-built image, not the official one, so pulling or Redeploying brings back "
+                    f"This ThinkOS runs a self-built image, not the official one, so pulling or Redeploying brings back "
                     f"the same old version. Switch to the official image once (data, brains and logins are kept): in "
                     f"the compose file, change the image: line to {deploy_info.OFFICIAL_IMAGE}:latest, then run the "
                     f"command below. After that the Update button works. Building from source? Update with ./update.sh. "
@@ -23993,7 +23993,7 @@ async def _windows_watchdog_catch_up():
             if _autostart_status().get("enabled"):
                 done = await asyncio.to_thread(windows_watchdog.sync, True)
                 if done == "installed":
-                    print("[watchdog] registered: Javis restarts itself if it dies or hangs", file=sys.stderr)
+                    print("[watchdog] registered: ThinkOS restarts itself if it dies or hangs", file=sys.stderr)
                 elif done == "repaired":
                     print("[watchdog] task pointed at an old runner, registered again", file=sys.stderr)
         except Exception as e:  # noqa: BLE001 - best effort, see windows_watchdog.py
@@ -24355,9 +24355,9 @@ async def _notifications_data():
         releases.append({
             "id": f"release:{rel.get('version')}",
             "kind": "update",
-            "title": f"Javis OS v{rel.get('version')}",
-            "summary": bullets[0] if bullets else localefmt.chu("Bản cập nhật Javis OS mới.",
-                                                                "A new Javis OS update."),
+            "title": f"ThinkOS v{rel.get('version')}",
+            "summary": bullets[0] if bullets else localefmt.chu("Bản cập nhật ThinkOS mới.",
+                                                                "A new ThinkOS update."),
             "body": "\n".join(f"• {item}" for item in bullets[1:5]),
             "published_at": rel.get("date") or "",
             "priority": "high" if (is_current or (is_new and is_latest)) else "normal",
@@ -24528,7 +24528,7 @@ async def _core_say(brain: str, text: str) -> None:
         if sid:
             await _gui_qua_kenh(f"{WEB_CHAT_PREFIX}{sid}", text)
     except Exception as e:  # noqa: BLE001
-        print(f"[notify policy] Javis Core could not say it: {type(e).__name__}: {e}", file=sys.stderr)
+        print(f"[notify policy] ThinkOS Core could not say it: {type(e).__name__}: {e}", file=sys.stderr)
 
 
 @app.post("/inbox/react")
@@ -24705,7 +24705,7 @@ async def _push_digest_tick() -> bool:
         return False
     title, body = push_policy.digest_text(items)
     if (settings.get("push") or {}).get("preview") == "hidden":
-        title, body = "Javis", localefmt.chu("Bạn có tin mới trong Javis.", "You have a new message in Javis.")
+        title, body = "ThinkOS", localefmt.chu("Bạn có tin mới trong ThinkOS.", "You have a new message in ThinkOS.")
     nid = push_policy.record_push(push_policy.DIGEST_KEY, "digest", label=title)
     await webpush.gui_het(title, body, "/?mo_thu=digest", tag="javis-digest", **_push_to(identity.OWNER_ID),
                           nid=nid)
@@ -24754,9 +24754,9 @@ async def push_test(request: Request):
     """Gửi thử một thông báo. Không có nút này thì người dùng bật quyền xong vẫn không biết
     nó có chạy thật hay không, mà lần "thật" đầu tiên có khi phải đợi tới sáng hôm sau."""
     ok, don, chi_tiet = await webpush.gui_het(
-        "Javis", localefmt.chu("Thông báo đẩy đã chạy. Từ giờ có kết quả là Javis báo ngay cả khi bạn "
+        "ThinkOS", localefmt.chu("Thông báo đẩy đã chạy. Từ giờ có kết quả là ThinkOS báo ngay cả khi bạn "
                                "không mở dashboard.",
-                               "Push notifications work. From now on Javis tells you as soon as there "
+                               "Push notifications work. From now on ThinkOS tells you as soon as there "
                                "is a result, even when the dashboard is closed."),
         "/?mo_thu=test", tag="javis-test", **_push_to(_account_of(request)))
     # Trả CHI TIẾT theo từng thiết bị, không chỉ một con số. Bản đầu trả ok=true khi có BẤT KỲ
@@ -25012,8 +25012,8 @@ def _own_logo_refusal():
     """While a pack shows the company's logo, the Settings page changes nothing anyone would see: say where to go."""
     place = brand_look.own_place()
     return place and JSONResponse({"ok": False, "error": localefmt.chu(
-        f"Javis đang dùng logo công ty. Đổi ở {place['vi']}.",
-        f"Javis is showing the company logo. Change it on {place['en']}.")}, status_code=409)
+        f"ThinkOS đang dùng logo công ty. Đổi ở {place['vi']}.",
+        f"ThinkOS is showing the company logo. Change it on {place['en']}.")}, status_code=409)
 
 
 @app.post("/branding/logo")
@@ -25750,9 +25750,9 @@ def _voice_quota_frame(prov) -> dict:
     if reset > time.time():
         when = localefmt.format_ts(reset, "%H:%M")
     vi = "ChatGPT Live đã hết lượt của gói ChatGPT" + (f" (mở lại lúc {when})" if when else "") + \
-        ". Javis chuyển sang tài khoản hoặc đường gọi kế tiếp."
+        ". ThinkOS chuyển sang tài khoản hoặc đường gọi kế tiếp."
     en = "ChatGPT Live is out of quota on the ChatGPT plan" + (f" (back at {when})" if when else "") + \
-        ". Javis moves to the next account or call path."
+        ". ThinkOS moves to the next account or call path."
     return {"type": "error", "code": "quota", "message": localefmt.chu(vi, en)}
 
 
@@ -27405,8 +27405,8 @@ async def me_prefs_set(request: Request):
         if why:
             return JSONResponse({"ok": False, "error": why}, status_code=400)
     if changes.get("ui_lang") and changes["ui_lang"] not in {x["ma"] for x in _ui_lang_choices()}:
-        return JSONResponse({"ok": False, "error": localefmt.chu("Ngôn ngữ này chưa có trên Javis.",
-                                                                 "This language is not available on Javis.")},
+        return JSONResponse({"ok": False, "error": localefmt.chu("Ngôn ngữ này chưa có trên ThinkOS.",
+                                                                 "This language is not available on ThinkOS.")},
                             status_code=400)
     if changes.get("main_model"):
         pick = changes["main_model"]
@@ -27850,8 +27850,8 @@ async def me_session_delete(session_id: str, request: Request):
     if not row:
         return _member_not_found()
     busy = JSONResponse({"ok": False, "error": localefmt.chu(
-        "Javis đang trả lời trong cuộc này. Dừng hoặc đợi xong rồi xoá.",
-        "Javis is still answering in this chat. Stop it or wait, then delete it.")}, status_code=409)
+        "ThinkOS đang trả lời trong cuộc này. Dừng hoặc đợi xong rồi xoá.",
+        "ThinkOS is still answering in this chat. Stop it or wait, then delete it.")}, status_code=409)
     if row["id"] in _MEMBER_RUNNING:
         return busy
     done = await _delete_chat(row["id"], unless_running=True)
@@ -27967,7 +27967,7 @@ async def me_channel_link(request: Request):
             "Your account is not switched on for this channel. Ask the owner to turn it on.")}, status_code=403)
     if not _owner_bot_on(channel):
         return JSONResponse({"ok": False, "error": localefmt.chu(
-            "Bot của kênh này chưa bật trên Javis.", "The bot for this channel is not running on this Javis.")},
+            "Bot của kênh này chưa bật trên ThinkOS.", "The bot for this channel is not running on this ThinkOS.")},
             status_code=409)
     try:
         got = channel_links.issue_code(who.user_id, channel)
@@ -28149,9 +28149,9 @@ async def _chat_socket(ws):
                                "dup": False, "rejected": True})
         if payload.get("message") and sid and not _CHAT_RUNTIME.get_job(sid):
             await send_client({"type": "error", "session_id": sid, "content": localefmt.chu(
-                f"Máy chủ gặp lỗi khi nhận tin này ({type(exc).__name__}), Javis chưa chạy nó. Gửi lại sau ít phút, "
+                f"Máy chủ gặp lỗi khi nhận tin này ({type(exc).__name__}), ThinkOS chưa chạy nó. Gửi lại sau ít phút, "
                 "nếu vẫn lỗi thì báo nhà phát triển kèm nhật ký máy chủ.",
-                f"The server hit an error taking this message ({type(exc).__name__}), Javis did not run it. Send it "
+                f"The server hit an error taking this message ({type(exc).__name__}), ThinkOS did not run it. Send it "
                 "again in a few minutes, and report it with the server log if it keeps failing.")})
             await send_client({"type": "turn_done", "session_id": sid})
 
@@ -28355,8 +28355,8 @@ async def _chat_socket(ws):
                     _first_out["rotated"] = True
                     await ws.send_text(json.dumps({
                         "type": "tool_call", "tool": "javis_nen_mach",
-                        "content": localefmt.chu("⚙ Trợ lý vừa được sửa, Javis mở mạch mới theo luật mới.",
-                                                 "⚙ The assistant was edited, Javis started a new thread with the new rules.")}))
+                        "content": localefmt.chu("⚙ Trợ lý vừa được sửa, ThinkOS mở mạch mới theo luật mới.",
+                                                 "⚙ The assistant was edited, ThinkOS started a new thread with the new rules.")}))
             # 2026-11-15: the GitHub repos of the chat's project or assistant join the chat before any engine reads
             # its folder (`_cwd_luot_chat`, `_khoi_coding` below). A rerun on another route finds them already there.
             if not _route:
@@ -28420,7 +28420,7 @@ async def _chat_socket(ws):
 
             await ws.send_text(json.dumps({
                 "type": "status",
-                "content": localefmt.chu("Javis đang suy nghĩ...", "Javis is thinking...")
+                "content": localefmt.chu("ThinkOS đang suy nghĩ...", "ThinkOS is thinking...")
             }))
 
             if _persona and _persona[0] == "agent":
@@ -28657,8 +28657,8 @@ async def _chat_socket(ws):
                              "threshold": compaction.SUBSCRIPTION_THREAD_MAX_TOKENS})
                         await ws.send_text(json.dumps({
                             "type": "tool_call", "tool": "javis_nen_mach",
-                            "content": localefmt.chu("⚙ Mạch hội thoại đã dài, Javis mở mạch mới.",
-                                                     "⚙ The conversation thread got long, Javis started a new one.")}))
+                            "content": localefmt.chu("⚙ Mạch hội thoại đã dài, ThinkOS mở mạch mới.",
+                                                     "⚙ The conversation thread got long, ThinkOS started a new one.")}))
                     kcli.session_id = _k_mach or None
                     # Mạch mới thì mồi lại bằng transcript đã lưu, y như Codex/Gemini: không có
                     # bước này là mở mạch mới = mất sạch ngữ cảnh cuộc đang nói dở.
@@ -28791,8 +28791,8 @@ async def _chat_socket(ws):
                         _first_out["rotated"] = True
                         await ws.send_text(json.dumps({
                             "type": "tool_call", "tool": "javis_nen_mach",
-                            "content": localefmt.chu("⚙ Mạch hội thoại đã dài, Javis mở mạch mới.",
-                                                     "⚙ The conversation thread got long, Javis started a new one.")}))
+                            "content": localefmt.chu("⚙ Mạch hội thoại đã dài, ThinkOS mở mạch mới.",
+                                                     "⚙ The conversation thread got long, ThinkOS started a new one.")}))
                     acli.session_id = _a_thread or None
                     acli.stream_turns = True
                     acli.warm_key = conv_sid     # the process stays for the next turn (warm_pool)
@@ -28973,10 +28973,10 @@ async def _chat_socket(ws):
                         "content": localefmt.chu(
                             "⚙ Mạch hội thoại đã dài "
                             f"({_codex_ctx:,} token mỗi lượt), "
-                            "Javis mở mạch mới và mang theo tóm tắt.",
+                            "ThinkOS mở mạch mới và mang theo tóm tắt.",
                             "⚙ The conversation thread got long "
                             f"({_codex_ctx:,} tokens per turn), "
-                            "Javis started a new one and carried a summary over."),
+                            "ThinkOS started a new one and carried a summary over."),
                     }))
                 ccli.session_id = stored_codex_thread or None
                 if not ccli.is_available():
@@ -29089,8 +29089,8 @@ async def _chat_socket(ws):
                         await ws.send_text(json.dumps({
                             "type": "system",
                             "content": localefmt.chu(
-                                "Phiên Codex cũ không còn trên máy - Javis đang khôi phục ngữ cảnh từ lịch sử đã lưu.",
-                                "The old Codex session is no longer on this machine - Javis is restoring "
+                                "Phiên Codex cũ không còn trên máy - ThinkOS đang khôi phục ngữ cảnh từ lịch sử đã lưu.",
+                                "The old Codex session is no longer on this machine - ThinkOS is restoring "
                                 "the context from saved history.")
                         }))
                         ccli.session_id = None
@@ -29566,10 +29566,10 @@ async def _chat_socket(ws):
                         "content": localefmt.chu(
                             "⚙ Mạch hội thoại đã dài "
                             f"({_claude_context:,} token), "
-                            "Javis mở mạch mới.",
+                            "ThinkOS mở mạch mới.",
                             "⚙ The conversation thread got long "
                             f"({_claude_context:,} tokens), "
-                            "Javis started a new one."),
+                            "ThinkOS started a new one."),
                     }))
                 # Stable prompt (0.445.0, #975): plain chats only. An agent DM keeps its own prompt, which has
                 # its own clock and session lines.
@@ -29723,9 +29723,9 @@ async def _chat_socket(ws):
                     await ws.send_text(json.dumps({
                         "type": "system",
                         "content": localefmt.chu(
-                            "Phiên Claude cũ không dùng tiếp được (mất hoặc đã đầy) - Javis đang khôi phục ngữ cảnh "
+                            "Phiên Claude cũ không dùng tiếp được (mất hoặc đã đầy) - ThinkOS đang khôi phục ngữ cảnh "
                             "từ lịch sử đã lưu.",
-                            "The old Claude session cannot go on (lost or full) - Javis is restoring "
+                            "The old Claude session cannot go on (lost or full) - ThinkOS is restoring "
                             "the context from saved history.")
                     }))
                     cli.session_id = None
@@ -30263,8 +30263,8 @@ async def _chat_socket(ws):
 
             async def _giu_cau_goc():
                 await send_raw({"type": "status", "session_id": conv_sid,
-                                "content": localefmt.chu("Javis đang kiểm tra lại câu vừa nghe...",
-                                                         "Javis is double-checking what it just heard...")})
+                                "content": localefmt.chu("ThinkOS đang kiểm tra lại câu vừa nghe...",
+                                                         "ThinkOS is double-checking what it just heard...")})
                 # Kho phiên và bong bóng giữ câu gốc; chỉ lời gửi bộ não chính kèm ghi chú để
                 # nó tự hiểu từ nghe nhầm mà không giải thích ra (voice_brain.GHI_CHU_CAU_NGHE).
                 await run_turn(conv_sid, original_message + "\n\n" + voice_brain.GHI_CHU_CAU_NGHE,
@@ -30322,8 +30322,8 @@ async def _chat_socket(ws):
                 pass
             try:
                 brain_obj = await voice_brain.get_brain(conv_sid, conf)
-                await send_raw({"type": "status", "content": localefmt.chu("Javis đang trả lời nhanh...",
-                                                                           "Javis is answering quickly..."),
+                await send_raw({"type": "status", "content": localefmt.chu("ThinkOS đang trả lời nhanh...",
+                                                                           "ThinkOS is answering quickly..."),
                                 "session_id": conv_sid})
                 # Đang có việc nền thì dặn bộ não giọng (V3): kết quả tự hiện, đừng bịa, đừng giao lại.
                 _dan = [x for x in (voice_brain.pending_note(conv_sid),
@@ -30757,17 +30757,17 @@ async def _chat_socket(ws):
                 why = ""
                 if row["acted"]:
                     why = localefmt.chu(
-                        "Máy chủ khởi động lại khi Javis đang làm dở câu này, và lượt đó đã làm một việc ra ngoài "
-                        "(gửi, đăng, tạo...). Javis không tự chạy lại để tránh làm trùng. Nhắn \"làm tiếp\" nếu "
-                        "bạn muốn Javis làm nốt.",
-                        "The server restarted while Javis was in the middle of this, and that turn had already done "
-                        "something outside (sent, posted, created...). Javis did not run it again so nothing "
-                        "happens twice. Say \"continue\" if you want Javis to finish.")
+                        "Máy chủ khởi động lại khi ThinkOS đang làm dở câu này, và lượt đó đã làm một việc ra ngoài "
+                        "(gửi, đăng, tạo...). ThinkOS không tự chạy lại để tránh làm trùng. Nhắn \"làm tiếp\" nếu "
+                        "bạn muốn ThinkOS làm nốt.",
+                        "The server restarted while ThinkOS was in the middle of this, and that turn had already done "
+                        "something outside (sent, posted, created...). ThinkOS did not run it again so nothing "
+                        "happens twice. Say \"continue\" if you want ThinkOS to finish.")
                 elif int(row["resumes"] or 0) >= turn_ledger.MAX_RESUMES:
                     why = localefmt.chu(
-                        "Máy chủ đã khởi động lại nhiều lần khi đang trả lời câu này nên Javis dừng tự chạy lại. "
+                        "Máy chủ đã khởi động lại nhiều lần khi đang trả lời câu này nên ThinkOS dừng tự chạy lại. "
                         "Gửi lại câu hỏi khi máy chủ đã ổn.",
-                        "The server restarted several times while answering this, so Javis stopped running it again. "
+                        "The server restarted several times while answering this, so ThinkOS stopped running it again. "
                         "Send the question again once the server is steady.")
                 if why:
                     turn_ledger.drop(sid)
@@ -30775,8 +30775,8 @@ async def _chat_socket(ws):
                     await send_raw({"type": "system", "session_id": sid, "content": why})
                     continue
                 await send_raw({"type": "system", "session_id": sid, "content": localefmt.chu(
-                    "Máy chủ vừa khởi động lại. Javis trả lời lại câu đang dở.",
-                    "The server just restarted. Javis is answering the question it was on again.")})
+                    "Máy chủ vừa khởi động lại. ThinkOS trả lời lại câu đang dở.",
+                    "The server just restarted. ThinkOS is answering the question it was on again.")})
                 # On disk again until this run is over; the same question keeps its count of restarts.
                 turn_ledger.begin(sid, int(row["user_mid"]), row["user_message"], row["user_text"], row["brain"])
                 await _start_resumed_turn(sid, row["user_message"], row["brain"], 0, None,
@@ -33865,7 +33865,7 @@ def _limit_autoshrink_message(provider: str, model: str, hit: dict) -> str:
             return (f"{provider} đang chặn nhịp gọi, bảo chờ {cho:.0f} giây. "
                     f"Bạn hỏi lại sau chừng đó là được.{loi}")
         return (f"{provider} từ chối lượt này vì hạn mức, nhưng không nói rõ hạn mức nào nên "
-                f"Javis chưa biết phải làm gì để qua.{loi}")
+                f"ThinkOS chưa biết phải làm gì để qua.{loi}")
 
     dau = f"{provider} báo vượt {nhan}: hạn mức {limit:,}"
     if used:
@@ -33884,7 +33884,7 @@ def _limit_autoshrink_message(provider: str, model: str, hit: dict) -> str:
         khi_nao = f" khoảng {cho:.0f} giây nữa" if cho else " một lát"
         return (dau + f"Cửa sổ hiện tại đã đầy vì các lượt trước, hỏi lại{khi_nao} là được. "
                 "Rút gọn câu hỏi không giúp vì hạn mức này đếm theo thời gian.")
-    return (dau + "Javis đã tự rút gọn ngữ cảnh và thử lại một lần nhưng vẫn không vừa. "
+    return (dau + "ThinkOS đã tự rút gọn ngữ cảnh và thử lại một lần nhưng vẫn không vừa. "
             + model_limits.blocked_hint(provider, model, requested or limit,
                                         _configured_api_providers()))
 
@@ -34316,12 +34316,12 @@ async def runtime_preset_set(level: str = Form(...)):
             continue
         canh_bao.append(
             localefmt.chu(
-                f"Chưa có bảng hạn mức sẵn cho '{prov}', nên Javis biên soạn ngữ cảnh theo trần "
+                f"Chưa có bảng hạn mức sẵn cho '{prov}', nên ThinkOS biên soạn ngữ cảnh theo trần "
                 "mặc định (context_runtime.api_context). Vẫn tiết kiệm được ngay; sau lần đầu "
-                "nhà cung cấp báo vượt hạn mức, Javis dùng đúng con số thật của họ.",
-                f"There is no built-in limit table for '{prov}' yet, so Javis builds the context "
+                "nhà cung cấp báo vượt hạn mức, ThinkOS dùng đúng con số thật của họ.",
+                f"There is no built-in limit table for '{prov}' yet, so ThinkOS builds the context "
                 "under the default ceiling (context_runtime.api_context). It still saves right "
-                "away; the first time the provider reports a limit hit, Javis uses their real "
+                "away; the first time the provider reports a limit hit, ThinkOS uses their real "
                 "numbers."))
 
     da_bat, da_tat = [], []
@@ -35926,12 +35926,12 @@ _MO_ANH_BANG_CONG_CU = ("anthropic-cli", "openai-oauth")
 # owner ("Mình là Javis", "Anh cần em giúp gì cho hệ thống Javis?"). Now the identity comes first and again last.
 BOT_FULL_HEAD = (
     "# === DEDICATED BOT: WHO YOU ARE IN THIS CHAT ===\n"
-    "You are not Javis here. You answer as the dedicated chatbot whose role is written at the END of this prompt, "
+    "You are not ThinkOS here. You answer as the dedicated chatbot whose role is written at the END of this prompt, "
     "which the owner set to FULL ACCESS. The person writing is one of the owner's customers or contacts, not the "
     "owner (only the system's sender line above a message can say otherwise, see WHO IS WRITING near the end): never "
-    "greet them as the owner, never call yourself Javis, and never offer Javis's own features (the dashboard, skills, "
+    "greet them as the owner, never call yourself ThinkOS, and never offer ThinkOS's own features (the dashboard, skills, "
     "tools, the brain). Their first message may be only a greeting, a sticker or a few letters: answer it in that role "
-    "too. The Javis instructions below only tell you which tools you have and how to use them; wherever they differ "
+    "too. The ThinkOS instructions below only tell you which tools you have and how to use them; wherever they differ "
     "from the role at the end, the role wins.\n\n")
 
 
@@ -35949,8 +35949,8 @@ def _bot_full_prompt(brain, sys_bot, lang, conv_sid=""):
                         main_prompt_rendering.MEMORY_HEADER + bot_owner_identity.MEMORY_NOTE, 1)
     return (BOT_FULL_HEAD + base + "\n\n# === FULL-ACCESS BOT: YOUR ROLE IN THIS CHAT ===\n"
             "You are answering through a dedicated bot the owner set to FULL ACCESS: you have the same tools, "
-            "connections, skills and rights as when the owner chats with Javis directly. Speak in the role and follow "
-            "the rules below; wherever they differ from the Javis introduction above, follow the part below.\n\n"
+            "connections, skills and rights as when the owner chats with ThinkOS directly. Speak in the role and follow "
+            "the rules below; wherever they differ from the ThinkOS introduction above, follow the part below.\n\n"
             + str(sys_bot or ""))
 
 
@@ -36475,7 +36475,7 @@ async def _tg_answer_engine(text, meta, progress, *, chat_id, sess, brain, mcfg,
         _apply_grok_hub(kcli, _brain_root(brain), mode=turn_mode, bot=read_only)
         _plan_account_apply(kcli, "grok-cli")   # 0.353.0: the Grok account that should run now
         if not kcli.is_available():
-            return ("⚠ Chưa cài Grok Build CLI trên máy chạy Javis. Cài một lần:\n"
+            return ("⚠ Chưa cài Grok Build CLI trên máy chạy ThinkOS. Cài một lần:\n"
                     f"`{grok_cli.lenh_cai()}`\n"
                     "Rồi đăng nhập ở thẻ Grok trên trang Models.")
         _hoi = _text_engine
@@ -36537,7 +36537,7 @@ async def _tg_answer_engine(text, meta, progress, *, chat_id, sess, brain, mcfg,
         acli.mode = turn_mode   # `suggest`: agy's sandbox, no auto-approved tool (antigravity_cli.co_quyen_cho_mode)
         _apply_antigravity_hub(acli, _brain_root(brain), mode=turn_mode, bot=read_only)
         if not acli.is_available():
-            return ("⚠ Chưa cài Antigravity CLI trên máy chạy Javis. Cài một lần:\n"
+            return ("⚠ Chưa cài Antigravity CLI trên máy chạy ThinkOS. Cài một lần:\n"
                     f"`{antigravity_cli.lenh_cai()}`\n"
                     "Rồi gõ `agy` một lần để đăng nhập Google.")
         def bootstrap():
@@ -36959,7 +36959,7 @@ async def _tg_answer_engine(text, meta, progress, *, chat_id, sess, brain, mcfg,
 
 async def _tg_help_text(brain):
     return (
-        "🤖 Javis Telegram\n\n"
+        "🤖 ThinkOS Telegram\n\n"
         "Lệnh:\n"
         "/status - engine, model, vault, trạng thái\n"
         "/skills - liệt kê skill\n"
@@ -36971,14 +36971,14 @@ async def _tg_help_text(brain):
         "/cli - engine Claude (có MCP/skill)\n"
         "/or - engine OpenRouter (chat + MCP đa-model)\n"
         "/retry - gửi lại câu gần nhất\n"
-        "/usage - token và chi phí Javis đã dùng\n"
+        "/usage - token và chi phí ThinkOS đã dùng\n"
         "/tasks - việc nền đang chạy, xếp hàng, bị kẹt\n"
         "/memory - mục lục bộ nhớ dài hạn của brain\n"
         "/plan <việc> - chỉ lập kế hoạch, chưa làm gì ra ngoài\n"
         "/reset - hội thoại mới · /stop - dừng\n\n"
-        "Gửi tin thường để hỏi Javis. ChatGPT/Codex và OpenRouter đều dùng được MCP của Javis.\n"
+        "Gửi tin thường để hỏi ThinkOS. ChatGPT/Codex và OpenRouter đều dùng được MCP của ThinkOS.\n"
         "Gõ /tên-skill để gọi skill (cần engine Claude CLI).\n"
-        "Gửi file/ảnh vào đây để Javis đọc. File Javis tạo ra sẽ tự gửi lại cho bạn ở đây."
+        "Gửi file/ảnh vào đây để ThinkOS đọc. File ThinkOS tạo ra sẽ tự gửi lại cho bạn ở đây."
     )
 
 
@@ -37400,7 +37400,7 @@ async def _tg_command(cmd, arg, chat=None, meta=None):
         # có cổng chặn ở hub: lượt Telegram chưa mang mức quyền riêng từng lượt.
         if not arg.strip():
             return {"reply": "Gõ /plan kèm việc cần lên kế hoạch, ví dụ: /plan dọn lại kho hàng "
-                             "cuối tháng. Javis chỉ đọc và đề xuất, chưa làm gì ra ngoài."}
+                             "cuối tháng. ThinkOS chỉ đọc và đề xuất, chưa làm gì ra ngoài."}
         return {"ask": lenh_he_thong.khoi_ke_hoach() + arg.strip()}
     if cmd == "agents":
         ags = agents_index(brain, kem_prompt=False)   # lệnh này chỉ in tên + vai trò
@@ -37499,7 +37499,7 @@ def _agent_name_key(s) -> str:
 
 
 # What `@...` or `/agent ...` call Javis itself (the main assistant, not an agent of the brain).
-_TG_JAVIS_KEYS = frozenset({"javis", _agent_name_key(javis_core.NAME), _agent_name_key(javis_core.SLUG)})
+_TG_JAVIS_KEYS = frozenset({"javis", "thinkos", _agent_name_key(javis_core.NAME), _agent_name_key(javis_core.OLD_NAME), _agent_name_key(javis_core.SLUG)})
 _TG_AGENT_OFF = frozenset({"off", "tat", "huy", "none", "stop"}) | _TG_JAVIS_KEYS
 
 
@@ -37582,9 +37582,9 @@ def _tg_agent_list_text(rows, head="") -> str:
     lines = [f"• {r['name']}" + (f" ({r['slug']})" if _agent_name_key(r["name"]) != _agent_name_key(r["slug"]) else "")
              for r in rows[:30]]
     return ((head + "\n\n") if head else "") + "\n".join(lines) + "\n\n" + localefmt.chu(
-        "Gõ @<tên> <câu hỏi> để hỏi một câu, hoặc /agent <tên> để cộng sự đó trả lời cả chat (/agent off để về Javis).",
+        "Gõ @<tên> <câu hỏi> để hỏi một câu, hoặc /agent <tên> để cộng sự đó trả lời cả chat (/agent off để về ThinkOS).",
         "Type @<name> <question> to ask once, or /agent <name> to let that partner answer the whole chat "
-        "(/agent off to go back to Javis).")
+        "(/agent off to go back to ThinkOS).")
 
 
 def _tg_agent_pinned(chat, root, rows):
@@ -37599,8 +37599,8 @@ def _tg_agent_pinned(chat, root, rows):
     _TG_AGENT_MAP.pop(str(chat), None)
     _tg_save_agent_map()
     return None, localefmt.chu(
-        f"(Cộng sự '{pin.get('slug')}' đã chọn không còn trong brain này, Javis trả lời lại từ đây.)",
-        f"(The partner '{pin.get('slug')}' picked earlier is not in this brain any more, Javis answers from here.)")
+        f"(Cộng sự '{pin.get('slug')}' đã chọn không còn trong brain này, ThinkOS trả lời lại từ đây.)",
+        f"(The partner '{pin.get('slug')}' picked earlier is not in this brain any more, ThinkOS answers from here.)")
 
 
 def _tg_agent_route(chat, text, bot_username="") -> dict:
@@ -37658,13 +37658,13 @@ TG_LISTED_ONLY_NOTICE = "listed_only_notice"   # settings.telegram flag: the one
 
 def _tg_pairing_refusal(code: str) -> str:
     return localefmt.chu(
-        "Bạn chưa được cấp quyền dùng Javis này.\n"
+        "Bạn chưa được cấp quyền dùng ThinkOS này.\n"
         f"Mã ghép nối của bạn: {code}\n"
-        "Nếu bạn là chủ máy: mở Javis, trang Kênh, thẻ Telegram, bấm Cho phép ở dòng có mã này. "
+        "Nếu bạn là chủ máy: mở ThinkOS, trang Kênh, thẻ Telegram, bấm Cho phép ở dòng có mã này. "
         "Nếu không, đưa mã cho chủ máy.",
-        "You are not allowed to use this Javis yet.\n"
+        "You are not allowed to use this ThinkOS yet.\n"
         f"Your pairing code: {code}\n"
-        "If this is your Javis: open it, Channels page, Telegram tab, and press Allow on the row with this code. "
+        "If this is your ThinkOS: open it, Channels page, Telegram tab, and press Allow on the row with this code. "
         "Otherwise give the code to its owner.")
 
 
@@ -37739,17 +37739,17 @@ def _channel_link_reply(channel, meta, text) -> str:
         if not private:
             return localefmt.chu("Chỉ gắn được chat riêng với bot, không gắn được nhóm.",
                                  "Only a private chat with the bot can be linked, not a group.")
-        return localefmt.chu("Mã không đúng hoặc đã hết hạn. Lấy mã mới trong tài khoản của bạn trên Javis rồi gửi lại.",
-                             "That code is wrong or has expired. Get a new one in your account on Javis and send it "
+        return localefmt.chu("Mã không đúng hoặc đã hết hạn. Lấy mã mới trong tài khoản của bạn trên ThinkOS rồi gửi lại.",
+                             "That code is wrong or has expired. Get a new one in your account on ThinkOS and send it "
                              "again.")
     name = (accounts.get(uid) or {}).get("name") or uid
-    return localefmt.chu(f"Đã gắn chat này với tài khoản {name}. Từ giờ bạn nhắn ở đây như khi chat trên Javis.",
+    return localefmt.chu(f"Đã gắn chat này với tài khoản {name}. Từ giờ bạn nhắn ở đây như khi chat trên ThinkOS.",
                          f"This chat is now linked to the account {name}. From now on, write here as you would in "
-                         "your Javis chat.")
+                         "your ThinkOS chat.")
 
 
 def _channel_not_allowed() -> str:
-    return localefmt.chu("Chat này chưa được phép dùng Javis.", "This chat is not allowed to use Javis.")
+    return localefmt.chu("Chat này chưa được phép dùng ThinkOS.", "This chat is not allowed to use ThinkOS.")
 
 
 def _channel_member_command(cmd) -> dict:
@@ -37784,8 +37784,8 @@ async def _member_channel_turn(user_id, channel, chat, text) -> str:
                                                          kind="socket", method=access.SOCKET, path="/ws")):
         return member_chat.closed()
     if not await asyncio.to_thread(access.channel_allowed, uid, channel):
-        return localefmt.chu("Tài khoản của bạn chưa được bật dùng Javis qua kênh này. Nhờ chủ máy bật giúp.",
-                             "Your account is not switched on for Javis on this channel. Ask the owner to turn it on.")
+        return localefmt.chu("Tài khoản của bạn chưa được bật dùng ThinkOS qua kênh này. Nhờ chủ máy bật giúp.",
+                             "Your account is not switched on for ThinkOS on this channel. Ask the owner to turn it on.")
     raw = _raw_chat(channel, chat)
     store = await asyncio.to_thread(get_store)
     sid = await asyncio.to_thread(channel_links.session_of, channel, raw)
@@ -37936,15 +37936,15 @@ async def _tg_owner_command(cmd, arg, chat=None, meta=None):
             had = _TG_AGENT_MAP.pop(chat_key, None)
             if had:
                 _tg_save_agent_map()
-            return {"reply": localefmt.chu("Javis trả lời chat này như thường.",
-                                           "Javis answers this chat as usual.")}
+            return {"reply": localefmt.chu("ThinkOS trả lời chat này như thường.",
+                                           "ThinkOS answers this chat as usual.")}
         if not rows:
             return {"reply": localefmt.chu("Brain này chưa có cộng sự nào (tạo ở trang Cộng sự trên dashboard).",
                                            "This brain has no partner yet (create one on the Partners page).")}
         if not a:
             cur, notice = _tg_agent_pinned(chat_key, root, rows)
             head = (localefmt.chu(f"Đang trả lời chat này: {cur['name']}.", f"Answering this chat: {cur['name']}.")
-                    if cur else localefmt.chu("Đang trả lời chat này: Javis.", "Answering this chat: Javis."))
+                    if cur else localefmt.chu("Đang trả lời chat này: ThinkOS.", "Answering this chat: ThinkOS."))
             return {"reply": _tg_agent_list_text(rows, "\n".join(x for x in (notice, head) if x))}
         hits = _tg_agent_find(rows, a)
         if len(hits) != 1:
@@ -37957,8 +37957,8 @@ async def _tg_owner_command(cmd, arg, chat=None, meta=None):
         _tg_save_agent_map()
         name = hits[0]["name"]
         return {"reply": localefmt.chu(
-            f"🤝 Từ giờ {name} trả lời chat này. Gõ @javis <câu hỏi> để hỏi Javis một câu, /agent off để về Javis.",
-            f"🤝 {name} answers this chat from now on. Type @javis <question> to ask Javis once, /agent off to go back.")}
+            f"🤝 Từ giờ {name} trả lời chat này. Gõ @javis <câu hỏi> để hỏi ThinkOS một câu, /agent off để về ThinkOS.",
+            f"🤝 {name} answers this chat from now on. Type @javis <question> to ask ThinkOS once, /agent off to go back.")}
     res = await _tg_command(cmd, arg, chat, meta)
     if cmd in ("reset", "new", "clear"):
         # The chat's agent conversations live in their own sessions (`_agent_sess_key`): /reset
@@ -37973,14 +37973,14 @@ async def _tg_owner_command(cmd, arg, chat=None, meta=None):
             _tg_quen_sid(s)
     elif cmd in ("agents", "help", "menu", "start") and isinstance(res, dict) and "reply" in res:
         res["reply"] += "\n\n" + localefmt.chu(
-            "/agent <tên> - chọn cộng sự trả lời chat này (/agent off: về Javis) · @<tên> <câu hỏi> - hỏi cộng sự một câu",
-            "/agent <name> - pick the partner that answers this chat (/agent off: back to Javis) · "
+            "/agent <tên> - chọn cộng sự trả lời chat này (/agent off: về ThinkOS) · @<tên> <câu hỏi> - hỏi cộng sự một câu",
+            "/agent <name> - pick the partner that answers this chat (/agent off: back to ThinkOS) · "
             "@<name> <question> - ask a partner once")
     elif cmd == "status" and isinstance(res, dict) and "reply" in res:
         pin = _TG_AGENT_MAP.get(chat_key)
         if pin:
-            res["reply"] += "\n" + localefmt.chu(f"Cộng sự: {pin.get('slug')} (/agent off để về Javis)",
-                                                 f"Partner: {pin.get('slug')} (/agent off to go back to Javis)")
+            res["reply"] += "\n" + localefmt.chu(f"Cộng sự: {pin.get('slug')} (/agent off để về ThinkOS)",
+                                                 f"Partner: {pin.get('slug')} (/agent off to go back to ThinkOS)")
     return res
 
 
@@ -38105,7 +38105,7 @@ def _zalo_ghi_cho(meta) -> str:
 
 
 def _zalo_cau_tu_choi(ma: str) -> str:
-    return ("Bạn chưa được cấp quyền dùng Javis này.\n"
+    return ("Bạn chưa được cấp quyền dùng ThinkOS này.\n"
             f"Mã ghép nối của bạn: {ma}\n"
             "Đưa mã này cho chủ máy để họ cho phép ở trang Kênh.")
 
@@ -38161,8 +38161,8 @@ def _zalo_precheck(text, meta):
         # D6: an account's linked chat, answered as that account by `_tg_owner_answer`. Text only, as on Telegram:
         # its files are never fetched (`_zalo_download_ok`), so an attachment is answered here, with no turn.
         if str(text or "").startswith(zalo_bot.NOT_FETCHED):
-            return {"reply": localefmt.chu("Ở chat của tài khoản thành viên, Javis chỉ nhận tin chữ.",
-                                           "In an account's linked chat, Javis takes text messages only.")}
+            return {"reply": localefmt.chu("Ở chat của tài khoản thành viên, ThinkOS chỉ nhận tin chữ.",
+                                           "In an account's linked chat, ThinkOS takes text messages only.")}
         return None
     linked = _channel_link_reply("zalo", meta, text)
     if linked:
@@ -38299,7 +38299,7 @@ async def zalo_bot_test():
             for cid in ids:
                 try:
                     r = await c.post(url, json={"chat_id": cid,
-                                                "text": "Javis Zalo đã kết nối. Nhắn câu hỏi bất kỳ nhé."})
+                                                "text": "ThinkOS Zalo đã kết nối. Nhắn câu hỏi bất kỳ nhé."})
                     d = r.json() if r.content else {}
                     if d.get("ok"):
                         sent += 1
@@ -38491,11 +38491,11 @@ def _tailnet_only_warning(url: str) -> str:
         return ""
     return localefmt.chu(
         "Địa chỉ .ts.net của Tailscale chỉ máy trong tailnet của bạn mở được, máy chủ Zalo hay Facebook ở ngoài "
-        "Internet không gọi tới được (Zalo báo lỗi 408). Dùng tên miền riêng trỏ vào Javis (Cài đặt, Tên miền) "
-        "hoặc Cloudflare Tunnel, mở Javis bằng địa chỉ đó rồi mở lại form này.",
+        "Internet không gọi tới được (Zalo báo lỗi 408). Dùng tên miền riêng trỏ vào ThinkOS (Cài đặt, Tên miền) "
+        "hoặc Cloudflare Tunnel, mở ThinkOS bằng địa chỉ đó rồi mở lại form này.",
         "A Tailscale .ts.net address only opens for devices in your tailnet, so Zalo's or Facebook's servers on "
-        "the Internet cannot reach it (Zalo reports HTTP 408). Point your own domain at Javis (Settings, Domain) "
-        "or use a Cloudflare Tunnel, open Javis through that address, then reopen this form.")
+        "the Internet cannot reach it (Zalo reports HTTP 408). Point your own domain at ThinkOS (Settings, Domain) "
+        "or use a Cloudflare Tunnel, open ThinkOS through that address, then reopen this form.")
 
 
 @app.get("/channels/webhook-info")
@@ -38513,9 +38513,9 @@ async def channels_webhook_info(request: Request, channel: str = ""):
         # WeChat takes http on port 80 as well as https, so plain http is a warning in words, not a refusal.
         return {"ok": True, "webhook_url": url, "verify_token": _wc_webhook_token(), "https": True,
                 "warning": "" if url.startswith("https://") else localefmt.chu(
-                    "WeChat chỉ gọi được địa chỉ công khai ở cổng 443 (https) hoặc 80. Mở Javis bằng tên miền "
+                    "WeChat chỉ gọi được địa chỉ công khai ở cổng 443 (https) hoặc 80. Mở ThinkOS bằng tên miền "
                     "HTTPS rồi mở lại form này để lấy đúng địa chỉ.",
-                    "WeChat can only call a public address on port 443 (https) or 80. Open Javis through its "
+                    "WeChat can only call a public address on port 443 (https) or 80. Open ThinkOS through its "
                     "HTTPS domain, then reopen this form to get the right address.")}
     # Optional channel hook (pack channels): `webhook_info(base_url, params) -> dict`, sync or async. A dict with
     # "ok": False is an error; its "status" (default 400) is the HTTP status. The route itself stays owner-only.
@@ -38753,15 +38753,15 @@ async def messenger_oauth_callback(state: str = Query(""), code: str = Query("")
     res = await messenger_oauth.callback(state, code, error, error_description)
     if res.get("ok"):
         title = localefmt.chu("✓ Đã đăng nhập Facebook", "✓ Signed in with Facebook")
-        body = localefmt.chu(f"Tìm thấy {len(res['pages'])} Fanpage. Quay lại tab Javis để chọn Trang muốn nối, "
+        body = localefmt.chu(f"Tìm thấy {len(res['pages'])} Fanpage. Quay lại tab ThinkOS để chọn Trang muốn nối, "
                              "tab này tự đóng.",
-                             f"Found {len(res['pages'])} Page(s). Go back to the Javis tab to pick the Pages to "
+                             f"Found {len(res['pages'])} Page(s). Go back to the ThinkOS tab to pick the Pages to "
                              "connect, this tab closes by itself.")
     else:
         title = localefmt.chu("⚠ Chưa đăng nhập được", "⚠ Sign-in did not finish")
         body = str(res.get("error", ""))
     html = ("<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width, "
-            "initial-scale=1'><title>Javis</title></head><body style='font-family:system-ui,sans-serif;font-size:18px;"
+            "initial-scale=1'><title>ThinkOS</title></head><body style='font-family:system-ui,sans-serif;font-size:18px;"
             "background:#111;color:#eee;text-align:center;padding:72px 16px'>"
             f"<h2>{html_mod.escape(title)}</h2><p>{html_mod.escape(body)}</p>"
             + ("<script>setTimeout(function(){try{window.close()}catch(e){}},1500)</script>" if res.get("ok") else "")
@@ -38929,9 +38929,9 @@ async def messenger_private_reply_setting(request: Request):
 async def messenger_privacy():
     """Privacy policy and data deletion page for the owner's Meta app (needed to go Live)."""
     try:
-        brand = str(cfgmod.read_settings().get("workspace_name") or "") or "Javis OS"
+        brand = str(cfgmod.read_settings().get("workspace_name") or "") or "ThinkOS"
     except Exception:
-        brand = "Javis OS"
+        brand = "ThinkOS"
     pages = []
     try:
         pages = [(a.get("meta") or {}).get("bot_name") or a.get("label") or ""
@@ -39135,14 +39135,14 @@ async def threads_oauth_callback(state: str = Query(""), code: str = Query(""), 
             threads_oauth._set(state, status="saved", account_id=aid)
     if res.get("ok"):
         title = localefmt.chu("✓ Đã nối Threads", "✓ Threads connected")
-        body = localefmt.chu(f"Đã nối @{res['account'].get('username', '')}. Quay lại tab Javis, tab này tự đóng.",
-                             f"@{res['account'].get('username', '')} is connected. Go back to the Javis tab, "
+        body = localefmt.chu(f"Đã nối @{res['account'].get('username', '')}. Quay lại tab ThinkOS, tab này tự đóng.",
+                             f"@{res['account'].get('username', '')} is connected. Go back to the ThinkOS tab, "
                              "this tab closes by itself.")
     else:
         title = localefmt.chu("⚠ Chưa nối được Threads", "⚠ Threads did not connect")
         body = str(res.get("error", ""))
     html = ("<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width, "
-            "initial-scale=1'><title>Javis</title></head><body style='font-family:system-ui,sans-serif;font-size:18px;"
+            "initial-scale=1'><title>ThinkOS</title></head><body style='font-family:system-ui,sans-serif;font-size:18px;"
             "background:#111;color:#eee;text-align:center;padding:72px 16px'>"
             f"<h2>{html_mod.escape(title)}</h2><p>{html_mod.escape(body)}</p>"
             + ("<script>setTimeout(function(){try{window.close()}catch(e){}},1500)</script>" if res.get("ok") else "")
@@ -39203,12 +39203,12 @@ async def threads_check(request: Request):
     exp = float(meta.get("token_expires") or 0)
     if exp:
         days = int((exp - time.time()) // 86400)
-        items.append(item("expiry", days > 7 or None, ("Token còn hạn, Javis tự gia hạn", "The token is valid and renews itself"),
+        items.append(item("expiry", days > 7 or None, ("Token còn hạn, ThinkOS tự gia hạn", "The token is valid and renews itself"),
                           localefmt.chu(f"còn {days} ngày", f"{days} days left"),
-                          ("Bật một bot cho kênh này để Javis tự gia hạn, hoặc đăng nhập Threads lại.",
-                           "Turn on a bot for this channel so Javis renews the token, or log in to Threads again.")))
+                          ("Bật một bot cho kênh này để ThinkOS tự gia hạn, hoặc đăng nhập Threads lại.",
+                           "Turn on a bot for this channel so ThinkOS renews the token, or log in to Threads again.")))
     last = float(meta.get("last_webhook") or 0)
-    items.append(item("webhook", True if last else None, ("Threads đã gửi bình luận về Javis", "Threads has sent replies to Javis"),
+    items.append(item("webhook", True if last else None, ("Threads đã gửi bình luận về ThinkOS", "Threads has sent replies to ThinkOS"),
                       localefmt.format_ts(last, "%Y-%m-%d %H:%M") if last else localefmt.chu("chưa nhận lần nào", "none received yet"),
                       ("Trong App Dashboard, Threads API, Webhooks: dán Địa chỉ webhook và Mã xác minh ở thẻ này, đăng ký "
                        "trường replies, rồi chuyển app sang Live. Thử bình luận một bài của bạn để kiểm tra.",
@@ -39330,14 +39330,14 @@ async def zalo_oa_oauth_callback(state: str = Query(""), code: str = Query(""), 
     res = await zalo_oa_oauth.callback(state, code, oa_id, error, error_description)
     if res.get("ok"):
         title = localefmt.chu("✓ Đã cấp quyền Zalo OA", "✓ Zalo OA access granted")
-        body = localefmt.chu(f"OA {res.get('oa_name') or res.get('oa_id')}. Quay lại tab Javis, tab này tự đóng.",
-                             f"OA {res.get('oa_name') or res.get('oa_id')}. Go back to the Javis tab, this tab "
+        body = localefmt.chu(f"OA {res.get('oa_name') or res.get('oa_id')}. Quay lại tab ThinkOS, tab này tự đóng.",
+                             f"OA {res.get('oa_name') or res.get('oa_id')}. Go back to the ThinkOS tab, this tab "
                              "closes by itself.")
     else:
         title = localefmt.chu("⚠ Chưa cấp quyền được", "⚠ Access was not granted")
         body = str(res.get("error", ""))
     html = ("<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width, "
-            "initial-scale=1'><title>Javis</title></head><body style='font-family:system-ui,sans-serif;font-size:18px;"
+            "initial-scale=1'><title>ThinkOS</title></head><body style='font-family:system-ui,sans-serif;font-size:18px;"
             "background:#111;color:#eee;text-align:center;padding:72px 16px'>"
             f"<h2>{html_mod.escape(title)}</h2><p>{html_mod.escape(body)}</p>"
             + ("<script>setTimeout(function(){try{window.close()}catch(e){}},1500)</script>" if res.get("ok") else "")
@@ -40240,7 +40240,7 @@ async def telegram_test():
             for cid in ids:
                 try:
                     r = await c.post(f"https://api.telegram.org/bot{t['token']}/sendMessage",
-                                     json={"chat_id": cid, "text": "✅ Javis Telegram đã kết nối. Nhắn câu hỏi bất kỳ nhé."})
+                                     json={"chat_id": cid, "text": "✅ ThinkOS Telegram đã kết nối. Nhắn câu hỏi bất kỳ nhé."})
                     d = r.json()
                     if d.get("ok"):
                         sent += 1
@@ -41235,11 +41235,11 @@ def _team_gate_support(provider):
         from claude_sdk_engine import ClaudeSDK
         if not ClaudeSDK.pre_tool_hooks_supported():
             return {"ok": False, "approved_actions": False,
-                    "reason": "bản claude-agent-sdk đang cài chưa có móc PreToolUse nên Javis không chặn được công cụ trước khi chạy"}
+                    "reason": "bản claude-agent-sdk đang cài chưa có móc PreToolUse nên ThinkOS không chặn được công cụ trước khi chạy"}
     if prov == aux_engine.CODEX:
         if not _hub_enabled():
             return {"ok": False, "approved_actions": False,
-                    "reason": "MCP Hub đang tắt nên Codex gọi thẳng các kết nối, không qua cổng duyệt của Javis"}
+                    "reason": "MCP Hub đang tắt nên Codex gọi thẳng các kết nối, không qua cổng duyệt của ThinkOS"}
         # 23/11/2026 (field report, `node_repl`): the user's own top-level Codex servers are switched off for the
         # gated step's process (mcp_hub.dat_codex_team_gated), as a restricted workflow step already does, instead
         # of refusing the whole step. Only a name an override cannot express, or a server under Javis's own profile,
@@ -41248,7 +41248,7 @@ def _team_gate_support(provider):
         extra += _codex_profile_mcp_servers()
         if extra:
             return {"ok": False, "approved_actions": False,
-                    "reason": ("Codex trên máy này có MCP riêng ngoài Javis (" + ", ".join(extra[:5]) + ") mà Javis không "
+                    "reason": ("Codex trên máy này có MCP riêng ngoài ThinkOS (" + ", ".join(extra[:5]) + ") mà ThinkOS không "
                                "tắt riêng cho lượt này được")}
     deny = True
     if prov == aux_engine.GROK_CLI:
@@ -42484,7 +42484,7 @@ def _team_docs_block(team, tools=False):
 
 # 0.449.0: in a team the push happens once the whole JOB is done, not after each member's turn: several members can
 # work in the same worktree at once, and a half-done edit must not be committed. Prompt text stays Vietnamese.
-TEAM_GITHUB_NOTE = ("Trong nhóm: Javis kiểm tra, commit và đẩy lên GitHub khi CẢ VIỆC NHÓM xong (không phải sau từng "
+TEAM_GITHUB_NOTE = ("Trong nhóm: ThinkOS kiểm tra, commit và đẩy lên GitHub khi CẢ VIỆC NHÓM xong (không phải sau từng "
                     "lượt), nên mỗi thành viên để lại worktree ở trạng thái chạy được khi kết thúc phần của mình.")
 TEAM_SKILL_MAX_CHARS = 12000
 
@@ -42690,8 +42690,8 @@ async def teams_import(file: UploadFile = File(...), brain: str = Form("brain"),
                             status_code=400)
     pv = team_bundle.preview(data)
     if not pv.get("ok"):
-        return JSONResponse({"ok": False, "error": localefmt.chu("Đây không phải file team của Javis",
-                                                                 "This is not a Javis team file")}, status_code=400)
+        return JSONResponse({"ok": False, "error": localefmt.chu("Đây không phải file team của ThinkOS",
+                                                                 "This is not a ThinkOS team file")}, status_code=400)
     if preview in ("1", "true"):
         return pv
     ops = team_api.current()
@@ -43725,7 +43725,7 @@ def _pulse_scan_context(key, ctx, now):
                     talk += f"\n# {d.strftime('%d/%m')}\n" + f.read_text(encoding="utf-8", errors="replace")
             talk = talk.strip()
             if talk:
-                parts.append("## What the owner discussed with Javis (yesterday and today, the last part)\n"
+                parts.append("## What the owner discussed with ThinkOS (yesterday and today, the last part)\n"
                              "Every topic, with any assistant. Background only, NOT an assignment to you: use what "
                              "touches your role and leave the rest to whoever it belongs to.\n<chat_data>\n"
                              + talk[-PULSE_CTX_TALK_MAX:] + "\n</chat_data>")
@@ -44608,12 +44608,12 @@ def _improvement_loop_engines(root):
     except team_engine.TeamEngineUnavailable as error:
         raise PermissionError(f"engine_unavailable: {error.reason}") from None
     def solve(skill, prompt):
-        system = ("You are a Javis assistant. Follow the skill below exactly.\n\n<skill>\n" + skill +
+        system = ("You are a ThinkOS assistant. Follow the skill below exactly.\n\n<skill>\n" + skill +
                   "\n</skill>\n\nAnswer only in the format the skill asks for.")
         return _improvement_text_call(system, prompt, "improvement-loop-solve-" + __import__("secrets").token_hex(4))
 
     def improve(instructions):
-        return _improvement_text_call("You improve skills for the Javis assistant. Keep the skill's language and "
+        return _improvement_text_call("You improve skills for the ThinkOS assistant. Keep the skill's language and "
                                       "style.", instructions, "improvement-loop-improve-" + __import__("secrets").token_hex(4))
     return solve, improve
 

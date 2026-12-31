@@ -795,9 +795,9 @@ async def thu_lai_khi_tam_thoi(tao_stream, *, so_lan=3, nhan="", preview=False):
                 )
             elif _qua_tai(loi_hoan):
                 cuoi["content"] += _c(
-                    " - model này đang quá tải phía nhà cung cấp, không phải lỗi của Javis hay của bạn. Thường hết sau "
+                    " - model này đang quá tải phía nhà cung cấp, không phải lỗi của ThinkOS hay của bạn. Thường hết sau "
                     "vài phút: gửi lại sau ít phút, hoặc bấm chip model ở ô chat để đổi sang model khác.",
-                    " - this model is overloaded on the provider's side; it is not a fault in Javis or on your end. It "
+                    " - this model is overloaded on the provider's side; it is not a fault in ThinkOS or on your end. It "
                     "usually passes within minutes: send again shortly, or press the model chip in the chat box to "
                     "switch to another model.")
             yield cuoi
@@ -1817,7 +1817,7 @@ async def single_tool_plan(provider, api_key, model, messages, reasoning, tool_s
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
     headers.update(provider_presets.session_headers(url))
     if provider == "openrouter":
-        headers.update({"HTTP-Referer": "http://localhost:7777", "X-Title": "Javis OS"})
+        headers.update({"HTTP-Referer": "http://localhost:7777", "X-Title": "ThinkOS"})
     payload = {
         "model": actual_model, "messages": list(messages), "tools": [tool_spec],
         "tool_choice": {"type": "function", "function": {"name": fn}},
@@ -1893,7 +1893,7 @@ async def _openrouter_stream_once(api_key, model, messages, reasoning="off", fas
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
         "HTTP-Referer": "http://localhost:7777",
-        "X-Title": "Javis OS",
+        "X-Title": "ThinkOS",
     }
     if _is_claude_model(model):
         messages = _or_mark_system(messages)   # cache system ~26k cho model Claude qua OpenRouter
@@ -2262,7 +2262,7 @@ def _direct_schedule_cancel_request(messages):
 
     # Các tiền tố hội thoại/phép lịch sự thường gặp trước động từ chính.
     lead = (
-        r"^\s*(?:(?:javis|em|bạn|ban|ơi|oi|hãy|hay|please)\b[\s,;:!\-]*"
+        r"^\s*(?:(?:think ?os|javis|em|bạn|ban|ơi|oi|hãy|hay|please)\b[\s,;:!\-]*"
         r"|(?:vui\s+lòng|vui\s+long|làm\s+ơn|lam\s+on)\b[\s,;:!\-]*"
         r"|(?:giúp|giup|nhờ|nho)\s*(?:anh|em|tôi|toi|mình|minh)?\b[\s,;:!\-]*"
         r"|cho\s+(?:anh|em|tôi|toi|mình|minh)\b[\s,;:!\-]*"
@@ -2372,7 +2372,7 @@ def _schedule_create_request(messages):
 
     # Chỉ chấp nhận động từ mệnh lệnh ở đầu câu, sau vài tiền tố lịch sự thường gặp.
     lead = (
-        r"^\s*(?:(?:javis|em|ban|oi|hay|please)\b[\s,;:!\-]*"
+        r"^\s*(?:(?:think ?os|javis|em|ban|oi|hay|please)\b[\s,;:!\-]*"
         r"|(?:vui\s+long|lam\s+on)\b[\s,;:!\-]*"
         r"|(?:giup|nho)\s*(?:anh|em|toi|minh)?\b[\s,;:!\-]*"
         r"|cho\s+(?:anh|em|toi|minh)\b[\s,;:!\-]*"
@@ -2447,7 +2447,7 @@ def _schedule_tool_allowed(messages, name, args):
 def _schedule_tool_blocked_result():
     return (
         "BỊ CHẶN: user chỉ đang hỏi hoặc thảo luận về việc đặt lịch, không yêu cầu đọc hay thay đổi "
-        "lịch tự động của Javis. Hãy trả lời trực tiếp câu hỏi; không liệt kê cron/reminder và không "
+        "lịch tự động của ThinkOS. Hãy trả lời trực tiếp câu hỏi; không liệt kê cron/reminder và không "
         "khẳng định đã tạo, sửa hoặc huỷ lịch."
     )
 
@@ -2689,7 +2689,7 @@ async def _cc_tool_loop(url, headers, model, messages, mcp_tools, mcp_route, rea
             msgs.append({
                 "role": "system",
                 "content": (
-                    "Javis gateway đã thao tác lịch bằng dữ liệu thật. Xác nhận ngắn gọn kết quả sau, "
+                    "ThinkOS gateway đã thao tác lịch bằng dữ liệu thật. Xác nhận ngắn gọn kết quả sau, "
                     "không nói rằng thiếu tool:\n\n" + cancel_gate.get("result", "")
                 ),
             })
@@ -2698,7 +2698,7 @@ async def _cc_tool_loop(url, headers, model, messages, mcp_tools, mcp_route, rea
             msgs.append({
                 "role": "system",
                 "content": (
-                    "Javis đã đọc kho lịch thật và không có lịch đang chạy để xoá. "
+                    "ThinkOS đã đọc kho lịch thật và không có lịch đang chạy để xoá. "
                     "Báo đúng kết quả này, không nói thiếu tool:\n\n"
                     + cancel_gate.get("list_result", "")
                 ),
@@ -2708,7 +2708,7 @@ async def _cc_tool_loop(url, headers, model, messages, mcp_tools, mcp_route, rea
             msgs.append({
                 "role": "system",
                 "content": (
-                    "Javis đã đọc danh sách lịch thật nhưng có nhiều mục và chưa đủ chắc chắn để xoá. "
+                    "ThinkOS đã đọc danh sách lịch thật nhưng có nhiều mục và chưa đủ chắc chắn để xoá. "
                     "Hãy hỏi user chọn đúng tên hoặc ID trong danh sách dưới đây; KHÔNG nói thiếu tool "
                     "và KHÔNG xác nhận đã xoá:\n\n" + cancel_gate.get("list_result", "")
                 ),
@@ -2925,9 +2925,9 @@ async def _cc_tool_loop(url, headers, model, messages, mcp_tools, mcp_route, rea
             yield {
                 "type": "error",
                 "content": _c(
-                    f"{label} model '{model}' đã bỏ qua tool bắt buộc nên Javis không dùng câu trả lời "
+                    f"{label} model '{model}' đã bỏ qua tool bắt buộc nên ThinkOS không dùng câu trả lời "
                     "có nguy cơ bịa dữ liệu. Hãy chọn model có hỗ trợ tool/function calling.",
-                    f"{label} model '{model}' skipped a required tool, so Javis did not use an answer "
+                    f"{label} model '{model}' skipped a required tool, so ThinkOS did not use an answer "
                     "that risks made-up data. Pick a model that supports tool/function calling."
                 ),
             }
@@ -3001,7 +3001,7 @@ def _nhac_sap_het(vong: int, tong: int) -> str:
     """Câu nối vào kết quả tool khi lượt chỉ còn NHAC_KHI_CON vòng. "" ở mọi vòng khác."""
     if tong <= NHAC_KHI_CON * 2 or tong - vong - 1 != NHAC_KHI_CON:
         return ""
-    return (f"\n\n⚠ [Javis] Lượt này chỉ còn {NHAC_KHI_CON} vòng gọi tool. Chốt việc: làm nốt bước "
+    return (f"\n\n⚠ [ThinkOS] Lượt này chỉ còn {NHAC_KHI_CON} vòng gọi tool. Chốt việc: làm nốt bước "
             "quan trọng nhất, rồi trả lời người dùng bằng bản tóm tắt đã làm gì, còn gì dở, và bước "
             "tiếp theo nên là gì.")
 
@@ -3055,19 +3055,19 @@ def _het_vong_msg() -> str:
     n = _max_tool_rounds()
     if _PHIEN_CODING.get():
         return _c(f"\n\n⚠ Đã chạy hết {n} vòng gọi tool cho lượt này nên phải dừng, câu trả lời ở "
-                  f"trên có thể còn dở. Cách xử lý: nhắn \"làm tiếp\" để Javis chạy nốt phần còn lại, "
+                  f"trên có thể còn dở. Cách xử lý: nhắn \"làm tiếp\" để ThinkOS chạy nốt phần còn lại, "
                   f"hoặc nâng trần bằng biến môi trường JAVIS_MAX_TOOL_ROUNDS_CODING (tối đa "
-                  f"{TRAN_CHU_TOI_DA}, đặt 0 là không giới hạn) rồi khởi động lại Javis.",
+                  f"{TRAN_CHU_TOI_DA}, đặt 0 là không giới hạn) rồi khởi động lại ThinkOS.",
                   f"\n\n⚠ All {n} tool-call rounds for this turn were used, so it had to stop; the answer "
-                  f"above may be incomplete. To fix: reply \"continue\" so Javis finishes the rest, or "
+                  f"above may be incomplete. To fix: reply \"continue\" so ThinkOS finishes the rest, or "
                   f"raise the limit with the environment variable JAVIS_MAX_TOOL_ROUNDS_CODING (up to "
-                  f"{TRAN_CHU_TOI_DA}, 0 means no limit) and restart Javis.")
+                  f"{TRAN_CHU_TOI_DA}, 0 means no limit) and restart ThinkOS.")
     return _c(f"\n\n⚠ Đã chạy hết {n} vòng gọi tool cho lượt này nên phải dừng, câu trả lời ở "
               f"trên có thể còn dở. Cách xử lý: chia nhỏ yêu cầu thành từng bước, hoặc nâng trần "
-              f"bằng biến môi trường JAVIS_MAX_TOOL_ROUNDS (tối đa 120) rồi khởi động lại Javis.",
+              f"bằng biến môi trường JAVIS_MAX_TOOL_ROUNDS (tối đa 120) rồi khởi động lại ThinkOS.",
               f"\n\n⚠ All {n} tool-call rounds for this turn were used, so it had to stop; the answer "
               f"above may be incomplete. To fix: split the request into steps, or raise the limit "
-              f"with the environment variable JAVIS_MAX_TOOL_ROUNDS (up to 120) and restart Javis.")
+              f"with the environment variable JAVIS_MAX_TOOL_ROUNDS (up to 120) and restart ThinkOS.")
 
 
 class _LapGuard:
@@ -3146,12 +3146,12 @@ class _LapGuard:
 
     def loi_nhac(self) -> str:
         if self.tham_do == self.DUNG_THAM_DO - 5:
-            return (f"\n\n⚠ [Javis] Bạn đã gọi lại đúng lời gọi này {self.tham_do} lần để chờ một việc "
+            return (f"\n\n⚠ [ThinkOS] Bạn đã gọi lại đúng lời gọi này {self.tham_do} lần để chờ một việc "
                     "đang chạy. Nếu việc còn lâu, hãy chuyển nó chạy nền (javis_job op=then) rồi trả lời "
                     "người dùng thay vì ngồi chờ tiếp.")
         if self.lap != self.NHAC:
             return ""
-        return (f"\n\n⚠ [Javis] Bạn vừa gọi đúng tool này với đúng tham số này {self.NHAC} vòng "
+        return (f"\n\n⚠ [ThinkOS] Bạn vừa gọi đúng tool này với đúng tham số này {self.NHAC} vòng "
                 "liên tiếp - kết quả sẽ không đổi. ĐỪNG gọi lại nữa: trả lời ngay bằng dữ liệu "
                 "đã có, hoặc đổi tham số nếu thật sự cần dữ liệu khác.")
 
@@ -3172,10 +3172,10 @@ class _LapGuard:
 
 def _loi_ket_vong() -> str:
     return _c("\n\n⚠ Model cứ gọi lại cùng tool với cùng tham số mà không tiến triển (kẹt vòng lặp) "
-              "nên Javis dừng lượt này để không đốt token vô ích. Câu trả lời ở trên có thể còn dở - "
+              "nên ThinkOS dừng lượt này để không đốt token vô ích. Câu trả lời ở trên có thể còn dở - "
               "nhắn \"làm tiếp\", nói rõ hơn yêu cầu, hoặc đổi model ở trang Models.",
               "\n\n⚠ The model kept calling the same tool with the same arguments without making progress "
-              "(stuck in a loop), so Javis stopped this turn to avoid burning tokens. The answer above may "
+              "(stuck in a loop), so ThinkOS stopped this turn to avoid burning tokens. The answer above may "
               "be incomplete - reply \"continue\", state the request more clearly, or switch model on the Models page.")
 
 
@@ -3261,7 +3261,7 @@ async def gemini_chat_with_mcp(api_key, model, messages, reasoning, mcp_tools, m
 async def openrouter_chat_with_mcp(api_key, model, messages, reasoning, mcp_tools, mcp_route):
     model = running_model("openrouter", model)
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json",
-               "HTTP-Referer": "http://localhost:7777", "X-Title": "Javis OS"}
+               "HTTP-Referer": "http://localhost:7777", "X-Title": "ThinkOS"}
     extra = _openrouter_thinking(model, reasoning)
     extra.update(fast_mode.compat_params("openrouter", fast_mode.current()))   # Fast mode (0.164.0)
     yield {"type": "meta", "model": model}

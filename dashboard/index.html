@@ -54,7 +54,7 @@
     // Another tab of this browser changed the size: follow it, so two tabs never disagree.
     window.addEventListener("storage", function (e) { if (e.key === KEY) reapply(); });
   })();</script>
-  <title>Javis OS</title>
+  <title>ThinkOS</title>
   <!-- Private dashboard: keep it out of search results and AI even if the link leaks. The server also sends
        X-Robots-Tag on every answer and /robots.txt (server/bot_shield.py); this tag covers a saved copy. -->
   <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex, noai, noimageai">
@@ -76,7 +76,7 @@
        Screen: an icon added before this change keeps the blur until it is removed and added again. The CSS still
        pads with env(safe-area-inset-*), which is 0 at the top now and still covers the notch in landscape. -->
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="Javis OS">
+  <meta name="apple-mobile-web-app-title" content="ThinkOS">
   <meta name="theme-color" content="#ffffff">
   <!-- Home-screen icon on Android (06/12/2026): manifest.json also lists icon-maskable-*.png (tools/gen_brand_assets.py),
        the app icon whole inside the safe zone on a solid background, because Android masks the icon. ?v= goes up whenever the manifest changes. -->
@@ -84,7 +84,7 @@
        Chrome/Edge DESKTOP coi trang là cài được (icon "any" trên PNG bị coi là không hợp lệ
        nên trước đây chỉ mobile chạy dạng app, desktop không bao giờ có nút cài). Nút
        "Mở như app" trên thanh trạng thái + icon cài trong thanh địa chỉ ăn theo file này. -->
-  <link rel="manifest" href="/static/manifest.json?v=8">
+  <link rel="manifest" href="/static/manifest.json?v=9">
   <!-- Font tự chứa (0.416.0, dashboard/fonts/): không còn gọi fonts.googleapis.com / fonts.gstatic.com lúc mở trang. -->
   <link rel="stylesheet" href="/static/fonts/fonts.css?v=1">
   <!-- Biến --ic-* cho icon dùng trong content: của CSS. Phải đứng TRƯỚC style.css
@@ -120,7 +120,7 @@
       </button>
       <!-- NHÓM TRÁI: thương hiệu + chọn brain + số liệu (bám trái) -->
       <div class="hud-top-left">
-        <div class="brand"><span class="brand-icon"><img src="/brand-logo" alt="" style="width:22px;height:22px;border-radius:5px;vertical-align:middle;object-fit:cover"></span> <span class="brand-text">JAVIS OS</span></div>
+        <div class="brand"><span class="brand-icon"><img src="/brand-logo" alt="" style="width:22px;height:22px;border-radius:5px;vertical-align:middle;object-fit:cover"></span> <span class="brand-text">ThinkOS</span></div>
         <!-- Select Brain: dời từ góc graph lên navbar -->
         <div class="orb-graph-ctl navbar-brain">
           <i data-ic="brain" class="brain-select-ico" data-ic-title="Bộ não đang chọn" data-i18n-title="top.brain_current"></i>
@@ -163,8 +163,8 @@
              bắn beforeinstallprompt (Chrome/Edge desktop + Android) và chưa chạy standalone.
              Safari/iOS không có event này - bên đó vẫn là Share → Thêm vào MH chính. -->
         <button class="install-app-btn" id="installAppBtn" type="button" hidden
-                title="Cài Javis thành app riêng - mở từ Desktop/Dock, không lẫn giữa các tab" data-i18n-title="top.install_title"
-                aria-label="Cài Javis thành app riêng" data-i18n-aria="top.install">
+                title="Cài ThinkOS thành app riêng - mở từ Desktop/Dock, không lẫn giữa các tab" data-i18n-title="top.install_title"
+                aria-label="Cài ThinkOS thành app riêng" data-i18n-aria="top.install">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <rect x="2" y="3" width="20" height="14" rx="2"/>
             <path d="M8 21h8M12 17v4"/>
@@ -257,7 +257,7 @@
         <span class="noti-push-ic"><i data-ic="bell"></i></span>
         <div class="noti-push-main">
           <span class="noti-push-title" data-i18n="noti.push">Thông báo đẩy</span>
-          <span class="noti-push-note" id="notificationPushNote" data-i18n="noti.push_note">Báo cả khi bạn không mở Javis</span>
+          <span class="noti-push-note" id="notificationPushNote" data-i18n="noti.push_note">Báo cả khi bạn không mở ThinkOS</span>
         </div>
         <button class="noti-switch" id="notificationPushToggle" type="button" role="switch" aria-checked="false"
                 aria-label="Thông báo đẩy" data-i18n-aria="noti.push"></button>
@@ -404,7 +404,7 @@
         <!-- Thanh gọi (call-bar.js, 0.65.18): hiện khi bấm mic gọi Javis. Nằm trong CHAT_NODE_IDS
              (console.js) nên sang trang Trò chuyện là đi theo khung chat. -->
         <div class="call-bar" id="callBar" hidden></div>
-        <div class="transcript" id="chatArea" data-i18n-empty="chat.empty_hint" data-empty-hint="Nói hoặc gõ để bắt đầu hội thoại với Javis."></div>
+        <div class="transcript" id="chatArea" data-i18n-empty="chat.empty_hint" data-empty-hint="Nói hoặc gõ để bắt đầu hội thoại với ThinkOS."></div>
         <!-- Thanh #toolBar cũ ĐÃ BỎ: trạng thái "đang suy nghĩ / gọi tool" giờ hiện bằng
              chip hoạt động NGAY TRONG #chatArea (app.js showActivity) → tự đi theo cả khi
              phóng to chat workspace (chat-zoom chỉ dời #chatArea, trước đây toolBar bị bỏ lại). -->
@@ -449,7 +449,7 @@
               <div class="vc-now" id="vcNow" role="status"></div>
               <div class="qs-field vc-field">
                 <div class="vc-lblcol">
-                  <label class="qs-lbl" for="vcVoice" id="vcVoiceLbl" data-i18n="settings.vc_voice">Giọng Javis</label>
+                  <label class="qs-lbl" for="vcVoice" id="vcVoiceLbl" data-i18n="settings.vc_voice">Giọng ThinkOS</label>
                   <div class="vc-sub" id="vcVoiceSub"></div>
                 </div>
                 <div class="v2-voice-row">
@@ -507,7 +507,7 @@
                   <label class="qs-lbl" for="vcMicSel"><span data-i18n="settings.vc_dev_mic">Mic</span> <button type="button" class="info-i" aria-expanded="false" aria-label="Xem giải thích" title="Xem giải thích" data-i18n-aria="info.more" data-i18n-title="info.more"><i data-ic="info"></i></button></label>
                   <div class="vc-sub" id="vcDevHint" data-i18n="settings.vc_dev_need_perm" hidden>Bấm Thử mic để hiện tên các mic</div>
                 </div>
-                <div class="info-body" hidden data-i18n="settings.vc_dev_info">Cuộc gọi dùng mic và loa chọn ở đây, chỉ trên trình duyệt này. Rút thiết bị đã chọn ra thì Javis dùng cái mặc định của máy. iPhone và Safari tự chọn loa nên không có danh sách loa. Đường gọi Cơ bản nghe bằng trình duyệt thì luôn dùng mic mặc định.</div>
+                <div class="info-body" hidden data-i18n="settings.vc_dev_info">Cuộc gọi dùng mic và loa chọn ở đây, chỉ trên trình duyệt này. Rút thiết bị đã chọn ra thì ThinkOS dùng cái mặc định của máy. iPhone và Safari tự chọn loa nên không có danh sách loa. Đường gọi Cơ bản nghe bằng trình duyệt thì luôn dùng mic mặc định.</div>
                 <div class="v2-voice-row">
                   <select class="js-input" id="vcMicSel"></select>
                   <button class="gcard-btn ghost" type="button" id="vcMicTest" data-i18n="settings.vc_mic_btn">Thử mic</button>
@@ -622,7 +622,7 @@
 
             <div class="qs-block" data-settings-section="general">
               <div class="popover-label" data-i18n="qs.domain">TÊN MIỀN & SSL</div>
-              <div class="opt-sub dom-intro" data-i18n="qs.domain_intro">Nhập tên miền để Javis kiểm tra DNS và hướng dẫn bật HTTPS theo đúng môi trường đang chạy.</div>
+              <div class="opt-sub dom-intro" data-i18n="qs.domain_intro">Nhập tên miền để ThinkOS kiểm tra DNS và hướng dẫn bật HTTPS theo đúng môi trường đang chạy.</div>
               <div class="dom-field">
                 <input id="setDomain" placeholder="Ví dụ: javis.tencuaban.com" data-i18n-ph="qs.domain_ph" autocomplete="off" spellcheck="false">
                 <button class="gcard-btn" id="saveDomain" data-i18n="qs.domain_save">Lưu &amp; kiểm tra</button>
@@ -641,8 +641,8 @@
               <div id="domainGuide" class="dom-guide" style="display:none"></div>
               <div class="opt-sub" id="domainStatus"></div>
               <div class="dom-docs">
-                <a href="https://git.javisos.com/javis-os/blob/docs/15-thuong-hieu-ten-mien.md" target="_blank" rel="noopener" data-i18n="qs.domain_docs">Hướng dẫn cài tên miền ↗</a>
-                <a href="https://git.javisos.com/javis-os/blob/DEPLOY.md" target="_blank" rel="noopener" data-i18n="qs.deploy_docs">Hướng dẫn deploy/SSL ↗</a>
+                <a href="https://github.com/thinkingschool-vn/ThinkOS/blob/main/docs/15-thuong-hieu-ten-mien.md" target="_blank" rel="noopener" data-i18n="qs.domain_docs">Hướng dẫn cài tên miền ↗</a>
+                <a href="https://github.com/thinkingschool-vn/ThinkOS/blob/main/DEPLOY.md" target="_blank" rel="noopener" data-i18n="qs.deploy_docs">Hướng dẫn deploy/SSL ↗</a>
               </div>
             </div>
 
@@ -650,8 +650,8 @@
                  /remote-access/status; the server downloads and supervises cloudflared (remote_tunnel.py). -->
             <div class="qs-block" data-settings-section="general" id="remoteAccessBlock">
               <div class="popover-label"><span data-i18n="ra.title">TRUY CẬP TỪ XA</span> <button type="button" class="info-i" aria-expanded="false" aria-label="Xem giải thích" title="Xem giải thích" data-i18n-aria="info.more" data-i18n-title="info.more"><i data-ic="info"></i></button></div>
-              <div class="info-body" hidden data-i18n="ra.intro_long">Javis tự tải và chạy cloudflared (công cụ chính thức, miễn phí của Cloudflare) ngay trên máy này.</div>
-              <div class="opt-sub" data-i18n="ra.sub">Mở Javis từ điện thoại hay máy khác qua link HTTPS, không cần VPS.</div>
+              <div class="info-body" hidden data-i18n="ra.intro_long">ThinkOS tự tải và chạy cloudflared (công cụ chính thức, miễn phí của Cloudflare) ngay trên máy này.</div>
+              <div class="opt-sub" data-i18n="ra.sub">Mở ThinkOS từ điện thoại hay máy khác qua link HTTPS, không cần VPS.</div>
               <div id="raBox" class="ra"></div>
             </div>
 
@@ -712,7 +712,7 @@
               <path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8"/>
             </svg>
           </button>
-          <button type="button" class="mic-big" id="voiceBtn" title="Đàm thoại: nói chuyện trực tiếp với Javis" data-i18n-title="bar.mic" aria-label="Đàm thoại: nói chuyện trực tiếp với Javis" data-i18n-aria="bar.mic">
+          <button type="button" class="mic-big" id="voiceBtn" title="Đàm thoại: nói chuyện trực tiếp với ThinkOS" data-i18n-title="bar.mic" aria-label="Đàm thoại: nói chuyện trực tiếp với ThinkOS" data-i18n-aria="bar.mic">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
               <path d="M2 10v3M6 6v11M10 3v18M14 8v7M18 5v13M22 10v3"/>
             </svg>
@@ -777,7 +777,7 @@
       <!-- Dấu ấn và CHỮ tách làm hai ô: pet.js thay ruột của .brand-mark bằng khuôn mặt linh
            vật (xem veDauAn), nên chữ phải nằm ngoài ô đó, không thì mỗi lần đổi hình dáng hay
            bảng màu là chữ bị xoá theo. .brand .brand-icon trên thanh trên cũng cùng vai trò. -->
-      <div class="rail-brand"><span class="brand-mark"><img src="/brand-logo" alt="Javis" style="width:30px;height:30px;border-radius:8px;display:block;object-fit:cover"></span><span class="rail-brand-text">JAVIS <i>OS</i></span></div>
+      <div class="rail-brand"><span class="brand-mark"><img src="/brand-logo" alt="ThinkOS" style="width:30px;height:30px;border-radius:8px;display:block;object-fit:cover"></span><span class="rail-brand-text">Think<i>OS</i></span></div>
     </div>
     <!-- GIỮA cuộn được - gom theo nhóm; nhóm foot (Hệ thống) tự ghim xuống đáy -->
     <div class="rail-nav">
@@ -823,7 +823,7 @@
               x-html="$store.nav.collapseIcon"></button>
       <div class="rf-meta">
         <div class="rf-ver" id="railVersion">v0.0.0</div>
-        <a class="rf-author" href="https://javisos.com" target="_blank" rel="noopener">by Javis Foundation</a>
+        <a class="rf-author" href="https://thinkingschool.vn" target="_blank" rel="noopener">by Thinking School</a>
       </div>
     </div>
   </nav>
@@ -852,7 +852,7 @@
   <!-- Vault structure banner -->
   <div class="vault-banner" id="vaultBanner">
     <i class="vb-icon" data-ic="triangle-alert"></i>
-    <span class="vb-text" id="vbText" data-i18n="vbanner.text">Cấu trúc vault chưa chuẩn cho Javis.</span>
+    <span class="vb-text" id="vbText" data-i18n="vbanner.text">Cấu trúc vault chưa chuẩn cho ThinkOS.</span>
     <button class="vb-init" id="vbInit" data-i18n="vbanner.init">Khởi tạo cấu trúc</button>
     <button class="vb-close" id="vbClose"><i data-ic="x"></i></button>
   </div>
@@ -882,7 +882,7 @@
   <div class="modal-overlay" id="setupWizard">
   <div class="welcome">
     <header>
-      <div class="brand"><img src="/brand-logo" alt="">Javis OS</div>
+      <div class="brand"><img src="/brand-logo" alt="">ThinkOS</div>
       <button class="help" id="wzHelp" data-i18n-aria="setup.help"><svg viewBox="0 0 24 24" aria-hidden="true" class="ico"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 4.5 2.6Q12 12.5 12 14M12 17h.01"/></svg><span data-i18n="setup.help">Trợ giúp</span></button>
     </header>
     <main>
@@ -905,13 +905,13 @@
               <div class="field"><label for="wzLang"><span data-i18n="setup.lang">Ngôn ngữ</span></label><div class="select"><select id="wzLang"><option value="vi" data-i18n="setup.vietnamese">Tiếng Việt</option><option value="en" data-i18n="setup.english">English</option></select><svg viewBox="0 0 24 24" aria-hidden="true" class="ico"><path d="M6 9l6 6 6-6"/></svg></div></div>
               <div class="field"><label for="wzTz"><span data-i18n="setup.tz">Múi giờ</span></label><div class="select"><select id="wzTz"></select><svg viewBox="0 0 24 24" aria-hidden="true" class="ico"><path d="M6 9l6 6 6-6"/></svg></div><small id="wzTzNow"></small></div>
             </div>
-            <div class="field"><label for="wzNick"><span data-i18n="setup.nick">Javis nên gọi bạn là gì?</span></label><input id="wzNick" maxlength="32" autocomplete="nickname" data-i18n-ph="setup.example"></div>
-            <div class="field"><label for="wzAssistant"><span data-i18n="setup.assistant">Tên trợ lý</span></label><input id="wzAssistant" value="Javis" maxlength="32" autocomplete="off"></div>
+            <div class="field"><label for="wzNick"><span data-i18n="setup.nick">ThinkOS nên gọi bạn là gì?</span></label><input id="wzNick" maxlength="32" autocomplete="nickname" data-i18n-ph="setup.example"></div>
+            <div class="field"><label for="wzAssistant"><span data-i18n="setup.assistant">Tên trợ lý</span></label><input id="wzAssistant" value="ThinkOS" maxlength="32" autocomplete="off"></div>
             <div class="actions"><button class="skip" id="wzSkipProfile"><span data-i18n="setup.skip">Bỏ qua</span></button><button class="primary" id="wzProfile"><span data-i18n="setup.next">Tiếp tục</span><svg viewBox="0 0 24 24" aria-hidden="true" class="ico"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button></div>
           </section>
           <section hidden>
             <h1 tabindex="-1"><span data-i18n="setup.create">Tạo tài khoản</span></h1>
-            <p class="intro"><span data-i18n="setup.intro">Bạn sẽ dùng tài khoản này để đăng nhập và quản lý Javis.</span></p>
+            <p class="intro"><span data-i18n="setup.intro">Bạn sẽ dùng tài khoản này để đăng nhập và quản lý ThinkOS.</span></p>
             <div class="verify" id="wzLocal"><svg viewBox="0 0 24 24" aria-hidden="true" class="ico"><path d="M12 2Q8 5 4 5v7q0 6 8 10 8-4 8-10V5q-4 0-8-3ZM8.5 12l2.5 2.5L16 9.5"/></svg><span data-i18n="setup.verified">Đã xác nhận thiết bị này</span></div>
             <form class="cred-form" onsubmit="return false">
               <div class="field" id="wzTokenWrap" hidden>
@@ -977,20 +977,20 @@
         <div id="wzRemote">
           <ol class="ways">
             <li>
-              <strong data-i18n="setup.way_logs">Xem nhật ký (Logs) của Javis</strong>
-              <p data-i18n="setup.way_logs_how">Javis in sẵn mã vào nhật ký mỗi lần khởi động. Tìm dòng JAVIS ACTIVATION CODE.</p>
-              <p data-i18n="setup.way_logs_panel">Hostinger: vào hPanel, VPS, Docker Manager, mở Javis rồi chọn Logs.</p>
+              <strong data-i18n="setup.way_logs">Xem nhật ký (Logs) của ThinkOS</strong>
+              <p data-i18n="setup.way_logs_how">ThinkOS in sẵn mã vào nhật ký mỗi lần khởi động. Tìm dòng ThinkOS ACTIVATION CODE.</p>
+              <p data-i18n="setup.way_logs_panel">Hostinger: vào hPanel, VPS, Docker Manager, mở ThinkOS rồi chọn Logs.</p>
               <div class="cmd"><code>docker compose logs javis | grep "ACTIVATION CODE"</code><button type="button" class="copy" data-i18n-aria="setup.copy" aria-label="Chép"><svg viewBox="0 0 24 24" aria-hidden="true" class="ico"><path d="M9 9h10q1 0 1 1v10q0 1-1 1H10q-1 0-1-1ZM5 15H4q-1 0-1-1V4q0-1 1-1h10q1 0 1 1v1"/></svg></button></div>
             </li>
             <li>
               <strong data-i18n="setup.way_new">Hoặc tạo mã mới bằng lệnh</strong>
-              <p data-i18n="setup.way_new_how">Chạy trong thư mục Javis trên máy chủ. Mã mới dùng được 15 phút.</p>
+              <p data-i18n="setup.way_new_how">Chạy trong thư mục ThinkOS trên máy chủ. Mã mới dùng được 15 phút.</p>
               <div class="cmd"><code>docker compose exec javis python server/admin_setup.py</code><button type="button" class="copy" data-i18n-aria="setup.copy" aria-label="Chép"><svg viewBox="0 0 24 24" aria-hidden="true" class="ico"><path d="M9 9h10q1 0 1 1v10q0 1-1 1H10q-1 0-1-1ZM5 15H4q-1 0-1-1V4q0-1 1-1h10q1 0 1 1v1"/></svg></button></div>
               <p data-i18n="setup.way_no_docker">Không dùng Docker thì chạy lệnh này.</p>
               <div class="cmd"><code>python server/admin_setup.py</code><button type="button" class="copy" data-i18n-aria="setup.copy" aria-label="Chép"><svg viewBox="0 0 24 24" aria-hidden="true" class="ico"><path d="M9 9h10q1 0 1 1v10q0 1-1 1H10q-1 0-1-1ZM5 15H4q-1 0-1-1V4q0-1 1-1h10q1 0 1 1v1"/></svg></button></div>
             </li>
           </ol>
-          <p data-i18n="setup.expiry">Mã hết hạn hoặc nhập sai 5 lần: khởi động lại Javis (nút Restart) để có mã mới.</p>
+          <p data-i18n="setup.expiry">Mã hết hạn hoặc nhập sai 5 lần: khởi động lại ThinkOS (nút Restart) để có mã mới.</p>
         </div>
       </div>
       <div id="wzFlow"></div>
@@ -1003,7 +1003,7 @@
   <div class="modal-overlay" id="authOverlay">
     <img class="night-logo" src="/brand-logo?on=night&v=5" alt="Thinking School" width="220" height="70">
     <div class="folder-modal auth-modal">
-      <div class="fm-head"><span id="authTitle" data-i18n="auth.title">Đăng nhập Javis</span></div>
+      <div class="fm-head"><span id="authTitle" data-i18n="auth.title">Đăng nhập ThinkOS</span></div>
       <div class="auth-body">
         <!-- Javis's own sign-in fields sit in a form of their own (2026-12-06). Outside one, a password manager treats every box on the page
              as one form and offers the saved password on a search box. display: contents keeps the layout as it was. -->
@@ -1029,16 +1029,16 @@
           <label class="auth-remember"><input type="checkbox" id="authRemember" checked>
             <span data-i18n="auth.remember">Ghi nhớ đăng nhập trên máy này</span></label>
           <button type="button" class="info-i" aria-expanded="false" data-i18n-aria="info.more" data-i18n-title="info.more"><i data-ic="info"></i></button>
-          <div class="info-body" hidden data-i18n="auth.remember_info">Bỏ tích khi đăng nhập trên máy của người khác: đóng trình duyệt là phiên kết thúc. Để yên 4 giờ không dùng, hoặc quá 24 giờ, Javis cũng tự đăng xuất. Nếu trình duyệt hỏi lưu mật khẩu, chọn Không bao giờ.</div>
+          <div class="info-body" hidden data-i18n="auth.remember_info">Bỏ tích khi đăng nhập trên máy của người khác: đóng trình duyệt là phiên kết thúc. Để yên 4 giờ không dùng, hoặc quá 24 giờ, ThinkOS cũng tự đăng xuất. Nếu trình duyệt hỏi lưu mật khẩu, chọn Không bao giờ.</div>
         </div>
         <button class="fm-use" id="authSubmit" data-i18n="auth.submit">Đăng nhập</button>
         <div class="auth-err" id="authErr"></div>
         <div class="auth-help"><span id="authForgot" data-i18n="auth.forgot">Quên mật khẩu?</span></div>
         <div class="auth-reset" id="authResetInfo" style="display:none">
-          <span data-i18n="auth.reset1">Trên máy tính chạy Javis, mở thư mục cài Javis rồi bấm đúp</span> <code>reset-auth.bat</code>
+          <span data-i18n="auth.reset1">Trên máy tính chạy ThinkOS, mở thư mục cài ThinkOS rồi bấm đúp</span> <code>reset-auth.bat</code>
           <span data-i18n="auth.reset2">(Mac:</span> <code>reset-auth.command</code><span data-i18n="auth.reset3">).</span>
-          <span data-i18n="auth.reset4">Mật khẩu cũ bị xoá, mở lại Javis rồi vào Tài khoản đặt mật khẩu mới.</span>
-          <div class="auth-reset-srv" data-i18n="auth.reset_server">Chạy trên máy chủ (Docker, Hostinger): đổi JAVIS_ADMIN_PASSWORD trong Environment rồi Redeploy. Javis đặt lại mật khẩu theo giá trị mới, 2FA giữ nguyên.</div>
+          <span data-i18n="auth.reset4">Mật khẩu cũ bị xoá, mở lại ThinkOS rồi vào Tài khoản đặt mật khẩu mới.</span>
+          <div class="auth-reset-srv" data-i18n="auth.reset_server">Chạy trên máy chủ (Docker, Hostinger): đổi JAVIS_ADMIN_PASSWORD trong Environment rồi Redeploy. ThinkOS đặt lại mật khẩu theo giá trị mới, 2FA giữ nguyên.</div>
         </div>
       </div>
     </div>
@@ -1047,7 +1047,7 @@
   <!-- Cài đặt -->
   <div class="modal-overlay" id="settingsOverlay">
     <div class="settings-modal">
-      <div class="fm-head"><span><i data-ic="settings"></i> <span data-i18n="setm.title">Cài đặt Javis</span></span><button class="fm-close" id="settingsClose"><i data-ic="x"></i></button></div>
+      <div class="fm-head"><span><i data-ic="settings"></i> <span data-i18n="setm.title">Cài đặt ThinkOS</span></span><button class="fm-close" id="settingsClose"><i data-ic="x"></i></button></div>
       <div class="settings-body">
         <div class="set-sec">
           <h4 data-i18n="setm.general">Chung</h4>
@@ -1059,8 +1059,8 @@
           <div class="info-body" hidden data-i18n="setm.or_note">Danh sách model tải động từ OpenRouter. Không thấy model cần? Chọn "Nhập tên khác" rồi gõ chính xác id. OpenRouter sẽ kích hoạt ở bản kế (P2).</div>
           <label data-i18n="setm.engine">Engine xử lý chat</label>
           <select id="setEngine">
-            <option value="cli" data-i18n="setm.engine_cli">Claude Code CLI - MCP Javis + skill + loop + lệnh máy</option>
-            <option value="openrouter" data-i18n="setm.engine_or">OpenRouter - MCP Javis + skill + loop (không lệnh máy)</option>
+            <option value="cli" data-i18n="setm.engine_cli">Claude Code CLI - MCP ThinkOS + skill + loop + lệnh máy</option>
+            <option value="openrouter" data-i18n="setm.engine_or">OpenRouter - MCP ThinkOS + skill + loop (không lệnh máy)</option>
           </select>
           <label data-i18n="setm.claude_model">Model Claude (khi dùng CLI)</label>
           <!-- Danh sách nạp động từ /provider/models (app.js: loadClaudeModels). Mấy option
@@ -1077,7 +1077,7 @@
         </div>
         <div class="set-sec">
           <h4>Telegram <button type="button" class="info-i" aria-expanded="false" aria-label="Xem giải thích" title="Xem giải thích" data-i18n-aria="info.more" data-i18n-title="info.more"><i data-ic="info"></i></button></h4>
-          <div class="info-body" hidden data-i18n="setm.tg_note">Nhắn Telegram ↔ Javis. Dùng đúng engine đang chọn (CLI thì có cả MCP để hỏi doanh thu/ads qua điện thoại). Có thể dùng lại token bot Morning Briefing.</div>
+          <div class="info-body" hidden data-i18n="setm.tg_note">Nhắn Telegram ↔ ThinkOS. Dùng đúng engine đang chọn (CLI thì có cả MCP để hỏi doanh thu/ads qua điện thoại). Có thể dùng lại token bot Morning Briefing.</div>
           <label class="loop-row" style="padding:0"><span data-i18n="setm.tg_on">Bật bot Telegram</span>
             <label class="toggle"><input type="checkbox" id="setTgEnabled"><span></span></label></label>
           <label>Bot token <span class="dim" id="setTgHint"></span></label>
@@ -1092,7 +1092,7 @@
         </div>
         <div class="set-sec">
           <h4><span data-i18n="setm.auth">Tài khoản đăng nhập</span> <button type="button" class="info-i" aria-expanded="false" aria-label="Xem giải thích" title="Xem giải thích" data-i18n-aria="info.more" data-i18n-title="info.more"><i data-ic="info"></i></button></h4>
-          <div class="info-body" hidden data-i18n="setm.auth_note">Đặt mật khẩu để chặn người lạ khi đưa Javis lên VPS. Lưu ý: trên VPS nên chạy sau HTTPS (reverse proxy).</div>
+          <div class="info-body" hidden data-i18n="setm.auth_note">Đặt mật khẩu để chặn người lạ khi đưa ThinkOS lên VPS. Lưu ý: trên VPS nên chạy sau HTTPS (reverse proxy).</div>
           <div class="set-note" id="setAuthState"></div>
           <form class="cred-form" onsubmit="return false">
           <label data-i18n="common.account">Tài khoản</label><input id="setAuthUser" placeholder="Ví dụ: admin" data-i18n-ph="wz.user_ph" autocomplete="username">

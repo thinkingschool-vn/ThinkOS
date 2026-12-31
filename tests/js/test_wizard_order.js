@@ -43,12 +43,12 @@ check("a wizard left on the old profile step (2) resumes on step 1", /info\.setu
 
 // ---- the activation code help ----
 const remote = (wz.match(/<div id="wzRemote">[\s\S]*?\n        <\/div>/) || [""])[0];
-check("the help names the log line the server prints", remote.includes("JAVIS ACTIVATION CODE") || /JAVIS ACTIVATION CODE/.test(vi["setup.way_logs_how"]));
+check("the help names the log line the server prints", remote.includes("ThinkOS ACTIVATION CODE") || /JAVIS ACTIVATION CODE/.test(vi["setup.way_logs_how"]));
 const cmds = remote.match(/<div class="cmd"><code>[^<]+<\/code><button type="button" class="copy"/g) || [];
 check("every command has a copy button", cmds.length === 3, String(cmds.length));
 check("copy works on plain http through JavisActs.copy", /window\.JavisActs\.copy\(text\)/.test(setup));
 const server = fs.readFileSync(path.join(D, "..", "server", "admin_setup.py"), "utf8");
-check("the label in the help is the one the server prints", /LOG_LABEL = "JAVIS ACTIVATION CODE"/.test(server));
+check("the label in the help is the one the server prints", /LOG_LABEL = "ThinkOS ACTIVATION CODE"/.test(server));
 ["setup.code_title", "setup.copy", "setup.way_logs", "setup.way_logs_how", "setup.way_logs_panel", "setup.way_new",
   "setup.way_new_how", "setup.way_no_docker", "setup.expiry"].forEach(k => check("key " + k + " in vi and en", !!vi[k] && !!en[k]));
 const dash = String.fromCharCode(0x2014), nd = String.fromCharCode(0x2013);

@@ -23,7 +23,7 @@ const H = { tr: tr, ic: (n, o) => "<i " + n + (o && o.cls ? " " + o.cls : "") + 
 const html = G.cardHtml({ ok: true, installed: true, page: "/ext/javis-gate/", brain: { folder: "ca-nhan", name: "Cá Nhân" } }, H);
 check("the card is a Apps page card named Javis Gate", () => {
   assert.ok(html.includes('class="prov-card conn-card gate-card"'));
-  assert.ok(html.includes(">Javis Gate<"));
+  assert.ok(html.includes(">ThinkOS Gate<"));
 });
 check("it says where the Gate writes: the starred brain, by the name the owner sees, with the star", () => {
   assert.ok(/gate\.writes_to<\/span><span class="gate-brain-name"><i star ic-fill><span>Cá Nhân<\/span><\/span>/.test(html), html);

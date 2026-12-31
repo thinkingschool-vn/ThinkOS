@@ -487,10 +487,10 @@ class HangLuot:
             self._xep_hang(chat, text, meta)   # the turn has not opened its inbox yet, or too many are waiting
             live = False
         await self._send(client, chat, localefmt.chu(
-            "↪ Đã nhận, Javis đọc tin này ngay ở bước kế tiếp của việc đang làm.",
-            "↪ Got it, Javis reads this at the next step of the current work.") if live else localefmt.chu(
-            "📥 Đã nhận, Javis làm tin này ngay sau câu đang trả lời.",
-            "📥 Got it, Javis handles this right after the current answer."))
+            "↪ Đã nhận, ThinkOS đọc tin này ngay ở bước kế tiếp của việc đang làm.",
+            "↪ Got it, ThinkOS reads this at the next step of the current work.") if live else localefmt.chu(
+            "📥 Đã nhận, ThinkOS làm tin này ngay sau câu đang trả lời.",
+            "📥 Got it, ThinkOS handles this right after the current answer."))
 
     def _carry_if_waiting(self, chat, meta, previous, text):
         """Defer a private reply only if the next turn can take all of its question.

@@ -123,9 +123,9 @@ def cap_nhat(ly_do: str = "tay", target: str = "") -> dict:
     now = time.time()
     if deploy_info.deploy_mode() == "docker":
         return {"ok": False, "docker": True,
-                "error": localefmt.chu("Bản Docker nhận Claude Code mới theo mỗi bản cập nhật Javis, "
+                "error": localefmt.chu("Bản Docker nhận Claude Code mới theo mỗi bản cập nhật ThinkOS, "
                                        "không cập nhật riêng được.",
-                                       "The Docker build gets a new Claude Code with each Javis update; "
+                                       "The Docker build gets a new Claude Code with each ThinkOS update; "
                                        "it cannot be updated on its own.")}
     cli = claude_cli.find_claude_cli()
     if not cli:
@@ -219,11 +219,11 @@ def _too_old(ver: str, why: str = "") -> dict:
     """The answer when the CLI is too old and Javis could not bring it up: the version, and the one command to run."""
     why = f" ({why})" if why else ""
     return {"ok": False, "outdated": True, "version": ver, "error": localefmt.chu(
-        f"Claude Code trên máy là bản {ver}, quá cũ để đăng nhập (cần {MIN_SIGNIN} trở lên). Javis chưa tự cập nhật "
-        f"được{why}. Mở terminal trên máy chạy Javis (Windows: PowerShell), gõ: claude update (cài bằng npm thì gõ: "
+        f"Claude Code trên máy là bản {ver}, quá cũ để đăng nhập (cần {MIN_SIGNIN} trở lên). ThinkOS chưa tự cập nhật "
+        f"được{why}. Mở terminal trên máy chạy ThinkOS (Windows: PowerShell), gõ: claude update (cài bằng npm thì gõ: "
         "npm install -g @anthropic-ai/claude-code@latest), xong bấm Kết nối Claude lại.",
-        f"Claude Code on this machine is version {ver}, too old to sign in ({MIN_SIGNIN} or newer is needed). Javis "
-        f"could not update it{why}. Open a terminal on the machine running Javis (Windows: PowerShell), run: claude "
+        f"Claude Code on this machine is version {ver}, too old to sign in ({MIN_SIGNIN} or newer is needed). ThinkOS "
+        f"could not update it{why}. Open a terminal on the machine running ThinkOS (Windows: PowerShell), run: claude "
         "update (installed with npm: npm install -g @anthropic-ai/claude-code@latest), then click Connect Claude "
         "again.")}
 
@@ -231,8 +231,8 @@ def _too_old(ver: str, why: str = "") -> dict:
 def _updating(ver: str) -> dict:
     """The answer while `claude update` runs in the background: the card asks again every few seconds."""
     return {"ok": False, "updating": True, "version": ver, "error": localefmt.chu(
-        f"Claude Code bản {ver} đã cũ, Javis đang cập nhật lên bản mới rồi mới đăng nhập. Chờ 1-2 phút.",
-        f"Claude Code {ver} is too old: Javis is updating it before the sign-in. This takes 1-2 minutes.")}
+        f"Claude Code bản {ver} đã cũ, ThinkOS đang cập nhật lên bản mới rồi mới đăng nhập. Chờ 1-2 phút.",
+        f"Claude Code {ver} is too old: ThinkOS is updating it before the sign-in. This takes 1-2 minutes.")}
 
 
 def _update_worker(cli: str, ver: str) -> None:
@@ -283,8 +283,8 @@ def ensure_for_signin(cli: str = None, strict: bool = True, now: float = None) -
                 return {"ok": True, "version": ver}
             why = ""
             if deploy_info.deploy_mode() == "docker":
-                why = localefmt.chu("bản Docker nhận Claude Code mới theo bản Javis, hãy cập nhật Javis",
-                                    "the Docker build gets Claude Code with Javis, update Javis")
+                why = localefmt.chu("bản Docker nhận Claude Code mới theo bản ThinkOS, hãy cập nhật ThinkOS",
+                                    "the Docker build gets Claude Code with ThinkOS, update ThinkOS")
             elif env_off():
                 why = localefmt.chu(f"máy đặt {_ENV}=0", f"this machine sets {_ENV}=0")
             elif recent:

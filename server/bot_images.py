@@ -295,7 +295,7 @@ def fetch_remote(url: str, deadline: Optional[float] = None) -> str:
                 if not ip or left <= 0:
                     return ""
                 call, headers, ext_ = web_watch.pinned(cur, ip)
-                headers = dict(headers, **{"User-Agent": "Mozilla/5.0 (Javis bot image)"})
+                headers = dict(headers, **{"User-Agent": "Mozilla/5.0 (ThinkOS bot image)"})
                 with client.stream("GET", call, headers=headers, extensions=ext_,
                                    timeout=min(FETCH_TIMEOUT_S, max(0.5, left))) as r:
                     if r.status_code in (301, 302, 303, 307, 308) and r.headers.get("location"):

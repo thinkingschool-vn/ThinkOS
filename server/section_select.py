@@ -591,7 +591,7 @@ def for_skill(name: str, text: str, task: str = "", question: str | None = None,
         return None
     note_load("skill", name, key, session)
     _meter(tool, sel)
-    head = (f"[Javis loaded the parts of skill `{name}` that match this task ({sel.sent_chars:,} of "
+    head = (f"[ThinkOS loaded the parts of skill `{name}` that match this task ({sel.sent_chars:,} of "
             f"{sel.full_chars:,} characters): its rules and steps, plus the sections the task names. The other parts "
             f"are listed at the end.]\n\n")
     tail = ("\n\n[Other parts of this skill, not loaded: "

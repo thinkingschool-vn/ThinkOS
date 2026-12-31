@@ -833,7 +833,7 @@ def render_map(outline: list, plan: Optional[MemoryPlan], summaries: Optional[di
     head = f"Memory map ({total} searchable passages):"
     newest = ""
     if plan is not None and any(s.one_by_one for s in plan.overflow):
-        newest = (f"\"{OWNER_RULES_TITLE}\" above shows only the newest rules Javis saved. An older rule that "
+        newest = (f"\"{OWNER_RULES_TITLE}\" above shows only the newest rules ThinkOS saved. An older rule that "
                   "disagrees with a newer one no longer applies.")
     out, size, hidden = [head], len(head) + len(newest), 0
     for line in lines:

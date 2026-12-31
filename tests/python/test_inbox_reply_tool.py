@@ -141,7 +141,7 @@ client = TestClient(main.app)
 view = client.get(f"/conversations/{fb}/messages", headers={"host": "testserver"}).json()
 check("the inbox labels a tool reply as AI in the chat and list",
       view["messages"][-1]["sender_type"] == view["conversation"]["last_sender_type"] == "ai"
-      and view["messages"][-1]["sender_name"] == "Javis", view["messages"][-1])
+      and view["messages"][-1]["sender_name"] == "ThinkOS", view["messages"][-1])
 tool_meta = {"_kenh": "messenger", "account_id": "102322291424816", "chat_id": "2468"}
 check("a tool send does not count as staff handling an escalation",
       not chatbot_runtime._person_answered_since({}, tool_meta, 0))

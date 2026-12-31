@@ -93,8 +93,8 @@ def resolve(brain_root: str, path: str) -> tuple:
     try:
         rel = full.relative_to(root).as_posix()
     except ValueError:
-        raise ImproveError(_c("Chỉ sửa được file trong brain. Mã nguồn Javis sửa qua op=source.",
-                              "Only files inside the brain. Javis's own code goes through op=source."))
+        raise ImproveError(_c("Chỉ sửa được file trong brain. Mã nguồn ThinkOS sửa qua op=source.",
+                              "Only files inside the brain. ThinkOS's own code goes through op=source."))
     parts = tuple(rel.split("/"))
     if any(x.startswith(".") for x in parts) or parts[-1] in _DENY_NAMES:
         raise ImproveError(_c(f"Không được sửa {rel}.", f"{rel} cannot be changed here."))
@@ -144,9 +144,9 @@ def validate(kind: str, rel: str, text: str) -> str:
             if not desc.strip():
                 return _c("Skill cần description.", "A skill needs a description.")
             if len(desc) > SKILL_DESC_MAX:
-                return _c(f"description của skill dài {len(desc)} ký tự, tối đa {SKILL_DESC_MAX} (Javis chỉ đọc "
+                return _c(f"description của skill dài {len(desc)} ký tự, tối đa {SKILL_DESC_MAX} (ThinkOS chỉ đọc "
                           f"{SKILL_DESC_MAX} ký tự đầu để tìm skill).", f"The skill description is {len(desc)} characters, "
-                          f"at most {SKILL_DESC_MAX} (Javis reads only that much to find a skill).")
+                          f"at most {SKILL_DESC_MAX} (ThinkOS reads only that much to find a skill).")
     return ""
 
 
@@ -397,7 +397,7 @@ def report_url(title: str, body: str, version: str = "") -> str:
                               "Missing title: one line saying what the bug or proposal is."))
     body = str(body or "").strip()
     if version:
-        body += f"\n\n---\nJavis v{version}"
+        body += f"\n\n---\nThinkOS v{version}"
     base = f"https://github.com/{SOURCE_REPO}/issues/new?title={quote(title, safe='')}&body="
     room = REPORT_URL_MAX - len(base)
     if len(quote(body, safe="")) <= room:

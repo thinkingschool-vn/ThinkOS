@@ -454,10 +454,10 @@ def _encrypt(obj) -> str:
     try:
         return secrets_store.encrypt_required(json.dumps(obj, ensure_ascii=False))
     except RuntimeError as e:
-        raise VaultError(localefmt.chu("Máy này chưa mã hoá được dữ liệu (thiếu thư viện cryptography), nên Javis "
-                                       "không lưu đăng nhập. Cài lại Javis hoặc chạy: pip install cryptography",
+        raise VaultError(localefmt.chu("Máy này chưa mã hoá được dữ liệu (thiếu thư viện cryptography), nên ThinkOS "
+                                       "không lưu đăng nhập. Cài lại ThinkOS hoặc chạy: pip install cryptography",
                                        "This machine cannot encrypt data (the cryptography library is missing), so "
-                                       "Javis will not store sign-ins. Reinstall Javis or run: pip install cryptography")) from e
+                                       "ThinkOS will not store sign-ins. Reinstall ThinkOS or run: pip install cryptography")) from e
 
 
 def _decrypt(value: str):
@@ -506,17 +506,17 @@ class LoginVault:
         def read_only(row):
             return localefmt.chu(
                 f"Đăng nhập '{row['name']}' đang ở mức chỉ đọc. Chủ bật 'Cho bấm và điền form' ở thẻ đó trong "
-                "trang Cookies thì Javis mới thao tác được.",
-                f"The sign-in '{row['name']}' is read-only. The owner turns on 'Let Javis click and fill forms' on "
-                "its card on the Cookies page before Javis can act with it.")
+                "trang Cookies thì ThinkOS mới thao tác được.",
+                f"The sign-in '{row['name']}' is read-only. The owner turns on 'Let ThinkOS click and fill forms' on "
+                "its card on the Cookies page before ThinkOS can act with it.")
         if login:
             row = self.store.get(login) or self.store.find_name(login)
             if not row:
                 return None, [], localefmt.chu(f"Không có đăng nhập nào tên '{login}' trong trang Cookies.",
                                                f"No sign-in named '{login}' on the Cookies page.")
             if only_allowed and not row.get("allow_ai"):
-                return None, [], localefmt.chu(f"Đăng nhập '{row['name']}' đang tắt quyền cho Javis dùng.",
-                                               f"The sign-in '{row['name']}' is not allowed for Javis.")
+                return None, [], localefmt.chu(f"Đăng nhập '{row['name']}' đang tắt quyền cho ThinkOS dùng.",
+                                               f"The sign-in '{row['name']}' is not allowed for ThinkOS.")
             if act and not row.get("allow_act"):
                 return None, [], read_only(row)
             ck = _decrypt(row["cookies_enc"])
@@ -731,9 +731,9 @@ class LoginVault:
             await asyncio.to_thread(self.release_browser, row["id"])
             return ""
         return localefmt.chu(
-            f"Đã lưu, nhưng chưa gỡ được phiên '{row['name']}' khỏi trình duyệt của Javis ({why}). Muốn chắc "
+            f"Đã lưu, nhưng chưa gỡ được phiên '{row['name']}' khỏi trình duyệt của ThinkOS ({why}). Muốn chắc "
             "chắn, hãy đăng xuất phiên đó ngay trên trang web.",
-            f"Saved, but the session '{row['name']}' could not be removed from Javis's browser ({why}). To be "
+            f"Saved, but the session '{row['name']}' could not be removed from ThinkOS's browser ({why}). To be "
             "sure, sign that session out on the website itself.")
 
     # ---------- using ----------

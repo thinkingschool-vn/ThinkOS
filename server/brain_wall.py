@@ -389,9 +389,9 @@ def _brain_name(path: str) -> str:
 def _refusal(shown: str, path: str) -> str:
     name = _brain_name(path)
     if not name:
-        return (f"Javis refused '{shown}': it holds the content of every brain, and the brains of this Javis are closed to "
+        return (f"ThinkOS refused '{shown}': it holds the content of every brain, and the brains of this ThinkOS are closed to "
                 "each other. This is a permission rule, not a disk or sandbox error: do not try another way to read it.")
-    return (f"Javis refused '{shown}': it belongs to another brain ('{name}'), and the brains of this Javis are closed to "
+    return (f"ThinkOS refused '{shown}': it belongs to another brain ('{name}'), and the brains of this ThinkOS are closed to "
             "each other. This is a permission rule, not a disk or sandbox error: do not try another path or tool. If the "
             f"work really needs it, tell the owner to open the menu of the brain '{name}' and let coworkers of other brains "
             "read it.")
@@ -413,7 +413,7 @@ def _own_copy(path: str) -> bool:
     return os.path.normcase(path).startswith(os.path.normcase(_real(brain_inbox.source()))) and not _for_a_customer()
 
 
-_OWN_FILE = ("Javis refused this change: Javis/brain.json says which main brain and which account this brain belongs to. Only the "
+_OWN_FILE = ("ThinkOS refused this change: Javis/brain.json says which main brain and which account this brain belongs to. Only the "
              "owner changes that, in the brain picker.")
 
 
@@ -436,15 +436,15 @@ def path_refusal(w: Wall, path: str, shown: str = "", writing: bool = False, rec
     if _under(p, w.home) or any(_under(p, o) for o in w.opened):
         return ""
     if any(_under(p, f) for f in w.logs):
-        return (f"Javis refused to change '{shown}': Javis keeps this log, and it is open for reading only.") if writing else ""
+        return (f"ThinkOS refused to change '{shown}': ThinkOS keeps this log, and it is open for reading only.") if writing else ""
     hit = next((c for c in w.closed if _under(p, c)), "")
     if hit:
         return _refusal(shown, hit) + _own_logs(w, hit)
     if writing and any(_under(p, r) for r in w.read_only):
-        return (f"Javis refused to change '{shown}': the brain '{_brain_name(p)}' is open to this one for reading only. "
+        return (f"ThinkOS refused to change '{shown}': the brain '{_brain_name(p)}' is open to this one for reading only. "
                 "Write in your own brain instead.")
     if recursive and any(_under(c, p) for c in w.closed):
-        return (f"Javis refused to search '{shown}': other brains lie below that folder, and the brains of this Javis are "
+        return (f"ThinkOS refused to search '{shown}': other brains lie below that folder, and the brains of this ThinkOS are "
                 "closed to each other. Search inside your own brain.")
     return ""
 
@@ -499,7 +499,7 @@ def text_refusal(w: Wall, text: str, by_kernel=False) -> str:
                 if hit in w.closed:
                     return _refusal(lead + "/" + os.path.basename(hit), hit)
             if lead != ".." and _WHOLE.match(rest) and any(c in here_now for c in w.closed):
-                return (f"Javis refused this command: '{lead}' holds every brain of this Javis, and they are closed to each "
+                return (f"ThinkOS refused this command: '{lead}' holds every brain of this ThinkOS, and they are closed to each "
                         "other. Work inside your own brain.")
             at = s.find(lead, at + 1)
     for path in (p for p in w.closed if p in here_now):      # a brain that is a link to a folder elsewhere
@@ -713,11 +713,11 @@ def script_hint(error: str, home) -> str:
     name = brain_label.display(str(home))
     return localefmt.chu(
         f"Script này chạy trong bộ não \"{name}\" nên chỉ mở được dữ liệu của bộ não đó. Nếu nó đọc dữ liệu của bộ não khác "
-        "hoặc kho chung của Javis thì đó là lý do của lỗi dưới đây, không phải hỏng ổ đĩa: hãy đặt script và lịch chạy ở đúng "
+        "hoặc kho chung của ThinkOS thì đó là lý do của lỗi dưới đây, không phải hỏng ổ đĩa: hãy đặt script và lịch chạy ở đúng "
         "bộ não có dữ liệu cần đọc. Tệp ghi chú của bộ não khác thì đọc được (không ghi được) khi bật mục \"Cho cộng sự ở bộ "
         "não khác đọc\" trong menu của nó; hội thoại khách và nhật ký bot thì tích thêm mục ngay bên dưới.",
         f"This script runs in the brain \"{name}\", so it can only open that brain's data. If it reads another brain, or a "
-        "store Javis shares between them, that is the reason for the error below, not a broken disk: put the script and its "
+        "store ThinkOS shares between them, that is the reason for the error below, not a broken disk: put the script and its "
         "schedule in the brain that has the data. The note files of another brain can be read (not written) once \"Let "
         "coworkers of other brains read this one\" is on in that brain's menu; its customer chats and bot logs need the box "
         "right under it as well.")
@@ -733,7 +733,7 @@ def prompt_note(home) -> str:
         w = wall(home)
         if w is None:
             return ""
-        note = ("\n\n# Brains\nYou work in one brain, the folder you start in. The other brains of this Javis are closed to "
+        note = ("\n\n# Brains\nYou work in one brain, the folder you start in. The other brains of this ThinkOS are closed to "
                 "you: files, folders and chats there. A refusal or \"Permission denied\" on one of them is this rule, not a "
                 "fault to work around. When the work needs something from another brain, say so and let the owner decide.")
         if w.read_only:

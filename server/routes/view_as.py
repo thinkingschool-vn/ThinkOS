@@ -49,8 +49,8 @@ def _refused(request: Request):
                                                                  "Only the owner can view this.")}, status_code=403)
     if web_security.started_elsewhere(request.headers.get("sec-fetch-site")):
         return JSONResponse({"ok": False, "error": localefmt.chu(
-            "Mở trang xem từ chính Javis, không từ link của trang khác.",
-            "Open this view from Javis itself, not from a link on another site.")}, status_code=403)
+            "Mở trang xem từ chính ThinkOS, không từ link của trang khác.",
+            "Open this view from ThinkOS itself, not from a link on another site.")}, status_code=403)
     return None
 
 
@@ -67,7 +67,7 @@ def _elsewhere_page(request: Request) -> HTMLResponse:
                                       "This page was opened from another site. Press to view this person's chats."))
     button = html.escape(localefmt.chu("Mở trang xem", "Open the view"))
     body = ('<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, '
-            'initial-scale=1"><meta name="referrer" content="no-referrer"><title>Javis OS</title>'
+            'initial-scale=1"><meta name="referrer" content="no-referrer"><title>ThinkOS</title>'
             + _THEME_SCRIPT + '<link rel="stylesheet" href="/static/fonts/fonts.css">'
             '<link rel="stylesheet" href="/static/style.css"></head>'
             '<body style="height:auto;margin:0;padding:24px 16px;font-size:17px;background:var(--bg);'

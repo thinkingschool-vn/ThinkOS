@@ -156,7 +156,7 @@ def _clean_kinds(kinds) -> frozenset:
         out.add(k.strip())
     unknown = sorted(out - set(DECLARED_KINDS))
     if unknown:
-        print(f"[access] declared kinds this Javis does not know (kept, never asked here): {', '.join(unknown)}",
+        print(f"[access] declared kinds this ThinkOS does not know (kept, never asked here): {', '.join(unknown)}",
               file=sys.stderr)
     return frozenset(out)
 

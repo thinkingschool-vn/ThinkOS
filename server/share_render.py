@@ -511,7 +511,7 @@ def tin_cong_khai(tin: list) -> list:
 
 
 def trang_hoi_thoai(tieu_de: str, tin: list, goc_asset: str, meta: str = "", chan: str = "",
-                    nhan_nguoi: str = "", nhan_javis: str = "Javis") -> str:
+                    nhan_nguoi: str = "", nhan_javis: str = "ThinkOS") -> str:
     """`tin` = [(vai, chữ)] đã lọc bằng tin_cong_khai. Chữ cả hai phía là markdown: câu người hỏi
     có trích dẫn (`> ...`) thì hiện thành khối trích dẫn như trong khung chat."""
     khoi = ["<h1>" + _esc(tieu_de) + "</h1>"]

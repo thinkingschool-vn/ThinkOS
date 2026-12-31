@@ -1205,14 +1205,14 @@ def _load_all(vault_root: Optional[str], scope_vault: bool = True) -> dict:
                 need = plugin_api.required_api(manifest)
                 if need > plugin_api.VERSION:
                     errors[slug] = localefmt.chu(
-                        f"cần Javis mới hơn (plugin API {need}, bản này có {plugin_api.VERSION}). Hãy cập nhật Javis.",
-                        f"needs a newer Javis (plugin API {need}, this one offers {plugin_api.VERSION}). "
-                        "Update Javis.")
+                        f"cần ThinkOS mới hơn (plugin API {need}, bản này có {plugin_api.VERSION}). Hãy cập nhật ThinkOS.",
+                        f"needs a newer ThinkOS (plugin API {need}, this one offers {plugin_api.VERSION}). "
+                        "Update ThinkOS.")
                 else:
                     errors[slug] = localefmt.chu(
-                        f"viết cho plugin API {need}, bản Javis này chỉ còn {plugin_api.OLDEST}-{plugin_api.VERSION}. "
+                        f"viết cho plugin API {need}, bản ThinkOS này chỉ còn {plugin_api.OLDEST}-{plugin_api.VERSION}. "
                         "Hãy cập nhật plugin.",
-                        f"built for plugin API {need}, this Javis offers {plugin_api.OLDEST}-{plugin_api.VERSION} "
+                        f"built for plugin API {need}, this ThinkOS offers {plugin_api.OLDEST}-{plugin_api.VERSION} "
                         "only. Update the plugin.")
                 continue
             try:

@@ -50,7 +50,7 @@ def system_text(msg: dict) -> str:
         return str(msg.get("content") or "")
     if kind in PAUSED_SYSTEM_KINDS:
         return localefmt.chu("Một việc của nhóm đang tạm dừng.", "A team job is paused.")
-    return localefmt.chu("Javis đang xử lý một việc của nhóm.", "Javis is working on a team job.")
+    return localefmt.chu("ThinkOS đang xử lý một việc của nhóm.", "ThinkOS is working on a team job.")
 
 
 def stored_client_id(user_id: str, client_msg_id: str) -> str:

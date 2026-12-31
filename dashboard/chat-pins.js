@@ -30,7 +30,7 @@
     if (p.role === "user") return tw("ht.ban");
     var W = window.JavisWorkspace;
     var n = W && W.currentName ? W.currentName() : "";
-    return n || "Javis";
+    return n || "ThinkOS";
   }
   function preview(p) { return { icon: "", text: window.JavisPinBar ? window.JavisPinBar.plain(p.text) : String(p.text || "") }; }
 

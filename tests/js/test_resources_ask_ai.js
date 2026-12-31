@@ -34,15 +34,15 @@ const bytes = new Function("value", "locale", res.slice(res.indexOf("function by
 const api = new Function("bytes", "window", "document", helpers + "; return { cleanupPrompt, askInChat };")(bytes, global.window, global.document);
 const disk = { used: 90 * 2 ** 30, disk: 100 * 2 ** 30, free: 10 * 2 ** 30 };
 const prompt = api.cleanupPrompt(disk);
-check("the prompt is English with English number format", /^The disk of the machine running Javis is 90% full: 90 GB used of 100 GB, 10 GB free\./.test(prompt)
+check("the prompt is English with English number format", /^The disk of the machine running ThinkOS is 90% full: 90 GB used of 100 GB, 10 GB free\./.test(prompt)
   && !/[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i.test(prompt));
 check("it asks before deleting anything beyond caches, temp files and old logs", /without asking/.test(prompt) && /wait for my answer/.test(prompt));
 check("it asks for the reply in the interface language", /Reply in Vietnamese\.$/.test(prompt));
 const withUsage = api.cleanupPrompt(disk, { groups: [{ id: "docker", size: 5 * 2 ** 30, reclaimable: 2 ** 30 },
   { id: "logs", size: 2 * 2 ** 30, old: 2 ** 30 }, { id: "brain", size: 2 ** 30 }] });
 check("with a measurement, the request lists it in English",
-  /\nJavis measured: Docker 5 GB \(1 GB unused\), Javis logs 2 GB \(1 GB older than 14 days\), Brains 1 GB\.\n1\. /.test(withUsage));
-check("without one, it does not", !/Javis measured/.test(prompt));
+  /\nThinkOS measured: Docker 5 GB \(1 GB unused\), ThinkOS logs 2 GB \(1 GB older than 14 days\), Brains 1 GB\.\n1\. /.test(withUsage));
+check("without one, it does not", !/ThinkOS measured/.test(prompt));
 check("no long dash anywhere", !/[–—]/.test(helpers));
 api.askInChat("hello");
 check("it opens the chat and types the request", nav.join() === "chat" && input.value === "hello");

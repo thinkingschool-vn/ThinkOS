@@ -32,7 +32,7 @@ check("agent is identified before the generic Javis instructions",
       prompt.index("Bạn là **Milo**") < prompt.index("Bạn là Milo, một cộng sự"))
 check("English self-identification survives prompt construction",
       'When asked in English "Who are you?"' in prompt
-      and "I'm Milo, an AI assistant working within Javis OS." in prompt)
+      and "I'm Milo, an AI assistant working within ThinkOS." in prompt)
 check("fictional academy role survives prompt construction",
       "ABC Company" in prompt)
 

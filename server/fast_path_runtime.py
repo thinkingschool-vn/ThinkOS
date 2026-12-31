@@ -51,7 +51,7 @@ def stable_bucket(session_id: str, salt: str, buckets: int = 10_000) -> int:
 # never qualifies. "ok" is left out on purpose: it is how people say "go ahead".
 _ST_GREET = r"xin chao|chao|hello|helo|hi|hey|alo|good morning|good afternoon|good evening"
 _ST_THANK = r"cam on|thanks|thank you|thank u|thank|thx|tks|many thanks"
-_ST_FILL = (r"em|anh|chi|ban|minh|javis|a|nhe|nha|nhieu|lam|oi|ha|ca nha|rat|very much|so much|"
+_ST_FILL = (r"em|anh|chi|ban|minh|think ?os|javis|a|nhe|nha|nhieu|lam|oi|ha|ca nha|rat|very much|so much|"
             r"buoi sang|buoi chieu|buoi toi")
 _ST_FULL = re.compile(rf"^(?:(?:{_ST_GREET}|{_ST_THANK}|{_ST_FILL})\b\s*)+$")
 _ST_CORE = re.compile(rf"\b(?:{_ST_GREET}|{_ST_THANK})\b")
@@ -450,9 +450,9 @@ class FastPathCanary:
                 policy_version=policy.version,
                 rejection_message=localefmt.chu(
                     "Request này vượt ngân sách context đã xác minh của model hiện tại. "
-                    "Javis chưa gửi request; bạn hãy rút gọn nội dung hoặc đổi model/provider.",
+                    "ThinkOS chưa gửi request; bạn hãy rút gọn nội dung hoặc đổi model/provider.",
                     "This request exceeds the verified context budget of the current model. "
-                    "Javis did not send it; shorten the content or switch model/provider."
+                    "ThinkOS did not send it; shorten the content or switch model/provider."
                 ),
             )
         if report.get("path") != "fast" or report.get("preflight_decision") != "would_allow":
@@ -478,9 +478,9 @@ class FastPathCanary:
                 policy_version=policy.version,
                 rejection_message=localefmt.chu(
                     "Request này quá sát hard limit của model sau khi cộng biên an toàn. "
-                    "Javis chưa gửi request; bạn hãy rút gọn nội dung hoặc đổi model/provider.",
+                    "ThinkOS chưa gửi request; bạn hãy rút gọn nội dung hoặc đổi model/provider.",
                     "This request is too close to the model's hard limit once the safety margin is added. "
-                    "Javis did not send it; shorten the content or switch model/provider."
+                    "ThinkOS did not send it; shorten the content or switch model/provider."
                 ),
             )
         admission = self.runtime.admit_quota(
@@ -495,9 +495,9 @@ class FastPathCanary:
                 policy_version=policy.version,
                 rejection_message=localefmt.chu(
                     "Model hiện tại đã hết ngân sách token trong cửa sổ quota. "
-                    "Javis chưa gửi request; bạn chờ hết cửa sổ hoặc đổi model/provider.",
+                    "ThinkOS chưa gửi request; bạn chờ hết cửa sổ hoặc đổi model/provider.",
                     "The current model has used up its token budget for this quota window. "
-                    "Javis did not send the request; wait for the window to reset or switch model/provider."
+                    "ThinkOS did not send the request; wait for the window to reset or switch model/provider."
                 ),
             )
         rendered = compiled.capsule.rendered_request

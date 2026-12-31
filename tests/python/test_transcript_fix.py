@@ -55,7 +55,7 @@ seen = []
 
 
 async def fake_ok(pick, sentence, terms):
-    seen.append((pick[0], sentence, "Javis OS" in terms))
+    seen.append((pick[0], sentence, "ThinkOS" in terms))
     return sentence.replace("Clod", "Claude")
 
 

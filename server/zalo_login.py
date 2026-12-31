@@ -274,9 +274,9 @@ def _finish_ok(sess, obj):
         if had and own and not (own & had):
             name = str(target.get("label") or "Zalo")
             sess.update(state="error", wrong_account=True, error=localefmt.chu(
-                f"Nick vừa quét không phải nick của kết nối \"{name}\", nên Javis không đổi gì. Mở app Zalo bằng đúng "
+                f"Nick vừa quét không phải nick của kết nối \"{name}\", nên ThinkOS không đổi gì. Mở app Zalo bằng đúng "
                 "nick đó rồi quét lại. Muốn nối nick khác thì dùng nút thêm kết nối Zalo.",
-                f"The account you scanned is not the account of the connection \"{name}\", so Javis changed nothing. "
+                f"The account you scanned is not the account of the connection \"{name}\", so ThinkOS changed nothing. "
                 "Open the Zalo app signed in as that account and scan again. To connect another account, add a new "
                 "Zalo connection."))
             return
@@ -290,9 +290,9 @@ def _finish_ok(sess, obj):
         name = str(dup.get("label") or "Zalo")
         sess.update(state="error", duplicate=True, error=localefmt.chu(
             f"Nick Zalo vừa quét đã kết nối sẵn ở \"{name}\". Hai kết nối cùng một nick sẽ giành nhau và bot lỡ tin, nên "
-            f"Javis không đổi gì. Muốn đăng nhập lại nick này thì bấm Kết nối lại trên thẻ \"{name}\".",
+            f"ThinkOS không đổi gì. Muốn đăng nhập lại nick này thì bấm Kết nối lại trên thẻ \"{name}\".",
             f"The Zalo account you scanned is already connected as \"{name}\". Two connections of one account take the "
-            f"connection from each other and the bots miss messages, so Javis changed nothing. To sign this account in "
+            f"connection from each other and the bots miss messages, so ThinkOS changed nothing. To sign this account in "
             f"again, press Reconnect on the \"{name}\" card."))
         return
     if target is not None:
@@ -451,8 +451,8 @@ def _watchdog(sid):
     else:
         mins, tail = max(1, _TIMEOUT // 60), _stderr_tail(sess)
         msg = localefmt.chu(
-            f"Sau {mins} phút Zalo vẫn chưa gửi mã QR. Xem máy chạy Javis có vào được mạng không, rồi bấm thử lại.",
-            f"Zalo sent no QR code within {mins} minutes. Check that the machine running Javis is online, then press "
+            f"Sau {mins} phút Zalo vẫn chưa gửi mã QR. Xem máy chạy ThinkOS có vào được mạng không, rồi bấm thử lại.",
+            f"Zalo sent no QR code within {mins} minutes. Check that the machine running ThinkOS is online, then press "
             "try again.") + (f" ({tail})" if tail else "")
     _fail(sess, msg)
     if sess.get("state") == "error":
@@ -481,8 +481,8 @@ def start(label=None, conn_id=None):
                 return {"ok": True, "sid": other_sid}
     argv = _npx_argv()
     if not argv:
-        return {"ok": False, "error": localefmt.chu("Cần cài Node.js 20+ (lệnh npx) trên máy chạy Javis - tải tại nodejs.org",
-                                                    "Node.js 20+ (the npx command) must be installed on the machine running Javis - download it at nodejs.org")}
+        return {"ok": False, "error": localefmt.chu("Cần cài Node.js 20+ (lệnh npx) trên máy chạy ThinkOS - tải tại nodejs.org",
+                                                    "Node.js 20+ (the npx command) must be installed on the machine running ThinkOS - download it at nodejs.org")}
     sid = uuid.uuid4().hex[:10]
     slug = mcp_store._slugify(label or "zalo")
     # Kèm sid: 2 tài khoản đặt CÙNG tên gợi nhớ vẫn phải 2 home riêng (account active của

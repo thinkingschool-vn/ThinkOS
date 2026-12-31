@@ -56,8 +56,8 @@ CANH_BAO_SUBSCRIPTION = (
     "Gói Claude Pro/Ultra được Anthropic tính cho việc dùng cá nhân thông thường của Claude Code. "
     "Chạy nền liên tục (loop, nhắc hẹn, việc Kanban, chatbot), chạy trên VPS, hoặc nhiều người "
     "dùng chung một tài khoản nằm ngoài phạm vi đó nên có nguy cơ bị khoá tài khoản, và đã có "
-    "người dùng Javis bị khoá khi để Javis chạy nền trên VPS bằng gói. Nếu bạn gặp, hãy gửi kháng nghị "
-    "trên claude.ai và báo cho nhà phát triển qua mục Issues trên GitHub của Javis. Muốn chạy nền yên tâm hơn thì đổi sang API key ở trang Models, hoặc "
+    "người dùng bị khoá khi để ThinkOS chạy nền trên VPS bằng gói. Nếu bạn gặp, hãy gửi kháng nghị "
+    "trên claude.ai và báo cho nhà phát triển qua mục Issues trên GitHub của ThinkOS. Muốn chạy nền yên tâm hơn thì đổi sang API key ở trang Models, hoặc "
     "trỏ 'model việc nền' sang một provider khác."
 )
 
@@ -65,16 +65,16 @@ CANH_BAO_SUBSCRIPTION_EN = (
     "Anthropic counts a Claude Pro/Ultra plan for ordinary personal use of Claude Code. "
     "Continuous background runs (loops, reminders, Kanban work, chatbots), running on a VPS, "
     "or several people sharing one account fall outside that, so there is a risk of the account "
-    "being locked, and a Javis user has been locked after leaving background work running on a VPS "
-    "on the plan. If it happens to you, appeal on claude.ai and please tell the developer through Issues on Javis's GitHub. For more peace of mind, switch to an API key "
+    "being locked, and a user has been locked after leaving background work running on a VPS "
+    "on the plan. If it happens to you, appeal on claude.ai and please tell the developer through Issues on ThinkOS's GitHub. For more peace of mind, switch to an API key "
     "on the Models page, or point the 'background model' at another provider."
 )
 
 # Câu ngắn cho chỗ chật (badge, tooltip, dòng trạng thái).
-CANH_BAO_NGAN = ("Chạy nền bằng gói subscription có nguy cơ bị khoá tài khoản, và đã có người dùng Javis "
+CANH_BAO_NGAN = ("Chạy nền bằng gói subscription có nguy cơ bị khoá tài khoản, và đã có người dùng "
                  "bị khoá. Dùng API key cho việc nền là yên tâm nhất.")
 CANH_BAO_NGAN_EN = ("Running background work on a subscription plan carries a risk of the account being "
-                    "locked, and a Javis user has been locked. An API key is the safest choice.")
+                    "locked, and a user has been locked. An API key is the safest choice.")
 
 
 def che_do(settings: dict = None) -> str:

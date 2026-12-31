@@ -103,19 +103,19 @@ async def _status(args, ctx, turn) -> str:
     try:
         src = await asyncio.to_thread(SU.source_status, _sid(args, ctx, turn), root)
         if not src["connected"]:
-            lines.append(f"Javis's code ({SU.SOURCE_REPO}): GitHub not connected. To fix Javis itself, send the "
+            lines.append(f"ThinkOS's code ({SU.SOURCE_REPO}): GitHub not connected. To fix ThinkOS itself, send the "
                          "developer a bug report with op=report (needs no connection).")
         elif src["attached"]:
             a = src["attached"]
-            lines.append(f"Mã nguồn Javis đã gắn vào chat này: {a.get('worktree') or a.get('clone')} "
+            lines.append(f"Mã nguồn ThinkOS đã gắn vào chat này: {a.get('worktree') or a.get('clone')} "
                          f"(nhánh {a.get('branch') or '?'}).")
         elif src.get("can_write"):
-            lines.append(f"Mã nguồn Javis ({SU.SOURCE_REPO}): GitHub đã kết nối, chưa gắn vào chat này (op=source).")
+            lines.append(f"Mã nguồn ThinkOS ({SU.SOURCE_REPO}): GitHub đã kết nối, chưa gắn vào chat này (op=source).")
         else:
-            lines.append(f"Javis's code ({SU.SOURCE_REPO}): this install cannot write to it. To fix Javis itself, "
+            lines.append(f"ThinkOS's code ({SU.SOURCE_REPO}): this install cannot write to it. To fix ThinkOS itself, "
                          "send the developer a bug report with op=report, do not edit code here.")
     except Exception as ex:  # noqa: BLE001 - status never fails because GitHub is unreachable
-        lines.append(f"Mã nguồn Javis: chưa đọc được trạng thái GitHub ({type(ex).__name__}).")
+        lines.append(f"Mã nguồn ThinkOS: chưa đọc được trạng thái GitHub ({type(ex).__name__}).")
     return "\n".join(lines)
 
 
@@ -129,7 +129,7 @@ def _update_text(out: dict) -> str:
     else:
         head = (f"Đang chạy bản mới nhất v{cur}. Thay đổi vừa merge thường thành bản phát hành vài phút sau, image "
                 "Docker thêm 2 đến 5 phút.")
-    return (head + f" KHÔNG có gì được cập nhật: Javis không tự cập nhật. Nói với chủ vào {page} và tự bấm nút "
+    return (head + f" KHÔNG có gì được cập nhật: ThinkOS không tự cập nhật. Nói với chủ vào {page} và tự bấm nút "
             "Cập nhật ở đó khi muốn lên bản mới. Đừng nói là đã hẹn hay đang cập nhật.")
 
 
@@ -154,7 +154,7 @@ async def _run(args, ctx) -> str:
             url = SU.report_url(str(args.get("title") or ""), str(args.get("body") or ""), cur)
         except SU.ImproveError as e:
             return f"ERROR: {e}"
-        return ("Link to a prefilled issue on Javis's repo (nothing has been sent):\n" + url + "\n"
+        return ("Link to a prefilled issue on ThinkOS's repo (nothing has been sent):\n" + url + "\n"
                 "Give the person this link as is and tell them plainly: open it, check the text, press Submit; "
                 "a GitHub account is all they need. Do not say it was sent.")
     if not SU.owner_turn(turn):
@@ -181,20 +181,20 @@ async def _run(args, ctx) -> str:
             got = await asyncio.to_thread(SU.attach_source, sid, root)
             if got.get("report"):
                 return (f"Not attached: this install cannot write to {SU.SOURCE_REPO}, only its developer can, so "
-                        "do NOT edit Javis's code here (it could never be sent). Turn the request into a report for "
+                        "do NOT edit ThinkOS's code here (it could never be sent). Turn the request into a report for "
                         "the developer instead: find the cause if you can (the code installed on this machine, or "
                         "the public repo), then call javis_improve op=report with title (one line) and body (what "
                         "happens, steps to reproduce, what was expected, likely cause with file paths, suggested fix; "
                         "a diff only if short). Hand the person the link it returns.")
             a = got["attached"]
             return "\n".join(x for x in [
-                f"Đã gắn mã nguồn Javis ({SU.SOURCE_REPO}) vào chat này.",
+                f"Đã gắn mã nguồn ThinkOS ({SU.SOURCE_REPO}) vào chat này.",
                 f"Thư mục làm việc: {a.get('worktree') or a.get('clone')} (nhánh {a.get('branch') or '?'}, gốc "
                 f"{a.get('base_branch') or 'main'}).",
                 got.get("note") or "",
                 "Trước khi sửa: đọc CLAUDE.md và docs/quy-uoc-dev.md trong thư mục đó. Mỗi PR thêm đúng một file "
                 "changelog.d/<slug>.md, không sửa VERSION hay CHANGELOG. Sửa nhỏ, có test.",
-                "Hết lượt có sửa code, Javis TỰ kiểm tra ở máy, đẩy, mở PR, theo dõi CI và merge khi xanh (xem "
+                "Hết lượt có sửa code, ThinkOS TỰ kiểm tra ở máy, đẩy, mở PR, theo dõi CI và merge khi xanh (xem "
                 "javis_github op=status). Workflow Release ra số phiên bản mới sau merge. Máy này KHÔNG tự lên bản "
                 "mới: nói với chủ khi có bản mới thì vào Cài đặt → Cập nhật và bấm Cập nhật. Đừng hứa tự báo lại.",
             ] if x)
@@ -206,15 +206,15 @@ async def _run(args, ctx) -> str:
 def register(ctx):
     ctx.register_tool(
         "javis_improve",
-        "Improve on the OWNER'S REQUEST (the owner asks to improve you, an assistant, a skill, a workflow or Javis "
-        "itself). op=status: what can be changed here, your own file, recent changes, Javis's code, versions. "
+        "Improve on the OWNER'S REQUEST (the owner asks to improve you, an assistant, a skill, a workflow or ThinkOS "
+        "itself). op=status: what can be changed here, your own file, recent changes, ThinkOS's code, versions. "
         "op=save {path, content | edits:[{old,new}], reason}: write ONE file of the brain (agents/, skills/, "
         "workflows/, Javis/loops/, memory/, the brain's CLAUDE.md) with a backup; returns a change id and a diff. "
         "Changing your own role, instructions, skills or model means editing your agents/<slug>.md. "
         "op=undo {id}: put a change back. op=history: recent changes. "
-        "op=source: attach Javis's own code to this chat to fix it; after the turn Javis checks, opens a PR and "
-        "merges on green CI. Only an install that can push to Javis's repo gets it; elsewhere use op=report. "
-        "op=report {title, body}: a link to a prefilled issue for Javis's developer (bug or fix proposal); nothing "
+        "op=source: attach ThinkOS's own code to this chat to fix it; after the turn ThinkOS checks, opens a PR and "
+        "merges on green CI. Only an install that can push to ThinkOS's repo gets it; elsewhere use op=report. "
+        "op=report {title, body}: a link to a prefilled issue for ThinkOS's developer (bug or fix proposal); nothing "
         "is sent until the person presses Submit. "
         "op=update: read only, says whether a newer release exists; it never updates. Only the owner updates, by "
         "pressing Update on the Settings, Updates page, so point them there. "

@@ -302,7 +302,7 @@ class ThreadsBot(HangLuot):
         return True, ""
 
     async def send_file(self, path, caption="", chat=None):
-        return False, localefmt.chu("Javis chỉ trả lời bình luận Threads bằng chữ", "Javis answers Threads replies with text only")
+        return False, localefmt.chu("ThinkOS chỉ trả lời bình luận Threads bằng chữ", "ThinkOS answers Threads replies with text only")
 
     async def _post_text(self, client, post_id) -> str:
         """The first words of the post a reply sits under, for the inbox title and for the bot. Cached."""

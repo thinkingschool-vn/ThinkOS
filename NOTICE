@@ -1,0 +1,13 @@
+ThinkOS
+Developed by Thinking School (https://thinkingschool.vn).
+
+ThinkOS is developed from Javis OS, version 0.817.0 (commit 5f6529ec),
+https://git.javisos.com/javis-os
+
+  Copyright (c) 2026 Nguyễn Minh Quý (blogminhquy)
+  Released under the MIT License. The full text is in the LICENSE file and
+  applies to the parts of ThinkOS that come from Javis OS.
+
+"Thinking School" and its logo (tools/brand/, dashboard/tks-logo-*.png and the
+icons built from them) are marks of Thinking School and are not covered by the
+MIT License.

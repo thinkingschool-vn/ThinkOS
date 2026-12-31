@@ -65,10 +65,10 @@ WHERE = ("fields", "headers", "env")
 NOT_OWNER = ("ERROR: saved keys work only in the owner's own typed chat. This run is not one (a chatbot, another account, "
              "a group, a team, a workflow, a voice call, an API token, an outside AI or background work), so no key was "
              "used. Say in the result what still needs a key.")
-NO_TURN = ("ERROR: Javis cannot tell whose chat this call comes from, so no key was used. Saved keys work in chats that run "
+NO_TURN = ("ERROR: ThinkOS cannot tell whose chat this call comes from, so no key was used. Saved keys work in chats that run "
            "on Claude, ChatGPT (Codex), an API model or a current Antigravity, not on Grok Build or an older Antigravity. "
            "Tell the person to switch the model of this chat.")
-FOLLOW_UP = ("ERROR: Javis opened this turn by itself after background work, so only keys the owner's own message already used "
+FOLLOW_UP = ("ERROR: ThinkOS opened this turn by itself after background work, so only keys the owner's own message already used "
              "in this chat work here. Tell the person what is needed and wait for a message.")
 
 
@@ -206,8 +206,8 @@ def _encrypt(value: str) -> str:
         return secrets_store.encrypt_required(value)
     except RuntimeError as e:
         raise KeyBoxError(localefmt.chu(
-            "Máy này chưa mã hoá được dữ liệu nên Javis không lưu khoá. Cài lại Javis hoặc chạy: pip install cryptography",
-            "This machine cannot encrypt data, so Javis does not save keys. Reinstall Javis or run: "
+            "Máy này chưa mã hoá được dữ liệu nên ThinkOS không lưu khoá. Cài lại ThinkOS hoặc chạy: pip install cryptography",
+            "This machine cannot encrypt data, so ThinkOS does not save keys. Reinstall ThinkOS or run: "
             "pip install cryptography")) from e
 
 
@@ -446,8 +446,8 @@ class KeyBox:
         with self._lock:
             ask = next((a for a in self._fresh_asks() if a["id"] == str(ask_id or "")), None)
             if not ask:
-                raise KeyBoxError(localefmt.chu("Ô này đã đóng. Bảo Javis hỏi lại nhé.",
-                                              "This box is closed. Tell Javis to ask again."))
+                raise KeyBoxError(localefmt.chu("Ô này đã đóng. Bảo ThinkOS hỏi lại nhé.",
+                                              "This box is closed. Tell ThinkOS to ask again."))
             given = given if isinstance(given, dict) else {}
             filled = [(n, check_value(given[n])) for n in ask["names"] if str(given.get(n) or "").strip()]
             if not filled:

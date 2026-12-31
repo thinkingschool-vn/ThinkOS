@@ -56,14 +56,14 @@ NETWORKS = ()
 
 SPEC = KenhSpec(
     id="api", nhan="API nội bộ", kind="bot", logo="api", mau="#475569",
-    lay_token=("Javis tự sinh khoá khi bạn bấm Lưu và chỉ hiện đúng một lần. Dán khoá đó vào máy chủ sẽ gọi bot "
+    lay_token=("ThinkOS tự sinh khoá khi bạn bấm Lưu và chỉ hiện đúng một lần. Dán khoá đó vào máy chủ sẽ gọi bot "
                "(header Authorization: Bearer)."),
     tom_tat=("Thử nghiệm. Cho một máy chủ của bạn (vd web nội bộ) hỏi bot qua HTTP. Bot chỉ chạy ở mức Chỉ đọc hoặc Đọc tài liệu, "
              "không gửi tin ra ngoài."),
     nang_luc={"nhom": False, "gui_chu": False, "gui_file": False},
     en={
         "nhan": "Internal API",
-        "lay_token": ("Javis generates a key when you click Save and shows it exactly once. Put that key on the server "
+        "lay_token": ("ThinkOS generates a key when you click Save and shows it exactly once. Put that key on the server "
                       "that calls the bot (header Authorization: Bearer)."),
         "tom_tat": ("Experimental. Lets one of your servers (an internal web app, say) ask the bot over HTTP. The bot runs at Read "
                     "only or Read documents, and sends nothing out."),
@@ -155,8 +155,8 @@ def account_for_key(raw: str) -> Optional[dict]:
 
 async def verify_token(token: str) -> dict:
     """kind="bot" contract. This channel takes no pasted token: the key is generated on Save."""
-    return {"ok": False, "error": localefmt.chu("Kênh API nội bộ không dùng token dán vào: Javis tự sinh khoá khi lưu.",
-                                                "The internal API channel takes no pasted token: Javis generates the key on Save.")}
+    return {"ok": False, "error": localefmt.chu("Kênh API nội bộ không dùng token dán vào: ThinkOS tự sinh khoá khi lưu.",
+                                                "The internal API channel takes no pasted token: ThinkOS generates the key on Save.")}
 
 
 # ============================================================
@@ -422,7 +422,7 @@ async def handle_http(auth_header: str, client_ip: str, headers: Optional[dict],
         return await _handle(auth_header, client_ip, headers, body, turn_id, account)
     except Exception as e:      # noqa: BLE001 - the caller gets a generic sentence, the log keeps the detail
         print(f"[chatbot-api {turn_id}] {type(e).__name__}: {e}", file=sys.stderr)
-        return _err(500, "internal", "Javis gặp lỗi khi xử lý lượt này.", "Javis hit an error handling this turn.",
+        return _err(500, "internal", "ThinkOS gặp lỗi khi xử lý lượt này.", "ThinkOS hit an error handling this turn.",
                     turn_id=turn_id)
 
 
@@ -493,7 +493,7 @@ async def _handle(auth_header, client_ip, headers, body, turn_id, account=None) 
         result = await _run(bot, turn, meta, aid, turn_id)
     finally:
         if result is None:
-            result = _err(500, "internal", "Javis gặp lỗi khi xử lý lượt này.", "Javis hit an error handling this turn.",
+            result = _err(500, "internal", "ThinkOS gặp lỗi khi xử lý lượt này.", "ThinkOS hit an error handling this turn.",
                           turn_id=turn_id)
         fut.set_result(result)
         if result[0] != 200:

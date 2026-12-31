@@ -57,7 +57,7 @@ def _find_agent(d: Deps, root: str, ref: str):
         return None, "ERROR: thiếu agent (slug hoặc tên trợ lý)."
     ags = d.agents(root) or []
     for a in ags:
-        if a.get("slug") == ref:
+        if a.get("slug") == ref or (a.get("slug") == "javis-core" and ref.casefold() == "javis core"):   # its older name
             return a, ""
     low = ref.casefold()
     hits = [a for a in ags if str(a.get("name") or "").casefold() == low] or \
@@ -118,7 +118,7 @@ def _op_forget(d: Deps, root: str, args: dict) -> str:
         return f"ERROR: không có ghi nhớ '{slug}'. Gọi op=list để xem slug đúng."
     except ValueError:
         return "ERROR: slug không hợp lệ."
-    return (f"Đã quên '{r['title']}'. Javis không tự học lại điều này từ chat cũ; lịch sử chat không bị xoá. "
+    return (f"Đã quên '{r['title']}'. ThinkOS không tự học lại điều này từ chat cũ; lịch sử chat không bị xoá. "
             "Brain có git hoặc bản sao lưu thì nội dung cũ vẫn còn trong đó.")
 
 

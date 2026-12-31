@@ -405,17 +405,17 @@ _calls.clear()
 body, err = run(fire(HJOB))
 check("the job still runs and answers", body == "xong" and not err, (body, err))
 check("the model's prompt carries the prefetched data for the right day",
-      "DỮ LIỆU JAVIS ĐÃ LẤY SẴN" in _GOT["prompt"] and '"from": "2026-11-11"' in _GOT["prompt"], _GOT["prompt"][-400:])
+      "DỮ LIỆU ThinkOS ĐÃ LẤY SẴN" in _GOT["prompt"] and '"from": "2026-11-11"' in _GOT["prompt"], _GOT["prompt"][-400:])
 check("the task itself is still in the prompt", HTASK in _GOT["prompt"])
 check("the run is closed as a replay", jr.finish(HUB_BRAIN, HJOB, ok=True, task=HTASK, mode="full", run_day=THU) == "replayed")
 _GOT.clear()
 body, err = run(fire(""))
-check("a one-off reminder gets no prefetch", "DỮ LIỆU JAVIS ĐÃ LẤY SẴN" not in _GOT["prompt"])
+check("a one-off reminder gets no prefetch", "DỮ LIỆU ThinkOS ĐÃ LẤY SẴN" not in _GOT["prompt"])
 _GOT.clear()
 _fail_next.append("ERROR: upstream 500")
 body, err = run(fire(HJOB))
 check("a failed prefetch: the job runs the normal way, nothing half-injected",
-      body == "xong" and "DỮ LIỆU JAVIS ĐÃ LẤY SẴN" not in _GOT["prompt"])
+      body == "xong" and "DỮ LIỆU ThinkOS ĐÃ LẤY SẴN" not in _GOT["prompt"])
 jr.finish(HUB_BRAIN, HJOB, ok=True, task=HTASK, mode="full", run_day=THU)
 jr.today = _real_today
 

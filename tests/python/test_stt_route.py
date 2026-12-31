@@ -79,7 +79,7 @@ main.cfgmod.read_settings = lambda: {"model": {"groq_api_key": "gk", "gemini_api
 r = client.get("/voice/options")
 d = r.json()
 check("/voice/options: 200 + voice hiện tại", r.status_code == 200 and d["voice"]["mode"] == "fast")
-check("/voice/options: trả hotwords và từ gốc luôn có", "hotwords" in d["voice"] and d["hotwords_goc"] == ["Javis"])
+check("/voice/options: trả hotwords và từ gốc luôn có", "hotwords" in d["voice"] and d["hotwords_goc"] == ["ThinkOS", "Javis"])
 bp = {x["id"]: x for x in d["brain_providers"]}
 check("/voice/options: antigravity available kèm model", bp["antigravity"]["available"] is True and bp["antigravity"]["models"][0]["id"] == "gemini-3.8-flash-low")
 check("/voice/options: groq available (có key), gemini không", bp["groq"]["available"] is True and bp["gemini"]["available"] is False)

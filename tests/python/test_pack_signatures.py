@@ -149,7 +149,7 @@ check("a hand-uploaded zip that is not a signed release: unverified",
       pack_signing.check_local(ins_t, [good]) == {"state": "unverified"})
 check("a hand-uploaded zip that IS the signed release: verified",
       pack_signing.check_local(ins1, [good])["state"] == "verified")
-check("the refusal reads as a sentence", "Javis" in pack_signing.refusal_text("bad_signature"))
+check("the refusal reads as a sentence", "ThinkOS" in pack_signing.refusal_text("bad_signature"))
 
 # ═══════════ 2. the store route ═══════════
 tmp = Path(tempfile.mkdtemp(prefix="javis-pack-sig-dirs-"))

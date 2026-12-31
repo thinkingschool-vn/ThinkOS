@@ -143,13 +143,13 @@ def message(user_id, link: str, life: int, reset: bool) -> str:
     lang = _language(user_id)
     days = max(1, round(int(life) / 86400))
     if reset:
-        vi = (f"Mật khẩu Javis của bạn vừa được đặt lại. Mở link này để đặt mật khẩu mới (dùng một lần, hết hạn sau "
+        vi = (f"Mật khẩu ThinkOS của bạn vừa được đặt lại. Mở link này để đặt mật khẩu mới (dùng một lần, hết hạn sau "
               f"{days} ngày):")
-        en = (f"Your Javis password was just reset. Open this link to set a new one (works once, expires in {days} "
+        en = (f"Your ThinkOS password was just reset. Open this link to set a new one (works once, expires in {days} "
               f"days):")
     else:
-        vi = f"Mở link này để đặt mật khẩu Javis của bạn (dùng một lần, hết hạn sau {days} ngày):"
-        en = f"Open this link to set your Javis password (works once, expires in {days} days):"
+        vi = f"Mở link này để đặt mật khẩu ThinkOS của bạn (dùng một lần, hết hạn sau {days} ngày):"
+        en = f"Open this link to set your ThinkOS password (works once, expires in {days} days):"
     tail = lang_registry.chon_ban_dich(lang, {
         "vi": "Đừng gửi link này cho ai. Nếu bạn không nhờ đặt lại mật khẩu, báo chủ máy ngay.",
         "en": "Do not share this link. If you did not ask for this, tell the owner at once."})
@@ -200,8 +200,8 @@ def send_text(channel, chat_id, text, user_id="") -> tuple:
     cap = REPORT_MAX.get(channel, 1900)
     if _units(body, channel) > cap:
         more = lang_registry.chon_ban_dich(_language(user_id), {
-            "vi": "... (còn nữa, xem đầy đủ trong chuông của Javis)",
-            "en": "... (more, read the full text in the Javis bell)"})
+            "vi": "... (còn nữa, xem đầy đủ trong chuông của ThinkOS)",
+            "en": "... (more, read the full text in the ThinkOS bell)"})
         body = _cut(body, cap - _units(more, channel) - 2, channel).rstrip() + "\n\n" + more
     try:
         return _send(channel, chat_id, body)

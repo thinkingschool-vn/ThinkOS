@@ -490,7 +490,7 @@ _PIN_REASON = {
 # tool results, system skills), and its examples address the reader as mình/bạn. Measured
 # 2026-11-15: after the English kernel, the last ~13,000 characters before the model writes are
 # about 80% Vietnamese words. A model reads that as a hint; this line says it is none.
-_NOT_A_HINT = ("These rules are in English, while tool results, the brain and Javis's own labels may be in "
+_NOT_A_HINT = ("These rules are in English, while tool results, the brain and ThinkOS's own labels may be in "
                "Vietnamese or another language. That is NEVER a hint about the reply language.")
 # 2026-11-16 (owner's screenshot): on a long technical turn, Claude Code's notes between tool calls drifted into English
 # for a Vietnamese user. The rule said "the WHOLE reply", and a model reads its working notes as scratch, not the reply.
