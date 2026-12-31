@@ -11,22 +11,47 @@ publish = false
 
 [workspace.dependencies]
 aes = "0.9"
-axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
 base64 = "0.22"
+bytes = "1"
 cbc = { version = "0.2", features = ["alloc"] }
+flate2 = "1"
+form_urlencoded = "1"
+futures-util = { version = "0.3", default-features = false }
+getrandom = "0.4"
 hmac = "0.13"
+http-body = "1"
+http-body-util = "0.1"
+httpdate = "1"
+hyper = { version = "1", features = ["client", "http1", "server"] }
+hyper-util = { version = "0.1", features = ["client-legacy", "http1", "tokio"] }
+libtest-mimic = "0.8"
+md-5 = "0.11"
+multer = "3"
 pbkdf2 = "0.13"
 # preserve_order: tool inputs keep the key order the model wrote, as Python dicts do.
 serde_json = { version = "1", features = ["preserve_order"] }
 serde = { version = "1", features = ["derive"] }
 sha1 = "0.11"
 sha2 = "0.11"
+socket2 = "0.6"
 subtle = "2"
 tempfile = "3"
-thinkos-types = { path = "crates/thinkos-types" }
 thiserror = "2"
-tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal"] }
-tower = { version = "0.5", features = ["util"] }
+tokio = { version = "1", features = [
+    "io-std",
+    "io-util",
+    "macros",
+    "net",
+    "process",
+    "rt-multi-thread",
+    "signal",
+    "sync",
+    "time",
+] }
+thinkos-config = { path = "crates/thinkos-config" }
+thinkos-types = { path = "crates/thinkos-types" }
+tower-service = "0.3"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
