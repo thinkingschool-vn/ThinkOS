@@ -138,7 +138,7 @@ css = (DASHBOARD / "console.css").read_text(encoding="utf-8")
 check("9. the token row really hides", "#htTokenRow[hidden]" in css)
 sel_rule = css[css.find(".ht-form select {"):][:900]
 check("10. the form's select is styled like its text fields", ".ht-form select {" in css and "appearance: none" in sel_rule
-      and "var(--bg3)" in sel_rule and "border-radius: 9px" in sel_rule, sel_rule[:200])
+      and "var(--bg3)" in sel_rule and "border-radius: var(--radius-sm)" in sel_rule, sel_rule[:200])
 check("10. fields, selects and row buttons share a 44px height",
       '.ht-form input:not([type="checkbox"]):not([type="radio"]), .ht-form select { min-height: 44px; }' in css
       and ".ht-form .cb-row > button { min-height: 44px;" in css)

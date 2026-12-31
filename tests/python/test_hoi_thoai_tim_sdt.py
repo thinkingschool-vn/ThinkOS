@@ -212,7 +212,7 @@ for lang in ("vi", "en"):
                                 ("sdt_dang_tim", "sdt_chua_chat", "sdt_bi_loc", "sdt_khong_co", "sdt_loi", "sdt_nguoi")))
     check(f"{lang}: ô tìm nhắc tìm được theo số", ("số điện thoại" if lang == "vi" else "phone") in d["ht.tim_ph"])
 css = (ROOT / "dashboard" / "console.css").read_text(encoding="utf-8")
-check("dòng báo chữ 16px", ".ht-sdt { margin: 0 4px 6px; padding: 8px 10px; border-radius: 9px; background: var(--accent-wash);"
+check("dòng báo chữ 16px", ".ht-sdt { margin: 0 4px 6px; padding: 8px 10px; border-radius: var(--radius-md); background: var(--accent-wash);"
       " color: var(--text);\n  font-size: 16px;" in css)
 
 if _fails:
