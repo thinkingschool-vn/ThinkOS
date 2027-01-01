@@ -10610,6 +10610,16 @@
  {
   "order": 1065,
   "type": "APIRoute",
+  "path": "/brains/allow-background",
+  "name": "brain_allow_background",
+  "methods": [
+   "POST"
+  ],
+  "trong": null
+ },
+ {
+  "order": 1066,
+  "type": "APIRoute",
   "path": "/batch",
   "name": "batch_reads",
   "methods": [

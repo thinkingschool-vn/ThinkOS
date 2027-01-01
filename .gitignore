@@ -20,6 +20,8 @@ server/stopped-on-purpose
 server/server.lock
 server/watchdog-off
 server/loop_config.json
+server/accepted_brains.json*
+server/accepted_brains.made
 server/learn_config.json
 server/usage.json
 server/usage-events.jsonl*

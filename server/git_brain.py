@@ -1032,6 +1032,25 @@ def _apply_back(mirror: str, brains_dir: str, changed: set, sync_start: float,
     return rep
 
 
+def _common_brains(mirror: str, pre_head: Optional[str]) -> set:
+    """The top folders in the last state that this machine and the remote share: brains that took part in a sync before."""
+    base = _git(mirror, "merge-base", pre_head, "FETCH_HEAD") if pre_head else None
+    if base is None or base.returncode != 0:
+        return set()
+    return set(_git_lines_z(mirror, "ls-tree", "--name-only", "-z", (base.stdout or "").strip()))
+
+
+def _let_new_work_wait(mirror: str, brains_dir: str, first_time: set) -> None:
+    """Before the files are in place: a brain that may run work by itself here, had none, and now gets some from another
+    machine waits for its owner like a new one."""
+    import accepted_brains
+    import self_starting
+    for name in sorted(first_time):
+        if accepted_brains.accepts_name(name) and self_starting.is_in(Path(mirror) / name, unsure=True) \
+                and not self_starting.is_in(Path(brains_dir) / name, unsure=False):
+            accepted_brains.withdraw(name)
+
+
 def _rollback_mirror(root: str, pre_head: Optional[str]) -> None:
     """Đưa mirror về trạng thái TRƯỚC khi hoà remote (dùng khi áp về máy thất bại) →
     không push, remote còn nguyên dữ liệu, vòng sau fetch/merge/áp lại từ đầu."""
@@ -1137,9 +1156,11 @@ def _apply_tombstones(brains_dir: str, mirror_dir: str, trash_dir: str,
         if ok:
             # An own Sub Brain's record outside the brain goes with it (own_sub_brain.py, 2026-12-20).
             try:
+                import accepted_brains
                 import brain_wall
                 import own_sub_brain
                 import made_by
+                accepted_brains.forget(name)
                 brain_wall.forget(name)          # its open switch too: one made later under this name starts closed
                 own_sub_brain.forget_folder(bp)
                 made_by.brain_deleted(name, folder, tell=was_there)      # what accounts made for it (2026-12-30)
@@ -1348,6 +1369,7 @@ def _sync_brains_locked(brains_dir: str, mirror_dir: str, repo_url: str, token: 
     hv = _git(mirror_dir, "rev-parse", "-q", "--verify", "HEAD")
     pre_head = (hv.stdout or "").strip() if hv.returncode == 0 else None
     au = _auth_url(repo_url, token)
+    synced_before = None        # the brains that both sides had before this sync
 
     for attempt in (1, 2):
         f = _git(mirror_dir, "fetch", au, branch, timeout=BULK_GIT_TIMEOUT)
@@ -1357,6 +1379,8 @@ def _sync_brains_locked(brains_dir: str, mirror_dir: str, repo_url: str, token: 
             return {**rep, "error": _redact("fetch: " + ((f.stderr or _c("lỗi", "error")).strip())[:250], token)}
         changed = set()
         if not remote_missing:
+            if synced_before is None:
+                synced_before = _common_brains(mirror_dir, pre_head)
             m = _integrate_remote(mirror_dir, pre_head)
             if m.get("error"):
                 return {**rep, "error": _redact(m["error"], token)}
@@ -1381,6 +1405,13 @@ def _sync_brains_locked(brains_dir: str, mirror_dir: str, repo_url: str, token: 
             for rel in _git_lines_z(mirror_dir, "ls-tree", "-r", "--name-only", "-z", "HEAD"):
                 if not _backup_skip(rel, sync_images) and not (Path(brains_dir) / rel).exists():
                     changed.add(rel)
+        try:
+            _let_new_work_wait(mirror_dir, brains_dir, {rel.split("/", 1)[0] for rel in changed} - (synced_before or set()))
+        except OSError as e:
+            _rollback_mirror(mirror_dir, pre_head)
+            return {**rep, "error": _c(f"Chưa ghi được danh sách bộ não được phép tự chạy việc, nên chưa nhận bản mới: {e}",
+                                       "The list of brains that may run work by themselves cannot be written, so nothing was "
+                                       f"taken over: {e}")}
         if changed:
             ab = _apply_back(mirror_dir, brains_dir, changed, sync_start, sync_images)
             rep["applied"] += ab["applied"]

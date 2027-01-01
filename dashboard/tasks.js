@@ -566,6 +566,7 @@
     if (!S || S !== st) return;   // the page closed (or opened again) while these were on their way
     if (res[6]) S.agents = (res[6].agents || res[6] || []).filter(function (a) { return a && a.slug; });
     S.brains = ((res[1] && res[1].brains) || []).map(function (x) { return { name: x.label || x.name, path: x.path, def: x.is_default }; });
+    if (res[1]) S.waiting = res[1].waiting || [];
     S.notify = (res[2] && res[2].notify) || {};
     if (res[2] && res[2].ok === false && res[2].error) toast(res[2].error);   // the file of the reminders cannot be read now
     if (res[8]) S.bots = res[8];
@@ -965,8 +966,15 @@
     return '<div class="nv-ask" role="status">' + ic(on ? "play" : "pause", "c-ask") + '<span class="nv-ask-t">' + esc(S.hereWhy || tw(on ? "nv.here.on" : "nv.here.off"))
       + '</span><button type="button" class="nv-btn sm" data-act="here" data-v="' + (wanted ? "0" : "1") + '">' + esc(tw(wanted ? "nv.here.stop" : "nv.here.start")) + "</button></div>";
   }
+  // Brains that came from outside: their work waits until the owner allows it on this machine (server/accepted_brains.py).
+  function waitRows() {
+    return (S.waiting || []).map(function (w) {
+      return '<div class="nv-ask nv-wait" role="status">' + ic("pause", "c-ask") + '<span class="nv-ask-t">' + esc(tw("nv.wait.row", { name: w.label, n: w.count }))
+        + '</span><button type="button" class="nv-btn sm" data-act="allow" data-v="' + esc(w.path) + '">' + esc(tw("nv.wait.allow")) + "</button></div>";
+    }).join("");
+  }
   function viewHtml(v) {
-    var h = '<div class="nv-vh"><h2>' + esc(viewTitle(v)) + "</h2>" + (v === "over" ? overBtn() : "") + "</div>";
+    var h = '<div class="nv-vh"><h2>' + esc(viewTitle(v)) + "</h2>" + (v === "over" ? overBtn() : "") + "</div>" + waitRows();
     var me = S.tab === "me";
     if (me && v !== "habit" && v !== "stats") h += pulseHtml(v);
     var empty = me && v !== "done" && v !== "rep" ? emptyMine(v) : '<div class="nv-empty">' + esc(tw(emptyKey(v))) + "</div>";
@@ -1896,6 +1904,7 @@
       case "here": return act(postForm("/schedules/this-machine", { runs: el.dataset.v }), function () {
         return el.dataset.v === "1" ? S.hereWhy || tw("nv.here.start_ok") : tw("nv.here.stop_ok");
       });
+      case "allow": return act(postForm("/brains/allow-background", { brain: el.dataset.v }), tw("nv.wait.ok"));
       case "gochan": if (window.JavisNav && window.JavisNav.go) window.JavisNav.go("channels"); return;
       case "orch": return act(postForm("/kanban/orchestration", { brain: b, mode: el.dataset.v }), el.dataset.v === "off" ? tw("nv.orch.off_ok") : tw("nv.orch.on_ok"));
       case "overall": {

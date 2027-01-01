@@ -93,7 +93,7 @@ TZ = timezone(timedelta(hours=12 - _utc.hour))
 now = datetime.now(TZ)
 today = now.date().isoformat()
 feat = my_tasks.MyTasks(my_tasks.MyTasksDeps(brain_root=lambda b: str(brain), atomic_write_text=atomic_write,
-                                             scheduler_brains=lambda: [], notify=notify, tz=lambda: TZ, ask=ask))
+                                             scheduler_brains=lambda: ["brain"], notify=notify, tz=lambda: TZ, ask=ask))
 feat.save("brain", {"rev": 0, "projects": [], "tasks": [
     {"id": "m_due", "title": "Read 30 minutes", "date": today, "repeat": {"unit": "day", "n": 1},
      "habit": {"start": today, "remind": "time", "at": "00:00"}, "done_dates": {}},

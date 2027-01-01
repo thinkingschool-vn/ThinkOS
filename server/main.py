@@ -14,6 +14,7 @@ port_guard.claim_port()
 import server_lock   # one server per state folder: waits for the one before it, or ends here
 server_lock.claim()
 import brain_seed_i18n   # file hạt giống của brain mới theo ngôn ngữ người dùng
+import accepted_brains   # the brains in which work may start by itself on this server
 import background_lock   # which server runs the reminders and loops of these brains
 import brain_label   # tên hiển thị của brain, tách khỏi thư mục (0.219.0)
 import brain_export   # xuất/nhập cả bộ não thành một file .zip (2026-11-09)
@@ -1947,6 +1948,8 @@ for _p in (BRAINS_DIR, OBSIDIAN_VAULT_PATH):
         Path(_p).mkdir(parents=True, exist_ok=True)
     except Exception:
         pass
+# Before anything else writes to the state folder: what is in there tells an update from a new install.
+ACCEPTED_BRAINS = accepted_brains.start(cfgmod.STATE_DIR, lambda: BRAINS_DIR)
 
 
 # ── Vân tay tài sản tĩnh: bắt cảnh "máy chủ mới, trình duyệt cũ" ────────────────
@@ -12497,6 +12500,7 @@ brain_ident.set_default_dir(_default_brain_dir)
 def _scaffold_own_sub_brain(root) -> None:
     """own_sub_brain.create: seed a new Sub Brain as POST /brains/new seeds a brain, and lift a tombstone left by a brain
     of the same folder deleted before."""
+    ACCEPTED_BRAINS.made_here(root)
     _ensure_brain_scaffold(root)
     try:
         git_brain.clear_tombstone(BRAINS_DIR, Path(str(root)).name)
@@ -13508,11 +13512,13 @@ async def new_brain(name: str = Form(...), parent: str = Form("")):
             }.get(why) or localefmt.chu("Bộ não chính không hợp lệ", "Invalid main brain")
             return JSONResponse({"ok": False, "error": msg, "code": why}, status_code=404 if why == "missing" else 400)
     try:
+        ACCEPTED_BRAINS.made_here(root)
         _ensure_brain_scaffold(root)
         if parent_folder:
             sub_brain.write_parent(root, parent_folder)
         brain_wall.accept_parent(root, new=True)
     except Exception as e:
+        ACCEPTED_BRAINS.forget(safe)
         return JSONResponse({"ok": False, "error": str(e)}, status_code=500)
     finally:
         _brain_paths_changed()
@@ -13643,6 +13649,7 @@ async def delete_brain(name: str = Form(...), confirm: str = Form("")):
     # this name must not be taken for it.
     await asyncio.to_thread(own_sub_brain.forget_folder, Path(BRAINS_DIR) / safe)
     await asyncio.to_thread(brain_wall.forget, safe)
+    await asyncio.to_thread(ACCEPTED_BRAINS.forget, safe)
     # What accounts made for that brain (made_by.py, 2026-12-30) must not go on, nor wake up in a later brain.
     if await asyncio.to_thread(made_by.brain_deleted, safe, folder):
         mcp_hub.invalidate_cache()
@@ -13714,13 +13721,9 @@ async def brain_set_default(brain: str = Form(...)):
         return JSONResponse({"ok": False, "error": localefmt.chu("Không đặt được brain này làm mặc định",
                                                                  "Could not make this brain the default")},
                             status_code=400 if why == "invalid" else 404)
-    # The loop scheduler visits the default brain on its own, other brains only once registered: register the old
-    # default so its loops keep running now that it is an ordinary brain.
+    # The loop scheduler knows the default brain by itself and others once registered: the old default stays known.
     if old is not None and old.is_dir():
-        try:
-            loop_feature.register_brain(str(old))
-        except Exception:
-            pass
+        loop_feature.register_brain(str(old))
     _eager_brain_sync()
     return {"ok": True, "name": root.name, "label": brain_label.display(root),
             "previous": old.name if old is not None else ""}
@@ -13824,7 +13827,12 @@ def brain_export_file(id: str = Query("")):
 
 def _after_brain_import(res: dict) -> None:
     git_brain.clear_tombstone(BRAINS_DIR, res["name"])   # a brain once deleted under this name must not be swept again
-    _ensure_brain_scaffold(Path(res["path"]))
+    ACCEPTED_BRAINS.made_here(res["path"])     # the import has switched its loops, reminders and plugins off
+    try:
+        _ensure_brain_scaffold(Path(res["path"]))
+    except Exception:
+        ACCEPTED_BRAINS.forget(res["name"])
+        raise
 
 
 def _brain_import_error(e: Exception):
@@ -20878,7 +20886,7 @@ loop_feature = self_improve.register(app, self_improve.LoopDeps(
     # A lambda: `_agent_job_spec` is defined further down, after `_agent_persona`.
     agent_job_spec=lambda brain, slug: _agent_job_spec(brain, slug, tag="loop"),
     aux_swap_spec=_aux_swap_spec,
-    brains_dir=BRAINS_DIR,
+    brains=lambda: _background_brains(),
 ))
 
 _LOOP_LOCK = loop_feature.lock   # shim: giữ tên cũ cho code phía dưới (scheduler)
@@ -20941,8 +20949,14 @@ import tasks as tasks_mod
 
 
 def _background_brains():
-    """Every brain a background scheduler must visit (Kanban dispatcher, reminders): each
-    folder in BRAINS_DIR plus the outside folders registered with the loop scheduler.
+    """The brains in which work may start by itself: reminders, loops, Kanban jobs, nudges, clean-ups. Which ones those are
+    is decided by accepted_brains.py and nowhere else. What only shows brains takes `_known_brains`."""
+    return ACCEPTED_BRAINS.folders()
+
+
+def _known_brains():
+    """Every brain this server knows, for lists and look-ups: each folder in BRAINS_DIR plus the outside folders
+    registered with the loop scheduler.
 
     Reminders used to take `loop_feature.scheduler_brains` alone, which only knows the
     default brain and brains where a loop was once created or toggled. A reminder in a brain
@@ -20963,9 +20977,13 @@ def _background_brains():
     return list(dict.fromkeys(values))
 
 
+def _swept_brains() -> list:
+    """Where old files are cleaned up: the brains the loop scheduler knows, as before, that may run work by themselves."""
+    return [brain for brain in loop_feature.scheduler_brains() if ACCEPTED_BRAINS.accepts(_brain_root(brain))]
+
+
 def _register_outside_brain(brain: str) -> None:
-    """Remember a brain folder that lives OUTSIDE BRAINS_DIR so `_background_brains` keeps
-    visiting it after a restart. Folders inside BRAINS_DIR are listed anyway, so they are not
+    """Remember a brain folder that lives OUTSIDE BRAINS_DIR so `_known_brains` still has it after a restart. Folders inside BRAINS_DIR are listed anyway, so they are not
     written to the loop scheduler's registry."""
     try:
         root = Path(_brain_root(brain)).resolve()
@@ -21165,7 +21183,7 @@ async def _habit_coach_ask(prompt: str) -> str:
 my_tasks_feature = my_tasks_mod.register(app, my_tasks_mod.MyTasksDeps(
     brain_root=_brain_root, atomic_write_text=_atomic_write_text,
     # Habit reminders (0.424.0) go out like a reminder's report: inbox, Telegram, push.
-    scheduler_brains=_background_brains,
+    scheduler_brains=_background_brains, shown_brains=lambda: _known_brains(),
     # Owner, 06/11/2026: timed tasks, appointments and the morning list of "Mine" go as source "mytask" (group Reminders).
     # 2026-12-04: `ngan` is the plain line for Telegram and Zalo; the web chat and the bell get the links under it.
     notify=lambda chat_id, text, brain="", dedup="", source="habit", ngan="": _notify_owner(
@@ -21490,7 +21508,7 @@ for _feat in (tasks_feature, loop_feature, reminders_feature, webhook_feature):
     _feat.deps.incident_hook = incident_desk.report
 # C7: what an account's own page and tools list and cancel (account_background.own_items, cancel, switch_loop).
 account_background.bind(reminders=reminders_feature, loops=loop_feature, tasks=tasks_feature,
-                        brains=_background_brains)
+                        brains=_known_brains)
 
 
 @app.get("/incidents")
@@ -21650,6 +21668,102 @@ async def schedules_this_machine_set(runs: str = Form("1")):
     return _schedules_answer()
 
 
+# ---- brains that wait for their owner (accepted_brains.py) ----
+
+def _waiting_brains() -> list:
+    """The brains that carry work which would start by itself, and may not do so on this machine yet."""
+    out = []
+    for root in _known_roots():
+        try:
+            count = 0 if ACCEPTED_BRAINS.accepts(root) else _self_running_work(str(Path(root).resolve()))
+            if count:
+                out.append({"path": root, "label": brain_label.display(Path(root)), "count": count})
+        except Exception as e:  # noqa: BLE001 - one brain that cannot be read does not hide the others
+            print(f"[waiting brains] {root}: {type(e).__name__}: {e}", file=sys.stderr)
+    return out
+
+
+def _seed_accepted_brains() -> None:
+    """The first start with the list of accepted brains on a server that was used before. What ran goes on. Loops only ran
+    in brains that were registered (loop_config.json), so in others an enabled one has to wait, or is named to the owner
+    when its brain had other work that ran."""
+    if not ACCEPTED_BRAINS.needs_seed:
+        return
+    registered = {str(Path(_brain_root(b)).resolve()) for b in loop_feature.scheduler_brains()}
+    boards, seeded, left_out, begin = set(tasks_feature.store.board_roots()), [], [], []
+    for folder in _known_roots():
+        root, loops, others = str(Path(folder).resolve()), [], True
+        try:
+            if root not in registered:
+                states = loop_feature.read_state(root)
+                loops = [lp["name"] for lp in loop_feature.list_loops(root)
+                         if lp["enabled"] and not states.get(lp["slug"], {}).get("auto_paused_reason")]
+            others = not loops or bool(reminders_feature.pending_views(root) or my_tasks_feature.nudging(root)
+                                       or root in boards and tasks_feature.store.board_mode(root) == "auto")
+        except Exception as e:  # noqa: BLE001 - what cannot be read goes on as before
+            print(f"[accepted brains] {root}: {type(e).__name__}: {e}", file=sys.stderr)
+        if others:
+            seeded.append(folder)
+            begin += [f"{name} ({brain_label.display(Path(folder))})" for name in loops]
+        else:
+            left_out.append(folder)
+    ACCEPTED_BRAINS.seed(seeded, left_out)
+    if begin:
+        names = ", ".join(begin)
+        damaged_store.say(localefmt.chu(
+            f"Từ bản này các vòng lặp sau bắt đầu tự chạy: {names}. Chúng đang bật nhưng trước đây chưa chạy. Tắt ở trang Việc "
+            "nếu bạn không cần.",
+            f"From this version on these loops run by themselves: {names}. They were switched on and did not run before. "
+            "Switch them off on the Tasks page if you do not need them."))
+
+
+def _known_roots() -> list:
+    """The folder of every known brain, each once, also of one that only has a job board."""
+    found = {}
+    for brain in [*_known_brains(), *tasks_feature.store.board_roots()]:
+        root = _brain_root(brain) if brain == "brain" else brain
+        if os.path.isdir(root):
+            found.setdefault(str(Path(root).resolve()), str(root))
+    return list(found.values())
+
+
+def _self_running_work(root: str) -> int:
+    parts = (lambda: len(reminders_feature.pending_views(root)),
+             lambda: sum(bool(lp["enabled"]) for lp in loop_feature.list_loops(root)),
+             lambda: tasks_feature.queued_to_run(root), lambda: my_tasks_feature.nudging(root))
+    count = 0
+    for part in parts:
+        try:
+            count += part()
+        except Exception as e:  # noqa: BLE001 - one file that cannot be read does not hide the rest
+            print(f"[waiting brains] {root}: {type(e).__name__}: {e}", file=sys.stderr)
+    return count
+
+
+async def _tell_of_waiting_brains() -> None:
+    """The bell, once for each brain, when something in it would have started by now."""
+    for brain in await asyncio.to_thread(_waiting_brains):
+        if await _has_due_work(str(Path(brain["path"]).resolve())) and await asyncio.to_thread(ACCEPTED_BRAINS.first_time_told, brain["path"]):
+            name = brain["label"]
+            await _loop_notify(localefmt.chu(
+                f"Bộ não {name} có việc tới giờ chạy nhưng đang chờ bạn cho phép trên máy này. Mở trang Việc và bấm Cho "
+                "phép tự chạy.",
+                f"The brain {name} has work that is due, and waits for you to allow it on this machine. Open the Tasks page "
+                "and press Allow automatic runs."), source="schedules")
+
+
+async def _has_due_work(root: str) -> bool:
+    for look in (lambda: reminders_feature.due_now(root), lambda: asyncio.to_thread(loop_feature.has_due, root),
+                 lambda: asyncio.to_thread(tasks_feature.queued_to_run, root),
+                 lambda: asyncio.to_thread(my_tasks_feature.nudging, root, now=True)):
+        try:
+            if await look():
+                return True
+        except Exception as e:  # noqa: BLE001 - one file that cannot be read does not silence the rest
+            print(f"[waiting brains] {root}: {type(e).__name__}: {e}", file=sys.stderr)
+    return False
+
+
 @app.get("/viec/all")
 async def viec_all():
     """Performance (2026-11-05): the whole scan reads loop files of every brain, so it runs in a worker thread; on the
@@ -21682,8 +21796,6 @@ def _viec_all_sync():
                 rems.append(v)
         except Exception:
             rems = []
-        if loops or rems:
-            loop_feature.register_brain(path)   # brain có việc → scheduler nền quét
         return {"name": name, "path": path, "is_default": is_default,
                 "loops": loops, "reminders": rems}
 
@@ -21721,7 +21833,7 @@ def _viec_all_sync():
     # brain legacy trong loop_config). Trước đây chỉ quét list_brains() nên loop tạo qua chat vào
     # brain ngoài VẪN CHẠY (scheduler quét) mà KHÔNG hiện ở tab Việc → đúng triệu chứng khách báo.
     try:
-        extra = loop_feature.scheduler_brains()
+        extra = _known_brains()
     except Exception:
         extra = []
     for bident in extra:
@@ -21739,7 +21851,7 @@ def _viec_all_sync():
 
     ready, why = reminders_feature.notify_status()
     co_ngoai, thieu = _kenh_con_thieu()
-    return {"brains": out, "running": loop_feature.lock.locked(),
+    return {"brains": out, "waiting": _waiting_brains(), "running": loop_feature.lock.locked(),
             "running_slug": loop_feature._running[1] if loop_feature._running else "",
             # "ok" từ 0.49.0 gần như luôn true: hòm thư là kênh mặc định và nó luôn có, nên
             # kết quả không còn rơi vào hư không. Cái CÒN đáng nói là chưa đấu Telegram/Zalo -
@@ -22835,6 +22947,9 @@ async def _start_scheduler():
     import sys as _sys
     if server_lock.is_server():
         thinkos_line.heed_signals()   # a stop may end the engines too: what fails from then on is no failure of the work
+    await asyncio.to_thread(_seed_accepted_brains)
+    if not any(_default_brain_dir().iterdir()):
+        ACCEPTED_BRAINS.made_here(_default_brain_dir())     # the app fills it in the next two lines
     _migrate_legacy_brain()   # dữ liệu brain cũ → <BRAINS_DIR>/Brain Default (không mất data)
     _ensure_default_brain()   # brain mặc định có sẵn cấu trúc chuẩn (ghi được trên mount /brains)
     _sync_system_all_brains() # năng lực hệ thống → mọi brain (update theo phiên bản app)
@@ -22980,6 +23095,11 @@ async def _start_scheduler():
                 except Exception as rte:
                     print(f"[reminders tick] {type(rte).__name__}: {rte}", file=__import__('sys').stderr)
                 _SCHEDULES_TICK[0] = False
+                try:
+                    if schedules_run_here():
+                        await _tell_of_waiting_brains()
+                except Exception as wbe:
+                    print(f"[waiting brains] {type(wbe).__name__}: {wbe}", file=__import__('sys').stderr)
                 # 3b2) Bộ phán xử tự soát (0.77.0): tick() tự giữ nhịp 30 phút, đo các lần soát cũ rồi khởi tối đa
                 #      một lần soát mới chạy NỀN (create_task), nên không giữ chân vòng lặp này.
                 try:
@@ -23065,7 +23185,7 @@ async def _start_scheduler():
                             # Cùng luật cho tài liệu người dùng gắn tay vào một CUỘC TRÒ
                             # CHUYỆN: gắn vào là để dùng lâu dài, dọn mất thì khung "Trong
                             # cuộc trò chuyện này" còn lại một hàng trỏ vào hư không.
-                            for _mb in loop_feature.scheduler_brains():
+                            for _mb in _swept_brains():
                                 # The Browser page's downloads (attachments/browser/) are the owner's to delete,
                                 # from that page: never swept here, never counted against the size cap.
                                 _giu_file = _kept_files(_mb) | set(browser_downloads.kept_dirs(_mb))
@@ -23084,7 +23204,7 @@ async def _start_scheduler():
                         # The Browser page's "Auto clean files older than 30 days" switch (off by default).
                         _bdays = int(((_scfg.get("browser") or {}).get("auto_clean_days")) or 0)
                         if _bdays > 0:
-                            for _mb in loop_feature.scheduler_brains():
+                            for _mb in _swept_brains():
                                 kb = await asyncio.to_thread(browser_downloads.cleanup, _mb, _bdays,
                                                              _kept_files(_mb), False)
                                 if kb.get("deleted"):
@@ -32369,7 +32489,7 @@ def _pending_work_texts() -> list:
     """Texts of background work that may still use a file sent in a chat: Kanban tasks not finished, and every brain's
     reminders and loops. Raises when one cannot be read, so the chat delete keeps every file rather than guess."""
     out = list(tasks_feature.store.open_task_texts())
-    for brain in _background_brains():
+    for brain in _known_brains():
         javis = Path(brain) / "Javis"
         reminders = javis / "reminders.json"
         if reminders.is_file():
@@ -45642,6 +45762,22 @@ async def local_mcp_callback(request: Request, state: str = "", code: str = "",
     if not oauth_mcp.short_callback_allowed(state, peer, request.headers):
         return Response(status_code=404)
     return await _oauth_callback_response(state, code, error, error_description)
+
+
+@app.post("/brains/allow-background")
+async def brain_allow_background(brain: str = Form(...)):
+    """The owner lets the work of one brain start by itself on this machine. Nothing else does that for a brain that was
+    put there from outside."""
+    wanted = str(_default_brain_dir()) if brain.strip() == "brain" else brain.strip()
+    found = next((root for root in await asyncio.to_thread(_known_roots) if wanted in (root, Path(root).name)), None)
+    if found is None:
+        return _no_such_brain()
+    try:
+        await asyncio.to_thread(ACCEPTED_BRAINS.accept, found)
+    except OSError as e:
+        return JSONResponse({"ok": False, "error": str(e)}, status_code=500)
+    tasks_feature.wake()
+    return {"ok": True, "path": found}
 
 
 # ============================================================

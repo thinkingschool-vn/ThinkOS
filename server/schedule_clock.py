@@ -14,6 +14,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+import os
 import sys
 import time
 from typing import Callable
@@ -222,8 +223,9 @@ class ScheduleClock:
         """A firing that is not run here (again). With its brain or its item gone there is nothing to tell, and neither when
         another server that shares the brains has done it meanwhile. While that one has the brains, this one only waits."""
         work, item, slot = self._works[frame["kind"]], frame["item"], frame["slot"]
-        brain = work.brain(frame["brain"])
-        if brain is None:
+        # Also in a brain that is no longer visited: this has run already.
+        brain = work.brain(frame["brain"]) or (os.path.isdir(frame["brain"]) and frame["brain"])
+        if not brain:
             return True
         outcome = frame.get("outcome")
         if kind == "give_up":

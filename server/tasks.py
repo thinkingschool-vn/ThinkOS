@@ -32,6 +32,7 @@ from typing import Any, Callable, Iterable, List, Optional
 from fastapi import APIRouter, Form, Query
 
 from claude_cli import claude_engine, cancel_all, _empty_mcp_file
+import accepted_brains
 import access
 import aux_engine
 import identity
@@ -598,6 +599,17 @@ class TasksFeature:
     def _root(self, brain: str) -> str:
         return str(Path(self.deps.brain_root(brain)).resolve())
 
+    def _waits(self, brain: str) -> dict:
+        """For the answer of a route: why the jobs of this board do not start by themselves yet."""
+        why = accepted_brains.waits(self.deps.brain_root(brain))
+        return {"waits": why} if why else {}
+
+    def queued_to_run(self, root: str) -> int:
+        """How many jobs of this board would be started by themselves. Changes nothing."""
+        if root not in self.store.board_roots() or self.store.board_mode(root) != "auto":
+            return 0
+        return self.store.count_queued(root)
+
     def _legacy_path(self, root: str) -> Path:
         return Path(root) / "Javis" / "kanban.json"
 
@@ -854,6 +866,8 @@ class TasksFeature:
             return not (user and busy[user]) and gate(user, r)
         for root in self._brain_roots():
             self._housekeep(root, active)
+            if accepted_brains.waits(root):
+                continue        # its jobs are seen and edited, and run when the owner starts one
             if self.store.board_mode(root) != "auto":
                 # C7 (2026-12-20): an account's jobs on its OWN Sub Brain start without the board's orchestration
                 # switch once its provider grants background work: the grant is the owner's consent, and the owner
@@ -1103,6 +1117,9 @@ class TasksFeature:
                 # Done (t_784c7a7b8fd6, run run_34d581306b1b47).
                 verdict = await self._check_acceptance(task, result)
                 passed, why, how = verdict
+                if how in ("unverified", "heuristic") and await thinkos_line.server_goes():
+                    await self._back_to_the_queue(tid, worker_id)       # the check was cut off, it says nothing
+                    return
                 # Giữ metadata cũ (sổ hỏi đáp `qa`, điều kiện hoàn thành) dưới phần lần chạy này thêm.
                 metadata = _merge_run_metadata(
                     task.get("metadata"), metadata, acceptance_check=how,
@@ -2968,7 +2985,7 @@ Return ONLY one line of JSON, no markdown:
                     "Chưa tạo việc: chỉ thay được việc đang kẹt của chính bạn trong bộ não này. Không hợp lệ: ",
                     "Job not created: only your own blocked jobs in this brain can be replaced. Not valid: ")
                     + ", ".join(e.ids)}
-            return {"ok": True, "id": tid}
+            return {"ok": True, "id": tid, **self._waits(brain)}
 
         @router.post("/kanban/task/move")
         async def kanban_move(
@@ -3083,7 +3100,7 @@ Return ONLY one line of JSON, no markdown:
             await asyncio.to_thread(self.store.set_orchestration, root, mode)
             await self._asnapshot(root)
             self.wake()
-            return {"ok": True, "orchestration": mode}
+            return {"ok": True, "orchestration": mode, **(self._waits(brain) if mode == "auto" else {})}
 
         @router.post("/kanban/nudge")
         async def kanban_nudge(brain: str = Form("brain")):
