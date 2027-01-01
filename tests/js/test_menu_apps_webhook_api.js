@@ -31,9 +31,10 @@ const TARGETS = read("server", "ui_targets.py");
 check("the Apps page label, both languages", VI["page.mcp.label"] === "Ứng dụng" && EN["page.mcp.label"] === "Apps");
 check("the Webhook & API page label, both languages",
   VI["page.webhooks.label"] === "Webhook & API" && EN["page.webhooks.label"] === "Webhook & API");
-check("the group keeps its name", VI["nav.group.ket_noi"] === "Kết nối" && EN["nav.group.ket_noi"] === "Connections");
-check("no item repeats its group's name",
-  VI["page.mcp.label"] !== VI["nav.group.ket_noi"] && EN["page.mcp.label"] !== EN["nav.group.ket_noi"]);
+// 2027-01-01: Apps is a tab of Settings; the old group names left the dictionaries with the groups.
+check("the old group names are gone", ["viec", "bo_nao", "nang_luc", "ket_noi"].every((g) => !(("nav.group." + g) in VI) && !(("nav.group." + g) in EN)));
+check("no item repeats its section's name",
+  VI["page.mcp.label"] !== VI["nav.section.settings"] && EN["page.mcp.label"] !== EN["nav.section.settings"]);
 
 // 2. icon
 check("the Apps page wears the grid icon", /\n\s+mcp: "layout-grid",/.test(CON));

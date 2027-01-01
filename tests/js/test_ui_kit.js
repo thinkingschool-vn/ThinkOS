@@ -18,6 +18,7 @@ const h = K.tabs([{ id: "files", label: "Tệp <b>" }, { id: "learn", label: "T�
 check("selected tab", /role="tab"[^>]*aria-selected="true"[^>]*data-tab="files"|data-tab="files"[^>]*aria-selected="true"/.test(h), h);
 check("one selected", (h.match(/aria-selected="true"/g) || []).length === 1, h);
 check("escaped", h.includes("Tệp &lt;b&gt;") && !h.includes("<b>"), h);
+check("the dot has its words", /<span class="uk-dot" role="img" aria-label="Có tin chưa đọc"><\/span>/.test(h), h);
 check("tab list and dot", h.includes('role="tablist"') && (h.match(/uk-dot/g) || []).length === 1, h);
 check("locked tab is marked", K.tabs([{ id: "a", label: "A", locked: true }], "", "data-tab").includes("uk-lock"));
 check("ids are escaped", K.tabs([{ id: 'a"><i>', label: "A" }], "", "data-tab").includes('data-tab="a&quot;&gt;&lt;i&gt;"'));

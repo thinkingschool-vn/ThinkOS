@@ -46,10 +46,15 @@
     var nav = host.nav;
     if (id !== "workspace" && id !== FLOW) { nav.go(id); return; }
     var kind = id === FLOW ? "workflow" : "agent";
-    write(KIND, kind);      // the page reads it when it is drawn
-    nav.kind = kind;
-    if (nav.active !== "workspace") nav.go("workspace");
-    else {
+    if (nav.active !== "workspace") {
+      var was = savedKind();
+      write(KIND, kind);    // the page reads it when it is drawn
+      nav.go("workspace");
+      if (nav.active === "workspace") nav.kind = kind;
+      else write(KIND, was);   // it asked about unsaved changes and the person stayed
+    } else {
+      write(KIND, kind);
+      nav.kind = kind;
       var page = window.JavisWorkspace || window.JavisMemberAgents;   // not loaded yet: it reads KIND when it is drawn
       if (page) page.openTab(kind);
     }
@@ -88,7 +93,8 @@
     if (!host) return;
     var nav = host.nav, page = nav.active, where = page === "home" ? "homeHead" : "sectionHead", at = nav.lit;
     void nav.i18nTick;
-    // The page on screen at start-up is not a choice, so it does not replace the tab used last.
+    // Every page that comes on screen becomes its section's last tab, the one restored at start-up too. Only the store's
+    // first value ("home", before any page was opened) does not count.
     if (drawn.page && at.tab && at.tab !== drawn.tab) write(LAST_TAB + at.section, at.tab);
     Object.keys(actions).forEach(function (id) { if (id !== page) delete actions[id]; });
     var html = headHtml(nav), focus = document.activeElement, from = focus && focus.closest && focus.closest(".sec-head");

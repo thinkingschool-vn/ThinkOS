@@ -91,18 +91,20 @@ ALIASES = {
 # mọi câu nói về nhóm thanh bên ("nhóm việc" -> Việc, "nhóm code" -> Code), làm hỏng lệnh nói quen tay (review 0.140.0).
 _EXACT_PAGE = {"nhom": "teams"}
 
-# The five groups of voice commands. dashboard/nav-map.js (LEGACY_GROUP) opens the menu section of each. Khớp GROUPS trong
-# dashboard/ui-actions.js. Mở NHÓM khác mở TRANG: người dùng hay muốn bung phần đang gập để
-# nhìn xem trong đó có gì, chứ chưa chọn trang nào.
+# The five groups of voice commands. dashboard/nav-map.js (LEGACY_GROUP) opens the menu section of each, on the tab
+# used last there, so the page changes. Same list as GROUPS in dashboard/ui-actions.js.
 GROUPS = ("viec", "bo_nao", "nang_luc", "ket_noi", "he_thong")
+# The section a person sees for each group (vi.json nav.section.*), for what the model is told and says back.
+GROUP_SECTIONS = {"viec": "Công việc", "bo_nao": "Tri thức", "nang_luc": "Đội AI", "ket_noi": "Cài đặt", "he_thong": "Cài đặt"}
 
 GROUP_ALIASES = {
     # Nhóm "Trợ lý" đã bỏ ở 0.58.0 (gộp vào Bộ não); giữ bí danh cũ trỏ sang Bộ não để
     # câu lệnh bằng lời quen tay không chết.
     "tro ly": "bo_nao", "assistant": "bo_nao",
     "bo nao": "bo_nao", "second brain": "bo_nao", "brain": "bo_nao",
-    # The "Code" group left the rail in 0.347.0; Terminal now sits in Capabilities, so the old
-    # words open that group instead of failing.
+    # The "Code" group left the menu in 0.347.0 and its words opened Capabilities, where Terminal was. Terminal is now
+    # under Settings, Advanced; the model is told to open that page itself (open_page terminal). This old pair only
+    # keeps "nhom code" from failing.
     "code": "nang_luc", "lap trinh": "nang_luc",
     "nang luc": "nang_luc", "kha nang": "nang_luc", "capability": "nang_luc",
     "viec": "viec", "cong viec": "viec", "lam viec": "viec", "work": "viec", "task": "viec",

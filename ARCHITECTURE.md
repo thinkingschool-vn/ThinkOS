@@ -392,7 +392,7 @@ Developer conventions therefore live in `docs/quy-uoc-dev.md`, not in `CLAUDE.md
    block (`resolve()`, `khoi_ngon_ngu()`); its `detect()` only feeds safety gates and voice.
 2. **Screen text** is bilingual (Vietnamese and English).
    - Dashboard: `dashboard/i18n/vi.json` and `en.json` (same keys, ASCII hierarchical keys like
-     `nav.group.bo_nao`), loaded by `dashboard/i18n/index.js`, used via `t("key")`. Fallback is
+     `nav.section.team`), loaded by `dashboard/i18n/index.js`, used via `t("key")`. Fallback is
      chosen language, then `en`, then `vi`, then the key. The choice is per device
      (`localStorage` key `javis.ui_lang`) and is copied into the `javis_lang` cookie.
    - Server: `localefmt.chu("Vietnamese", "English")` returns the right string for the device

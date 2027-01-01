@@ -27,7 +27,7 @@
 
   function tabs(items, active, attr) {
     return '<div class="uk-tabs" role="tablist">' + items.map(function (it) {
-      var mark = it.dot ? '<span class="uk-dot" aria-hidden="true"></span>' : "";
+      var mark = it.dot ? '<span class="uk-dot" role="img" aria-label="' + esc(tw("nav.unread")) + '"></span>' : "";
       if (it.locked) mark += '<span class="uk-lock" role="img" aria-label="' + esc(tw("common.locked")) + '">' + icon("lock") + "</span>";
       return button("uk-tab", 'role="tab" aria-selected="' + (it.id === active) + '" ' + data(attr, it.id), esc(it.label) + mark);
     }).join("") + "</div>";

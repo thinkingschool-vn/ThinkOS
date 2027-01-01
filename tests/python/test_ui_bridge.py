@@ -159,6 +159,30 @@ async def main():
     check("handler scroll: thuật đúng thứ dashboard vừa cuộn",
           out == "[done] Đã cuộn nội dung trang xuống cuối.")
 
+    # 2027-01-01: a group opens its menu section, which changes the page; the model repeats this line to the person.
+    rt4 = ChatRuntime()
+    ui_bridge.attach(rt4)
+
+    async def w4(ev):
+        if ev.get("type") == "ui_action":
+            ui_bridge.resolve(ev["id"], True, "")
+
+    rt4.add_client("z", w4)
+    for group, section in (("viec", "Công việc"), ("bo_nao", "Tri thức"), ("nang_luc", "Đội AI"), ("ket_noi", "Cài đặt"), ("he_thong", "Cài đặt")):
+        out = await m._ui({"action": "open_group", "target": group}, None)
+        check(f"handler open_group {group}: names the section on screen", out == f"[done] Đã mở mục {section} trên menu, ở tab dùng gần nhất.")
+    shown = {}
+
+    class Ctx:
+        def register_tool(self, **kw):
+            shown.update(kw)
+    m.register(Ctx())
+    for name, text in (("tool description", shown["description"]), ("voice prompt", __import__("voice_brain").SYSTEM_PROMPT)):
+        at = text.index("open_group")
+        part = text[at:at + 420]
+        check(f"{name}: open_group is said to change the page", "ĐỔI TRANG" in part and "không đổi" not in part.lower() and "phần ẩn" not in part)
+        check(f"{name}: coding words lead to the Terminal page", "open_page terminal" in part)
+
     # 7) /ws có nhánh ui_result
     main_src = (SERVER / "main.py").read_text(encoding="utf-8")
     check("main gắn runtime vào ui_bridge", "ui_bridge.attach(_CHAT_RUNTIME)" in main_src)

@@ -788,21 +788,19 @@
     <div class="rail-nav">
       <template x-for="s in $store.nav.sections.filter(s => s.id !== 'settings')" :key="s.id">
         <button class="rail-item" :aria-current="$store.nav.section === s.id ? 'page' : null" @click="$store.nav.openSection(s.id)"
-                :title="($store.nav.i18nTick, s.label)" :aria-label="($store.nav.i18nTick, s.label)" :data-page="$store.nav.landing(s)">
+                :title="($store.nav.i18nTick, s.label)" :aria-label="($store.nav.i18nTick, $store.nav.spoken(s))" :data-page="$store.nav.landing(s)">
           <span class="rail-ico" x-html="s.svg"></span>
           <span class="rail-lbl" x-text="($store.nav.i18nTick, s.label)"></span>
-          <span class="rail-dot" x-show="$store.nav.sectionUnread(s)" role="img"
-                :aria-label="($store.nav.i18nTick, t('nav.unread'))" :title="($store.nav.i18nTick, t('nav.unread'))"></span>
+          <span class="rail-dot" x-show="$store.nav.sectionUnread(s)" aria-hidden="true" :title="($store.nav.i18nTick, t('nav.unread'))"></span>
         </button>
       </template>
       <div class="rail-end">
         <template x-for="s in $store.nav.sections.filter(s => s.id === 'settings')" :key="s.id">
           <button class="rail-item" :aria-current="$store.nav.section === s.id ? 'page' : null" @click="$store.nav.openSection(s.id)"
-                  :title="($store.nav.i18nTick, s.label)" :aria-label="($store.nav.i18nTick, s.label)" :data-page="$store.nav.landing(s)">
+                  :title="($store.nav.i18nTick, s.label)" :aria-label="($store.nav.i18nTick, $store.nav.spoken(s))" :data-page="$store.nav.landing(s)">
             <span class="rail-ico" x-html="s.svg"></span>
             <span class="rail-lbl" x-text="($store.nav.i18nTick, s.label)"></span>
-            <span class="rail-dot" x-show="$store.nav.sectionUnread(s)" role="img"
-                  :aria-label="($store.nav.i18nTick, t('nav.unread'))" :title="($store.nav.i18nTick, t('nav.unread'))"></span>
+            <span class="rail-dot" x-show="$store.nav.sectionUnread(s)" aria-hidden="true" :title="($store.nav.i18nTick, t('nav.unread'))"></span>
           </button>
         </template>
       </div>
@@ -1308,7 +1306,7 @@
   "/static/tasks.css?v=11",
   "/static/date-range.js?v=1",
   "/static/tasks-stats.js?v=1",
-  "/static/tasks.js?v=16"
+  "/static/tasks.js?v=17"
  ],
  "logins": [
   "/static/login-vault.js?v=3"
@@ -1353,9 +1351,9 @@
   <script src="/static/boot-splash.js?v=1"></script>
   <script src="/static/vendor/lucide-icons.js?v=23"></script>
   <script src="/static/icons.js?v=3"></script>
-  <script src="/static/ui-kit.js?v=1"></script>
+  <script src="/static/ui-kit.js?v=2"></script>
   <!-- The menu's sections and the header above each page. -->
-  <script src="/static/app-shell.js?v=1"></script>
+  <script src="/static/app-shell.js?v=2"></script>
   <script src="/static/info-tip.js?v=2"></script>
   <!-- Timezone picker shared by the first-run setup and Settings (tz-picker.js, 0.443.0). -->
   <script src="/static/tz-picker.js?v=1"></script>
@@ -1446,7 +1444,7 @@
   <!-- Kéo đổi bề rộng cột ở trang đồ thị và trang Trò chuyện (0.148.0): nạp TRƯỚC app.js và console.js. -->
   <script src="/static/col-resize.js?v=2"></script>
   <script src="/static/ui-context.js?v=1"></script>
-  <script src="/static/ui-actions.js?v=4"></script>
+  <script src="/static/ui-actions.js?v=5"></script>
   <!-- Voice V2: nghe nói thẳng (Live), app.js gọi lười khi bấm mic ở chế độ Live. -->
   <script src="/static/voice-live.js?v=7"></script>
   <script src="/static/screen-awake.js?v=1"></script>
@@ -1518,7 +1516,7 @@
   <!-- login-vault.js (the Cookies page) loads with the lazy group "logins" (2026-12-13). -->
   <!-- messenger-connect.js loads with the lazy group "packs" (2026-11-23): only the Apps page draws it. -->
   <script src="/static/voice-catalog.js?v=1"></script>
-  <script src="/static/console.js?v=236"></script>
+  <script src="/static/console.js?v=237"></script>
   <script src="/static/mobile-chat.js?v=17"></script>
   <script src="/static/brain-view.js?v=1"></script>
   <script src="/static/push.js?v=6"></script>

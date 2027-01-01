@@ -86,6 +86,10 @@ for (const [id, want] of [["home", "knowledge/home"], ["tasks", "work/tasks"], [
   check("opening " + id + " lights " + want, load({ active: "chat" }).go(id) === want);
 }
 
+p = load({ saved: { "javis_section_tab.team": "skills" } });
+p.go("workspace");
+check("the page restored at start-up becomes its section's last tab, like any page that comes on screen", p.store.get("javis_section_tab.team") === "workspace");
+
 // ---- voice groups ----
 p = load({ active: "chat" });
 check("voice group opens a section", p.box.JavisNav.openGroup("nang_luc") === true && p.nav.section === "team", p.lit());
@@ -101,6 +105,13 @@ p.S.openTab("workspace:workflow"); p.settle();
 check("workflow tab opens workspace in workflow mode", p.nav.active + "|" + p.store.get("javis_ws_loai") === "workspace|workflow" && p.lit() === "team/workspace:workflow", p.lit());
 p.S.openTab("workspace"); p.settle();
 check("with the page's code still on its way the other tab is remembered and lit", p.store.get("javis_ws_loai") === "agent" && p.lit() === "team/workspace", p.lit());
+p = load({ active: "files", saved: { javis_ws_loai: "agent" } });
+p.box.JavisLeaveGuard = { ok: () => false };
+p.S.openTab("workspace:workflow"); p.settle();
+check("leaving was refused: the partners page keeps its mode for the next visit", p.nav.active === "files" && p.store.get("javis_ws_loai") === "agent"
+  && p.nav.kind === "agent", [p.nav.active, p.store.get("javis_ws_loai"), p.nav.kind]);
+p.box.JavisLeaveGuard = null;
+p.S.openTab("workspace"); p.settle();
 const modes = [];
 p.box.JavisWorkspace = { openTab: (k) => modes.push(k) };
 p.S.openTab("workspace:workflow"); p.settle();
@@ -117,6 +128,10 @@ p.nav.unread = { workspace: true }; p.settle();
 check("unread dot on section and tab", dots(p) === "section:team,tab:workspace", dots(p));
 p.go("skills");
 check("the tab's dot is drawn in the header", /data-tab="workspace">[^<]*<span class="uk-dot"/.test(p.head()) && (p.head().match(/uk-dot/g) || []).length === 1, p.head());
+check("the unread words are part of the tab's name", /data-tab="workspace">[^<]*<span class="uk-dot" role="img" aria-label="[^"]+">/.test(p.head())
+  && p.head().includes('aria-label="' + VI["nav.unread"] + '"'));
+check("... and of the menu button's name", p.nav.spoken(p.nav.sections.find((s) => s.id === "team")) === VI["nav.section.team"] + ", " + VI["nav.unread"]
+  && p.nav.spoken(p.nav.sections.find((s) => s.id === "work")) === VI["nav.section.work"]);
 p.nav.unread = { chat: true };
 check("unread chats mark the chat section", dots(p) === "section:chat,tab:chat", dots(p));
 
@@ -197,6 +212,7 @@ check("a plugin word with no translation falls back to its label", p.head().incl
 
 // ---- markup, style, words ----
 check("index.html has one header place on pages and one above the graph", (HTML.match(/id="sectionHead"/g) || []).length === 1 && (HTML.match(/id="homeHead"/g) || []).length === 1);
+check("both menu rows use the spoken name", (HTML.match(/:aria-label="\(\$store\.nav\.i18nTick, \$store\.nav\.spoken\(s\)\)"/g) || []).length === 2);
 check("app-shell.js runs after what it draws with and before console.js", ["nav-map.js", "ui-kit.js", "icons.js"].every((f) =>
   HTML.indexOf("/static/" + f + "?v=") < HTML.indexOf("/static/app-shell.js?v=")) && HTML.indexOf("/static/app-shell.js?v=") < HTML.indexOf("/static/console.js?v=")
   && HTML.indexOf("/static/app-shell.js?v=") > 0);

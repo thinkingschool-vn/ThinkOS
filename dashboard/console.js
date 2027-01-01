@@ -347,6 +347,7 @@
 
   let _settings = null;
   let _renderGen = 0;         // token chống race: mỗi lần đổi trang tăng 1; render async cũ tự bỏ
+  let _fmLast = null;          // { brain, path }: the folder open on the Files page, for the way back from another tab
   let _fmPending = null;       // { dir, file } - vị trí mở sẵn cho trang Tệp tin (khi bấm link file/thư mục trong chat)
   let _fmSauKhiDong = null;    // việc trang Tệp tin cần làm khi đóng trình sửa (nạp lại danh sách)
   let graphEnabled = true;
@@ -938,8 +939,8 @@
     // visit there the Chat page, which borrows the chat into this same node, ignored every dropped file. A new page starts
     // without the mark; a page with its own drop zone sets it again while it renders.
     el.removeAttribute("data-localdrop");
-    // Trang Chatbot (0.65.10) tự vẽ tiêu đề cùng hàng với tab và chiếm trọn khung, nên đầu trang chung phải ẩn. Lớp nằm trên
-    // #cview (KHÔNG bị clone như cviewBody) nên phải bật/tắt ở MỌI lần đổi trang, không thì trang sau mất đầu trang.
+    // The Chatbot page fills the frame and each of its tabs scrolls on its own. The class sits on #cview, which is not
+    // cloned like cviewBody, so it is set or cleared on EVERY page change.
     const cv = document.getElementById("cview");
     if (cv) cv.classList.toggle("cview-hoi-thoai", id === "conversations" || id === "chatbots");
     // 2026-11-09 (owner): the Account page's own Account | Security tabs sit at the very top, no page header above them.
@@ -1490,7 +1491,9 @@
 
     // upTarget: đường dẫn nút "Lên" sẽ tới (null = đã ở trần → ẩn nút). Do server tính (parent).
     let upTarget = null;
-    async function load(path) {
+    // `again`: the folder of the last visit. One that cannot be opened any more gives way to the brain, without a word.
+    async function load(path, again) {
+      const brain = fbrain();
       // path === undefined → điểm vào mặc định (brain); "" = trần (ổ đĩa); chuỗi = tương đối trần
       resetSearchUi();
       const seq = searchSeq;
@@ -1499,13 +1502,14 @@
       listEl.innerHTML = `<div class="pg-loading">${esc(window.t("common.loading"))}</div>`;
       const qp = (path === undefined || path === null) ? "" : `&path=${encodeURIComponent(path)}`;
       let resp, d;
-      try { resp = await fetch(`/files/list?brain=${encodeURIComponent(fbrain())}${qp}`); d = await resp.json().catch(() => ({})); }
+      try { resp = await fetch(`/files/list?brain=${encodeURIComponent(brain)}${qp}`); d = await resp.json().catch(() => ({})); }
       catch (e) {
         if (seq !== searchSeq || !el.isConnected) return null;
         listEl.innerHTML = `<div class="empty" style="padding:20px;color:var(--red)">${window.t("cs.fm_conn_err")} ${esc(e.message)}</div>`;
         return null;
       }
       if (seq !== searchSeq || !el.isConnected) return null;
+      if (again && (!resp.ok || d.error || d.missing || d.focus)) return load(undefined);
       if (!resp.ok || d.error) {
         const msg = d.error || (resp.status === 404
           ? window.t("cs.fm_err_404")
@@ -1524,6 +1528,7 @@
         return null;
       }
       cur = d.path || ""; upTarget = d.parent; homeRel = d.home || homeRel;
+      _fmLast = { brain, path: cur };
       const upBtn = el.querySelector("#fmUp"); if (upBtn) upBtn.style.display = (upTarget === null || upTarget === undefined) ? "none" : "";
       crumb(d.root);
       const items = d.items || [];
@@ -1849,6 +1854,7 @@
     }
     const pend = _fmPending; _fmPending = null;
     if (pend) openVaultTarget(pend.dir, pend.file);
+    else if (_fmLast && _fmLast.brain === fbrain()) load(_fmLast.path, true);
     else load();   // undefined → điểm vào mặc định = brain (dù trần duyệt có thể là cả ổ đĩa)
     soiMdHong();   // chạy nền: im lặng nếu không có file nào hỏng
   }
@@ -4805,6 +4811,8 @@
       get lit() { return JavisShell.lit(this.active, this.kind, this.sections); },
       get section() { return this.lit.section; },
       get tab() { return this.lit.tab; },
+      // What a screen reader says for a menu button: the button's name hides the dot inside it.
+      spoken(s) { return this.sectionUnread(s) ? s.label + ", " + t("nav.unread") : s.label; },
       landing(s) { void this.tab; return JavisShell.landing(s); },
       openSection(id) { JavisShell.openSection(id); },
       get meta() { void this.i18nTick; return VIEW_META[this.active] || VIEW_META.home; },
@@ -6350,6 +6358,7 @@
     const gs = document.getElementById("graphSource");
     if (gs) gs.addEventListener("change", () => {
       viewports.clear();
+      _fmLast = null;   // a brain opens at its root
       if (window.JavisFetchGop && window.JavisFetchGop.forget) window.JavisFetchGop.forget();
       const active = Alpine.store("nav").active;
       if (active !== "home") renderPage(active);
