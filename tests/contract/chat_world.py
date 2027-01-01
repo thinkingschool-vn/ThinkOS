@@ -3,6 +3,7 @@ it over /ws. The settings go in the way a user puts them in, except for one conn
 from __future__ import annotations
 
 import json
+import re
 import secrets
 import sys
 import threading
@@ -124,6 +125,14 @@ def _install_programs(notes: Path, odd: Path):
     return prepare
 
 
+_MARK = re.compile(r"\[play-[0-9a-f]{10}]")
+
+
+def _asks(body: dict, mark: str) -> bool:
+    """Whether this turn is about `mark`. A turn is also told what was just said in other chats, before its own words."""
+    return _MARK.findall(json.dumps(body.get("messages")))[-1:] == [mark]
+
+
 class World:
     extra = {}          # further variables for the server
 
@@ -189,7 +198,7 @@ class World:
         """(the script, words to put into the message that it answers). Only the tool loop gets its answers: a title or
         a summary made from the same message is asked for without tools."""
         mark = f"[play-{uuid.uuid4().hex[:10]}]"      # ASCII: it is looked for in the bytes of the request
-        return self.provider.play(*answers, marker=mark, when=lambda body: bool(body.get("tools"))), mark
+        return self.provider.play(*answers, marker=mark, when=lambda body: bool(body.get("tools")) and _asks(body, mark)), mark
 
     def stored(self, chat: str) -> list:
         """[(role, content)] of a chat, as the dashboard reads it."""

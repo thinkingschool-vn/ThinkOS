@@ -158,6 +158,22 @@ class Server:
         return httpx.Client(base_url=self.base_url, timeout=HTTP_TIMEOUT_S, trust_env=False, **kwargs)
 
 
+def _is_gone(process: psutil.Process) -> bool:
+    try:
+        return not process.is_running() or process.status() == psutil.STATUS_ZOMBIE
+    except psutil.NoSuchProcess:
+        return True
+
+
+def _wait_gone(processes: list) -> None:
+    """Not psutil.wait_procs: on Linux it fails for a process that is collected at that very moment."""
+    deadline = time.monotonic() + STOP_TIMEOUT_S
+    while not all(_is_gone(process) for process in processes):
+        if time.monotonic() > deadline:
+            raise TimeoutError("killed processes of the test server are still there")
+        time.sleep(0.02)
+
+
 class ServerProcess:
     """One server process and its temp folder. `stop` is safe to call twice and also runs at interpreter exit.
 
@@ -243,7 +259,7 @@ class ServerProcess:
                         child.kill()
                     except psutil.NoSuchProcess:
                         pass
-                psutil.wait_procs(tree, timeout=STOP_TIMEOUT_S)
+                _wait_gone(tree)
             if process.poll() is None:
                 process.kill()
             process.wait(timeout=STOP_TIMEOUT_S)
