@@ -59,6 +59,7 @@ from pathlib import Path
 from typing import Any, Awaitable, Callable, Dict, List, Optional
 
 import localefmt
+import rust_process
 import turn_context
 
 try:
@@ -385,14 +386,17 @@ def _marked(mark: str) -> List[dict]:
 
 def groups_left_by_mark(mark) -> List[int]:
     """Process groups the engine marked `mark` left running (see ENV_MARK). Groups Javis already
-    tracks, the server's own group and groups holding an engine the server started are skipped."""
+    tracks, the server's own group and groups holding an engine the server started are skipped.
+
+    An engine that the Rust server holds runs under a guard, which leads the engine's group and inherits every process
+    that lost its parent. So the group of a guard is an engine, and a child of a guard elsewhere is an orphan."""
     m = _clean_mark(mark)
     if not POSIX or not m:
         return []
     procs = [p for p in _marked(m) if p.get("state") != "Z"]
     if not procs:
         return []
-    marked = {p["pid"] for p in procs}
+    marked = {p["pid"] for p in procs if not rust_process.holds(p["pid"])}
     try:
         own = os.getpgrp()
     except Exception:
@@ -406,7 +410,8 @@ def groups_left_by_mark(mark) -> List[int]:
         groups.setdefault(int(p["pgid"]), []).append(p)
     out = []
     for pgid, members in groups.items():
-        if pgid <= 1 or pgid == own or pgid in taken or any(p["ppid"] == me for p in members):
+        if (pgid <= 1 or pgid == own or pgid in taken or rust_process.holds(pgid)
+                or any(p["ppid"] == me for p in members)):
             continue
         pids = {p["pid"] for p in members}
         roots = [p for p in members if p["ppid"] not in pids]

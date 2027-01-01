@@ -469,13 +469,29 @@ def _spawn(args: List[str], cwd: str, acct_home, tag: str = ""):
     if tag:
         env = cc._mark_env(env, tag)    # what its commands leave running is adopted (tien_trinh_nen.ENV_MARK)
     import codex_rebuild
+    import rust_process
     proc = codex_rebuild.launch(
-        subprocess.Popen, args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=cwd, text=True,
+        rust_process.popen, args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=cwd, text=True,
         encoding="utf-8", errors="replace", bufsize=1,
         creationflags=(subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0),
         start_new_session=(os.name != "nt"), env=env)
     cc._yield_cpu(proc)
     return proc
+
+
+async def _start(args: List[str], cwd: str, acct_home, tag: str = ""):
+    """`_spawn` in a thread: it may wait for the Rust server or for the maintenance of Codex. A turn stopped meanwhile
+    closes the process as soon as it is there."""
+    starting = asyncio.ensure_future(asyncio.to_thread(_spawn, args, cwd, acct_home, tag))
+
+    def close(done) -> None:
+        if not done.cancelled() and done.exception() is None:
+            _close_proc(done.result())
+    try:
+        return await asyncio.shield(starting)
+    except asyncio.CancelledError:
+        starting.add_done_callback(close)
+        raise
 
 
 async def run(cli, prompt: str) -> AsyncIterator[dict]:
@@ -559,10 +575,12 @@ async def run(cli, prompt: str) -> AsyncIterator[dict]:
         if lane is not None:
             lane.attach()
         try:
-            proc = _spawn(args, cli.cwd, _acct_home, cli.tag)
-        except Exception as e:
+            proc = await _start(args, cli.cwd, _acct_home, cli.tag)
+        except BaseException as e:
             if lane is not None:
                 lane.close()
+            if not isinstance(e, Exception):
+                raise
             raise Fallback(f"spawn: {type(e).__name__}: {e}")
         rpc = _Rpc(proc, loop)
         rpc.keep_reading = bool(warm_key)
@@ -843,7 +861,12 @@ def _recipe(cli, args: List[str], acct_home, thread_id: str):
     async def _open() -> CodexHandle:
         lane = turn_lane.Lane() if lane_arg else None
         argv = [(f'{turn_context.CODEX_HEADER_KEY}="{lane.key}"' if (lane and a == lane_arg) else a) for a in args]
-        proc = _spawn(argv, cwd, acct_home, tag)
+        try:
+            proc = await _start(argv, cwd, acct_home, tag)
+        except BaseException:
+            if lane is not None:
+                lane.close()
+            raise
         rpc = _Rpc(proc, asyncio.get_running_loop())
         rpc.keep_reading = True
         try:

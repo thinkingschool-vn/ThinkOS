@@ -55,6 +55,8 @@ import threading
 import time
 from typing import Dict, List, Optional, Tuple
 
+import rust_process
+
 DEFAULT_NICE = 10
 MAX_PASSES = 4          # thread sweeps per process before giving up on a process that keeps starting threads
 MAX_PROCESSES = 200     # processes handled in one call (the engine plus what it already started)
@@ -126,10 +128,15 @@ def _identity(pid: int) -> Tuple[int, str]:
     return int(rest[1]), rest[19]
 
 
+def _runs_for_us(pid: int, parent: int) -> bool:
+    """A child of this process, or a program that the Rust server runs for it."""
+    return parent == os.getpid() or rust_process.holds(pid)
+
+
 def _is_our_child(pid: int) -> bool:
     """`pid` was started by this process. Without /proc (macOS) there is no cheap way to ask, so it is taken on trust."""
     try:
-        return _identity(pid)[0] == os.getpid()
+        return _runs_for_us(pid, _identity(pid)[0])
     except FileNotFoundError:
         return not os.path.isdir("/proc/self")
     except (OSError, ValueError, IndexError, TypeError):
@@ -202,7 +209,7 @@ def sweep(patient: bool = False) -> int:
     for pid, started in items:
         try:
             who = _identity(pid)
-            alive = who[0] == os.getpid() and who[1] == started
+            alive = _runs_for_us(pid, who[0]) and who[1] == started
         except (OSError, ValueError, IndexError):
             alive = False
         if alive and nice:
