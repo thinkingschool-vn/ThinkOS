@@ -347,6 +347,17 @@ def broken(q):
 access.set_provider(broken, name="broken", kinds=("model_limit",))
 check("6. a provider that raises: limited", access.model_limited("lan") is True)
 
+# 7. What the owner picks from (ctx.ai_accounts): the names a turn really sends. A retired name runs its successor, so a
+# grant of it would refuse every turn.
+import ai_accounts        # noqa: E402
+
+set_model(catalog={"openrouter": ["google/gemini-2.0-flash", "cheap/model", "google/gemini-3.5-flash-lite"],
+                   "anthropic-cli": ["claude-opus-5-6", "opus"]})
+check("7. a retired name is offered as its successor, once",
+      ai_accounts.models("openrouter") == ["google/gemini-3.5-flash-lite", "cheap/model"], ai_accounts.models("openrouter"))
+check("7. any other name stays as it is", ai_accounts.models("anthropic-cli")
+      == main._card_models(cfgmod.read_settings()["model"], "anthropic-cli") != [], ai_accounts.models("anthropic-cli"))
+
 print()
 if _fails:
     print("FAIL:", len(_fails), _fails)

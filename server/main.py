@@ -3268,7 +3268,7 @@ aux_engine.CONNECTED_IDS = lambda cfg: _routing_connected_ids(cfg)
 ai_accounts.API_CARDS = _routing_key_fields()
 ai_accounts.CONNECTED = lambda cfg: _routing_connected_ids(cfg)
 ai_accounts.FIRST_OUT = lambda prov: _first_account_out(prov)
-ai_accounts.MODELS = lambda prov: _card_models(cfgmod.read_settings().get("model"), prov)
+ai_accounts.MODELS = lambda prov: _models_that_run(cfgmod.read_settings().get("model"), prov)
 aux_engine.LINK_EFFORT = lambda eng, prov, level: _link_effort(eng, prov, level)
 
 
@@ -27094,6 +27094,12 @@ def _card_models(mcfg, prov) -> list:
     d = _provider_def(prov) or {}
     known = ((mcfg or {}).get("catalog") or {}).get(d.get("catalog_key")) or d.get("default_models") or []
     return [x for x in known if isinstance(x, str) and x]
+
+
+def _models_that_run(mcfg, prov) -> list:
+    """`_card_models` by the names a turn sends, each once: what an owner may grant. A grant of a retired name would
+    refuse every turn, since its successor runs and was not granted."""
+    return list(dict.fromkeys(_model_that_runs(mcfg, prov, x) or x for x in _card_models(mcfg, prov)))
 
 
 def _member_card(user_id, mcfg, prefs, prov, turn=False):
