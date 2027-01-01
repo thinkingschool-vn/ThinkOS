@@ -6,6 +6,7 @@ Nhánh ClaudeCLI Popen cũ đã gỡ ở v0.9.37 (engine Claude giờ luôn đi 
 kế hoạch + nhật ký: docs/dev/2026-07-ke-hoach-agent-sdk.md).
 """
 import asyncio
+import functools
 import json
 import os
 import re
@@ -22,6 +23,7 @@ import child_env
 # Chỉ để dùng strip_provider_markers. engine KHÔNG import ngược claude_cli nên không có vòng.
 import engine
 import localefmt
+import rust_process
 
 
 # Registry các tiến trình Claude đang chạy - để ngắt giữa chừng.
@@ -60,6 +62,8 @@ def cancel_all(tag=None):
                  if tag is None or t == tag or str(t).startswith(str(tag) + ":")]
     for p in procs:
         try:
+            if rust_process.stop_tree(p):
+                continue
             if os.name == "nt":
                 # Kill cả cây tiến trình (claude spawn node con)
                 subprocess.run(["taskkill", "/F", "/T", "/PID", str(p.pid)],
@@ -104,7 +108,11 @@ def _kill_tree(p, grace_s: float = 2.0):
     TERM trước, KILL sau (16/08): SIGKILL thẳng tay có thể rơi đúng lúc CLI đang GHI
     ~/.claude/.credentials.json (refresh token OAuth) - file cụt nửa chừng là "tự nhiên bị
     đăng xuất", đúng triệu chứng chủ báo. Cho `grace_s` giây để nó kịp đóng file; vẫn lì
-    thì KILL như cũ. Hàm chạy trong THREAD watchdog nên chờ 2 giây không chặn event loop."""
+    thì KILL như cũ. Hàm chạy trong THREAD watchdog nên chờ 2 giây không chặn event loop.
+
+    A process held by the Rust server gets the same there: first asked, then killed."""
+    if rust_process.stop_tree(p):
+        return
     try:
         if os.name == "nt":
             subprocess.run(["taskkill", "/F", "/T", "/PID", str(p.pid)],
@@ -1785,6 +1793,21 @@ def mcp_open_auth_terminal():
         return {"ok": False, "error": f"{type(e).__name__}: {e}"}
 
 
+def hold_claude_in_rust() -> None:
+    """Every `claude` the SDK starts from now on runs in the Rust server, when that takes processes."""
+    try:
+        import claude_rust_process
+        if not claude_rust_process.install():
+            _stays_in_python("the installed claude-agent-sdk starts it in another way")
+    except Exception as e:  # noqa: BLE001 - reported, never a broken turn
+        _stays_in_python(f"{type(e).__name__}: {e}")
+
+
+@functools.lru_cache(maxsize=8)     # said once, not on every turn
+def _stays_in_python(why: str) -> None:
+    print(f"[claude] the process stays in Python: {why}", file=sys.stderr)
+
+
 _engine_env_warned = False
 
 
@@ -1912,6 +1935,7 @@ def claude_engine(system_prompt=None, cwd=None, tag="chat", allowed_tools=None, 
         use_native_claude_for_sdk()
     except Exception as e:  # noqa: BLE001 - reported, never a broken turn
         print(f"[claude] native CLI lookup failed: {type(e).__name__}: {e}", file=sys.stderr)
+    hold_claude_in_rust()
     eng = ClaudeSDK(system_prompt=system_prompt, cwd=cwd, tag=tag,
                     allowed_tools=allowed_tools, model=model)
     # Every run (chat, loops, reminders, bots) skips the repo CLAUDE.md and compacts at ~180k;
@@ -2825,7 +2849,7 @@ class CodexCLI:
                 creationflags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
                 import codex_rebuild
                 proc = codex_rebuild.launch(
-                    subprocess.Popen, args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                    rust_process.popen, args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                     cwd=self.cwd, text=True, encoding="utf-8", errors="replace", bufsize=1,
                     creationflags=creationflags, start_new_session=(os.name != "nt"),
                     env=_mark_env(codex_env(getattr(self, "codex_home", None)), self.tag),

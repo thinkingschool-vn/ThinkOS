@@ -849,6 +849,7 @@ class ClaudeVoiceBrain(VoiceBrain):
                 await claude_token_gate.xep_hang()
             except Exception:
                 pass
+            claude_cli.hold_claude_in_rust()
             self.client = ClaudeSDKClient(options=self._options())
             await self.client.connect()
         self._seeded = False
