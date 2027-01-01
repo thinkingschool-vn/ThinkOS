@@ -13,7 +13,7 @@
 
   function openRights(kind, id) {
     var place = placeOf(kind, id);
-    var form = { kind: kind, id: id, place: place, base: P.draftOf(place.grants, place.spend_usd), yes: {} };
+    var form = { kind: kind, id: id, place: place, rev: P.S.state.rev, base: P.draftOf(place.grants, place.spend_usd), yes: {} };
     form.draft = Object.assign({}, form.base);
     form.limitText = P.limitInput(form.draft.limit, P.lang());
     form.dlg = P.dialog({
@@ -177,7 +177,7 @@
     var bad = problem(form);
     if (bad) { form.dlg.say(bad); return false; }
     if (!P.differs(form.base, form.draft)) return true;
-    var body = Object.assign({ id: form.id }, P.bodyOf(form.draft));
+    var body = Object.assign({ rev: form.rev, id: form.id }, P.bodyOf(form.draft));
     if (P.newPlans(form.base, form.draft, P.S.options).length) body.confirm_plan = true;
     return P.act(form.kind === "team" ? "api/team" : "api/person", body).then(function (r) {
       if (r.ok) { P.saved(r); return P.reload().then(function () { return true; }); }
@@ -196,6 +196,7 @@
     var now = P.draftOf(place.grants, place.spend_usd);
     form.draft = P.mergeDraft(form.base, form.draft, now, P.S.options);
     form.base = now;
+    form.rev = P.S.state.rev;
     form.place = place;
     form.limitText = P.limitInput(form.draft.limit, P.lang());
     form.dlg.body(parts(form));

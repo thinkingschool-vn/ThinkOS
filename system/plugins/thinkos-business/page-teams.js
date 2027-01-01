@@ -51,22 +51,39 @@
   function openTeam(id, also) {
     var team = id ? P.S.state.teams[id] : { name: "", managers: [] };
     if (!team) return;
-    var chosen = team.managers.slice(), base = team.managers.slice();
+    var rev = P.S.state.rev, chosen = team.managers.slice(), base = team.managers.slice(), ticks = el("div", {});
     if (also && chosen.indexOf(also) < 0) chosen.push(also);
-    var managers = P.S.state.people.filter(function (p) { return p.role === "manager" && p.record; }).sort(P.byName);
-    var name = P.field(w("team_name"), P.input({ maxlength: 60, autofocus: true, value: team.name, on: { input: function () { name.say(""); } } }));
-    P.dialog({ title: w(id ? "team_edit" : "team_new"), body: [name.node,
-      managers.length ? el("fieldset", { class: "st-group" }, el("legend", {}, w("team_managers")), managers.map(function (p) {
+    function managers() { return P.S.state.people.filter(function (p) { return p.role === "manager" && p.record; }).sort(P.byName); }
+    function draw() {
+      var all = managers();
+      P.fill(ticks, all.length ? el("fieldset", { class: "st-group" }, el("legend", {}, w("team_managers")), all.map(function (p) {
         return P.check(p.name, chosen.indexOf(p.id) >= 0, function (on) { if (on) chosen.push(p.id); else chosen.splice(chosen.indexOf(p.id), 1); }, p.id);
-      })) : el("p", { class: "st-hint" }, w("team_no_managers"))],
+      })) : el("p", { class: "st-hint" }, w("team_no_managers")));
+    }
+    // Somebody else was faster: the team as it is by now, with what was changed here.
+    function again() {
+      var now = P.S.state && P.S.state.teams[id];
+      if (!now) return false;
+      var can = managers().map(function (p) { return p.id; });
+      chosen = P.mergeList(base, chosen, now.managers, function (uid) { return can.indexOf(uid) >= 0; });
+      if (name.input.value.trim() === team.name) name.input.value = now.name;
+      team = now;
+      base = now.managers.slice();
+      rev = P.S.state.rev;
+      draw();
+      return true;
+    }
+    draw();
+    var name = P.field(w("team_name"), P.input({ maxlength: 60, autofocus: true, value: team.name, on: { input: function () { name.say(""); } } }));
+    P.dialog({ title: w(id ? "team_edit" : "team_new"), body: [name.node, ticks],
     action: { label: w(id ? "save" : "team_create"), run: function (dlg) {
-      var bad = P.nameProblem(name.input.value), body = id ? { id: id } : {};
+      var bad = P.nameProblem(name.input.value), body = id ? { rev: rev, id: id } : {};
       if (bad) { name.say(w(bad)); name.input.focus(); return false; }
       if (!id || name.input.value.trim() !== team.name) body.name = name.input.value.trim();
-      if (chosen.slice().sort().join() !== base.slice().sort().join()) body.managers = chosen.slice();
-      if (id && Object.keys(body).length === 1) return true;
+      if (!P.sameList(chosen, base)) body.managers = chosen.slice();
+      if (id && Object.keys(body).length === 2) return true;
       return P.act("api/team", body).then(function (r) {
-        if (!r.ok) { dlg.say(r.error); return false; }
+        if (!r.ok) { dlg.say(r.code !== "stale" || !id ? r.error : w(again() ? "stale_kept" : "team_gone")); return false; }
         P.saved(r);
         return P.reload().then(function () { P.go({ tab: "teams", id: r.id }); return true; });
       });
@@ -102,9 +119,20 @@
   }
 
   function openDelete(id, team, members) {
-    P.dialog({ title: w("team_delete_title", { name: team.name }), body: [el("p", {}, w("team_delete_text", { people: peopleCount(members) }))],
+    var rev = P.S.state.rev;
+    function words(n) { return el("p", {}, w("team_delete_text", { people: peopleCount(n) })); }
+    P.dialog({ title: w("team_delete_title", { name: team.name }), body: [words(members)],
       action: { label: w("team_delete"), kind: "danger", run: function (dlg) {
-        return P.act("api/team-delete", { id: id }).then(function (r) {
+        return P.act("api/team-delete", { rev: rev, id: id }).then(function (r) {
+          if (r.code === "stale" && P.S.state) {          // what is about to be deleted may be another team by now
+            var now = P.S.state.teams[id];
+            dlg.say(now ? r.error : w("team_gone"));
+            if (!now) return false;
+            rev = P.S.state.rev;
+            dlg.title(w("team_delete_title", { name: now.name }));
+            dlg.body(words(membersOf(id).length));
+            return false;
+          }
           if (!r.ok) { dlg.say(r.error); return false; }
           P.saved(r);
           P.go({ tab: "teams", id: "" });

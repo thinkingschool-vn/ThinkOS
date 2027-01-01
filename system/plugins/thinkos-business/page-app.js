@@ -24,8 +24,9 @@
       return (owner ? P.get("api/options") : Promise.resolve(null)).then(function (o) {
         if (mine !== loads) return;             // a later look is on its way: that one is newer
         var bad = !r.ok ? r : o && !o.ok ? o : null;
-        if (quiet && (bad || !mayLookAgain() || JSON.stringify([r, o]) === JSON.stringify([S.state, S.options]))) return;
-        if (bad && S.state && bad.code !== "store_broken" && bad.status !== 401 && bad.status !== 403) {
+        var out = bad && (bad.status === 401 || bad.status === 403);      // no right to see these names any more
+        if (quiet && !out && (bad || !mayLookAgain() || JSON.stringify([r, o]) === JSON.stringify([S.state, S.options]))) return;
+        if (bad && S.state && bad.code !== "store_broken" && !out) {
           P.notice("error", bad.error);         // what is on the page stays, and the line says it may be old
           return;
         }
@@ -37,9 +38,10 @@
       });
     });
   };
-  // One action, against the version this page shows. When somebody else was faster the new state is loaded first.
+  // One action. A form sends the revision it was opened with (`body.rev`), since the page may have looked again under it;
+  // without one the version of now counts. When somebody else was faster the new state is loaded first.
   P.act = function (path, body) {
-    return P.post(path, Object.assign({ rev: S.state.rev }, body)).then(function (r) {
+    return P.post(path, Object.assign({ rev: S.state ? S.state.rev : null }, body)).then(function (r) {
       if (typeof r.rev === "number" && S.state && r.code !== "stale") S.state = Object.assign({}, S.state, { rev: r.rev });
       if (r.code !== "stale") return r;
       return P.reload().then(function () { return Object.assign({}, r, { error: w("stale_loaded") }); });
@@ -87,6 +89,7 @@
 
   P.go = function (route) {
     var into = phone.matches && route.id && !S.route.id;
+    S.kept = null;              // a form of the page is left for good with its tab
     S.route = route;
     S.notices = S.notices.filter(function (n) { return n.kind !== "error"; });
     if (into) { S.stepped = true; root.history.pushState(null, "", P.hashOf(route)); }
@@ -159,6 +162,17 @@
       el("section", { class: "st-list", "aria-label": w("tab_" + part) }, named.list(id)), aside);
   }
 
+  function firstUse() { return S.owner && !S.state.needs_password && !S.state.company_brain && !S.state.people.some(function (p) { return p.record; }); }
+  // A form that stands in the page itself (first use, settings): the same one again once something was typed in it, whatever
+  // was loaded meanwhile. `make()` gives its node.
+  P.keep = function (kind, make) {
+    if (S.kept && S.kept.kind === kind && S.kept.touched) return S.kept.node;
+    var mine = S.kept = { kind: kind, touched: false, node: make() };
+    ["input", "change"].forEach(function (type) { mine.node.addEventListener(type, function () { mine.touched = true; }); });
+    return mine.node;
+  };
+  P.unkeep = function () { S.kept = null; };
+
   function content() {
     if (S.failed) {
       return el("div", { class: "st-first" }, el("h2", {}, w(S.failed.code === "store_broken" ? "broken_title" : "failed_title")),
@@ -167,7 +181,7 @@
     }
     if (!S.state) return el("div", { class: "st-first" }, P.loading(5));
     if (S.owner && S.state.needs_password) return P.needsPassword();
-    if (S.owner && !S.state.company_brain && !S.state.people.some(function (p) { return p.record; })) return P.firstUse();
+    if (firstUse()) return P.firstUse();
     if (S.route.tab === "settings" && !S.owner) S.route = { tab: "people", id: "" };
     var inside = S.route.tab === "settings" ? el("div", { class: "st-settings" }, P.settings()) : split(S.route.tab);
     return [el("header", { class: "st-top" + (S.route.id ? " st-top-open" : "") }, tabs(), mainButton()),
@@ -199,11 +213,11 @@
   root.addEventListener("storage", function (e) { if (e.key === "javis.ui_lang" && e.newValue) root.JavisI18n.init(e.newValue); });
   function mayLookAgain() {
     return P.looksAgain({ state: S.state, hidden: document.hidden, dialog: document.querySelector("dialog[open]"), busy: S.busy,
-      typing: document.activeElement && document.activeElement.matches("input, textarea, select"), tab: S.route.tab });
+      typing: document.activeElement && document.activeElement.matches("input, textarea, select"), tab: S.state && firstUse() ? "settings" : S.route.tab });
   }
   setInterval(function () { if (mayLookAgain()) P.reload(true); }, LOOK_AGAIN_MS);
   document.addEventListener("visibilitychange", function () {       // money and links go on while nobody looks
-    if (!document.hidden && S.state && !document.querySelector("dialog[open]")) P.reload();
+    if (mayLookAgain()) P.reload();
   });
   draw();
   // The language is known once the dashboard's words are there: waiting for it keeps the page from being drawn in another

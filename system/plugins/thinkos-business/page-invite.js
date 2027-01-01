@@ -154,7 +154,7 @@
 
   // Name, role and teams in one form. Only what was changed is sent, so it does not undo what somebody else did.
   function openInfo(person) {
-    var role = person.role || "member", teams = person.teams.slice(), base = { name: person.name, role: person.role, teams: person.teams.slice() };
+    var rev = P.S.state.rev, role = person.role || "member", teams = person.teams.slice(), base = { name: person.name, role: person.role, teams: person.teams.slice() };
     var name = P.field(w("f_name"), P.input({ maxlength: 60, autofocus: true, value: person.name, on: { input: function () { name.say(""); } } }));
     var rest = el("div", {}), hint = el("p", { class: "st-hint" });
     function drawHint() {
@@ -167,22 +167,22 @@
     }
     draw();
     P.dialog({ title: w("edit_info"), body: [name.node, rest], action: { label: w("save"), run: function (dlg) {
-      var bad = nameProblem(name.input.value), body = { id: person.id };
+      var bad = nameProblem(name.input.value), body = { rev: rev, id: person.id };
       if (bad) { name.say(w(bad)); name.input.focus(); return false; }
       if (name.input.value.trim() !== base.name) body.name = name.input.value.trim();
       if (role !== base.role) body.role = role;
-      if (teams.slice().sort().join() !== base.teams.slice().sort().join()) body.teams = teams.slice();
-      if (Object.keys(body).length === 1) return true;
+      if (!P.sameList(teams, base.teams)) body.teams = teams.slice();
+      if (Object.keys(body).length === 2) return true;
       return P.act("api/person", body).then(function (r) {
         if (r.ok) { P.saved(r); return P.reload().then(function () { return true; }); }
-        var now = r.code === "stale" && P.S.state.people.find(function (p) { return p.id === person.id; });
+        var now = r.code === "stale" && P.S.state && P.S.state.people.find(function (p) { return p.id === person.id; });
         if (now) {          // their teams as they are by now, with what was ticked here
-          teams = now.teams.filter(function (t) { return base.teams.indexOf(t) < 0 || teams.indexOf(t) >= 0; })
-            .concat(teams.filter(function (t) { return base.teams.indexOf(t) < 0 && now.teams.indexOf(t) < 0 && P.S.state.teams[t]; }));
+          teams = P.mergeList(base.teams, teams, now.teams, function (t) { return !!P.S.state.teams[t]; });
           if (role === base.role) role = now.role || "member";
           if (name.input.value.trim() === base.name) name.input.value = now.name;
           base = { name: now.name, role: now.role, teams: now.teams.slice() };
           person = now;
+          rev = P.S.state.rev;
           draw();
         }
         dlg.say(r.code === "stale" ? w(now ? "stale_kept" : "person_gone") : r.error);

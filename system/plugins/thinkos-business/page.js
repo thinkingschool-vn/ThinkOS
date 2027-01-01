@@ -296,6 +296,13 @@
     });
     return out;
   }
+  // The same for a list of ticks: what is there now, without what was unticked here, with what was ticked here. `may(id)`:
+  // can it still be ticked.
+  function mergeList(base, mine, now, may) {
+    return now.filter(function (x) { return base.indexOf(x) < 0 || mine.indexOf(x) >= 0; })
+      .concat(mine.filter(function (x) { return base.indexOf(x) < 0 && now.indexOf(x) < 0 && may(x); }));
+  }
+  function sameList(a, b) { return a.slice().sort().join() === b.slice().sort().join(); }
   // Personal plans this form shares that the place did not have: each needs a yes of its own.
   function newPlans(base, draft, options) {
     return options.ai_accounts.filter(function (a) {
@@ -328,7 +335,7 @@
     isLocalOrigin: isLocalOrigin, suggestId: suggestId, idProblem: idProblem, routeOf: routeOf, hashOf: hashOf, stateOf: stateOf,
     whyNot: whyNot, accountKey: accountKey, accountOf: accountOf, providerName: providerName, grantRows: grantRows,
     teamRows: teamRows, givenByTeams: givenByTeams, limitFrom: limitFrom, draftOf: draftOf, bodyOf: bodyOf, differs: differs, mergeDraft: mergeDraft,
-    newPlans: newPlans, reloadBrains: reloadBrains, looksAgain: looksAgain, isUnpriced: isUnpriced,
+    mergeList: mergeList, sameList: sameList, newPlans: newPlans, reloadBrains: reloadBrains, looksAgain: looksAgain, isUnpriced: isUnpriced,
   };
   if (root) root.ThinkStaff = api;
   else module.exports = api;
