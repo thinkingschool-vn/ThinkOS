@@ -504,6 +504,8 @@
   "common.delete": "Xoá",
   "common.edit": "Sửa",
   "common.retry": "Thử lại",
+  "common.undo": "Hoàn tác",
+  "common.locked": "Đã khoá",
   "common.none": "Chưa có gì",
   "err.auth.bad_credentials": "Sai tài khoản hoặc mật khẩu",
   "err.auth.exists": "Đã có tài khoản - hãy đăng nhập.",
