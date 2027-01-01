@@ -1105,6 +1105,10 @@ body.has-rail .hud { margin-left: var(--rail-w); width: calc(100% - var(--rail-w
   .rail-nav { flex-direction: column; overflow: visible; gap: 2px; padding: 0; }
   /* The sheet itself scrolls, so nothing inside may shrink (2026-11-06: a squeezed menu spilled over its neighbours). */
   .rail > * { flex-shrink: 0; }
+  /* Everything that is pressed in the sheet is 44px high. */
+  .rail .rail-lang-sel, .rail .rail-sys .bp-btn, .rail .rail-foot .rf-star, .rail .rail-foot .rf-install { height: 44px; min-height: 44px; }
+  .rail .rail-foot #themeToggle, .rail .rail-foot #soundToggle { width: 44px; height: 44px; }
+  .rail .rail-foot .rf-author { display: flex; align-items: center; min-height: 44px; margin: 0; }
 
   /* Mục "Hệ thống" ở đáy tấm "Thêm": chọn brain, đổi tông, loa và trạng thái; Cài đặt dùng mục rail duy nhất. */
   .rail-sys { margin-top: 8px; padding: 10px 6px 4px; border-top: 1px solid var(--glass-brd);

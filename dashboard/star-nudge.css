@@ -4,7 +4,7 @@
    Màu vàng của ngôi sao cố định ở cả hai tông: đó là màu của chính nút Star trên GitHub mà
    người dùng sắp đi tìm, nhìn quen mắt thì bấm trúng. */
 .sn-wrap {
-  position: fixed; right: 20px; bottom: 20px; z-index: 3350; width: min(400px, calc(100vw - 32px));
+  position: fixed; right: 20px; bottom: calc(20px + var(--bar-h, 0px)); z-index: 3350; width: min(400px, calc(100vw - 32px));
   opacity: 0; transform: translateY(16px) scale(.98); transition: opacity .22s ease, transform .22s ease;
 }
 .sn-wrap.sn-hien { opacity: 1; transform: none; }

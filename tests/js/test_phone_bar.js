@@ -23,7 +23,8 @@ function check(name, cond, detail) {
 const ids = (list) => list.map((x) => x.id).join();
 
 // One page load of the shell on a phone (or a computer), with a history that answers popstate like a browser.
-function load({ phone = true } = {}) {
+// `allInBar`: an account with four sections or fewer, whose rows are all hidden in the sheet.
+function load({ phone = true, allInBar = false } = {}) {
   const docOn = {}, winOn = {}, mqOn = [], clock = { now: 1000 };
   const doc = { activeElement: null };
   const classes = new Set();
@@ -32,13 +33,21 @@ function load({ phone = true } = {}) {
   const node = (name, kids = []) => {
     const el = { name, attrs: {}, inert: false, innerHTML: "", isConnected: true,
       setAttribute(k, v) { el.attrs[k] = String(v); }, removeAttribute(k) { delete el.attrs[k]; },
-      contains: (x) => x === el || kids.indexOf(x) >= 0, focus() { doc.activeElement = el; },
+      contains: (x) => x === el || kids.indexOf(x) >= 0,
+      // Like a browser: an element that is not drawn has no box and does not take the focus.
+      hidden: false, getClientRects: () => (el.hidden ? [] : [{}]),
+      focus() { if (!el.hidden) doc.activeElement = el; },
       querySelector: () => null, querySelectorAll: () => [] };
     return el;
   };
   const row = node("row"), moreBtn = node("moreBtn"), navToggle = node("navToggle");
-  const rail = node("rail", [row]);
-  rail.querySelector = () => row;
+  const langBox = node("langBox");
+  row.hidden = allInBar;
+  const rail = node("rail", [row, langBox]);
+  const controls = [row, langBox];   // in page order
+  rail.querySelector = (s) => (s.indexOf(":not(.in-bar)") >= 0 ? (allInBar ? null : row) : controls[0]);
+  rail.querySelectorAll = () => controls;
+  let layer = null;   // what is open above the sheet, as a selector it matches
   const hud = node("hud"), cview = node("cview"), input = node("chatInput");
   const byId = { moreBtn, navToggle, cview, sectionHead: node("sectionHead"), homeHead: node("homeHead") };
   const entries = [null];
@@ -53,9 +62,11 @@ function load({ phone = true } = {}) {
   const mq = { matches: phone, addEventListener: (t, f) => mqOn.push(f) };
   Object.assign(doc, { body, documentElement: {},
     getElementById: (id) => byId[id] || null,
-    querySelector: (s) => (s === ".rail" ? rail : s === ".hud" ? hud : s === "#cview" ? cview : null),
+    querySelector: (s) => (s === ".rail" ? rail : s === ".hud" ? hud : s === "#cview" ? cview
+      : layer && s.split(/\s*,\s*/).indexOf(layer) >= 0 ? {} : null),
     querySelectorAll: () => [],
-    addEventListener: (t, f) => (docOn[t] = docOn[t] || []).push(f) });
+    addEventListener: (t, f, capture) => { (docOn[t] = docOn[t] || []).push(f); if (capture === true) captured.push(t); } });
+  const captured = [];
   const box = { console, setTimeout, JSON, Object, Array, String, Date: { now: () => clock.now }, document: doc, history,
     addEventListener: (t, f) => (winOn[t] = winOn[t] || []).push(f), matchMedia: () => mq,
     localStorage: { getItem: () => null, setItem() {} }, t: (k) => VI[k] || k, ic: () => "<svg></svg>",
@@ -66,7 +77,8 @@ function load({ phone = true } = {}) {
   const click = (...matches) => (docOn.click || []).forEach((f) =>
     f({ target: { closest: (q) => (matches.some((m) => q.split(/\s*,\s*/).indexOf(m) >= 0) ? { dataset: {} } : null) } }));
   return {
-    box, S: box.JavisShell, doc, classes, rail, row, moreBtn, navToggle, hud, cview, input, history, clock, click,
+    box, S: box.JavisShell, doc, classes, rail, row, langBox, captured,
+    above(sel) { layer = sel; }, moreBtn, navToggle, hud, cview, input, history, clock, click,
     open: () => classes.has("more-open"),
     key: (key) => (docOn.keydown || []).forEach((f) => f({ key })),
     back() { history.back(); this.settle(); },
@@ -143,6 +155,35 @@ p.navToggle.focus(); p.click("#navToggle");
 check("the header button opens the same sheet (accounts with no More)", p.open() && p.navToggle.attrs["aria-expanded"] === "true");
 p.key("Escape"); p.settle();
 check("... and focus returns to it", p.doc.activeElement === p.navToggle);
+
+// ---- an account with four sections or fewer ----
+p = load({ allInBar: true });
+p.navToggle.focus(); p.click("#navToggle");
+check("with every row in the bar, focus goes to the first control that is drawn", p.doc.activeElement === p.langBox,
+  p.doc.activeElement && p.doc.activeElement.name);
+
+// ---- Esc closes the top layer only ----
+for (const sel of [".bp-pop.open", ".mp-overlay.open", ".modal-overlay.open", ".info-pop", ".sn-wrap", ".inud-wrap"]) {
+  p = load();
+  p.tapMore(); p.above(sel); p.key("Escape"); p.settle();
+  const kept = p.open();
+  p.above(null); p.key("Escape"); p.settle();
+  check("Esc leaves the sheet under " + sel + ", and closes it next", kept && !p.open(), [kept, p.open()]);
+}
+check("Esc is read before a layer above closes itself", load().captured.indexOf("keydown") >= 0);
+
+// ---- 44px targets on a phone, and nothing over the bar ----
+const STAR = read("dashboard/star-nudge.css");
+const phoneConsole = CCSS.slice(CCSS.indexOf("/* The menu is the \"More\" sheet"));
+const tall = (sel) => {
+  const rule = phoneConsole.split("}").find((r) => r.split("{")[0].split(",").some((s) => s.replace(/\/\*[\s\S]*?\*\//g, "").trim() === sel));
+  return !!rule && /(min-)?height: 44px/.test(rule);
+};
+for (const sel of [".rail .rail-lang-sel", ".rail .rail-foot #themeToggle", ".rail .rail-foot #soundToggle",
+  ".rail .rail-foot .rf-star", ".rail .rail-foot .rf-install", ".rail .rail-sys .bp-btn", ".rail .rail-foot .rf-author"]) {
+  check(sel + " is at least 44px high in the sheet", tall(sel));
+}
+check("the star card stays above the bar", /\.sn-wrap \{\s*position: fixed; right: 20px; bottom: calc\(20px \+ var\(--bar-h, 0px\)\);/.test(STAR));
 
 // ---- the bar in the page ----
 const phoneCss = CSS.slice(CSS.indexOf("/* ---- phone: bottom bar"));

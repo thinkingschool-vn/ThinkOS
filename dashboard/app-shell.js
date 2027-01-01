@@ -161,6 +161,8 @@
   var PHONE_BAR = ["today", "chat", "work", "customers"];
   // One touch on an iPhone can arrive as two clicks, and the second must not close what the first opened.
   var GHOST_MS = 400;
+  // Open above the sheet: brain picker, reorder box, dialog, (i) note, star card, install guide.
+  var ABOVE_SHEET = ".bp-pop.open, .mp-overlay.open, .modal-overlay.open, .info-pop, .sn-wrap, .inud-wrap";
   var phone = window.matchMedia ? window.matchMedia("(max-width: 860px)") : null;
   // step: our history entry is in place; skip: popstate events our own history.back() is about to cause.
   var more = { open: false, at: 0, step: false, skip: 0, from: null };
@@ -195,7 +197,10 @@
     var rail = showMore(true);
     // Android's Back closes the sheet instead of leaving the app.
     try { window.history.pushState({ jvm: 1 }, ""); more.step = true; } catch (e) { /* no history: Back leaves as before */ }
-    var first = rail.querySelector(".rail-item:not(.in-bar)") || rail.querySelector("button, select, a[href]");
+    // The first drawn control: the bar's rows are hidden here, for some accounts all of them.
+    var first = Array.prototype.filter.call(rail.querySelectorAll("button, select, a[href]"), function (el) {
+      return el.getClientRects().length > 0;
+    })[0];
     if (first) first.focus({ preventScroll: true });
   }
   function closeMore(byBack) {
@@ -217,7 +222,10 @@
     if (more.skip) { more.skip--; return; }
     if (more.open && !(e.state && e.state.jvm)) closeMore(true);
   });
-  document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeMore(); });
+  // Esc closes the top layer only: read in capture, before that layer closes itself.
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && more.open && !document.querySelector(ABOVE_SHEET)) closeMore();
+  }, true);
   // Rotating a phone keeps the sheet; a window that became a computer's has no sheet.
   if (phone && phone.addEventListener) phone.addEventListener("change", function () { if (!phone.matches) closeMore(); });
   document.addEventListener("click", function (e) {
