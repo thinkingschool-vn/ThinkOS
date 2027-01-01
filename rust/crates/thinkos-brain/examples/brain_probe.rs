@@ -6,7 +6,10 @@ use std::time::Instant;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use thinkos_brain::{BrainError, GraphCache, files_search, probe};
-use thinkos_types::plan::{Cancel, FilesSearch, Graph};
+use thinkos_types::{
+    exact::plain,
+    plan::{Cancel, FilesSearch, Graph},
+};
 
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "lowercase")]
@@ -16,13 +19,16 @@ enum Request {
         items: Vec<String>,
     },
     Decode {
+        #[serde(deserialize_with = "plain")]
         bytes: Vec<u8>,
         ignore: bool,
     },
     Search {
+        #[serde(deserialize_with = "plain")]
         plan: FilesSearch,
     },
     Graph {
+        #[serde(deserialize_with = "plain")]
         plan: Graph,
         #[serde(default)]
         fresh: bool,

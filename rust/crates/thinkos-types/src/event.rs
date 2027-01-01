@@ -1,5 +1,7 @@
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, de::DeserializeOwned};
 use serde_json::{Map, Value};
+
+use crate::exact::plain;
 
 /// One event of an engine turn, as `query()` yields it in `server/claude_sdk_engine.py`.
 ///
@@ -74,11 +76,23 @@ pub struct FinalEvent {
         skip_serializing_if = "Option::is_none"
     )]
     pub cost_usd: Option<Option<f64>>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "plain",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub duration_ms: Option<u64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "plain",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub tokens_in: Option<u64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "plain",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub tokens_out: Option<u64>,
     /// The answer was complete but the engine never sent its closing summary.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -109,7 +123,7 @@ pub struct ErrorEvent {
 fn present<'de, D, T>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
 where
     D: Deserializer<'de>,
-    T: Deserialize<'de>,
+    T: DeserializeOwned,
 {
-    Option::deserialize(deserializer).map(Some)
+    plain(deserializer).map(Some)
 }
