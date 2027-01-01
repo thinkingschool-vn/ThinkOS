@@ -9,6 +9,7 @@ members = [
     "crates/thinkos-http",
     "crates/thinkos-engine",
     "crates/thinkos-hub",
+    "crates/thinkos-jobs",
     "crates/thinkos-server",
 ]
 
@@ -84,6 +85,7 @@ thinkos-config = { path = "crates/thinkos-config" }
 thinkos-engine = { path = "crates/thinkos-engine" }
 thinkos-http = { path = "crates/thinkos-http" }
 thinkos-hub = { path = "crates/thinkos-hub" }
+thinkos-jobs = { path = "crates/thinkos-jobs" }
 thinkos-process = { path = "crates/thinkos-process" }
 thinkos-store = { path = "crates/thinkos-store" }
 thinkos-types = { path = "crates/thinkos-types" }

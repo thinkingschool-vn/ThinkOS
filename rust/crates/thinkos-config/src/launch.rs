@@ -27,7 +27,7 @@ Usage: thinkos-server [options]
 
 A value can also be written as --port=8000. A flag wins over its variable.
 THINKOS_RUST_READS=0 leaves every read to Python.
-THINKOS_RUST_ENGINE lists the parts of a chat turn done here: api,mcp,process (default api,mcp). 0 leaves all to Python.
+THINKOS_RUST_ENGINE lists the parts done here: api,mcp,process,jobs (default api,mcp,jobs). 0 leaves all to Python.
 ";
 
 /// Where the server listens.
@@ -41,7 +41,7 @@ pub struct Config {
     pub app_root: PathBuf,
     /// Whether this server does the reads that Python hands over. Off, Python does them all.
     pub rust_reads: bool,
-    /// Which parts of a chat turn this server does.
+    /// Which parts of the work of Python this server does.
     pub rust_engine: RustEngine,
 }
 
@@ -56,7 +56,7 @@ pub enum Launch {
 pub enum ConfigError {
     #[error("{name}={value:?} is not a port number (0 to 65535)")]
     InvalidPort { name: String, value: String },
-    #[error("THINKOS_RUST_ENGINE={0:?} is not a list of api, mcp and process, or 0")]
+    #[error("THINKOS_RUST_ENGINE={0:?} is not a list of api, mcp, process and jobs, or 0")]
     InvalidRustEngine(String),
     #[error("unknown argument {0:?}, see --help")]
     UnknownArgument(String),
@@ -389,7 +389,7 @@ mod tests {
         assert_eq!(chosen(&off), Ok(RustEngine::OFF));
         let error = chosen(&[("THINKOS_RUST_ENGINE", "apo")]).unwrap_err();
         assert!(error.to_string().contains("apo"), "{error}");
-        assert!(USAGE.contains("THINKOS_RUST_ENGINE"));
+        assert!(USAGE.contains("default api,mcp,jobs"));
     }
 
     #[test]

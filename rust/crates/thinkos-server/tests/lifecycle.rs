@@ -55,8 +55,16 @@ fn main() -> ExitCode {
             "python_ends_when_the_server_is_killed",
             python_ends_when_the_server_is_killed,
         ),
+        trial(
+            "a_ledger_that_cannot_be_opened_refuses_the_clock_and_the_server_goes_on",
+            a_ledger_that_cannot_be_opened_refuses_the_clock_and_the_server_goes_on,
+        ),
         trial("a_missing_python_is_reported", a_missing_python_is_reported),
         trial("too_many_crashes_are_the_end", too_many_crashes_are_the_end),
+        trial(
+            "a_python_whose_turn_it_is_not_ends_the_server_with_its_code",
+            a_python_whose_turn_it_is_not_ends_the_server_with_its_code,
+        ),
         trial(
             "crashes_long_ago_do_not_count",
             crashes_long_ago_do_not_count,
@@ -114,6 +122,7 @@ mod fake {
         let hello: Hello = serde_json::from_str(&line).unwrap();
         match mode {
             "crash" => return ExitCode::from(3),
+            "not-its-turn" => return ExitCode::from(75),
             "other-version" => {
                 say(r#"THINKOS-BRIDGE {"v":2,"port":1}"#);
                 thread::sleep(PATIENCE);
@@ -186,11 +195,11 @@ mod fake {
         let _ = stdout.flush();
     }
 
-    fn ask_the_line(port: u16, key: &str) -> String {
+    fn ask_the_line(port: u16, key: &str, open: &str, job: &str) -> String {
         let mut line = TcpStream::connect(("127.0.0.1", port)).unwrap();
         writeln!(
             line,
-            r#"{{"v":1,"key":"{key}","open":"process","job":{{"program":"p","args":[],"env":[],"cwd":null}}}}"#
+            r#"{{"v":1,"key":"{key}","open":"{open}","job":{job}}}"#
         )
         .unwrap();
         let mut answer = String::new();
@@ -213,7 +222,13 @@ mod fake {
             let exposed = env::vars_os().any(|(_, value)| value.to_string_lossy().contains(key))
                 || env::args().any(|arg| arg.contains(key));
             let line = match hello.line_port {
-                Some(port) if head.starts_with("GET /line ") => ask_the_line(port, key),
+                Some(port) if head.starts_with("GET /line ") => {
+                    let job = r#"{"program":"p","args":[],"env":[],"cwd":null}"#;
+                    ask_the_line(port, key, "process", job)
+                }
+                Some(port) if head.starts_with("GET /clock ") => {
+                    ask_the_line(port, key, "clock", "{}")
+                }
                 port => format!("{port:?}"),
             };
             let offered = head.contains("x-thinkos-can: ");
@@ -378,6 +393,16 @@ fn python_learns_of_a_line_that_its_key_opens() {
     assert!(answer.contains("line=None"), "{answer}");
 }
 
+fn a_ledger_that_cannot_be_opened_refuses_the_clock_and_the_server_goes_on() {
+    let server = Server::start("clock", "serve");
+    server.get_when_ready();
+    // The state folder that this Python names does not exist.
+    let answer = server.get("/clock").unwrap();
+    let refused = r#"{"type":"refused","why":"the ledger cannot be used"}"#;
+    assert!(answer.contains(refused), "{answer}");
+    server.get_when_ready();
+}
+
 fn python_ends_when_the_server_is_killed() {
     let mut server = Server::start("killed", "serve");
     server.get_when_ready();
@@ -496,6 +521,25 @@ async fn ready(mut seen: watch::Receiver<Option<Arc<Upstream>>>) {
 
 async fn never(_: watch::Receiver<Option<Arc<Upstream>>>) {
     std::future::pending().await
+}
+
+fn a_python_whose_turn_it_is_not_ends_the_server_with_its_code() {
+    let (outcome, _) = supervised("not-its-turn", &quick(), never);
+    assert!(
+        matches!(outcome, Err(PythonError::NotItsTurn)),
+        "{outcome:?}"
+    );
+    let folder = env::temp_dir().join(format!("thinkos-turn-{}", std::process::id()));
+    std::fs::create_dir_all(folder.join("server")).unwrap();
+    std::fs::write(folder.join("server/thinkos_bridge.py"), "").unwrap();
+    let ended = command("not-its-turn")
+        .env("THINKOS_APP_ROOT", &folder)
+        .output()
+        .unwrap();
+    let _ = std::fs::remove_dir_all(&folder);
+    assert_eq!(ended.status.code(), Some(75));
+    let said = String::from_utf8(ended.stderr).unwrap();
+    assert_eq!(said.lines().count(), 1, "{said}");
 }
 
 fn too_many_crashes_are_the_end() {

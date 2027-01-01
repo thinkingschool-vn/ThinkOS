@@ -16,7 +16,7 @@ mod tunnel;
 mod upstream;
 
 pub use proxy::{App, CurrentUpstream};
-pub use python::{PythonError, PythonSide, RestartPolicy, supervise};
+pub use python::{NOT_ITS_TURN, PythonError, PythonSide, RestartPolicy, supervise};
 pub use serve::{Listeners, ServeError, bind, run, serve, serve_with, shutdown_signal};
 pub use sign_in::Judge;
 pub use thinkos_config::{Config, ConfigError, RustEngine};

@@ -7,13 +7,14 @@ use std::{
 };
 
 use serde_json::{Value, json};
+use thinkos_jobs::Ledger;
 use thinkos_server::{
     RustEngine,
     line::{Door, Line, Running, Work},
 };
 use thinkos_types::line::{
-    EngineJob, FromEngine, FromProcess, McpAnswer, McpAsk, McpFrame, McpJob, McpOutcome,
-    ProcessJob, ToEngine, ToProcess,
+    ClockJob, EngineJob, FromClock, FromEngine, FromProcess, McpAnswer, McpAsk, McpFrame, McpJob,
+    McpOutcome, ProcessJob, ToClock, ToEngine, ToProcess,
 };
 use tokio::{
     io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
@@ -123,6 +124,10 @@ impl Work for Fake {
     }
 
     fn process(&self, _: ProcessJob, _: Receiver<ToProcess>, _: Sender<FromProcess>) -> Running {
+        Box::pin(async {})
+    }
+
+    fn clock(&self, _: ClockJob, _: Ledger, _: Receiver<ToClock>, _: Sender<FromClock>) -> Running {
         Box::pin(async {})
     }
 }

@@ -1,11 +1,12 @@
-//! The line between `server/thinkos_line.py` and the Rust server: one TCP connection per engine turn, MCP session or
-//! child process, one JSON value per line. See `docs/dev/rust/dot-4-dac-ta.md`, sections 3 to 6.
+//! The line between `server/thinkos_line.py` and the Rust server: one TCP connection per engine turn, MCP session,
+//! child process or clock, one JSON value per line. See `docs/dev/rust/dot-4-dac-ta.md`, sections 3 to 6.
 
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+pub use crate::clock::*;
 use crate::exact::plain;
 pub use crate::frame::McpFrame;
 
@@ -28,6 +29,7 @@ pub enum Open {
     Engine(Box<EngineJob>),
     Mcp(Box<McpJob>),
     Process(Box<ProcessJob>),
+    Clock(ClockJob),
 }
 
 /// The answer to an [`Opening`]. Until it is `ready`, Python may still do the work itself.
