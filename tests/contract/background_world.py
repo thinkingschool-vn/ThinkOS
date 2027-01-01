@@ -126,6 +126,18 @@ class JobTool(FakeMcp):
         return answer
 
 
+def _put_in_place(beside: Path, path: Path) -> None:
+    """Windows refuses while the server reads the file, which takes it moments."""
+    until = time.monotonic() + 5
+    while True:
+        try:
+            return os.replace(beside, path)
+        except PermissionError:
+            if time.monotonic() > until:
+                raise
+            time.sleep(0.005)
+
+
 class BackgroundWorld(World):
     """`command`: as in ServerProcess. `mistakes`: part of a brain's path -> a name in server_hooks/broken_server.py.
     `share`: another world whose AI, tool and jobs this one uses too. `folders`: the root of another world, to run on
@@ -252,7 +264,7 @@ class BackgroundWorld(World):
         assert "enabled: false" in text
         beside = path.with_suffix(".edit")
         beside.write_text(text.replace("enabled: false", "enabled: true"), encoding="utf-8")
-        os.replace(beside, path)
+        _put_in_place(beside, path)
 
     def make_due(self, job: Job, due: float | None = None) -> None:
         """Time goes by: the next run of this job is due now. Only while nothing else writes the files of its brain."""
@@ -265,7 +277,7 @@ class BackgroundWorld(World):
             next(r for r in stored["reminders"] if r["id"] == job.id)["due_at"] = job.due
         beside = path.with_suffix(".edit")
         beside.write_text(json.dumps(stored, ensure_ascii=False, indent=2), encoding="utf-8")
-        os.replace(beside, path)
+        _put_in_place(beside, path)
         keep_copy(self.control, path)
 
     # ---- moments and ends
@@ -276,7 +288,7 @@ class BackgroundWorld(World):
             (self.control / name).unlink(missing_ok=True)
         beside = self.control / "hold.new"
         beside.write_text(moment, encoding="utf-8")
-        os.replace(beside, self.control / "hold")
+        _put_in_place(beside, self.control / "hold")
 
     def stands_still(self) -> bool:
         return (self.control / "held").exists()
