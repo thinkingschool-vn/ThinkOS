@@ -678,6 +678,8 @@ async def _vong_stream(client_or_none, url, headers, payload, kieu, transport=No
                             round_meter.received(obj.get("choices"))
                             if gom.usage:
                                 _seen_usage({"usage": gom.usage})
+                            if obj.get("error"):   # OpenRouter sends it next to an empty choice
+                                round_meter.failed()
                             if piece:
                                 da_nha = True
                                 yield {"type": "delta", "content": piece}
@@ -724,6 +726,7 @@ async def _vong_stream(client_or_none, url, headers, payload, kieu, transport=No
                         elif t == "message_stop":
                             break
                     if err is not None:
+                        round_meter.failed()
                         text = json.dumps({"error": err} if kieu == "cc" else {"type": "error", "error": err},
                                           ensure_ascii=False)
                         yield {"type": "_vong", "r": _VongDaGom(_ma_loi_stream(err), text=text, headers={})}
@@ -1370,7 +1373,10 @@ async def _openai_compat_stream(url, label, api_key, model, messages, reasoning,
         payload["reasoning_effort"] = api_effort(reasoning)
     payload.update(extra_payload or {})
     payload.update(fast_extra or {})   # Fast mode (0.164.0)
-    round_meter.begin(payload)
+    stop = round_meter.begin(payload)
+    if stop:
+        yield {"type": "spend_stop", "content": stop}
+        return
     try:
         timeout = httpx.Timeout(120.0, connect=15.0)
         async with httpx.AsyncClient(timeout=timeout, transport=transport) as client:
@@ -1410,6 +1416,7 @@ async def _openai_compat_stream(url, label, api_key, model, messages, reasoning,
                         # An error sent inside the stream (status already 200): a cut or failed answer must be
                         # reported, never shown as finished. The Responses transport sends exactly this shape.
                         err = obj["error"] if isinstance(obj["error"], dict) else {"message": str(obj["error"])}
+                        round_meter.failed()
                         for ev in _refusal_events(label, model, _ma_loi_stream(err),
                                                   json.dumps({"error": err}, ensure_ascii=False), None):
                             yield ev
@@ -1707,7 +1714,10 @@ async def _anthropic_stream_once(api_key, model, messages, reasoning="off", fast
     if sys_txt:
         payload["system"] = sys_txt
     _apply_anthropic_cache(payload)   # system + 3 msg cuối được cache → giảm ~75% input cost
-    round_meter.begin(payload)
+    stop = round_meter.begin(payload)
+    if stop:
+        yield {"type": "spend_stop", "content": stop}
+        return
     try:
         timeout = httpx.Timeout(120.0, connect=15.0)
         async with httpx.AsyncClient(timeout=timeout) as client:
@@ -1776,6 +1786,7 @@ async def _anthropic_stream_once(api_key, model, messages, reasoning="off", fast
                             _observe_team_request(_request_usage({"usage": request_usage, "content": []}, usage_event_id))
                             _seen_usage({"usage": request_usage, "content": []})
                     elif t == "error":
+                        round_meter.failed()
                         yield {"type": "error", "content": f"{label}: {(obj.get('error') or {}).get('message', _c('lỗi', 'error'))}"}
                         return
                 if (usage_in or usage_out) and not round_meter.active():   # a meter notes the round itself
@@ -1957,7 +1968,10 @@ async def _openrouter_stream_once(api_key, model, messages, reasoning="off", fas
     payload.update(fast_extra)
     # Jittered retry - CHỈ cho transient (429/5xx hoặc network exception) và CHỈ khi chưa yield text.
     max_attempts = 3
-    round_meter.begin(payload)
+    stop = round_meter.begin(payload)
+    if stop:
+        yield {"type": "spend_stop", "content": stop}
+        return
     for attempt in range(1, max_attempts + 1):
         got_content = False
         scrubber = _ThinkScrubber()   # gỡ <think> inline; fresh mỗi attempt
@@ -2010,6 +2024,8 @@ async def _openrouter_stream_once(api_key, model, messages, reasoning="off", fas
                             _observe_team_request(_request_usage(obj, usage_event_id))
                             _seen_usage(obj)
                         round_meter.received(obj.get("choices"))
+                        if obj.get("error"):
+                            round_meter.failed()
                         ch = (obj.get("choices") or [{}])[0]
                         if ch.get("finish_reason"):
                             finish = ch["finish_reason"]

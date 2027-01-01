@@ -443,14 +443,51 @@ async def rounds_that_do_not_end():
         engine.GROQ_URL = real
     check("no connection to the provider costs nothing", heard == [], heard)
 
-    # A round that broke uses the limit up: the turn is not run again past it.
-    heard = []
-    with contextlib.redirect_stderr(io.StringIO()):
-        evs = await turn(lambda: engine.thu_lai_khi_tam_thoi(LOOPS["openai"][1]),
-                         [(200, "text/event-stream",
-                           b'data: {"error": {"message": "overloaded", "code": 503}}\n\n')] * 3, meter(heard, stop_at=1))
-    check("a broken round that reaches the limit is not run again", len(SEEN) == 1 and kinds(evs)[-1] == "spend_stop",
-          (len(SEEN), kinds(evs), heard))
+    # The provider's own error before any output costs nothing, however often the turn is run again. After some output
+    # the round is paid for, and a turn whose broken round used the limit up is not run again.
+    def failing(name, shape, first=()):
+        err = {"message": "overloaded", "code": 503, "type": "overloaded_error"}
+        events = [*first, {"type": "error", "error": err} if shape == "anthropic" else {"error": err}]
+        if name.startswith("openrouter"):     # it sends the error next to an empty choice
+            events[-1]["choices"] = [{"index": 0, "delta": {"content": ""}, "finish_reason": "error"}]
+        return 200, "text/event-stream", b"".join(b"data: " + json.dumps(e).encode() + b"\n\n" for e in events)
+
+    thought = {"openai": {"choices": [{"index": 0, "delta": {"reasoning_content": "y" * 400}}]},
+               "anthropic": {"type": "content_block_delta", "index": 0,
+                             "delta": {"type": "thinking_delta", "thinking": "y" * 400}}}
+    ways.append(("openrouter", "openai",
+                 lambda: engine.openrouter_chat_with_mcp("k", "m/x", ASK, "off", TOOLS, ROUTE)))
+    real_wait, engine._jittered_backoff = engine._jittered_backoff, lambda *a, **k: 0
+    try:
+        for name, shape, run in ways:
+            def again(run=run):
+                return engine.thu_lai_khi_tam_thoi(run)
+
+            heard = []
+            with contextlib.redirect_stderr(io.StringIO()):
+                evs = await turn(again, [failing(name, shape)] * 3, meter(heard))
+            check(f"{name}: an error before any output costs nothing",
+                  not any(tin or tout for tin, tout in heard) and kinds(evs)[-1] == "error", (heard, kinds(evs)))
+            heard = []
+            with contextlib.redirect_stderr(io.StringIO()):
+                await turn(run, [failing(name, shape, [thought[shape]])], meter(heard))
+            check(f"{name}: an error after some output is an estimate",
+                  len(heard) == 1 and heard[0][0] > 0 and heard[0][1] == 100, heard)
+        for name, run in {"openai": LOOPS["openai"][1], **{f"{k} without tools": v for k, v in plain.items()}}.items():
+            async def again(run=run, by_hand=name.startswith(("anthropic", "openrouter"))):
+                # These two do not mark the error as passing, so nothing runs them again: two runs under one meter.
+                for _ in range(2 if by_hand else 1):
+                    async for ev in run() if by_hand else engine.thu_lai_khi_tam_thoi(run):
+                        yield ev
+
+            shape = "anthropic" if name.startswith("anthropic") else "openai"
+            with contextlib.redirect_stderr(io.StringIO()):
+                evs = await turn(again, [failing(name, shape, [thought[shape]])] * 3, meter([], stop_at=1))
+            check(f"{name}: a broken round that reaches the limit is not run again",
+                  len(SEEN) == 1 and evs[-1] == {"type": "spend_stop", "content": "Daily limit reached"},
+                  (len(SEEN), kinds(evs)))
+    finally:
+        engine._jittered_backoff = real_wait
 
 
 async def meter_back_after_a_tool():

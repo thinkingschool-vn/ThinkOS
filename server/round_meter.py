@@ -143,6 +143,14 @@ def refused() -> None:
         rnd.sent = rnd.sent_before
 
 
+def failed() -> None:
+    """The provider reported an error of its own inside the reply. Before any output or usage that is a refusal; after
+    some, the round was paid for."""
+    rnd = _open()
+    if rnd is not None and not (rnd.chars or rnd.tokens_in or rnd.tokens_out):
+        refused()
+
+
 def received(piece) -> None:
     """A streamed piece of the reply."""
     rnd = _open()
@@ -172,7 +180,7 @@ def note(tokens_in: int, tokens_out: int, reply=None) -> str:
     if meter is None:
         return ""
     rnd, meter.round = meter.round, None
-    return _ask(meter, lambda: rnd.tokens(tokens_in, tokens_out, reply) if rnd else (tokens_in, tokens_out))
+    return _ask(meter, lambda: rnd.tokens(tokens_in, tokens_out, reply) if rnd and rnd.sent else (tokens_in, tokens_out))
 
 
 def _ask(meter: _Meter, tokens: Callable[[], tuple]) -> str:

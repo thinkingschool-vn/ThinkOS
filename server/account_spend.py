@@ -195,8 +195,8 @@ def refusal(user_id: str, provider: str = "", model: str = "") -> str:
 
 def _settle(noted) -> None:
     """After an amount was taken in: read the total of a limited account that had none yet, and tell the account, once
-    a day, when the amount took it past the warning share of its limit but not to the limit itself. Call without the lock: the limit is asked of
-    the provider and the notifier is not ours. Never raises."""
+    a day, when the amount took it past the warning share of its limit but not to the limit itself. Call without the
+    lock: the limit is asked of the provider and the notifier is not ours. Never raises."""
     if noted is None:
         return
     day, uid, usd, after = noted
