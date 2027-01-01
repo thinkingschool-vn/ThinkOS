@@ -4,6 +4,8 @@
 """
 from _paths import ROOT, SERVER  # noqa: E402,F401
 import asyncio
+import contextlib
+import io
 import json
 import os
 import sys
@@ -92,6 +94,33 @@ def an_round(text="", tool=None, tin=100, tout=10):
                     "usage": {"input_tokens": tin, "output_tokens": tout}})
 
 
+def cc_streamed_tool_round():
+    call = {"index": 0, "id": "t1", "type": "function",
+            "function": {"name": "look_up", "arguments": json.dumps({"id": "t1"})}}
+    return as_sse([{"choices": [{"index": 0, "delta": d}]}
+                   for d in ({"content": "look"}, {"content": "ing"}, {"tool_calls": [call]})]
+                  + [{"choices": [], "usage": {"prompt_tokens": 100, "completion_tokens": 10}}])
+
+
+def an_streamed_tool_round():
+    def delta(index, **d):
+        return {"type": "content_block_delta", "index": index, "delta": d}
+
+    return as_sse([
+        {"type": "message_start", "message": {"usage": {"input_tokens": 100}}},
+        {"type": "content_block_start", "index": 0, "content_block": {"type": "text", "text": ""}},
+        delta(0, type="text_delta", text="look"), delta(0, type="text_delta", text="ing"),
+        {"type": "content_block_stop", "index": 0},
+        {"type": "content_block_start", "index": 1,
+         "content_block": {"type": "tool_use", "id": "t1", "name": "look_up", "input": {}}},
+        delta(1, type="input_json_delta", partial_json=json.dumps({"id": "t1"})),
+        {"type": "content_block_stop", "index": 1},
+        {"type": "message_delta", "delta": {"stop_reason": "tool_use"}, "usage": {"output_tokens": 10}},
+        {"type": "message_stop"}])
+
+
+STREAMED = {"openai": cc_streamed_tool_round, "anthropic": an_streamed_tool_round}
+
 LOOPS = {
     "openai": (cc_round, lambda: engine.openai_chat_with_mcp("k", "gpt-test", ASK, "off", TOOLS, ROUTE)),
     "anthropic": (an_round,
@@ -163,23 +192,96 @@ async def both_loops():
         check(f"{name}: a finished answer is still given",
               texts(evs) == ["done"] and "spend_stop" not in kinds(evs), kinds(evs))
 
+        evs = await turn(run, [STREAMED[name]()], meter([], stop_at=1))
+        shown = [e for e in evs if e["type"] == "text"]
+        check(f"{name}: streamed text of a stopped round is marked as already shown",
+              "".join(e["content"] for e in evs if e["type"] == "delta") == "looking"
+              and shown == [{"type": "text", "content": "looking", "streamed": True}]
+              and evs[-1]["type"] == "spend_stop" and CALLS == [], (kinds(evs), shown))
+
+        # A gateway that sends no `usage`: another turn may still have used the limit up.
         heard = []
         evs = await turn(run, [make(tool="t1", tin=0, tout=0), make(text="done")], meter(heard))
-        check(f"{name}: a round without tokens is not noted", heard == [(100, 10)], heard)
+        check(f"{name}: a round without usage is noted too", heard == [(0, 0), (100, 10)], heard)
+        evs = await turn(run, [make(tool="t1", tin=0, tout=0), make(text="done")], meter([], stop_at=1))
+        check(f"{name}: a round without usage can stop the turn",
+              CALLS == [] and evs[-1]["type"] == "spend_stop" and len(SEEN) == 1, (kinds(evs), CALLS))
 
-        evs = await turn(run, three(make), broken)
+        errors = io.StringIO()
+        with contextlib.redirect_stderr(errors):
+            evs = await turn(run, three(make), broken)
         check(f"{name}: a meter that fails stops the turn",
               CALLS == [] and evs[-1]["type"] == "spend_stop" and bool(evs[-1]["content"]), evs[-1])
+        check(f"{name}: and says so on stderr",
+              "[round meter] RuntimeError: ledger is gone" in errors.getvalue(), errors.getvalue())
 
-        real_requirement = engine._tool_requirement
-        engine._tool_requirement = lambda *a: "required"
-        try:
-            evs = await turn(run, [make(text="no tool"), make(text="again")], meter([], stop_at=1))
-        finally:
-            engine._tool_requirement = real_requirement
         if name == "openai":   # only this loop asks again when a required tool is ignored
+            real_requirement = engine._tool_requirement
+            engine._tool_requirement = lambda *a: "required"
+            try:
+                evs = await turn(run, [make(text="no tool"), make(text="again")], meter([], stop_at=1))
+            finally:
+                engine._tool_requirement = real_requirement
             check("openai: a rejected answer is not asked again past the limit",
                   kinds(evs)[-1] == "spend_stop" and len(SEEN) == 1 and texts(evs) == [], (kinds(evs), len(SEEN)))
+
+
+async def tools_run_without_the_meter():
+    """A tool may call a model of its own: its price is another, and it is recorded on its own path."""
+    inside, later, in_meter, spawned = [], [], [], []
+    turn_over = asyncio.Event()
+
+    async def afterwards():
+        await turn_over.wait()
+        later.append(round_meter.active())
+
+    async def tool(args):
+        inside.append(round_meter.active())
+        spawned.append(asyncio.get_running_loop().create_task(afterwards()))
+        return "found"
+
+    def watch(tin, tout):
+        in_meter.append(round_meter.active())
+        return ""
+
+    async def finish():
+        turn_over.set()
+        await asyncio.gather(*spawned)
+        turn_over.clear()
+
+    real_route = dict(ROUTE)
+    ROUTE["look_up"] = {"call": tool}
+    try:
+        for name, (make, run) in LOOPS.items():
+            for seen in (inside, later, in_meter, spawned):
+                seen.clear()
+            await turn(run, three(make), watch)
+            await finish()
+            check(f"{name}: no meter inside a tool", inside == [False, False], inside)
+            check(f"{name}: no meter in a task the tool started", later == [False, False], later)
+            check(f"{name}: the meter is back for the next round", in_meter == [True] * 3, in_meter)
+
+        # The Chat Completions loop also runs the schedule tool itself, before the first round.
+        make, run = LOOPS["openai"]
+        real = engine._tool_requirement, engine._schedule_read_request, engine.schedule_cancel_gateway
+
+        async def gateway(*a):
+            inside.append(round_meter.active())
+
+        inside.clear()
+        ROUTE["javis_schedule"] = {"call": tool}
+        engine._tool_requirement = lambda *a: "javis_schedule"
+        engine._schedule_read_request = lambda *a: True
+        engine.schedule_cancel_gateway = gateway
+        try:
+            await turn(run, [make(text="done")], watch)
+        finally:
+            engine._tool_requirement, engine._schedule_read_request, engine.schedule_cancel_gateway = real
+        await finish()
+        check("openai: nor in the schedule gate and read run ahead of the rounds", inside == [False, False], inside)
+    finally:
+        ROUTE.clear()
+        ROUTE.update(real_route)
 
 
 async def ollama_empty_retry():
@@ -227,6 +329,7 @@ async def rust_stays_out():
 
 async def main():
     await both_loops()
+    await tools_run_without_the_meter()
     await ollama_empty_retry()
     await rust_stays_out()
     check("reset leaves no meter behind", not round_meter.active() and round_meter.note(5, 5) == "")

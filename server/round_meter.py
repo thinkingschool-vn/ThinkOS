@@ -4,9 +4,10 @@ A staff account will have a daily spending limit, and the tool loops of engine.p
 rounds, so a long turn could only be counted after it ended. A caller binds a meter around its turn; the
 loops then hand it every round and stop the turn when it gives a reason. With no meter bound nothing changes.
 A context variable, so one turn's meter is never heard by another."""
+import contextlib
 import contextvars
 import sys
-from typing import Callable
+from typing import Callable, Iterator
 
 import localefmt
 
@@ -26,11 +27,23 @@ def active() -> bool:
     return _METER.get() is not None
 
 
+@contextlib.contextmanager
+def paused() -> Iterator[None]:
+    """No meter inside, nor in a task started there: a tool that calls a model of its own has another price,
+    and that call is recorded on its own path."""
+    token = _METER.set(None)
+    try:
+        yield
+    finally:
+        _METER.reset(token)
+
+
 def note(tokens_in: int, tokens_out: int) -> str:
     """The reason to stop after this round, or "". A meter that fails stops the turn: nothing says the
-    limit still holds."""
+    limit still holds.
+    A round of 0/0 is asked about too: a gateway may send no `usage`, and another turn may have used up the limit."""
     fn = _METER.get()
-    if fn is None or not (tokens_in or tokens_out):
+    if fn is None:
         return ""
     try:
         return fn(tokens_in, tokens_out) or ""

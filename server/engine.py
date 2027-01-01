@@ -2146,12 +2146,13 @@ async def _call_tool_for_model(mcp_route, fn, args):
     (tool_result_shaper): a large one is stored whole and replaced by a view with a reference, so the cut below
     no longer has anything to cut. Internal callers of `call_route` keep getting the untouched result."""
     import mcp_client
-    try:
-        import tool_result_shaper
-    except Exception:  # noqa: BLE001 - never let an optimisation stop a tool call
-        return await mcp_client.call_route(mcp_route, fn, args)
-    with tool_result_shaper.for_model():
-        return await mcp_client.call_route(mcp_route, fn, args)
+    with round_meter.paused():
+        try:
+            import tool_result_shaper
+        except Exception:  # noqa: BLE001 - never let an optimisation stop a tool call
+            return await mcp_client.call_route(mcp_route, fn, args)
+        with tool_result_shaper.for_model():
+            return await mcp_client.call_route(mcp_route, fn, args)
 
 
 def _clip_tool_result(result, max_chars: int = 0, head_ratio: float = 0.6, ten: str = "") -> str:
@@ -2759,7 +2760,8 @@ async def _cc_tool_loop(url, headers, model, messages, mcp_tools, mcp_route, rea
         thinking_on = False
         reasoning_extra = thinking_fallback
     ignored_required = 0
-    cancel_gate = await schedule_cancel_gateway(messages, mcp_tools, mcp_route)
+    with round_meter.paused():   # it runs the schedule tool itself
+        cancel_gate = await schedule_cancel_gateway(messages, mcp_tools, mcp_route)
     if cancel_gate:
         for call in cancel_gate.get("calls") or []:
             yield {"type": "tool_call", "name": call}
@@ -2800,7 +2802,8 @@ async def _cc_tool_loop(url, headers, model, messages, mcp_tools, mcp_route, rea
     # vẫn nhận dữ liệu thật để tóm tắt, thay vì rơi về memory hoặc nói "không có tool".
     if requirement == "javis_schedule" and _schedule_read_request(messages):
         yield {"type": "tool_call", "name": "javis_schedule"}
-        result = await mcp_client.call_route(mcp_route, "javis_schedule", {"op": "list"})
+        with round_meter.paused():
+            result = await mcp_client.call_route(mcp_route, "javis_schedule", {"op": "list"})
         clipped = _clip_tool_result(result)
         if clipped.startswith("ERROR:"):
             yield {"type": "error", "content": clipped}
