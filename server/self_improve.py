@@ -1202,6 +1202,10 @@ class LoopFeature:
                     if held:
                         await asyncio.to_thread(self._update_state, brain, slug, auto_paused_reason=held)
                         return {"ok": False, "error": held, "auto_paused": True}
+                    why = await asyncio.to_thread(account_background.spend_wait, loop["account"])
+                    if why:
+                        return {"ok": False, "error": why} if reason == "manual" else \
+                            self._waiting(self._outcome(loop, slot, reason, "", "", False), why)
                     identity.stamp_turn(_turn, identity.user(loop["account"], "system"),
                                         self.deps.brain_root(brain))
                 install_ping.poke("activity")   # a turn begins: real activity for the daily install count
@@ -1216,6 +1220,10 @@ class LoopFeature:
         return {"loop": {**loop, "body": str(loop.get("body") or "")[:1500]}, "slot": slot, "reason": reason,
                 "summary": summary, "verify": verify, "failed": failed, "skipped": skipped, "day": _today(),
                 "ended_at": time.time()}
+
+    def _waiting(self, out: dict, why: str, lasts: bool = False) -> dict:
+        """The outcome of a round that the daily limit of its account skipped or stopped: no failure, and not counted."""
+        return {**out, "waiting": why, "waiting_lasts": lasts}
 
     async def _run_cycle_inner(self, brain: str, slug: str, loop: dict, reason: str) -> dict:
         st0 = (await asyncio.to_thread(self._named_state, brain, [slug]))[slug]
@@ -1281,7 +1289,7 @@ class LoopFeature:
             gcli.max_wall_s = aux_engine.bg_max_wall_s()
         except Exception:
             pass
-        summary = ""
+        summary = error = ""
         # Engine nổ giữa chừng (mất mạng, CLI chết) phải thành một vòng "Lỗi:" có ghi log và
         # tính vào fail_streak. Bản trước để exception thoát ra khỏi run_cycle: state không được
         # cập nhật, `_pick_due` chọn lại đúng loop này ở tick kế tiếp, lặp vô hạn, không báo ai.
@@ -1290,9 +1298,13 @@ class LoopFeature:
                 if ev["type"] == "final":
                     summary = ev.get("content", "") or summary
                 elif ev["type"] == "error":
-                    summary = "Lỗi: " + ev["content"][:200]
+                    error = ev["content"]
+                    summary = "Lỗi: " + error[:200]
         except Exception as _e:
             summary = f"Lỗi: {type(_e).__name__}: {_e}"[:200]
+        stop = await account_background.spend_stop(gcli, error, "" if summary.startswith("Lỗi:") else summary)
+        if stop:
+            return self._waiting(finish(stop.said, "", False), str(stop), stop.lasts)
         if as_agent and summary and not summary.startswith("Lỗi:") and self.deps.finish_agent_run:
             try:
                 summary = self.deps.finish_agent_run(brain, as_agent, str(loop.get("body") or ""), summary)
@@ -1321,6 +1333,9 @@ class LoopFeature:
                     v_out = ""
                     verify_line = localefmt.chu("✗ Không kiểm chứng được: ", "✗ Could not be verified: ") \
                         + f"{type(_e).__name__}: {_e}"[:200]
+                if await account_background.spend_stop(vcli, v_error):
+                    # The work is done and paid for. Only its check had no money left.
+                    v_out, verify_line = "", localefmt.chu("Chưa kiểm chứng: ", "Not verified: ") + v_error
                 vm = re.search(r"\{.*\}", v_out, re.DOTALL)
                 if (v_error or verify_broke or not vm) and await thinkos_line.server_goes():
                     # The check was cut off by the stop, so this round has not come to its end.
@@ -1364,6 +1379,12 @@ class LoopFeature:
             patch = {"last_run": out["ended_at"], "last_summary": out["summary"][:200], "last_status": "no-data"}
             await asyncio.to_thread(self._file_round, brain, out, patch, out["summary"])
             return {"ok": True, "summary": out["summary"]}
+        if out.get("waiting"):
+            patch = {"last_run": out["ended_at"], "last_status": localefmt.chu("Chờ hạn mức", "Waiting for the limit"),
+                     "last_summary": "\n\n".join(t for t in (out["summary"][:600], out["waiting"]) if t),
+                     "waiting": out["waiting"] if out["waiting_lasts"] else ""}
+            await asyncio.to_thread(self._file_round, brain, out, patch, out["summary"])
+            return {"ok": False, "error": out["waiting"], "summary": out["summary"]}
         patch = self._next_state(st, out)
         paused_now = "auto_paused_reason" in patch
         report_sent = await self._report_round(brain, out, patch.get("auto_paused_reason", ""))
@@ -1385,6 +1406,8 @@ class LoopFeature:
             "last_status": out["verify"] or ("lỗi" if out["failed"] else "ok"),
             "runs_today": runs, "day": out["day"], "fail_streak": streak,
         }
+        if st.get("waiting"):
+            patch["waiting"] = ""
         if streak >= 3 and not st.get("auto_paused_reason"):
             patch["auto_paused_reason"] = (f"Tự tạm dừng {_now_vn().strftime('%d/%m %H:%M')}: "
                                            "3 lần lỗi/kiểm chứng không đạt liên tiếp")
@@ -1400,6 +1423,8 @@ class LoopFeature:
         if is_same:
             if slug == LEGACY_SLUG and not out["skipped"]:
                 self._sync_legacy_state(patch)
+        if out.get("waiting") and not body:
+            return          # a round that was only skipped: the state says so, a line for each would fill the log
         self._log_append(brain, {"title": f"{slug} · loop ({loop['goal']}/{loop['mode']}) - {out['reason']}", "body": body})
 
     async def _report_round(self, brain: str, out: dict, paused_reason: str) -> bool:
@@ -1621,8 +1646,14 @@ class LoopFeature:
         async def loops_run_now(slug: str = Form(...), brain: str = Form("brain")):
             if self.lock.locked():
                 return {"ok": False, "error": localefmt.chu("Đang chạy một vòng khác", "Another cycle is running")}
-            if not self.get_loop(brain, slug):
+            loop = self.get_loop(brain, slug)
+            if not loop:
                 return {"ok": False, "error": "not found"}
+            if loop.get("account"):
+                why = await asyncio.to_thread(account_background.run_now_wait, loop["account"], "loop",
+                                              self.deps.brain_root(brain), loop.get("account_since"))
+                if why:
+                    return {"ok": False, "error": why}
             self.register_brain(brain)
             asyncio.create_task(self.run_cycle(brain, slug, "manual"))
             return {"ok": True, "started": True}

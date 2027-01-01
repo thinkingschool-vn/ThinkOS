@@ -67,7 +67,7 @@ class ReminderWork(_Work):
     async def _due_in(self, brain: str) -> list:
         feature = self._feature
         return [(reminders.due_time(rem), {"item": rem["id"], "slot": feature.slot_text(rem), "lane": feature.lane(rem)})
-                for rem in await feature.due_now(brain) if feature.is_free(rem)]
+                for rem in await feature.ready_now(brain) if feature.is_free(rem)]
 
     @contextlib.asynccontextmanager
     async def hold(self, _brain: str, rid: str):

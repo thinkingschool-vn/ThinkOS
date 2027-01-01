@@ -580,6 +580,8 @@ class RemindersFeature:
         # Ids the owner stopped mid-run (POST /reminders/stop): _fire ends that run quietly.
         self._stopped: set = set()
         self._skipped: set = set()      # records that cannot be read and have been logged
+        # One-off AI reminders whose model the daily limit refuses (`_keep_waiting`): id -> (slot, when to try again).
+        self._resting: dict = {}
         self.router = self._make_router()
 
     # ── store (JSON trong brain) ──
@@ -773,7 +775,8 @@ class RemindersFeature:
                 # C7: the account that made it ("" = the owner), and why it is paused when its account was held.
                 "user_id": r.get("user_id", ""), "paused_reason": r.get("paused_reason", ""),
                 "next_runs": next_runs(cron, tz=tz) if cron and r.get("status") == "pending" else [],
-                "result": (r.get("result") or "")[:500], "error": r.get("error", ""),
+                "result": (r.get("result") or "")[:500],
+                "error": (self._waits_for(r) if r.get("status") == "pending" else "") or r.get("error", ""),
                 # issue 1480: slots skipped because an earlier run was late or long (0 = none so far).
                 "missed_total": int(r.get("missed_total") or 0), "missed_last": int(r.get("missed_last") or 0),
                 # A pending network retry (code 26): which retry the next run is, out of how many.
@@ -929,6 +932,7 @@ class RemindersFeature:
         """The next firing gets another name even when its time has run before, so that it runs and nothing that came of
         an earlier run is taken for it."""
         cur["renewed"] = int(cur.get("renewed") or 0) + 1
+        cur.pop("waiting", None)
 
     def skip(self, brain: str, rid: str) -> dict:
         """Skip the next run of a repeating reminder: its due time moves to the run after it."""
@@ -955,6 +959,11 @@ class RemindersFeature:
             return {"ok": False, "error": localefmt.chu("không thấy nhắc hẹn đang chờ", "no live reminder with that id")}
         if rid in self._dang_chay:
             return {"ok": False, "error": localefmt.chu("nhắc này đang chạy", "this reminder is already running")}
+        if self._spends(cur):
+            why = await asyncio.to_thread(account_background.run_now_wait, cur["user_id"], "reminder",
+                                          self.deps.brain_root(brain), cur.get("user_since") or 0)
+            if why:
+                return {"ok": False, "error": why}
         rem = dict(cur, due_at=_now(), by_hand=True)
         rem.pop("retry_of", None)
         rem.pop("retry_count", None)
@@ -1065,9 +1074,62 @@ class RemindersFeature:
                 self._skip(brain, rem, exc)
         return sorted(due, key=due_time)
 
+    async def ready_now(self, brain: str) -> list:
+        """`due_now` without the one-off AI reminders that wait for the daily limit of their account. They stay as they are
+        in the file, and each clock asks here again. One whose account is held is paused, as when it fires."""
+        ready, limits = [], {}
+        for rem in await self.due_now(brain):
+            uid = rem.get("user_id")
+            if not self._spends(rem) or self._repeats(rem):
+                ready.append(rem)
+                continue
+            if uid not in limits:
+                limits[uid] = await asyncio.to_thread(account_background.spend_wait, uid)
+            slot, until = self._resting.get(rem.get("id")) or ("", 0.0)
+            if limits[uid] or until > _now() and slot == self.slot_text(rem):
+                await self._hold_account(brain, rem)
+            else:
+                self._resting.pop(rem.get("id"), None)
+                ready.append(rem)
+        return ready
+
+    def _spends(self, rem: dict) -> bool:
+        """An account's reminder that runs a model, so its daily limit counts."""
+        return bool(rem.get("user_id")) and rem.get("mode") == "task"
+
+    def _repeats(self, rem: dict) -> bool:
+        return bool(rem.get("cron") or float(rem.get("repeat_min") or 0) > 0)
+
+    def _waits_for(self, rem: dict) -> str:
+        """Why a pending reminder that is due waits for the daily limit of its account, for the page."""
+        if not self._spends(rem):
+            return ""
+        try:
+            is_due = due_time(rem) <= _now()
+        except (TypeError, ValueError):
+            is_due = False
+        return rem.get("waiting") or (account_background.spend_wait(rem["user_id"]) if is_due else "")
+
+    async def _keep_waiting(self, brain: str, rem: dict, out: dict) -> None:
+        """A one-off that the daily limit refused or stopped stays due, and runs again once there is money. When its reason
+        does not pass at midnight it rests first, and the record says why."""
+        rid = rem.get("id")
+        if not out["waiting_lasts"]:
+            return
+        self._resting[rid] = (out["stored_slot"], _now() + account_background.SPEND_REST_S)
+
+        def note():
+            data = self._load(brain)
+            cur = self._find(data, rid)
+            if cur is not None and cur.get("status") == "pending" and cur.get("waiting") != out["waiting"]:
+                cur["waiting"] = out["waiting"]
+                self._save(brain, data)
+        async with self._io:
+            await asyncio.to_thread(note)
+
     async def _tick_brain(self, brain: str) -> None:
         fired = 0
-        for rem in await self.due_now(brain):
+        for rem in await self.ready_now(brain):
             if fired >= MAX_FIRE_PER_TICK:
                 break
             if not self.is_free(rem):
@@ -1190,7 +1252,8 @@ class RemindersFeature:
 
     async def run_firing(self, brain: str, rem: dict) -> Optional[dict]:
         """Do the work of one firing and return what came of it, as JSON. Nothing is reported or written yet. None: it did
-        not run, because its account is held or it was cancelled or changed while it waited for its turn."""
+        not run, because its account is held or it was cancelled or changed while it waited for its turn; or it is a one-off
+        that waits for the daily limit of its account."""
         if rem.get("user_id") and await self._hold_account(brain, rem):
             return None
         mode, stored = self.lane(rem), await self._stored(brain, rem.get("id"))
@@ -1206,13 +1269,22 @@ class RemindersFeature:
                 if before is not None and now is None:
                     return None
                 rem = rem if now == before else now
+                # Asked here: the job before it may have spent the rest of the day's money.
+                why = await asyncio.to_thread(account_background.spend_wait, rem["user_id"]) if self._spends(rem) else ""
+                if why and (rem.get("by_hand") or not self._repeats(rem)):
+                    return None
                 out = self._outcome(rem, stored)
                 if rem.get("id") in self._stopped:      # while it waited
                     self._mark_stopped(out)
+                elif why:
+                    out.update(waiting=why, waiting_lasts=False, deliver=False)
                 elif mode == "task":
                     await self._run_task_firing(brain, out, rem.get("result"))
                 else:
                     await self._run_script_firing(brain, out)
+        if out.get("waiting") and not self._repeats(rem) and (stored or {}).get("status") == "pending":
+            await self._keep_waiting(brain, rem, out)
+            return None
         await self._make_voice(brain, out)
         out["ended_at"] = _now()
         return out
@@ -1250,6 +1322,12 @@ class RemindersFeature:
         job = ledger_job(str(rem.get("id") or ""), out["slot"])
         try:
             body, err = await self._task_turn(brain, rem, job, self._task_extra(rem, last_result))
+        except account_background.SpendStopped as stop:
+            if rem.get("id") in self._stopped:
+                self._mark_stopped(out)
+            else:
+                out.update(waiting=str(stop), waiting_lasts=stop.lasts, body=stop.said, deliver=False)
+            return
         except Exception as e:  # noqa: BLE001 - reported like an error of the engine, not run again for ever
             print(f"[reminders] {rem.get('id')}: {type(e).__name__}: {e}", file=sys.stderr)
             body, err = "", f"{type(e).__name__}: {e}"
@@ -1474,6 +1552,8 @@ class RemindersFeature:
         if cur is not None:
             self._file_outcome(cur, out, ok, send_err, failing)
             self._save(brain, data)
+        if out.get("waiting"):
+            return
         work_log.append(str(self.deps.brain_root(brain)), "reminder", str(rem.get("id") or ""),
                         rem.get("label") or rem.get("text", ""),
                         "stopped" if out["stopped"] else "retry" if out["retry_at"]
@@ -1583,9 +1663,13 @@ class RemindersFeature:
             cur.pop("failing", None)        # a paused one too, "run now" fires it
             if failing:
                 cur["failing"] = failing
-            cur["fired_at"] = out["ended_at"]
-            cur["result"] = out["body"][:RESULT_KEEP]
-            cur["error"] = (out["err"] or ("" if ok else send_err) or "")[:400]
+            cur.pop("waiting", None)
+            if out.get("waiting_lasts"):
+                cur["waiting"] = out["waiting"][:400]
+            if out["body"] or not out.get("waiting"):       # a time that was only skipped leaves the last result
+                cur["fired_at"] = out["ended_at"]
+                cur["result"] = out["body"][:RESULT_KEEP]
+            cur["error"] = (out.get("waiting") or out["err"] or ("" if ok else send_err) or "")[:400]
         if cur.get("status") != "pending":
             # Người dùng đã HUỶ/tạm dừng nhắc này trong lúc nó đang chạy (mode task chạy
             # tới cả giờ): chỉ ghi kết quả, KHÔNG dựng lại lịch cron/repeat - bản trước ghi
@@ -1948,6 +2032,9 @@ class RemindersFeature:
                     err = ev.get("content", "") or err
         except Exception as e:
             err = f"{type(e).__name__}: {e}"
+        stop = await account_background.spend_stop(cli, err, out)
+        if stop:
+            raise stop
         if as_agent and out and self.deps.finish_agent_run:
             try:
                 out = self.deps.finish_agent_run(brain, agent, text, out)

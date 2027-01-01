@@ -42,6 +42,8 @@ ACCEPTANCE_AUTO_FIXES = 1
 # A job handed over from an account that was locked or left (handover.py, 2026-12-22): it waits for its receiver to
 # read it before it runs, whatever it was doing before (kept in `metadata.handover`).
 HANDOVER = "handover"
+# A queued job whose model the daily limit of its account refuses (`wait_again`): the reason stays on the card.
+SPEND = "spend"
 ACTIVE_STATUS = {"triage", "todo", "ready", "running", "review", "blocked"}
 # Trạng thái của làn `team` (nhóm chat). Cố ý KHÔNG nằm trong VALID_STATUS: lệnh kéo thả
 # của bảng Việc (`move`) không thể đặt một việc Kanban vào làn nhóm hay ngược lại.
@@ -637,13 +639,13 @@ class TaskStore:
 
     def user_tasks(self, user_id: str, limit: int = 50) -> list[dict]:
         """C7: the latest jobs of one account (its `user_id`, never the owner's ""), not archived nor team jobs, newest
-        first: id, title, status, brain_root, created_at, block_kind."""
+        first: id, title, status, brain_root, created_at, block_kind, block_reason."""
         uid = identity.creator(user_id)
         if not uid:
             return []
         with self._lock:
             rows = self._db.execute(
-                """SELECT id, title, status, brain_root, created_at, block_kind FROM tasks
+                """SELECT id, title, status, brain_root, created_at, block_kind, block_reason FROM tasks
                    WHERE user_id=? AND lane<>'team' AND status<>'archived' ORDER BY created_at DESC LIMIT ?""",
                 (uid, max(1, min(200, int(limit))))).fetchall()
         return [dict(r) for r in rows]
@@ -1625,6 +1627,36 @@ class TaskStore:
                 self._event(
                     task_id, event_type, block_reason or error or status, run_id, metadata
                 )
+                self._settle_handover(task_id)
+                self._db.commit()
+            except Exception:
+                self._db.rollback()
+                raise
+        return self.get_task(task_id)
+
+    def wait_again(self, task_id: str, worker_id: str, reason: str, not_before: float = 0.0) -> Optional[dict]:
+        """A running job that its account's daily limit refused or stopped goes back to `ready`: the attempt is given back,
+        its run is closed as `waiting`, and its plan, result and files stay. With `not_before` the reason is one that does
+        not pass at midnight: the job is not picked before that time, and the reason is kept on it. Else the board says
+        why it waits while the limit is used up (tasks._account_hold_reason)."""
+        ts = now()
+        with self._lock:
+            self._tx()
+            try:
+                row = self._db.execute(
+                    "SELECT current_run_id FROM tasks WHERE id=? AND status='running' AND claimed_by=?",
+                    (task_id, worker_id)).fetchone()
+                if not row:
+                    self._db.rollback()
+                    return None
+                run_id = str(row["current_run_id"] or "")
+                self._db.execute(
+                    """UPDATE tasks SET status='ready', attempts=MAX(attempts-1, 0), block_kind=?, block_reason=?,
+                       claimed_by='', claim_expires_at=0, not_before=?, current_run_id='', updated_at=? WHERE id=?""",
+                    (SPEND if not_before else "", reason[:2000] if not_before else "", float(not_before), ts, task_id))
+                self._db.execute("UPDATE task_runs SET status='waiting', finished_at=?, heartbeat_at=?, error=? WHERE id=?",
+                                 (ts, ts, reason[:4000], run_id))
+                self._event(task_id, "waiting", reason, run_id)
                 self._settle_handover(task_id)
                 self._db.commit()
             except Exception:

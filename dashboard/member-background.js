@@ -6,8 +6,8 @@
    routes open here; this page is the account's own small window on its own items:
    - one card, title "My tasks" with a closed (i) saying what lands here and where results go;
    - one row per item, newest kinds first (loops, reminders, jobs): an icon for the kind, the name, one line of when
-     or what state (a pause shows its reason under the name), a switch for a loop (its own on/off) or a reminder
-     (running, paused), and a cancel button that asks once, in place;
+     or what state (a pause, or a wait for the daily limit, shows its reason under the name), a switch for a loop (its
+     own on/off) or a reminder (running, paused), and a cancel button that asks once, in place;
    - a button to the chat, where new work is asked for; nothing yet: one quiet line with an example;
    - the menu shows the page while the account holds a level or still has items (console.js loadMemberPages). With
      neither left while it is open, the page says who can grant it.
@@ -24,16 +24,16 @@
     var out = [];
     (data.loops || []).forEach(function (x) {
       out.push({ kind: "loop", id: x.id, brain: x.brain, title: x.title, sw: true, on: !!x.enabled,
-                 every: x.interval_min, why: x.paused_reason || "" });
+                 every: x.interval_min, why: x.paused_reason || x.waiting || "" });
     });
     (data.reminders || []).forEach(function (x) {
       out.push({ kind: "reminder", id: x.id, brain: x.brain, title: x.title, sw: true, on: x.status === "pending",
-                 repeat: x.cron_human || "", when: x.due_human || "", why: x.paused_reason || "" });
+                 repeat: x.cron_human || "", when: x.due_human || "", why: x.paused_reason || x.waiting || "" });
     });
     (data.tasks || []).forEach(function (x) {
       // A job handed over from someone who left waits off until read: its switch lets it run (2026-12-22).
       out.push({ kind: "task", id: x.id, brain: x.brain, title: x.title, sw: !!x.handover, on: false, status: x.status || "",
-                 handover: !!x.handover });
+                 handover: !!x.handover, why: x.waiting || "" });
     });
     return out;
   }

@@ -49,6 +49,13 @@ check("a loop's switch follows its own on/off; a hold shows its reason under the
   assert.equal(rows[3].on, false);
   assert.equal(rows[3].why, "Paused: level");
 });
+check("an item that waits for the daily limit stays on and says why; a pause goes first", () => {
+  const rows = B.rowsOf({ loops: [{ id: "l", enabled: true, waiting: "Limit" }],
+    reminders: [{ id: "r", status: "pending", waiting: "Limit" }, { id: "p", status: "paused", paused_reason: "Locked", waiting: "Limit" }],
+    tasks: [{ id: "t", status: "ready", waiting: "Limit" }] });
+  assert.deepEqual(rows.map((r) => r.why), ["Limit", "Limit", "Locked", "Limit"]);
+  assert.deepEqual([rows[0].on, rows[1].on], [true, true]);
+});
 check("a job handed over from someone who left has a switch, off, and says so (2026-12-22)", () => {
   const rows = B.rowsOf({ tasks: [{ id: "t_9", brain: "Shop", title: "Gom", status: "blocked", handover: true }] });
   assert.equal(rows[0].sw, true);
