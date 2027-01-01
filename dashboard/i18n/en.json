@@ -504,6 +504,8 @@
   "common.delete": "Delete",
   "common.edit": "Edit",
   "common.retry": "Retry",
+  "common.undo": "Undo",
+  "common.locked": "Locked",
   "common.none": "Nothing yet",
   "err.auth.bad_credentials": "Wrong username or password",
   "err.auth.exists": "An account already exists - please sign in.",

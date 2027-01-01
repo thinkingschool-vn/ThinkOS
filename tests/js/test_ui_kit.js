@@ -1,0 +1,122 @@
+// Shared dashboard components (dashboard/ui-kit.js): escaped HTML, aria state, and the toast that leaves by itself.
+//   node tests/js/test_ui_kit.js
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+const { viTri } = require("./_thu_tu_nap.js");
+const ROOT = path.join(__dirname, "..", "..");
+const vi = JSON.parse(fs.readFileSync(path.join(ROOT, "dashboard", "i18n", "vi.json"), "utf8"));
+const en = JSON.parse(fs.readFileSync(path.join(ROOT, "dashboard", "i18n", "en.json"), "utf8"));
+const K = require("../../dashboard/ui-kit.js");
+let fails = 0;
+function check(name, cond, them) {
+  console.log((cond ? "ok   " : "FAIL ") + name + (!cond && them ? "  [" + String(them).slice(0, 300) + "]" : ""));
+  if (!cond) fails++;
+}
+
+const h = K.tabs([{ id: "files", label: "Tệp <b>" }, { id: "learn", label: "Tự học", dot: true }], "files", "data-tab");
+check("selected tab", /role="tab"[^>]*aria-selected="true"[^>]*data-tab="files"|data-tab="files"[^>]*aria-selected="true"/.test(h), h);
+check("one selected", (h.match(/aria-selected="true"/g) || []).length === 1, h);
+check("escaped", h.includes("Tệp &lt;b&gt;") && !h.includes("<b>"), h);
+check("tab list and dot", h.includes('role="tablist"') && (h.match(/uk-dot/g) || []).length === 1, h);
+check("locked tab is marked", K.tabs([{ id: "a", label: "A", locked: true }], "", "data-tab").includes("uk-lock"));
+check("ids are escaped", K.tabs([{ id: 'a"><i>', label: "A" }], "", "data-tab").includes('data-tab="a&quot;&gt;&lt;i&gt;"'));
+
+const s = K.segment([{ id: "day", label: "Day" }, { id: "week", label: "<Week>" }], "week", "data-mode");
+check("segment: a group with one pressed button", s.includes('role="group"') && (s.match(/aria-pressed="true"/g) || []).length === 1 &&
+  /aria-pressed="true" data-mode="week"/.test(s) && s.includes("&lt;Week&gt;"), s);
+
+const c = K.chip({ id: "need", label: "Need <you>", count: 0, on: true }, "data-chip");
+check("chip: pressed, count 0 shown, escaped", c.includes('aria-pressed="true"') && c.includes('data-chip="need"') &&
+  c.includes("<b>0</b>") && c.includes("Need &lt;you&gt;"), c);
+check("chip without a count", !K.chip({ id: "all", label: "All", on: false }, "data-chip").includes("<b>"));
+
+const e = K.empty({ text: "Nothing <yet>", button: { label: "Add & go", attr: 'data-add="1"' } });
+check("empty: text and button", e.includes("uk-none") && e.includes("Nothing &lt;yet&gt;") && e.includes('data-add="1"') &&
+  e.includes("Add &amp; go") && e.includes("uk-btn"), e);
+check("empty without a button", !K.empty({ text: "x" }).includes("<button"));
+
+check("error has retry", K.error({ text: "x", retryAttr: 'data-retry="a"' }).includes('data-retry="a"'));
+check("error is announced", K.error({ text: "x", retryAttr: "" }).includes('role="alert"'));
+check("error: retry label from the dictionary, text escaped", K.error({ text: "<x>", retryAttr: "data-r" }).includes(vi["common.retry"]) &&
+  K.error({ text: "<x>", retryAttr: "data-r" }).includes("&lt;x&gt;"));
+
+const sk = K.skeleton(3);
+check("skeleton: one bar per row, busy and named", (sk.match(/class="uk-skel-row"/g) || []).length === 3 &&
+  sk.includes('aria-busy="true"') && sk.includes('aria-label="' + vi["common.loading"] + '"'), sk);
+check("undo word in both languages", vi["common.undo"] && en["common.undo"]);
+
+// Toast, in a window with the smallest DOM it needs and a clock the test turns by hand.
+function el(tag) {
+  const node = { tag, kids: [], parent: null, attrs: {}, listeners: {}, className: "", textContent: "", innerHTML: "", type: "",
+    setAttribute(k, v) { node.attrs[k] = String(v); }, addEventListener(k, f) { node.listeners[k] = f; },
+    appendChild(c) { c.parent = node; node.kids.push(c); return c; },
+    remove() { if (node.parent) node.parent.kids = node.parent.kids.filter((x) => x !== node); node.parent = null; } };
+  return node;
+}
+const body = el("body");
+const timers = new Map();
+let seq = 0;
+const ctx = { window: { t: (k) => "T:" + k }, document: { body, createElement: el },
+  setTimeout: (f, ms) => { timers.set(++seq, { f, ms }); return seq; }, clearTimeout: (id) => timers.delete(id) };
+vm.createContext(ctx);
+vm.runInContext(fs.readFileSync(path.join(ROOT, "dashboard", "ui-kit.js"), "utf8"), ctx);
+const W = ctx.window.JavisUiKit;
+const toasts = () => body.kids.flatMap((host) => host.kids);
+const buttons = () => toasts()[0].kids.filter((k) => k.tag === "button");
+
+let undone = 0;
+W.toast("Done <b>", { undo: () => undone++ });
+check("toast: one, announced, text kept as text", toasts().length === 1 && body.kids[0].attrs.role === "status" &&
+  toasts()[0].kids[0].textContent === "Done <b>" && toasts()[0].kids[0].innerHTML === "");
+check("toast: undo and close, words from t()", buttons().length === 2 && buttons()[0].textContent === "T:common.undo" &&
+  buttons()[1].attrs["aria-label"] === "T:common.close");
+check("toast: leaves after 6 seconds", timers.size === 1 && [...timers.values()][0].ms === 6000);
+buttons()[0].listeners.click();
+check("undo runs once and closes the toast", undone === 1 && toasts().length === 0 && timers.size === 0);
+W.toast("first");
+W.toast("second");
+check("a new toast replaces the old one and its timer", body.kids.length === 1 && toasts().length === 1 && timers.size === 1 &&
+  toasts()[0].kids[0].textContent === "second" && buttons().length === 1);
+[...timers.values()][0].f();
+check("the timer removes it", toasts().length === 0);
+
+// The open tab is scrolled into view inside its own strip, never the page.
+const strip = { scrollLeft: 100, getBoundingClientRect: () => ({ left: 0, right: 300 }) };
+const at = (left, right) => ({ querySelector: () => ({ parentElement: strip, getBoundingClientRect: () => ({ left, right }) }) });
+W.revealTab(at(350, 420));
+check("reveal: tab past the right edge", strip.scrollLeft === 220, strip.scrollLeft);
+W.revealTab(at(-40, 30));
+check("reveal: tab past the left edge", strip.scrollLeft === 180, strip.scrollLeft);
+W.revealTab(at(10, 90));
+check("reveal: visible tab stays put", strip.scrollLeft === 180, strip.scrollLeft);
+W.revealTab({ querySelector: () => null });
+check("reveal: no tabs, no error", true);
+
+const css = viTri("ui-kit.css"), js = viTri("ui-kit.js");
+check("index.html loads the kit css after style.css", css > viTri("style.css"));
+check("index.html loads the kit js after icons.js", js > viTri("icons.js") && js < 1e9);
+
+// Phones: every control of the kit is at least 44px tall. The height that counts is the last one the stylesheet gives it,
+// desktop rules first, then the 860px block on top.
+const sheet = fs.readFileSync(path.join(ROOT, "dashboard", "ui-kit.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+const phoneAt = sheet.indexOf("@media (max-width: 860px)");
+const phoneBlock = sheet.slice(phoneAt, sheet.indexOf("\n}", phoneAt)).replace(/^@media[^{]*\{/, "");
+const desktop = sheet.replace(/@[a-z-]+[^{]*\{(?:[^{}]*\{[^{}]*\})*\s*\}/g, "");
+function tall(selector) {
+  let px = 0;
+  for (const m of (desktop + phoneBlock).matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (!m[1].split(/,(?![^(]*\))/).map((x) => x.trim()).includes(selector)) continue;
+    const h = /(?:^|[;\s])(?:min-)?height\s*:\s*(\d+)px/.exec(m[2]);
+    if (h) px = +h[1];
+  }
+  return px;
+}
+for (const control of [".uk-tab", ".uk-seg-btn", ".uk-chip", ".uk-btn", ".uk-field", ".uk-row", ".uk-toast button"]) {
+  check("phone target at least 44px: " + control, tall(control) >= 44, tall(control) + "px");
+}
+// A class the builders put on a button must be in the list above (a variant rides on its base class).
+const drawn = [...fs.readFileSync(path.join(ROOT, "dashboard", "ui-kit.js"), "utf8").matchAll(/button\("(uk-[a-z-]+)"/g)].map((m) => m[1]);
+check("every button the kit draws is covered", drawn.length > 0 && drawn.every((c) => tall("." + c) >= 44), drawn);
+
+process.exit(fails ? 1 : 0);
