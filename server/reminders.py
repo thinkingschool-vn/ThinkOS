@@ -148,6 +148,10 @@ def _engine_tag() -> str:
 
 # A reminder that still has a schedule: "paused" (0.422.0) is skipped by the tick but kept.
 LIVE_STATUSES = ("pending", "paused")
+# `half.ask` of a one-off that the daily limit paused: whether its person was told (`_tell_limit`), and how long a notice
+# that failed rests.
+ASK_UNTOLD, ASK_TOLD = "untold", "told"
+TELL_AGAIN_S = 300
 MAX_KEEP = 500                 # trần số bản ghi giữ lại mỗi brain
 SCRIPT_TIMEOUT_S = 120         # trần thời gian chạy 1 job script
 SCRIPT_OUT_CAP = 3500          # trần ký tự stdout đẩy về Telegram
@@ -583,6 +587,8 @@ class RemindersFeature:
         self._skipped: set = set()      # records that cannot be read and have been logged
         # One-off AI reminders whose model the daily limit refuses (`_keep_waiting`): id -> (slot, when to try again).
         self._resting: dict = {}
+        self._untold: dict = {}         # brain -> its one-offs whose notice is not out, as `due_now` last read them
+        self._telling: dict = {}        # id of a one-off that asks (`_tell_limit`) -> when its notice may be tried again
         self.router = self._make_router()
 
     # ── store (JSON trong brain) ──
@@ -919,6 +925,8 @@ class RemindersFeature:
         else:
             if cur["status"] == "paused":
                 self._renew(cur)
+                if cur.get("half"):
+                    cur["half"].pop("ask", None)
             cur["status"] = "pending"
             cur.pop("paused_reason", None)
             now = _now()
@@ -936,6 +944,14 @@ class RemindersFeature:
         cur.pop("wait", None)
         if cur.get("half"):
             cur["half"] = {**cur["half"], "stops": 0}       # what it did is still done, only the count starts anew
+
+    def leave_behind(self, rem: dict) -> None:
+        """A reminder goes to another person (handover.py). What the daily limit cut short stays behind: the text, the
+        count and the reason. Which firing it was goes along (`_act_slot`), so what it sent is not sent again."""
+        rem.pop("wait", None)
+        half = rem.pop("half", None) or {}
+        if "slot" in half:
+            rem["half"] = {"slot": half["slot"]}
 
     def skip(self, brain: str, rid: str) -> dict:
         """Skip the next run of a repeating reminder: its due time moves to the run after it."""
@@ -956,7 +972,8 @@ class RemindersFeature:
     async def run_now(self, brain: str, rid: str) -> dict:
         """Fire a live reminder now, outside its schedule. The copy carries `due_at = now` as its
         slot, so the once-only ledger of the next scheduled run stays untouched and a repeating
-        schedule is recomputed from this run."""
+        schedule is recomputed from this run. A one-off that the daily limit paused is switched on by it, so it ends, waits
+        and counts as any other."""
         cur = await self._stored(brain, rid)
         if cur is None or cur.get("status") not in LIVE_STATUSES:
             return {"ok": False, "error": localefmt.chu("không thấy nhắc hẹn đang chờ", "no live reminder with that id")}
@@ -967,6 +984,14 @@ class RemindersFeature:
                                           self.deps.brain_root(brain), cur.get("user_since") or 0)
             if why:
                 return {"ok": False, "error": why}
+        if cur.get("status") == "paused" and (cur.get("half") or {}).get("ask"):
+            async with self._io:
+                on = await asyncio.to_thread(self.pause, brain, rid, False)
+            cur = on["ok"] and await self._stored(brain, rid)
+            if not cur or cur.get("status") not in LIVE_STATUSES:
+                return {"ok": False, "error": localefmt.chu("không thấy nhắc hẹn đang chờ", "no live reminder with that id")}
+            if rid in self._dang_chay:
+                return {"ok": True}         # its time had come, and the clock was faster
         rem = dict(cur, due_at=_now(), by_hand=True)
         rem.pop("retry_of", None)
         rem.pop("retry_count", None)
@@ -1065,6 +1090,7 @@ class RemindersFeature:
         async with self._io:
             # On a worker thread: the clock of the Rust server asks every few seconds.
             data = await asyncio.to_thread(self._load, brain)
+        self._untold[brain] = [rem for rem in data["reminders"] if self._asks_untold(rem)]      # for `ready_now`
         due = []
         for rem in data["reminders"]:
             if rem.get("status") != "pending":
@@ -1079,9 +1105,17 @@ class RemindersFeature:
 
     async def ready_now(self, brain: str) -> list:
         """`due_now` without the one-off AI reminders that wait for the daily limit of their account. They stay as they are
-        in the file, and each clock asks here again. One whose account is held is paused, as when it fires."""
+        in the file, and each clock asks here again. One whose account is held is paused, as when it fires. A notice that
+        did not get out is sent from here (`_tell_limit`)."""
         ready, limits = [], {}
-        for rem in await self.due_now(brain):
+        due = await self.due_now(brain)
+        for rem in self._untold.pop(brain, []):
+            if _now() >= self._telling.get(rem.get("id"), 0):
+                self._telling[rem.get("id")] = _now() + TELL_AGAIN_S
+                telling = asyncio.get_running_loop().create_task(self._tell_limit(brain, rem))
+                self._viec_nen.add(telling)
+                telling.add_done_callback(self._viec_nen.discard)
+        for rem in due:
             uid = rem.get("user_id")
             try:
                 waits_here = self._spends(rem) and not self._repeats(rem)
@@ -1124,24 +1158,38 @@ class RemindersFeature:
 
     def _act_slot(self, rem: dict, slot):
         """Which firing the once-only ledger takes this run for. A one-off that the limit stopped mid-way keeps the name of
-        that first run, whoever starts it again and at what time, so what it sent is not sent twice."""
+        that first run, whoever starts it again and at what time, so what it sent is not sent twice. Also when it has gone
+        to the owner (`leave_behind`)."""
         half = rem.get("half") or {}
-        return half["slot"] if "slot" in half and self._spends(rem) and not self._repeats(rem) else slot
+        return half["slot"] if "slot" in half and rem.get("mode") == "task" and not self._repeats(rem) else slot
+
+    def _has_moved(self, cur: dict, rem: dict) -> bool:
+        """The record went to another person while `rem` ran: nothing of that run is for them (`leave_behind`)."""
+        return any(cur.get(key) != rem.get(key) for key in ("user_id", "user_since"))
+
+    def _asks_untold(self, rem: dict) -> bool:
+        half = rem.get("half")
+        return rem.get("status") == "paused" and isinstance(half, dict) and half.get("ask") == ASK_UNTOLD
 
     async def _keep_waiting(self, brain: str, rem: dict, out: dict) -> None:
         """A one-off that the daily limit refused or stopped stays as it is, and runs again once there is money. The record
         keeps why, what its runs wrote and how often they were stopped mid-way: the third time it is paused and asks."""
-        rid, stop, asks = rem.get("id"), out["spend_stop"], False
+        rid, stop, asking = rem.get("id"), out["spend_stop"], None
         if stop["lasts"]:
             self._resting[rid] = (out["stored_slot"], _now() + account_background.SPEND_REST_S)
 
         def note():
-            nonlocal asks
+            nonlocal asking
             data = self._load(brain)
             cur = self._find(data, rid)
             if cur is None or cur.get("status") not in LIVE_STATUSES:
                 return
             before = json.dumps(cur, sort_keys=True, default=str)
+            if self._has_moved(cur, rem):
+                if stop["began"]:
+                    cur["half"] = {"slot": self._act_slot(rem, out["slot"])}
+                    self._save(brain, data)
+                return
             cur["wait"] = {"why": out["waiting"][:400], "lasts": stop["lasts"]}
             if stop["began"]:
                 half = cur.get("half") or {}
@@ -1149,19 +1197,38 @@ class RemindersFeature:
                 cur["half"] = {"slot": self._act_slot(rem, out["slot"]), "stops": stops, "said": account_background.add_half(
                     half.get("said"), out["body"], PREVIOUS_RESULT_CAP)}
                 if stops >= account_background.SPEND_STOPS_MAX:
-                    asks = stops == account_background.SPEND_STOPS_MAX
+                    cur["half"]["ask"] = ASK_UNTOLD
                     cur.update(status="paused", paused_reason=account_background.too_big())
+                    asking = dict(cur)
             if json.dumps(cur, sort_keys=True, default=str) != before:
                 self._save(brain, data)
         async with self._io:
             await asyncio.to_thread(note)
-        if asks:
-            why, name = account_background.too_big(), _bell_name(rem)
-            out["notice"] = {"title": name, "summary": why, "group": "job", "level": "urgent"}
-            out["asks"] = True
-            ok, err = await self._deliver(brain, out, f"{name}\n\n{why}", f"rem:{rid}:limit:{rem.get('renewed') or 0}")
-            if not ok:
-                print(f"[reminders] limit notice of {rid}: {err}", file=sys.stderr)
+        if asking:
+            self._telling[rid] = _now() + TELL_AGAIN_S
+            await self._tell_limit(brain, asking)
+
+    async def _tell_limit(self, brain: str, rem: dict) -> None:
+        """Tell the account that this one-off costs more than a day's limit. The record says that it is untold until the
+        notice is out, so a crash or a failed send is made good by a later tick; its key keeps the bell from a second one."""
+        rid, why, name = rem.get("id"), rem.get("paused_reason") or account_background.too_big(), _bell_name(rem)
+        out = {**self._outcome(rem, rem), "asks": True,
+               "notice": {"title": name, "summary": why, "group": "job", "level": "urgent"}}
+        dedup = f"rem:{rid}:limit:{rem.get('renewed') or 0}"
+        ok, err = await self._deliver(brain, out, f"{name}\n\n{why}", dedup)
+        if not ok and not await asyncio.to_thread(inbox.restate, dedup):        # not even the bell has it
+            print(f"[reminders] limit notice of {rid}: {err}", file=sys.stderr)
+            return
+
+        def told():
+            data = self._load(brain)
+            cur = self._find(data, rid)
+            if cur is not None and self._asks_untold(cur):
+                cur["half"]["ask"] = ASK_TOLD
+                self._save(brain, data)
+        async with self._io:
+            await asyncio.to_thread(told)
+        self._telling.pop(rid, None)
 
     async def _tick_brain(self, brain: str) -> None:
         fired = 0
@@ -1698,19 +1765,20 @@ class RemindersFeature:
     def _file_outcome(self, cur: dict, out: dict, ok: bool, send_err: str, failing: Optional[dict]) -> None:
         """Write one outcome on the record: the result, and the next firing."""
         rem, slot, stopped, run_failed = out["rem"], out["slot"], out["stopped"], out["failed"]
+        moved = self._has_moved(cur, rem)
         if _fired_at(cur) <= out["ended_at"]:       # the result of a later run stays
             cur.pop("failing", None)        # a paused one too, "run now" fires it
             if failing:
                 cur["failing"] = failing
-            if out.get("waiting"):
+            if out.get("waiting") and not moved:
                 # Not a run that failed: the result, the error and the time of the last run stay (sentinel.py reads them).
                 cur["wait"] = {"why": out["waiting"][:400], "lasts": out["spend_stop"]["lasts"]}
                 if out["body"]:
                     cur["half"] = {"said": out["body"][:PREVIOUS_RESULT_CAP]}
-            else:
+            elif not out.get("waiting"):
                 cur.pop("wait", None)
                 if not out["retry_at"]:
-                    cur.pop("half", None)
+                    self._end_half(cur, rem, slot, moved)
                 cur["fired_at"] = out["ended_at"]
                 cur["result"] = out["body"][:RESULT_KEEP]
                 cur["error"] = (out["err"] or ("" if ok else send_err) or "")[:400]
@@ -1761,6 +1829,13 @@ class RemindersFeature:
             # delivery used to count, so a dead run showed "done" (field report, code 26).
             cur["status"] = ("cancelled" if stopped
                              else "done" if ok and not run_failed else "failed")
+
+    def _end_half(self, cur: dict, rem: dict, slot, moved: bool) -> None:
+        """A run came to its end, so nothing is half done any more. A one-off that stays paused can still be switched on and
+        run again: it keeps the name of its firing."""
+        half = cur.pop("half", None) or {}
+        if cur.get("status") == "paused" and ("slot" in half or moved) and not self._repeats(rem):
+            cur["half"] = {"slot": self._act_slot(rem, slot)}
 
     def _next_regular(self, rem: dict, now: float) -> float:
         """Next regular firing of a repeating reminder after `now` (0 for a one-shot one)."""

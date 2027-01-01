@@ -39,6 +39,7 @@ import account_background   # noqa: E402
 import account_spend        # noqa: E402
 import accounts             # noqa: E402
 import config as c          # noqa: E402
+import handover             # noqa: E402
 import localefmt            # noqa: E402
 import main                 # noqa: E402
 import once_ledger          # noqa: E402
@@ -93,7 +94,7 @@ def provider(q):
 access.set_provider(provider, "test-spend-bg", kinds=["background", "spend"])
 
 # ---- one clock for everything: the day of the limit, the reminders, the loops, the board ----
-NOW = {"t": time.time()}
+NOW = {"t": time.time() // DAY * DAY + 2 * HOUR}       # early in the day: no part crosses midnight by chance
 clock = types.SimpleNamespace(**{k: getattr(time, k) for k in dir(time) if not k.startswith("_")})
 clock.time = lambda: NOW["t"]
 reminders._now = lambda: NOW["t"]
@@ -117,8 +118,7 @@ def fake_stream(prov, api_key, api_model, messages, reasoning, tools, route, roo
     async def gen():
         act = PLAN.get(uid)
         if callable(act):
-            await act()
-            act = "stop"
+            act = await act() or "stop"
         if act == "stop":
             yield {"type": "text", "content": "Nửa đầu."}
             account_spend.add(uid, 5)
@@ -769,6 +769,271 @@ async def a_loop_is_not_fed_the_limit():
     lf.delete_loop(root, "moi")
 
 
+# ---- however a stopped one is started again (second review) ----
+async def stopped_three_times(uid, text, sends):
+    """A one-off that the limit stopped for good, its one action done. First run by hand, before its own time."""
+    sends.clear()
+    PLAN[uid] = send_to(sends)
+    NOW["t"] += DAY
+    rid = await add_reminder(uid, text)
+    await by_hand(uid, rid)
+    for _ in range(4):
+        NOW["t"] += 120
+        await reminder_tick(uid)
+        NOW["t"] += DAY
+    PLAN.pop(uid)
+    return rid
+
+
+async def by_hand(uid, rid):
+    got = await rf.run_now(ROOTS[uid], rid)
+    await rf.cho_viec_nen()
+    return got
+
+
+def finish_after(sends):
+    """A run that does the action again and comes to its end."""
+    async def act():
+        await send_to(sends)()
+        PLAN["once"] = None
+        return "go on"
+    return act
+
+
+async def by_hand_after_three_stops():
+    sends, root = [], ROOTS["once"]
+    rid = await stopped_three_times("once", "Ba lan roi chay tay", sends)
+    check("R1. three stops: paused, one send", rem_of("once", rid)["status"] == "paused" and len(sends) == 1, sends)
+    PLAN["once"] = finish_after(sends)
+    await by_hand("once", rid)
+    rem = rem_of("once", rid)
+    check("R1. finished by hand: done", rem["status"] == "done", rem)
+    await account_background.switch_reminder("once", Path(root).name, rid, True)
+    PLAN["once"] = finish_after(sends)
+    await reminder_tick("once")
+    check("R1. ... and switching it on does not send again", len(sends) == 1, sends)
+
+
+async def by_hand_and_stopped_again():
+    sends = []
+    rid = await stopped_three_times("once", "Ba lan roi lai dung", sends)
+    PLAN["once"] = send_to(sends)
+    await by_hand("once", rid)
+    rem = rem_of("once", rid)
+    check("R1. stopped again by hand: it waits, counted from one", rem["status"] == "pending"
+          and rem["half"]["stops"] == 1 and not rem.get("paused_reason"), rem)
+    NOW["t"] += DAY
+    PLAN["once"] = finish_after(sends)
+    await reminder_tick("once")
+    check("R1. ... after midnight it finishes, one send in all", rem_of("once", rid)["status"] == "done" and len(sends) == 1,
+          (sends, rem_of("once", rid)))
+
+
+async def paused_by_its_person():
+    sends, root = [], ROOTS["once"]
+    PLAN["once"] = send_to(sends)
+    rid = await add_reminder("once", "Tu tam dung")
+    await by_hand("once", rid)
+    await account_background.switch_reminder("once", Path(root).name, rid, False)
+    NOW["t"] += DAY
+    PLAN["once"] = finish_after(sends)
+    await by_hand("once", rid)
+    rem = rem_of("once", rid)
+    check("R1. paused by its person and run by hand: still paused, the slot kept, the text not", rem["status"] == "paused"
+          and "slot" in rem.get("half", {}) and not rem["half"].get("said"), rem)
+    await account_background.switch_reminder("once", Path(root).name, rid, True)
+    PLAN["once"] = finish_after(sends)
+    await reminder_tick("once")
+    check("R1. ... switched on, one send in all", len(sends) == 1, sends)
+
+
+async def reminders_handed_over():
+    sends = []
+    keep = handover._fit
+    handover._fit = lambda items, *a: (items, [])
+    for to, name in (("", "the owner"), ("odd", "another account")):
+        rid = await stopped_three_times("once", "Giao cho " + name, sends)
+        handover._move_reminders("once", to)
+        rem = rem_of("once", rid)
+        check(f"R2. a reminder for {name}: the text and the count stay behind, the slot goes along",
+              rem.get("user_id", "") == to and list(rem.get("half", {})) == ["slot"] and "wait" not in rem
+              and "Nửa đầu" not in rf._view(rem)["result"], rem)
+        jobs = []
+        real = rf._task_turn
+
+        async def turn(brain, r, job, extra):
+            jobs.append((job, extra))
+            return "XONG", ""
+        rf._task_turn = turn
+        hold, account_background.hold_reason = account_background.hold_reason, lambda *a: ""
+        rf.pause(ROOTS["once"], rid, False)
+        await reminder_tick("once")
+        rf._task_turn, account_background.hold_reason = real, hold
+        check(f"R2. ... the run of {name} has its ledger key and no text", len(jobs) == 1 and "unfinished" not in jobs[0][1]
+              and jobs[0][0] == reminders.ledger_job(rid, rem["half"]["slot"] if rem.get("half") else 0), jobs)
+    # Handed over while it runs, and stopped after that.
+    PLAN["once"] = None
+    rid = await add_reminder("once", "Dang chay thi giao")
+    NOW["t"] += DAY
+
+    async def hand_over_then_stop():
+        handover._move_reminders("once", "odd")
+    PLAN["once"] = hand_over_then_stop
+    await reminder_tick("once")
+    rem = rem_of("once", rid)
+    check("R2. handed over mid-run: nothing of the run but its slot", rem["user_id"] == "odd" and rem["status"] == "paused"
+          and rem["paused_reason"] == handover.REASON and list(rem.get("half", {})) == ["slot"] and "wait" not in rem, rem)
+    rf.cancel(ROOTS["once"], rid)
+    handover._fit = keep
+
+
+async def jobs_handed_over():
+    root = ROOTS["once"]
+    tf._ensure(root)
+    NOW["t"] += DAY
+    PLAN["once"] = "stop"
+    tid = add_job("once", "Giao viec")
+    for _ in range(4):
+        await board_pass()
+        NOW["t"] += DAY
+    check("R2. the job is stopped for good", tf.store.get_task(tid)["block_kind"] == "limit")
+    tf.store.hand_over_user("once", "odd", ids=[tid])
+    meta = tf.store.get_task(tid)["metadata"]
+    check("R2. a job: the text and the count stay behind", not {"half_done", "limit_stops"} & set(meta), meta)
+    check("R2. ... read by its receiver it may run", tf.store.release_handover(tid, "odd") == "ready")
+    await tf.cancel(tid, by="test")
+
+    tid = add_job("once", "Giao khi dang chay")
+
+    async def hand_over_then_stop():
+        tf.store.hand_over_user("once", "odd", ids=[tid])
+    PLAN["once"] = hand_over_then_stop
+    await board_pass()
+    job = tf.store.get_task(tid)
+    check("R2. a running job that moves when it stops: the same", job["user_id"] == "odd" and job["block_kind"] == "handover"
+          and not {"half_done", "limit_stops"} & set(job["metadata"]), job)
+    await tf.cancel(tid, by="test")
+
+
+async def the_notice_is_not_lost():
+    sends, root = [], ROOTS["once"]
+    SENT.clear()
+    good, tries = rf.deps.send_telegram, []
+
+    async def broken(chat_id, text, user_id=None, viec=None, web="", brain="", dedup="", notice=None):
+        tries.append(dedup)
+        raise OSError("down")
+    rf.deps.send_telegram = broken
+    with quiet_ticks():
+        rid = await stopped_three_times("once", "Bao khong duoc", sends)
+    check("R3. the send failed and is remembered", rem_of("once", rid)["status"] == "paused" and tries and SENT == [], tries)
+    rf.deps.send_telegram = good
+    getattr(rf, "_telling", {}).clear()       # as after a restart
+    for _ in range(4):
+        NOW["t"] += HOUR
+        await reminder_tick("once")
+    check("R3. told later, once", len(SENT) == 1 and TOO_BIG in SENT[0], SENT)
+    rf.cancel(root, rid)
+
+
+async def cancelled_between_check_and_move():
+    root = ROOTS["once"]
+    NOW["t"] += DAY
+    PLAN["once"] = "stop"
+    tid = add_job("once", "Huy dung luc")
+    for _ in range(4):
+        await board_pass()
+        NOW["t"] += DAY
+    real = account_background.hold_reason
+
+    def cancel_now(uid, kind, *a):
+        if kind == "task":
+            tf.store.move(tid, "cancelled")
+        return real(uid, kind, *a)
+    account_background.hold_reason = cancel_now
+    res = await account_background.release_task("once", Path(root).name, tid)
+    account_background.hold_reason = real
+    check("R4. cancelled in between: it stays cancelled", tf.store.get_task(tid)["status"] == "cancelled" and not res["ok"],
+          (res, tf.store.get_task(tid)["status"]))
+
+
+async def every_other_way():
+    sends, root = [], ROOTS["once"]
+
+    async def stop_once(text):
+        sends.clear()
+        NOW["t"] += DAY
+        PLAN["once"] = send_to(sends)
+        rid = await add_reminder("once", text)
+        await by_hand("once", rid)
+        NOW["t"] += DAY
+        PLAN["once"] = finish_after(sends)
+        return rid
+
+    async def ends(name, rid, where=""):
+        await reminder_tick("once")
+        left = next(r for r in rf._load(where or root)["reminders"] if r["id"] == rid)
+        check(f"way: {name}: done with one send", left["status"] == "done" and len(sends) == 1, (sends, left))
+
+    rid = await stop_once("doi chu")
+    rf.update(root, rid, text="chia nho")
+    check("way: new words: count anew, text and slot kept", rem_of("once", rid)["half"]["stops"] == 0
+          and rem_of("once", rid)["half"]["said"] and "slot" in rem_of("once", rid)["half"])
+    await ends("new words", rid)
+    rid = await stop_once("doi gio")
+    rf.update(root, rid, due_at=NOW["t"] + 60)
+    NOW["t"] += 120
+    await ends("new time", rid)
+    rid = await stop_once("bo qua")
+    check("way: skip is refused for a one-off", not rf.skip(root, rid)["ok"])
+    await ends("skip", rid)
+    rid = await stop_once("khoa roi mo")
+    accounts.set_status("once", accounts.LOCKED)
+    with quiet_ticks():
+        await reminder_tick("once")
+    accounts.set_status("once", accounts.ACTIVE)
+    check("way: locked: paused, the slot kept", rem_of("once", rid)["status"] == "paused" and "slot" in rem_of("once", rid)["half"])
+    await account_background.switch_reminder("once", Path(root).name, rid, True)
+    await ends("locked and opened", rid)
+    rid = await stop_once("doi bo nao")
+    moved = rf.move(root, SHOP, rid)
+    rf._find(rf._load(SHOP), rid)
+    real = account_background.hold_reason
+    account_background.hold_reason = lambda *a: ""
+    await rf._tick_brain(SHOP)
+    await rf.cho_viec_nen()
+    account_background.hold_reason = real
+    check("way: moved to another brain: done with one send", moved["ok"] and len(sends) == 1
+          and rf._find(rf._load(SHOP), rid)["status"] == "done", (sends, moved))
+    rid = await stop_once("khoi dong lai")
+    rf._resting.clear(), rf._telling.clear(), rf._untold.clear()
+    await ends("restart", rid)
+    rid = await stop_once("huy")
+    rf.cancel(root, rid)
+    await reminder_tick("once")
+    check("way: cancelled: it never runs again", len(sends) == 1 and not (await rf.run_now(root, rid))["ok"])
+    rid = await stop_once("xoa")
+    rf.delete(root, rid)
+    check("way: deleted: nothing is left", rid not in [r["id"] for r in rf._load(root)["reminders"]])
+
+    tf._ensure(root)
+    for name, go in (("retry", lambda t: tf.store.move(t, "ready")), ("note", lambda t: tf.store.followup(t, "chia nho")),
+                     ("restart", lambda t: tf.store.reclaim_boot(tf._root(root)))):
+        sends.clear()
+        NOW["t"] += DAY
+        PLAN["once"] = send_to(sends)
+        tid = add_job("once", "Viec " + name)
+        await board_pass()
+        go(tid)
+        meta = tf.store.get_task(tid)["metadata"]
+        check(f"way: job {name}: text kept, count " + ("kept" if name == "restart" else "anew"), meta.get("half_done")
+              and meta.get("limit_stops", 0) == (1 if name == "restart" else 0), meta)
+        NOW["t"] += DAY
+        PLAN["once"] = finish_after(sends)
+        await board_pass()
+        check(f"way: job {name}: done with one send", tf.store.get_task(tid)["status"] == "done" and len(sends) == 1, sends)
+
+
 # ---- the owner, and an install without limits ----
 async def nobody_else_is_touched():
     asked = []
@@ -807,7 +1072,10 @@ def main_client(method, url, form):
 async def run():
     for part in (the_board, the_loops, the_reminders, the_rust_clock, the_unpriced_model,
                  what_was_sent_is_not_sent_again, work_larger_than_a_day, cancelled_while_it_goes_back,
-                 midnight_in_between, odd_records_and_slow_reads, a_loop_is_not_fed_the_limit, nobody_else_is_touched):
+                 midnight_in_between, odd_records_and_slow_reads, a_loop_is_not_fed_the_limit,
+                 by_hand_after_three_stops, by_hand_and_stopped_again, paused_by_its_person, reminders_handed_over,
+                 jobs_handed_over, the_notice_is_not_lost, cancelled_between_check_and_move, every_other_way,
+                 nobody_else_is_touched):
         try:
             await part()
         except Exception as e:  # noqa: BLE001 - the other parts still say what they find

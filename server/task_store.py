@@ -677,21 +677,26 @@ class TaskStore:
         the owner) inside the caller's transaction. A job in review keeps its status (the receiver approves it);
         every other one waits as blocked `handover` with what it was before kept in `metadata.handover`, so nothing
         the account wrote runs with the receiver's rights unread. Its report chat is cleared. Returns the new status,
-        "" when the row changed under us."""
+        "" when the row changed under us.
+
+        What the daily limit cut short stays behind: the receiver's run must not read the text unread, and the count was
+        against another limit. What the job already did outside stays known under its id (once_ledger.py)."""
         meta = _loads(row["metadata_json"], {})
         meta = meta if isinstance(meta, dict) else {}
-        status = str(row["status"])
+        status, kind, reason = str(row["status"]), str(row["block_kind"] or ""), str(row["block_reason"] or "")
+        if meta.pop(LIMIT_STOPS, None) and kind == "limit":
+            status, kind, reason = "ready", "", ""
+        meta.pop(HALF_DONE, None)
         marks = ",".join("?" * len(self.HANDOVER_STATUSES))
         if status == "review":
             cur = self._db.execute(
-                f"""UPDATE tasks SET user_id=?, chat_id='', handover_to='', updated_at=?
+                f"""UPDATE tasks SET user_id=?, chat_id='', handover_to='', metadata_json=?, updated_at=?
                     WHERE id=? AND user_id=? AND status IN ({marks})""",
-                (dest, ts, row["id"], row["user_id"], *self.HANDOVER_STATUSES))
+                (dest, _json(meta), ts, row["id"], row["user_id"], *self.HANDOVER_STATUSES))
             new = "review"
         else:
             meta["handover"] = {"from": str(row["user_id"]), "to": dest or identity.OWNER_ID, "at": ts,
-                                "status": status, "block_kind": str(row["block_kind"] or ""),
-                                "block_reason": str(row["block_reason"] or "")[:2000]}
+                                "status": status, "block_kind": kind, "block_reason": reason[:2000]}
             cur = self._db.execute(
                 f"""UPDATE tasks SET user_id=?, chat_id='', handover_to='', status='blocked', block_kind=?,
                     block_reason=?, metadata_json=?, claimed_by='', claim_expires_at=0, updated_at=?
@@ -794,6 +799,29 @@ class TaskStore:
                 self._event(task_id, "handover_read", f"read by {uid or identity.OWNER_ID}", metadata={"by": uid})
                 self._db.commit()
                 return status
+            except Exception:
+                self._db.rollback()
+                raise
+
+    def release_limit(self, task_id: str, user_id: str) -> Optional[str]:
+        """A person lets a job run again that the daily limit stopped for good (`wait_again`): queued, counted anew.
+        "ready", or None when it is no such job of that account any more."""
+        with self._lock:
+            self._tx()
+            try:
+                row = self._db.execute(
+                    """SELECT metadata_json FROM tasks WHERE id=? AND user_id=? AND lane<>'team'
+                       AND status='blocked' AND block_kind='limit'""", (task_id, identity.creator(user_id))).fetchone()
+                if not row:
+                    self._db.rollback()
+                    return None
+                meta = {k: v for k, v in _loads(row["metadata_json"], {}).items() if k != LIMIT_STOPS}
+                self._db.execute(
+                    """UPDATE tasks SET status='ready', block_kind='', block_reason='', not_before=0, metadata_json=?,
+                       report_due=0, updated_at=? WHERE id=?""", (_json(meta), now(), task_id))
+                self._event(task_id, "operator_move", "blocked -> ready: run again")
+                self._db.commit()
+                return "ready"
             except Exception:
                 self._db.rollback()
                 raise

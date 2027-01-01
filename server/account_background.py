@@ -702,10 +702,8 @@ async def release_task(uid, brain, tid) -> dict:
     why = await asyncio.to_thread(hold_reason, uid, "task", task.get("brain_root") or "")
     if why:
         return {"ok": False, "code": "held", "error": why}
-    if task["block_kind"] == "limit":
-        status = "ready" if await asyncio.to_thread(tf.store.move, task["id"], "ready", "run again") else None
-    else:
-        status = await asyncio.to_thread(tf.store.release_handover, task["id"], uid)
+    release = tf.store.release_limit if task["block_kind"] == "limit" else tf.store.release_handover
+    status = await asyncio.to_thread(release, task["id"], uid)
     if status is None:
         return missing
     if hasattr(tf, "wake"):

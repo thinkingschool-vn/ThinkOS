@@ -8,8 +8,8 @@ Three narrow member routes for the member's own Tasks page (member-background.js
   only {level, shown}, whether the menu shows the page (it holds a level, or still has items to pause or cancel).
 - `POST /me/background/cancel` {kind, brain, id}: cancel one of its own items ("reminder", "loop", "task").
 - `POST /me/background/switch` {kind, brain, id, on}: switch one of its own loops on or off, pause or resume one of
-  its own reminders, or (kind "task", on true, 2026-12-22) let a job handed over to it run once it read it. Switching
-  on asks the hold check first.
+  its own reminders, or (kind "task", on true) let a job run that waits for it: one handed over to it, once it read it
+  (2026-12-22), or one that the daily limit stopped for good. Switching on asks the hold check first.
 
 Anything that is not its own answers 404, as if it did not exist. The owner answers 400, like the other `/me/*`
 routes: the owner keeps the Tasks page.
@@ -104,7 +104,8 @@ def register(app) -> None:
             return JSONResponse({"ok": False, "error": "bad request"}, status_code=400)
         brain, item = str(body.get("brain") or ""), str(body.get("id") or "")
         if body["kind"] == "task":
-            # Only a job handed over to it (handover.py), switched on once read; nothing else is a switch.
+            # Only a job handed over to it (handover.py), switched on once read, or one that the daily limit stopped for
+            # good (account_background.too_big); nothing else is a switch.
             if not body["on"]:
                 return JSONResponse({"ok": False, "error": "bad request"}, status_code=400)
             res = await account_background.release_task(who.user_id, brain, item)
