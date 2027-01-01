@@ -10626,5 +10626,15 @@
    "POST"
   ],
   "trong": null
+ },
+ {
+  "order": 1067,
+  "type": "APIRoute",
+  "path": "/attention",
+  "name": "attention_list",
+  "methods": [
+   "GET"
+  ],
+  "trong": null
  }
 ]

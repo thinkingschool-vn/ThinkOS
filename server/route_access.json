@@ -25,6 +25,7 @@
 "GET /agents/{slug}/pulse": "owner",
 "GET /antigravity/status": "owner",
 "GET /app-version": "member",
+"GET /attention": "owner",
 "GET /auth/reset-help": "owner",
 "GET /auth/security": "owner",
 "GET /auth/status": "public",

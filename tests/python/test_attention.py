@@ -1,0 +1,343 @@
+"""GET /attention: one read-only list of everything that waits for the owner in a brain.
+
+    python tests/run.py attention
+
+Work that waits for the owner lives in several stores: the Kanban board, team queues, workflow runs, Auto goals, loops
+that paused themselves, and incidents. A page that reads only some of them says "nothing waits for you" while something
+does. This route gathers them, each thing once, and names every source it could not read.
+
+Real stores through the real route of main (no model is called), then the pure gathering function with fakes.
+"""
+from _paths import ROOT, SERVER  # noqa: E402,F401
+import json
+import os
+import tempfile
+import time
+from pathlib import Path
+
+STATE = Path(tempfile.mkdtemp(prefix="javis-attention-")).resolve()
+os.environ["JAVIS_STATE_DIR"] = str(STATE)
+BRAINS = Path(tempfile.mkdtemp(prefix="javis-attention-brains-")).resolve()
+os.environ["BRAINS_DIR"] = str(BRAINS)
+BR, OTHER = BRAINS / "main", BRAINS / "other"
+OTHER.mkdir()
+(BR / "agents").mkdir(parents=True)
+for slug, name in (("lan", "Lan"), ("minh", "Minh")):
+    (BR / "agents" / f"{slug}.md").write_text(f"---\nname: {name}\nrole: Thành viên\n---\nBạn là {name}.\n",
+                                              encoding="utf-8", newline="\n")
+
+import main  # noqa: E402
+import access  # noqa: E402
+import accounts  # noqa: E402
+import agent_jobs  # noqa: E402
+import attention  # noqa: E402
+import config as c  # noqa: E402
+import job_marks  # noqa: E402
+import workflow_runs  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+
+fails = []
+
+
+def check(name, cond, extra=""):
+    print(("ok   " if cond else "FAIL ") + name + (f"  {str(extra)[:700]}" if extra and not cond else ""))
+    if not cond:
+        fails.append(name)
+
+
+main._TEAM_API.deps.spawn = lambda coro: coro.close()
+client = TestClient(main.app, base_url="http://127.0.0.1:8080")
+B = str(BR)
+store, loops = main.tasks_feature.store, main.loop_feature
+
+
+def ask():
+    r = client.get("/attention", params={"brain": B})
+    return r.json() if r.status_code == 200 else {"items": [], "errors": [], "count": None, "http": r.status_code}
+
+
+def keys_of(j):
+    return [i["key"] for i in j["items"]]
+
+
+def item(j, key):
+    return next((i for i in j["items"] if i["key"] == key), {})
+
+
+# ───────────── nothing waits, and asking creates nothing ─────────────
+j = ask()
+check("an empty brain: no items and no errors", j.get("ok") is True and j["count"] == 0 and j["errors"] == [], j)
+check("asking creates no file in the brain", not (BR / "agents" / "javis-core.md").exists()
+      and not (BR / "Javis").exists(), list(BR.rglob("*")))
+
+
+# ───────────── real stores ─────────────
+def job(title, **kw):
+    return store.enqueue(B, title, title, status="ready", **kw)
+
+
+def stop(tid, kind, result=""):
+    store.claim(tid, "w1")
+    store.block(tid, "w1", kind, "vì sao", result=result)
+
+
+question = job("Gửi báo giá")
+stop(question, "needs_input", "Đã soạn.\n[[NEEDS_INPUT]] Gửi cho chị Lan hay anh Minh?")
+transient = job("Tải số liệu")
+stop(transient, "transient")
+finished_asking = job("Soạn email")
+store.claim(finished_asking, "w1")
+store.complete(finished_asking, "w1", "Đã soạn 3 email.\n[[NEEDS_INPUT]] Gửi luôn hay chờ duyệt?")
+review = job("Viết bài", needs_approval=True)
+store.claim(review, "w1")
+store.complete(review, "w1", "Bài đã xong", needs_approval=True)
+plain_done = job("Dọn ghi chú")
+store.claim(plain_done, "w1")
+store.complete(plain_done, "w1", "Xong")
+job("Còn đang xếp hàng")
+
+# Two jobs given to Lan: one asks, one stopped for a hitch that retries by itself.
+owned = client.post("/agents/lan/jobs", params={"brain": B}, json={"text": "Soạn hợp đồng", "nonce": "n1"}).json()["task_id"]
+stop(owned, "needs_input", "[[NEEDS_INPUT]] Kỳ hạn mấy tháng?")
+owned_hitch = client.post("/agents/lan/jobs", params={"brain": B}, json={"text": "Đọc hộp thư", "nonce": "n2"}).json()["task_id"]
+stop(owned_hitch, "transient")
+
+# A team job blocked on Minh, with Lan as its coordinator.
+team = client.post("/teams", params={"brain": B}, json={"name": "Ra mắt", "members": ["lan", "minh"],
+                                                         "leader_slug": "lan"}).json()["team"]
+akey = {m["slug"]: m["agent_key"] for m in team["members"]}
+team_job = store.enqueue_team(B, team["team_id"], "Viết thông cáo", "Viết thông cáo", "m1", assignee_key=akey["minh"],
+                              coordinator_key=akey["lan"], blocked_kind="needs_input", blocked_reason="Chọn tiêu đề")[0]
+
+# A workflow waiting for approval that both assistants worked on, one run by the system assistant only, and one whose
+# approval is asked by its Kanban job.
+runs = workflow_runs.get_store()
+
+
+def waiting_run(name, slugs, task_id=""):
+    rid = runs.bat_dau(brain=B, slug=name.lower(), name=name, input="", source="web")
+    for n, s in enumerate(slugs):
+        runs.ghi_buoc(rid, n, agent=s, agent_slug=s, agent_key=akey.get(s, ""), output="ok")
+    runs.ket_thuc(rid, "waiting", task_id=task_id)
+    return rid
+
+
+both = waiting_run("Dang-bai", ["lan", "minh"])
+core_run = waiting_run("Tong-ket", ["javis-core"])
+asked_by_job = waiting_run("Gui-thu", ["lan"], task_id="graph-1")
+wf_job = job("Chạy quy trình gửi thư")
+store.claim(wf_job, "w1")
+store.ask(wf_job, "w1", "Workflow dừng chờ duyệt", qa_extra={"wf_wait": {"task_id": "graph-1", "node": "n1"}})
+
+(BR / "Javis" / "loops").mkdir(parents=True, exist_ok=True)
+
+
+def loop(slug, enabled=True, agent="", paused="3 lần lỗi liên tiếp"):
+    (BR / "Javis" / "loops" / f"{slug}.md").write_text(
+        f"---\nname: {slug}\nenabled: {str(enabled).lower()}\nmode: full\ninterval_min: 60\nagent: {agent}\n---\n\nViệc.\n",
+        encoding="utf-8", newline="\n")
+    loops._update_state(B, slug, auto_paused_reason=paused, last_run=time.time() - 7200)
+
+
+loop("don-wiki")
+loop("sitemap", agent="lan")
+loop("da-tat", enabled=False)
+loop("dang-chay-tot", paused="")
+
+
+def incident(iid, source, ref, status="needs_you", brain=B, at=None):
+    return {"id": iid, "source": source, "ref": ref, "brain": brain, "status": status, "title": f"Sự cố {iid}",
+            "message": "Kết nối hết hạn", "error": "401", "at": at or time.time() - 3600, "last_at": time.time()}
+
+
+old = [incident(f"old{n}", "reminder", f"o{n}", status="resolved") for n in range(60)]
+INCIDENTS = [incident("inc_first", "reminder", "r0", at=time.time() - 90000), *old,
+             incident("inc_kanban", "kanban", question), incident("inc_loop", "loop", f"{B}::don-wiki"),
+             incident("inc_rem", "reminder", "r1"), incident("inc_open", "reminder", "r2", status="open"),
+             incident("inc_other", "reminder", "r3", brain=str(OTHER))]
+(STATE / "incidents.json").write_text(json.dumps({"incidents": INCIDENTS}, ensure_ascii=False), encoding="utf-8")
+
+j = ask()
+keys = keys_of(j)
+sources = {i["source"] for i in j["items"]}
+check("every source is read without an error", j["errors"] == [], j["errors"])
+check("workflow waiting for review is listed", f"workflow:{both}" in keys, keys)
+check("a job of two assistants is listed once", keys.count(f"workflow:{both}") == 1 and len(keys) == len(set(keys)), keys)
+check("work of the system assistant is listed too", item(j, f"workflow:{core_run}").get("who", {}).get("slug") == "javis-core", keys)
+check("a workflow approval its Kanban job already asks for is listed once",
+      f"kanban:{wf_job}" in keys and f"workflow:{asked_by_job}" not in keys, keys)
+check("unowned kanban question has an ask", (item(j, f"kanban:{question}").get("ask") or {}).get("kind") == "question", j)
+q = item(j, f"kanban:{question}")
+check("it belongs to the system assistant, opens on the Tasks page and carries a job record",
+      q.get("who") == {"slug": "javis-core", "name": "ThinkOS Core"} and q.get("open") == {"kind": "work", "task_id": question}
+      and q.get("source") == "kanban" and q.get("incident") is None, q)
+own = item(j, f"kanban:{owned}")
+check("an assistant's job says whose it is and keeps its record from the Jobs tab",
+      own.get("who") == {"slug": "lan", "name": "Lan"} and own.get("source") == "chat"
+      and own["job"]["id"] == f"kanban:{owned}" and own["ask"]["via"] == "answer", own)
+check("both kinds of Kanban record have the same fields", set(q.get("job") or {}) == set(own.get("job") or {"x": 1}),
+      set(q.get("job") or {}) ^ set(own.get("job") or {}))
+check("a finished job that ends in a question is listed",
+      (item(j, f"kanban:{finished_asking}").get("ask") or {}).get("via") == "followup", keys)
+check("a job waiting for approval is listed", (item(j, f"kanban:{review}").get("ask") or {}).get("kind") == "review", keys)
+check("a transient block is not the owner's", f"kanban:{transient}" not in keys and f"kanban:{owned_hitch}" not in keys, keys)
+check("finished work is not listed", f"kanban:{plain_done}" not in keys, keys)
+check("a team job is listed once, for the member it waits on", keys.count(f"team:{team_job}") == 1
+      and item(j, f"team:{team_job}")["who"]["slug"] == "minh", keys)
+check("auto-paused loop is listed once", keys.count("loop:don-wiki") == 1, keys)
+check("with why it stopped", "3 lần lỗi" in ((item(j, "loop:don-wiki").get("job") or {}).get("last_error") or ""), j)
+check("a paused loop of an assistant is listed under it", item(j, "loop:sitemap").get("who") == {"slug": "lan", "name": "Lan"}, keys)
+check("a loop switched off, or running well, is not", not {"loop:da-tat", "loop:dang-chay-tot"} & set(keys), keys)
+count_for = lambda ref: sum(1 for i in j["items"] if ref in i["key"] or ref in ((i["incident"] or {}).get("ref") or ""))  # noqa: E731
+check("incident of the same job is not counted twice", count_for(question) == 1 and count_for("don-wiki") == 1, keys)
+check("an incident of nothing else listed is there", (item(j, "incident:inc_rem").get("incident") or {})
+      == {"id": "inc_rem", "source": "reminder", "ref": "r1", "message": "Kết nối hết hạn"}, keys)
+check("an old incident is not lost behind newer ones", "incident:inc_first" in keys, keys)
+check("an incident still being handled is not the owner's", "incident:inc_open" not in keys, keys)
+check("incident of another brain is left out", "incident:inc_other" not in keys, keys)
+check("count is the number of items", j["count"] == len(j["items"]) > 0, j["count"])
+check("oldest first", [i["since"] for i in j["items"]] == sorted(i["since"] for i in j["items"])
+      and keys[0] == "incident:inc_first", [(i["key"], i["since"]) for i in j["items"]])
+check("every source appears", sources >= {"team", "chat", "workflow", "loop", "kanban", "incident"}, sources)
+
+# A finished job the owner pressed Done on stays out, as on the Jobs tab.
+job_marks.set_state(B, [f"kanban:{plain_done}"], "archived")
+check("marked jobs stay out", ask()["count"] == j["count"])
+
+
+# ───────────── one source breaks: it is named, the rest stays ─────────────
+def boom(*_a, **_k):
+    raise OSError(13, "Permission denied", "C:/secret/place.json")
+
+
+def broken(obj, attr, source, gone, kept):
+    real = getattr(obj, attr)
+    setattr(obj, attr, boom)
+    try:
+        out = ask()
+    finally:
+        setattr(obj, attr, real)
+    named = [e["source"] for e in out["errors"]]
+    check(f"broken {source}: named, the rest stays", source in named and len(named) == len(set(named))
+          and gone not in keys_of(out) and kept in keys_of(out), (out.get("http"), named, keys_of(out)))
+    check(f"broken {source}: no file path in the error", "secret" not in json.dumps(out["errors"]), out["errors"])
+
+
+broken(loops, "list_loops", "loops", "loop:don-wiki", f"kanban:{question}")
+broken(store, "live_tasks", "kanban", f"kanban:{question}", "loop:don-wiki")
+broken(main.incident_desk, "read", "incidents", "incident:inc_rem", "loop:don-wiki")
+broken(workflow_runs, "get_store", "workflow", f"workflow:{both}", "loop:don-wiki")
+broken(main._TEAM_API, "teams", "team", f"team:{team_job}", "loop:don-wiki")
+broken(main, "agents_index", "agents", "nothing", f"kanban:{owned}")
+broken(main, "_resonance_store", "agents", f"team:{team_job}", f"kanban:{owned}")
+
+good = (STATE / "incidents.json").read_text(encoding="utf-8")
+(STATE / "incidents.json").write_text("{half", encoding="utf-8")
+check("a damaged incident file is an error, not an empty list", [e["source"] for e in ask()["errors"]] == ["incidents"])
+check("the desk itself still reads it as empty", main.incident_desk.list() == [])
+(STATE / "incidents.json").write_text(good, encoding="utf-8")
+
+state_file = BR / "Javis" / "loop-state.json"
+good = state_file.read_text(encoding="utf-8")
+state_file.write_text("{half", encoding="utf-8")
+ask()
+time.sleep(2.1)     # past damaged_store.WRITTEN_WITHIN_S, when a normal read would move the file aside
+check("a damaged loop state is an error", "loops" in [e["source"] for e in ask()["errors"]])
+check("and asking leaves that file alone", state_file.read_text(encoding="utf-8") == "{half"
+      and not list(state_file.parent.glob("*.damaged-*")))
+state_file.write_text(good, encoding="utf-8")
+
+lp = BR / "Javis" / "loops" / "don-wiki.md"
+good = lp.read_text(encoding="utf-8")
+lp.write_text("not a loop file", encoding="utf-8")
+out = ask()
+check("a paused loop whose file cannot be read is an error, the other loops stay",
+      [e["source"] for e in out["errors"]] == ["loops"] and "loop:sitemap" in keys_of(out), out["errors"])
+lp.write_text(good, encoding="utf-8")
+check("all sources back: the same list again", keys_of(ask()) == keys)
+
+
+# ───────────── the gathering itself, with fakes ─────────────
+NOW = 1000.0
+
+
+def rec(jid, source="auto", at=10.0, **kw):
+    return dict({"id": jid, "source": source, "title": jid, "bucket": "needs_you", "updated_at": at, "roles": ["worker"],
+                 "open": {"kind": "chat"}}, **kw)
+
+
+def gather(jobs=None, agents=("a", "b"), **kw):
+    src = dict({"kanban": lambda: [], "loops": lambda: [], "incidents": lambda: []}, **kw)
+    return attention.collect([{"slug": s, "name": s.upper()} for s in agents],
+                             jobs_of=lambda s: (jobs or {}).get(s) or {"jobs": [], "errors": []}, now=NOW, **src)
+
+
+out = gather({"a": {"jobs": [rec("goal:1", roles=["verifier_legacy"])], "errors": []},
+              "b": {"jobs": [rec("goal:1", resume={"goal_id": "1"})], "errors": []}})
+check("a goal shared with its old reviewer belongs to the assistant that does it",
+      out["count"] == 1 and out["items"][0]["who"]["slug"] == "b" and out["items"][0]["job"].get("resume"), out)
+err = {"source": "team", "error": "OperationalError: locked"}
+out = gather({"a": {"jobs": [], "errors": [err]}, "b": {"jobs": [rec("goal:2")], "errors": [err]}})
+check("errors of the assistants reach the answer, once per source", out["errors"] == [err] and out["count"] == 1, out)
+
+
+def one_broken(slug):
+    if slug == "a":
+        raise RuntimeError("bad")
+    return {"jobs": [rec("goal:3")], "errors": []}
+
+
+out = attention.collect([{"slug": "a", "name": "A"}, {"slug": "b", "name": "B"}], jobs_of=one_broken,
+                        kanban=lambda: [], loops=lambda: [], incidents=lambda: [], now=NOW)
+check("one broken assistant is named, the others stay", [e["source"] for e in out["errors"]] == ["agent:a"]
+      and [i["key"] for i in out["items"]] == ["goal:3"], out)
+out = gather({"a": {"jobs": [rec("goal:old", at=5), rec("goal:unknown", at=0), rec("goal:new", at=50)], "errors": []}})
+check("an unknown time is 0 and sorts last", [i["key"] for i in out["items"]] == ["goal:old", "goal:new", "goal:unknown"]
+      and out["items"][-1]["since"] == 0, out)
+hand = {"id": "h", "status": "blocked", "block_kind": "handover", "title": "Việc nhận lại", "updated_at": 5}
+out = gather({"a": {"jobs": [rec("kanban:h", "chat", ask={"kind": "stuck"})], "errors": []}}, kanban=lambda: [hand])
+check("a job handed over waits for the owner", [i["key"] for i in out["items"]] == ["kanban:h"], out)
+out = gather(loops=boom, kanban=lambda: [hand])
+check("a broken source is named, the rest stays", out["errors"][0]["source"] == "loops" and out["count"] > 0, out)
+out = gather(loops=lambda: [None, {"slug": "x", "name": "X", "enabled": True, "auto_paused_reason": "r"}],
+             incidents=lambda: [{"id": "i1", "status": "needs_you", "source": "webhook", "ref": "h", "at": "junk", "error": "E"}])
+check("one bad row does not hide the others", {"loop:x", "incident:i1"} <= {i["key"] for i in out["items"]}
+      and [e["source"] for e in out["errors"]] == ["loops"], out)
+
+pages = {"": {"jobs": [rec("goal:1")], "errors": [], "next": "1"}, "1": {"jobs": [rec("goal:2")], "errors": [err], "next": None}}
+got = attention.all_pages(lambda cursor: pages[cursor])
+check("every page is read", [x["id"] for x in got["jobs"]] == ["goal:1", "goal:2"] and got["errors"] == [err], got)
+
+many = [store.enqueue(B, f"Việc số {n}", "x", status="ready", idempotency_key=agent_jobs.assign_key(
+    akey["minh"], "minh", f"many{n}")) for n in range(agent_jobs.MAX_PAGE + 20)]
+for tid in many:
+    stop(tid, "needs_input")
+check("more waiting jobs than one page holds are all listed", {f"kanban:{t}" for t in many} <= set(keys_of(ask())))
+
+
+# ───────────── only the owner ─────────────
+cfg = c.read_settings()
+cfg["auth"] = {"username": "admin", **dict(zip(("password_hash", "salt"), c.hash_password("matkhau123")))}
+c.write_settings(cfg)
+accounts.create("hoa", "Hoa")
+access.set_provider(lambda q: q["need"] == access.MEMBER, "test")
+
+
+def status_for(token):
+    """A new client each time: the server may answer a request by setting the session cookie again."""
+    one = TestClient(main.app)
+    if token:
+        one.cookies.set("javis_session", token)
+    return one.get("/attention", params={"brain": B}).status_code
+
+
+owner_status = status_for(c.new_session("", ""))
+check("the owner is served", owner_status == 200, owner_status)
+check("no sign-in is refused", status_for("") == 401)
+check("a member is refused", status_for(c.new_session("", "", user="hoa")) == 403)
+access.clear_provider()
+
+if fails:
+    print(f"\nFAIL - test_attention: {len(fails)}")
+    raise SystemExit(1)
+print("\nOK - test_attention: all pass")

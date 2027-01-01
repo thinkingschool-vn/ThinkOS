@@ -43371,12 +43371,16 @@ def _agent_jobs_keys(root):
     return {a["slug"]: keys.get(a["slug"], "") for a in agents_index(root, kem_prompt=False)}
 
 
+def _workflow_runs_open():
+    import workflow_runs
+    return workflow_runs.get_store()
+
+
 def _workflow_runs_store():
     """The workflow run history (workflow_runs.sqlite3), or None when it cannot open: the Jobs tab then just has no
     Workflow source instead of failing."""
     try:
-        import workflow_runs
-        return workflow_runs.get_store()
+        return _workflow_runs_open()
     except Exception as e:  # noqa: BLE001
         print(f"[agents] workflow runs: {type(e).__name__}: {e}", file=sys.stderr)
         return None
@@ -45803,3 +45807,69 @@ async def _start_schedule_clock():
 async def batch_reads(request: Request):
     import read_batch
     return await read_batch.handle(app, request)
+
+
+def _attention_agents(root: str, known: list) -> list:
+    """[{slug, name, key}] of every assistant of the brain, the system assistant last: a job it shares with another
+    assistant is listed under that one. Only reads: the system assistant's file is not made here."""
+    rows = attention.read(known, "agents", lambda: agents_index(root, kem_prompt=False), [])
+    has_registry = _RESONANCE_STORE is not None or (Path(cfgmod.STATE_DIR) / "resonance.sqlite3").is_file()
+    registry = attention.read(known, "agents", lambda: _resonance_store().agents(root), []) if has_registry else []
+    keys = {a["slug"]: a["agent_key"] for a in registry if a.get("status") == "active"}
+    own = javis_core.clean_name(_read_md(javis_core.core_path(root))[0].get("name"))
+    core = {"slug": javis_core.SLUG, "name": javis_core.NAME if own in ("", javis_core.OLD_NAME) else own}
+    return [{"slug": a["slug"], "name": a.get("name") or a["slug"], "key": keys.get(a["slug"], "")}
+            for a in [*rows, core]]
+
+
+def _attention_loops(root: str, known: list) -> list:
+    views, lost = loop_feature.paused_views(root)
+    if lost:
+        known.append({"source": "loops", "error": f"{len(lost)} paused loop file(s) cannot be read"})
+    return views
+
+
+def _attention_view(brain: str) -> dict:
+    root, brain_keys, known, now = _brain_key(brain), _brain_keys(brain), [], time.time()
+    agents = _attention_agents(root, known)
+    keys = {a["slug"]: a["key"] for a in agents}
+    store = tasks_feature.store
+    # Read once for the whole brain, as agent_jobs.active_counts does.
+    rows = attention.read(known, "kanban", lambda: store.live_tasks(root, now, agent_jobs.NEEDS_INPUT,
+                                                                    agent_jobs.KANBAN_LIMIT), [])
+    sessions = attention.read(known, "chat", get_store, None)
+    marks = attention.read(known, "marks", lambda: job_marks.marks(root), None)
+    runs = attention.read(known, "workflow", _workflow_runs_open, None)
+    goals = attention.read(known, "auto", _resonance_store, None) if any(keys.values()) else None
+    teams = attention.read(known, "team", _TEAM_API.teams, None) if any(keys.values()) and _TEAM_API.exists() else None
+    try:
+        ahead = agent_jobs.team_live(keys, root, teams, store, now)
+    except Exception:  # noqa: BLE001 - each assistant then reads its own teams, and reports what it cannot read
+        ahead = None
+    team_memo, steps_of = {}, _workflow_steps_of(root)
+    principal = resonance_store.Principal("owner", "owner", root)
+
+    def jobs_of(slug):
+        key = keys[slug]
+        return attention.all_pages(lambda cursor: agent_jobs.collect(
+            key, slug, root, brain_keys=brain_keys, teams=teams if key else None, tasks=store, sessions=sessions,
+            goals=goals if key else None, principal=principal, now=now, bucket="needs_you", cursor=cursor,
+            limit=agent_jobs.MAX_PAGE, history=False, kanban_rows=rows, done_since=now, marks=marks, runs=runs,
+            steps_of=steps_of, team_memo=team_memo, team_live=ahead))
+
+    def incidents():
+        return [i for i in incident_desk.read() if not i.get("brain") or i["brain"] in brain_keys]
+
+    return attention.collect(agents, jobs_of=jobs_of, kanban=lambda: rows, loops=lambda: _attention_loops(root, known),
+                             incidents=incidents, now=now, known_errors=known)
+
+
+# Everything that waits for the owner in one brain, each thing once (attention.py). Registered at the end, like /batch.
+import attention  # noqa: E402
+
+
+@app.get("/attention")
+async def attention_list(brain: str = "brain"):
+    """What waits for the owner: {ok, count, at, errors, items}, oldest first. Read-only. `errors` names every source
+    that could not be read: an empty list with errors does not mean that nothing waits."""
+    return await asyncio.to_thread(_attention_view, brain)

@@ -466,6 +466,34 @@ def ask_of(task: dict) -> dict:
     return out
 
 
+def kanban_record(task: dict, bucket: str, *, sid: str = "", label: str = "", info: Optional[dict] = None,
+                  nxt: Optional[dict] = None, board_off: bool = False) -> dict:
+    """One Kanban job as the Jobs tab shows it. Also built for a job of no assistant (attention.py), so a card reads the
+    same fields whoever does the work. `info`: parse_assign of its key; `sid`, `label`: the private chat it came from."""
+    st = str(task.get("status") or "")
+    ask, reason = None, ""
+    if bucket == "needs_you":
+        ask, reason = ask_of(task), _excerpt(task.get("block_reason") or task.get("result"), 200)
+        nxt = {"code": "needs_you", "reason": reason}
+    kind = info["kind"] if info else "task"
+    return {
+        "id": f"kanban:{task['id']}", "source": "chat", "source_id": sid,
+        "source_label": label, "title": task.get("title") or "", "status": st, "bucket": bucket,
+        "roles": ["verifier" if kind == "verify" else "worker"], "kind": kind,
+        "link_token": (info or {}).get("link") or "", "progress": None, "my_steps": [],
+        "result": _excerpt(task.get("result")) if st in ("done", "review") else "",
+        "reason": reason, "next": nxt, "ask": ask,
+        # With AI self-running off a queued job never starts by itself: the card offers to run this one now.
+        "start": {"task_id": task["id"]} if board_off and bucket == "waiting" else None,
+        "queue_pos": None, "board_off": bool(board_off and bucket == "waiting"), "cancelled": st == "cancelled",
+        "updated_at": float(task.get("updated_at") or 0),
+        "open": {"kind": "chat", "session_id": sid} if sid else {"kind": "work", "task_id": task["id"]},
+        "cancel": {"kind": "kanban", "task_id": task["id"]} if st not in ("done", "cancelled", "archived") else None,
+        # Kanban chưa có route sửa ưu tiên: không bày nút giả.
+        "priority": None,
+    }
+
+
 def _kanban_jobs(agent_key: str, slug: str, root: str, brain_keys: Any, tasks, sessions, goals,
                  history: bool = True, rows: Optional[list] = None) -> list:
     out = []
@@ -499,8 +527,6 @@ def _kanban_jobs(agent_key: str, slug: str, root: str, brain_keys: Any, tasks, s
             bucket = "needs_you"
         if not history and bucket == "done":
             continue
-        reason = _excerpt(task.get("block_reason") or (task.get("result") if bucket == "needs_you" else ""), 200) \
-            if bucket == "needs_you" else ""
         nxt = None
         if bucket == "waiting":
             if board_off:
@@ -510,26 +536,8 @@ def _kanban_jobs(agent_key: str, slug: str, root: str, brain_keys: Any, tasks, s
                 nxt = {"code": "agent_busy", "title": _excerpt(busy_title, 120)}
             else:
                 nxt = {"code": "queued"}
-        elif bucket == "needs_you":
-            nxt = {"code": "needs_you", "reason": reason}
-        ask = ask_of(task) if bucket == "needs_you" else None
-        kind = info["kind"] if info else "task"
-        out.append({
-            "id": f"kanban:{task['id']}", "source": "chat", "source_id": sid,
-            "source_label": chats.get(sid, ""), "title": task.get("title") or "", "status": st, "bucket": bucket,
-            "roles": ["verifier" if kind == "verify" else "worker"], "kind": kind,
-            "link_token": (info or {}).get("link") or "", "progress": None, "my_steps": [],
-            "result": _excerpt(task.get("result")) if st in ("done", "review") else "",
-            "reason": reason, "next": nxt, "ask": ask,
-            # With AI self-running off a queued job never starts by itself: the card offers to run this one now.
-            "start": {"task_id": task["id"]} if board_off and bucket == "waiting" else None,
-            "queue_pos": None, "board_off": bool(board_off and bucket == "waiting"), "cancelled": st == "cancelled",
-            "updated_at": float(task.get("updated_at") or 0),
-            "open": {"kind": "chat", "session_id": sid} if sid else {"kind": "work", "task_id": task["id"]},
-            "cancel": {"kind": "kanban", "task_id": task["id"]} if st not in ("done", "cancelled", "archived") else None,
-            # Kanban chưa có route sửa ưu tiên: không bày nút giả.
-            "priority": None,
-        })
+        out.append(kanban_record(task, bucket, sid=sid, label=chats.get(sid, ""), info=info, nxt=nxt,
+                                 board_off=board_off))
     return out
 
 
@@ -776,6 +784,9 @@ def _workflow_jobs(agent_key: str, slug: str, root: str, runs, window: int = GOA
             "reason": _excerpt(r.get("error") or last.get("error"), 200) if st == "error" else "",
             "next": nxt, "queue_pos": None, "cancelled": False, "failed": st == "error",
             "updated_at": float(r.get("finished_at") or r.get("started_at") or 0),
+            # The id of the approval it waits for. A Kanban job that runs the workflow carries the same id
+            # (the wf_wait of its last question), so attention.py can tell that both wait for one answer.
+            "wait_id": str(r.get("task_id") or "") if st == "waiting" else "",
             "open": {"kind": "workflow", "slug": r.get("slug") or "", "session_id": r.get("session_id") or "",
                      "run_id": r["id"]},
             # A run has no cancel route of its own (it stops from its chat); no fake button.
