@@ -81,7 +81,7 @@ What to know about this number:
 - **It counts the money of API keys only.** Personal plans and models that run on the machine itself count as 0, so the limit does not stop them.
 - **It is an estimate** from the price list in ThinkOS, not an invoice. When a provider does not say what was used, ThinkOS estimates it.
 - **It can be passed a little:** by the cost of one model call for each answer in progress.
-- **Models without a price** are refused to people with a limit. ThinkOS says which model it is.
+- **Models without a price** are refused to people with a limit. They are marked "No price yet" when you give rights.
 - **Claude Code on an API key** cannot be used by people with a limit. Add that key to the Anthropic (API) card and give them that card.
 - **Grok or Codex on a key set outside ThinkOS** (in the environment of the server) counts as 0. Do not use that if you need the limit.
 
@@ -154,5 +154,5 @@ In **Capabilities > Plugins**, turn the switch off. ThinkOS asks first and says 
 | A person reads "You have used up today's limit" | Raise their limit, or wait until midnight |
 | A model you want to give is missing | On the Models page open that card and press its model box, then come back to the rights |
 | Somebody on another machine cannot open the invite link | Open ThinkOS at its domain and make a new link |
-| A person reads "This account is paused" or "This account cannot chat right now" | ThinkOS Business is off. Turn it on in Capabilities > Plugins, then they load the page again |
+| A person reads "ThinkOS is paused for your account" or "This account is paused" | ThinkOS Business is off. Turn it on in Capabilities > Plugins. A page they have open goes on by itself within a minute |
 | The Staff page says the file of staff and rights is damaged | Nobody but you can come in until it is repaired. Restore `.business_people.json` from one of the saved copies next to it, then press **Try again** |

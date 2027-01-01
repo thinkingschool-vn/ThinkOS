@@ -2288,6 +2288,9 @@ async def auth_status(request: Request):
             # The account of this browser: "owner", the id of another account (accounts.py), or "" when not signed
             # in. A local install with no sign-in is the owner's.
             "user": _status_user(request, authed),
+            # 2027-01-02: signed in, but the account may do nothing now (the app that manages people is off). Its page
+            # says so instead of taking the refused socket for a lost connection.
+            "paused": bool(authed and not access.account_open(_status_user(request, authed))),
             "username": _status_username(request, cfg, authed),
             # 2026-12-20: this browser's account signed in with a temporary password and must set its own first.
             "must_change_password": bool(authed and accounts.must_change_password(_status_user(request, authed)))}

@@ -109,11 +109,14 @@ check("with the provider gone the session is refused, as forbidden",
 check("and the token too", TestClient(main.app).get("/_test/member-page", headers=bearer).status_code == 403)
 check("the session was not deleted", c.valid_session(lan_tok) and c.session_user(lan_tok) == "lan")
 check("the account still knows who it is", cl.get("/auth/status", headers=_LOCAL).json().get("user") == "lan")
+check("... and that it is paused, so its page can say why", cl.get("/auth/status", headers=_LOCAL).json().get("paused") is True)
+check("nobody else is told of a pause", TestClient(main.app).get("/auth/status", headers=_LOCAL).json().get("paused") is False)
 check("nor was the account or its token", accounts.get("lan")["status"] == "active"
       and any(t.get("id") == lan_api["id"] for t in c.list_api_tokens()))
 access.set_provider(provider, "team")    # installed again
 check("with the provider back the same session works", cl.get("/_test/member-page", headers=_LOCAL).status_code == 200)
 check("and the same token", TestClient(main.app).get("/_test/member-page", headers=bearer).status_code == 200)
+check("and the pause is over", cl.get("/auth/status", headers=_LOCAL).json().get("paused") is False)
 
 # 4. Queued work
 store = task_store.TaskStore(_STATE / "kanban.db")

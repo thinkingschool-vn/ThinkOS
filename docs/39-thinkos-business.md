@@ -81,7 +81,7 @@ Những điều cần biết về con số này:
 - **Chỉ tính tiền của khóa API.** Gói cá nhân và model chạy ngay trên máy tính là 0, nên hạn mức không chặn.
 - **Đây là số ước tính** từ bảng giá trong ThinkOS, không phải hóa đơn. Nhà cung cấp không báo đã dùng bao nhiêu thì ThinkOS tự ước lượng.
 - **Có thể vượt một chút:** bằng tiền của một lần gọi model cho mỗi câu đang trả lời.
-- **Model chưa có giá** thì người có hạn mức không dùng được. ThinkOS nói rõ là model nào.
+- **Model chưa có giá** thì người có hạn mức không dùng được. Lúc cấp quyền, các model này có dòng "Chưa có giá".
 - **Claude Code chạy bằng khóa API** thì người có hạn mức không dùng được. Hãy thêm khóa đó vào thẻ Anthropic (API) rồi cấp thẻ này cho họ.
 - **Grok hoặc Codex chạy bằng khóa đặt ở ngoài ThinkOS** (biến môi trường của máy chủ) bị tính là 0. Đừng dùng cách đó nếu bạn cần hạn mức.
 
@@ -154,5 +154,5 @@ Nhắc hẹn và vòng lặp chuyển về bạn ở trạng thái tắt, vẫn 
 | Nhân viên thấy "Bạn đã dùng hết hạn mức hôm nay" | Nâng hạn mức của họ, hoặc đợi tới 0 giờ |
 | Thiếu model cần cấp | Ở trang Models, mở thẻ đó và bấm vào ô model, rồi quay lại trang quyền |
 | Người ở máy khác không mở được link mời | Mở ThinkOS bằng tên miền rồi tạo link mới |
-| Nhân viên thấy "Tài khoản này đang tạm dừng" hoặc "Tài khoản này hiện không chat được" | ThinkOS Business đang tắt. Bật lại ở Năng lực > Công cụ, rồi họ tải lại trang |
+| Nhân viên thấy "ThinkOS đang tạm dừng cho tài khoản của bạn" hoặc "Tài khoản này đang tạm dừng" | ThinkOS Business đang tắt. Bật lại ở Năng lực > Công cụ. Trang đang mở của họ tự chạy tiếp sau tối đa một phút |
 | Trang Nhân viên báo tệp nhân viên và quyền bị hỏng | Không ai ngoài bạn vào được cho tới khi sửa xong. Khôi phục tệp `.business_people.json` từ một bản lưu nằm cạnh nó, rồi bấm **Thử lại** |
