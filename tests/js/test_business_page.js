@@ -302,5 +302,15 @@ check("text sizes and corners are those of the kit", () => {
   assert.ok(corners.every((r) => ["0", "4px", "8px", "50%"].includes(r)), String(corners));
 });
 
+// ---- beside the dashboard ----
+check("a brain made here is in the dashboard's brain list at once", () => {
+  let asked = 0;
+  P.reloadBrains({ parent: { JavisBrains: { reload: () => { asked++; } } } });
+  assert.equal(asked, 1);
+  P.reloadBrains({ parent: {} });                                                     // opened on its own
+  P.reloadBrains({ get parent() { throw new Error("another site"); } });
+  assert.match(read("page-setup.js"), /made = r\.name;[\s\S]{0,120}P\.reloadBrains\(root\)/);
+});
+
 console.log(failed ? failed + " FAILED" : "ALL OK");
 process.exit(failed ? 1 : 0);

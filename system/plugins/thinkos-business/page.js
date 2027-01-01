@@ -304,6 +304,11 @@
     }).map(accountKey);
   }
 
+  // The dashboard around this page keeps its own list of brains: a brain made here is asked for again there.
+  function reloadBrains(view) {
+    try { view.parent.JavisBrains.reload(); } catch (e) { /* the page stands on its own: nobody to tell */ }
+  }
+
   var api = {
     STATES: STATES, TABS: TABS, UNLIMITED: UNLIMITED, MAX_LIMIT: MAX_LIMIT, CHANNELS: CHANNELS,
     BRAIN_LEVELS: BRAIN_LEVELS, CONNECTION_LEVELS: CONNECTION_LEVELS, BACKGROUND_LEVELS: BACKGROUND_LEVELS,
@@ -311,7 +316,7 @@
     isLocalOrigin: isLocalOrigin, suggestId: suggestId, idProblem: idProblem, routeOf: routeOf, hashOf: hashOf, stateOf: stateOf,
     whyNot: whyNot, accountKey: accountKey, accountOf: accountOf, providerName: providerName, grantRows: grantRows,
     teamRows: teamRows, givenByTeams: givenByTeams, limitFrom: limitFrom, draftOf: draftOf, bodyOf: bodyOf, differs: differs, mergeDraft: mergeDraft,
-    newPlans: newPlans,
+    newPlans: newPlans, reloadBrains: reloadBrains,
   };
   if (root) root.ThinkStaff = api;
   else module.exports = api;

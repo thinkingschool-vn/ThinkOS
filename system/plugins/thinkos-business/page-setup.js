@@ -46,6 +46,7 @@
         return (made ? Promise.resolve({ ok: true, name: made }) : newBrain(typed)).then(function (r) {
           if (!r.ok) { name.say(r.error); name.input.focus(); return false; }
           made = r.name;          // pressed again after the second step failed: it is there already
+          P.reloadBrains(root);
           name.input.disabled = true;
           return take(made).then(function (s) { if (!s.ok) say(s.error); return s.ok; });
         });
