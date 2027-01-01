@@ -320,9 +320,12 @@ class Actions:
         if "spend_usd" in body:
             changes["spend_usd"] = checks.limit(body["spend_usd"])
         ended: list = []
+        renamed = name and name != account["name"]
         if changes or record is None:
-            ended = self._write(view, lambda doc: _with_person(doc, account, record, changes))
-        if name and name != account["name"]:
+            ended = self._write(view, lambda doc: _with_person(doc, account, record, changes),
+                                first=lambda: self._accounts.rename(user_id, name) if renamed else None,
+                                undo=lambda: self._accounts.rename(user_id, account["name"]) if renamed else None)
+        elif renamed:
             self._accounts.rename(user_id, name)
         if name or changes or record is None:
             self._log(who, f"edit person:{user_id} {_what(body, plans)}")
@@ -422,11 +425,18 @@ class Actions:
 
     # ---- links in the hands of a manager ----
 
-    def _write(self, view: Mapping, edit: Callable[[dict], dict]) -> list:
+    def _write(self, view: Mapping, edit: Callable[[dict], dict], first: Callable = lambda: None,
+               undo: Callable = lambda: None) -> list:
         """Change what somebody may do. The links the new register forbids end first: if that fails nothing is written,
-        and nobody opens a link with more rights than its holder gives. Gives the ids of `_end_links`."""
+        and nobody opens a link with more rights than its holder gives. `first` is done just before the write, and
+        `undo` takes it back when the write fails. Gives the ids of `_end_links`."""
         ended = self._end_links(edit(plain(view)))
-        self._change(edit)
+        first()
+        try:
+            self._change(edit)
+        except BaseException:
+            undo()
+            raise
         return ended
 
     def _end_links(self, view: Mapping) -> list:

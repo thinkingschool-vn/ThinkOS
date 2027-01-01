@@ -278,6 +278,12 @@ for folder in (BRAIN, B2):
 # ---- a manager leaves ----
 held = invite("cho", by="ql", joined=False)
 check("a manager holds a link", invites.pending("cho") is not None)
+real_revoke = invites.revoke
+invites.revoke = no_room
+r = call("", "api/offboard", {"id": "ql"})
+invites.revoke = real_revoke
+check("locked, but a link they hold cannot be ended: not finished, never 'not done'", code(r) == (409, "not_finished")
+      and r.json()["stopped_at"] == "lock" and accounts.get("ql")["status"] == "locked", r.text)
 r = call("", "api/offboard", {"id": "ql"})
 check("a manager leaves: out of the team's managers, their links end", r.status_code == 200 and r.json()["links_ended"] == ["cho"]
       and "ql" not in json.dumps(call("", "api/state").json()["teams"]) and invites.pending("cho") is None

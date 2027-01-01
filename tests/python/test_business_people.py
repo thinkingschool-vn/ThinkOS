@@ -474,6 +474,41 @@ check("the owner takes over a manager's lock without writing", r.status_code == 
       and call("ql2", "api/unlock", {"id": "nhanh"}).status_code == 403, r.text)
 check("an unlock says nobody holds it", call("", "api/unlock", {"id": "nhanh"}).json().get("locked_by", 0) is None)
 
+call("ql2", "api/lock", {"id": "nhanh"})
+accounts.set_status("nhanh", "active")
+check("(a note of a manager's lock is left on an open account)", store.read()["people"]["nhanh"].get("locked_by") == "manager")
+store.change = refuses
+r = call("", "api/lock", {"id": "nhanh"})
+store.change = store_change
+check("the owner's lock is not read as that older one", r.status_code == 200 and seen_by("", "nhanh").get("locked_by") == "owner"
+      and call("ql2", "api/unlock", {"id": "nhanh"}).status_code == 403, r.text)
+call("", "api/unlock", {"id": "nhanh"})
+invite("vua-vao", teams=["kd"])
+join("vua-vao")
+store.change = refuses
+r = call("", "api/lock", {"id": "vua-vao"})
+store.change = store_change
+check("... nor does writing down who came in stand in the way", r.status_code == 200
+      and accounts.get("vua-vao")["status"] == "locked", r.text)
+call("", "api/unlock", {"id": "vua-vao"})
+
+# ---- 4g. a name and rights in one save ----
+both = {"id": "nhanh", "name": "Tên mới", "spend_usd": 3}
+name_was, real_rename = accounts.get("nhanh")["name"], accounts.rename
+accounts.rename = fails
+r = call("", "api/person", both)
+accounts.rename = real_rename
+check("the name fails: the rights are not saved either", code(r) == (503, "not_saved")
+      and store.read()["people"]["nhanh"]["spend_usd"] is None, r.text)
+store.change = refuses
+r = call("", "api/person", both)
+store.change = store_change
+check("the rights fail: the name is not saved either", code(r) == (503, "not_saved")
+      and accounts.get("nhanh")["name"] == name_was, (r.text, accounts.get("nhanh")))
+check("both", call("", "api/person", both).status_code == 200 and accounts.get("nhanh")["name"] == "Tên mới"
+      and store.read()["people"]["nhanh"]["spend_usd"] == 3)
+call("", "api/person", {"id": "nhanh", "name": name_was, "spend_usd": None})
+
 # ---- 4f. busy ----
 live = next(iter(_business.part("live")._live.values()))
 people = _business.part("people")
