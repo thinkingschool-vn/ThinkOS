@@ -184,6 +184,8 @@ for (const sel of [".rail .rail-lang-sel", ".rail .rail-foot #themeToggle", ".ra
   check(sel + " is at least 44px high in the sheet", tall(sel));
 }
 check("the star card stays above the bar", /\.sn-wrap \{\s*position: fixed; right: 20px; bottom: calc\(20px \+ var\(--bar-h, 0px\)\);/.test(STAR));
+check("... and, lifted, gives the same room off its height, so its top stays on a sideways phone",
+  /\.sn-the \{\s*position: relative; max-height: calc\(100vh - 40px - var\(--bar-h, 0px\)\);/.test(STAR));
 
 // ---- the bar in the page ----
 const phoneCss = CSS.slice(CSS.indexOf("/* ---- phone: bottom bar"));
