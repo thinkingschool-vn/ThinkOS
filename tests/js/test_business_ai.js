@@ -54,11 +54,11 @@ function section(ids, add = true) {
   sec.append(mark("div", "data-share-form"));
   return sec;
 }
-function load(answers = {}, lang = "vi", slot = {}) {
+function load(answers = {}, lang = "vi", slot = {}, timer = setTimeout) {
   const calls = [], went = [];
   doc = { createElement: el, activeElement: null };
   const root = { JavisI18n: { lang: () => lang }, Alpine: { store: () => ({ go: (id) => went.push([id, root.JavisExtHash]) }) }, JavisAiSlot: slot };
-  vm.runInNewContext(SRC, { window: root, document: doc, Promise, encodeURIComponent, console, setTimeout,
+  vm.runInNewContext(SRC, { window: root, document: doc, Promise, encodeURIComponent, console, setTimeout: timer,
     fetch: (url, o) => { calls.push([url, o && o.body ? JSON.parse(o.body) : null]);
       const a = answers[url]; return Promise.resolve({ ok: !a || a.ok !== false, json: () => Promise.resolve(a || { ok: true }) }); } });
   return { J: root.JBAI, calls, went, root };
@@ -218,6 +218,21 @@ const MEMBER = { supported: true, role: "member", own_accounts: true, may_add: [
     made({ url: "https://vendor.example/1" }); await settle();
     assert.deepEqual(log.map((x) => x[0]).filter((x, i, a) => x !== a[i - 1]), ["link", "stop", "link"]);
     assert.equal(sec.querySelector("a").attrs.href, "https://vendor.example/2");
+  });
+  await check("... but not for ever: after 5 seconds the new one starts and the server answers", async () => {
+    for (const hung of ["stop", "link"]) {
+      const log = [], timers = [], sec = section([]); let first = true;
+      const never = new Promise(() => {});
+      const { J } = load({}, "vi", { hooks: () => ({ stop: () => never,
+        link: () => { log.push("link"); if (first) { first = false; return hung === "link" ? never : Promise.resolve({ url: "https://vendor.example/go" }); }
+          return Promise.reject(new Error("Bạn đang đăng nhập một tài khoản khác.")); } }) }, (fn, ms) => { timers.push([fn, ms]); });
+      J.decorateStaff(sec, P, MEMBER, { signin: true, again() {} });
+      sec.querySelector("[data-addacc]").on.click(); button(sec, "Lấy link đăng nhập").on.click(); await settle();
+      sec.querySelector("[data-addacc]").on.click(); button(sec, "Lấy link đăng nhập").on.click(); await settle();
+      assert.equal(log.length, 1, hung); assert.ok(timers.length && timers.every((t) => t[1] === 5000), hung);
+      timers.forEach((t) => t[0]()); await settle();
+      assert.equal(log.length, 2, hung); assert.match(sec.querySelector('[role="alert"]').textContent, /đăng nhập một tài khoản khác/);
+    }
   });
   await check("... a finished one is not stopped", async () => {
     const log = [], { J } = load({}, "vi", slot(log)), sec = section([]);

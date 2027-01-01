@@ -133,6 +133,15 @@ check("with the account open its job is next, by priority", next_id() == t_lan)
 check("with no gate given the store behaves as before", (store.next_candidate(brain) or {}).get("id") == t_lan)
 access.clear_provider("team")
 check("with no provider the account's job is skipped and the owner's runs", next_id() == t_owner)
+import account_background as _ab   # noqa: E402
+import localefmt                  # noqa: E402
+
+for where, why in (("the board", lambda uid: tasks._account_hold_reason(uid)), ("background work", lambda uid: _ab.hold_reason(uid, "reminder", brain))):
+    lang = localefmt.dat_ngon_ngu_yeu_cau("vi")
+    off, gone = why("lan"), why("nobody-here")
+    localefmt.bo_ngon_ngu_yeu_cau(lang)
+    check(f"{where} names what is off", "ThinkOS Business đang tắt" in off and "bị khoá" not in off, off)
+    check("... and a locked or removed account as that", "bị khoá" in gone and "ThinkOS Business" not in gone, gone)
 check("the skipped job is still queued", store.get_task(t_lan)["status"] in ("triage", "ready"))
 check("the owner's job is never held back", tasks._account_may_run("") and tasks._account_may_run(None))
 check("a stored value that is not an id holds the job back, it does not become the owner's",

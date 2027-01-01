@@ -34,7 +34,8 @@
   var NAMES_SHOWN = 3;
   var NEEDS_CODE = { "anthropic-cli": true };
   var flows = {};             // card -> the form open on it: the page is drawn anew while a sign-in is under way
-  var ended = Promise.resolve();      // the sign-ins that were left: the core takes one at a time, so a new one waits
+  var ended = Promise.resolve();      // the sign-ins that were left: the core takes one at a time, so a new one waits,
+  var END_WAIT_MS = 5000;             // but not for ever: then it starts, and the server says what is in the way
 
   function w(key, vars) {
     var table = root.JavisI18n && root.JavisI18n.lang() !== "vi" ? WORDS.en : WORDS.vi;
@@ -164,7 +165,8 @@
       ended = Promise.all([ended, stopped]);
     };
     function start(name) {
-      return ended.then(function () { return flows[pid] === flow ? begin(name) : null; });
+      var enough = new Promise(function (go) { setTimeout(go, END_WAIT_MS); });
+      return Promise.race([ended, enough]).then(function () { return flows[pid] === flow ? begin(name) : null; });
     }
     function begin(name) {
       var link = hooks.link(old ? { account_id: old.id, choice: { name: name } } : { choice: { name: name } });
