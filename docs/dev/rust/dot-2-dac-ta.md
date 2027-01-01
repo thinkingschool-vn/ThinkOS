@@ -30,7 +30,7 @@ trình duyệt, tunnel, công cụ trên máy
 - Python mở socket ở `127.0.0.1` cổng 0, in `THINKOS-BRIDGE {"v":1,"port":<cổng>}` **trước khi** nạp `main`. Khi server nhận yêu cầu được thì in `THINKOS-BRIDGE {"v":1,"ready":true,"state_dir":"<đường dẫn>"}`. Mọi dòng stdout khác Rust chép lại ra stdout của mình.
 - stdin đóng (Rust thoát hay chết) thì Python tắt êm. Tiến trình con của Python không được thừa kế ống stdin này.
 - Trước khi sẵn sàng, Rust trả 503 kèm `Retry-After: 1`.
-- Python không sẵn sàng sau 5 phút: Rust giết nó và coi như một lần chết.
+- Python không sẵn sàng sau 30 phút (từ Đợt 6, trước đó là 5): Rust giết nó và coi như một lần chết.
 - Python thoát bất ngờ: Rust chạy lại với khóa mới, chờ tăng dần 1, 2, 4, 8 giây. Quá 5 lần trong 5 phút thì Rust thoát mã 1 để trình giám sát xử lý.
 - Từ lúc Rust bảo Python dừng, hoặc thấy nó đã chết, Rust không gửi gì tới cổng đó nữa. Python tự dừng (nhận tín hiệu từ nơi khác) thì có 15 giây, quá hạn tự thoát để Rust mở lại. Python giữ cổng tới khi tiến trình thoát hẳn, để chương trình khác không chiếm được mà nhận khóa và cookie.
 - Rust được bảo dừng: ngừng nhận, đóng stdin, chờ tối đa 10 giây rồi mới giết tiến trình Python mà nó đã mở.
@@ -94,7 +94,7 @@ Kết quả (mã, thân, `content-type`, `etag`, `last-modified`, `cache-control
 - Không yêu cầu nào đã tới Python được gửi lại, kể cả `GET`.
 - Python không trả lời được: 502. Không đặt hạn cho câu trả lời (workflow chạy lâu). Nối tới Python quá 5 giây là lỗi.
 - Tối đa 1.024 yêu cầu cùng lúc sang Python, 128 cho một địa chỉ công khai (IPv6 tính theo /64). Địa chỉ nội bộ chỉ chịu mức chung, vì có thể là tunnel hay proxy của nhiều người. Hết chỗ: 503 kèm `Retry-After: 1`.
-- Người gọi ngừng gửi thân quá 120 giây, gửi nhỏ giọt dưới 256 byte mỗi giây quá lâu, hoặc thân hỏng: 400. Kết nối sang Python bị bỏ dở thì đóng bằng reset, để không giữ cổng của máy.
+- Người gọi ngừng gửi thân quá 120 giây, gửi nhỏ giọt dưới 256 byte mỗi giây quá lâu, hoặc thân hỏng: 400. Kết nối sang Python bị bỏ dở thì đóng bằng reset khi biết Python đã nhận nó, để không giữ cổng của máy (giới hạn và cách đóng hiện nay: [dot-6-dac-ta.md](dot-6-dac-ta.md), mục 5).
 - Mở mọi địa chỉ (`0.0.0.0`, `::`) thì phải mở được cả loopback ở cổng đó, để không có chương trình khác đứng ở `127.0.0.1`.
 - Có hạn đọc header 30 giây để kết nối treo không giữ chỗ.
 - `GET /health` có 16 chỗ để dành: chỗ thường hết thì vẫn hỏi được máy chủ còn sống không, để bộ canh không khởi động lại nhầm.

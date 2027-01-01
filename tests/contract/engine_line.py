@@ -18,6 +18,7 @@ import threading
 import time
 from pathlib import Path
 
+import standstill
 from harness import SERVER_DIR, free_port
 
 READY_S = 30
@@ -153,6 +154,7 @@ class RustLine:
         self._process = subprocess.Popen(
             [*parts, "--app-root", str(root), "--python", sys.executable], cwd=root, stdin=subprocess.DEVNULL,
             stdout=self._log, stderr=subprocess.STDOUT, env=environment)
+        standstill.at_end(self.__exit__)
 
     def __enter__(self) -> Relay:
         try:

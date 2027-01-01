@@ -13,13 +13,18 @@ use std::{
     time::{Duration, Instant},
 };
 
+use hyper::Request;
 use libtest_mimic::{Arguments, Failed, Trial};
-use thinkos_server::{PythonError, PythonSide, RestartPolicy, Upstream, supervise};
+use thinkos_server::{
+    PythonError, PythonSide, RestartPolicy, Upstream, body::no_request_body, supervise,
+};
 use thinkos_types::bridge::Hello;
 use tokio::sync::watch;
 
 const MODE: &str = "FAKE_PYTHON_MODE";
 const PATIENCE: Duration = Duration::from_secs(15);
+/// How long "/busy" keeps the fake Python from everything else.
+const BUSY: Duration = Duration::from_secs(2);
 
 fn main() -> ExitCode {
     let bridge = env::args()
@@ -66,8 +71,16 @@ fn main() -> ExitCode {
             a_python_whose_turn_it_is_not_ends_the_server_with_its_code,
         ),
         trial(
+            "too_many_crashes_of_a_ready_python_are_the_end",
+            too_many_crashes_of_a_ready_python_are_the_end,
+        ),
+        trial(
             "crashes_long_ago_do_not_count",
             crashes_long_ago_do_not_count,
+        ),
+        trial(
+            "starts_that_never_get_ready_are_the_end",
+            starts_that_never_get_ready_are_the_end,
         ),
         trial(
             "a_python_that_never_gets_ready_counts_as_a_crash",
@@ -76,6 +89,22 @@ fn main() -> ExitCode {
         trial(
             "a_ready_python_outlives_the_time_to_get_ready",
             a_ready_python_outlives_the_time_to_get_ready,
+        ),
+        trial(
+            "a_python_that_starts_slowly_is_waited_for_and_the_log_says_so",
+            a_python_that_starts_slowly_is_waited_for_and_the_log_says_so,
+        ),
+        trial(
+            "a_busy_python_is_never_started_again",
+            a_busy_python_is_never_started_again,
+        ),
+        trial(
+            "an_overloaded_python_is_never_started_again",
+            an_overloaded_python_is_never_started_again,
+        ),
+        trial(
+            "a_silent_python_is_never_started_again",
+            a_silent_python_is_never_started_again,
         ),
         trial(
             "another_protocol_version_counts_as_a_crash",
@@ -107,6 +136,10 @@ fn main() -> ExitCode {
             "a_signal_ends_both_cleanly",
             a_signal_ends_both_cleanly,
         ));
+        trials.push(trial(
+            "a_low_limit_on_open_files_is_raised",
+            a_low_limit_on_open_files_is_raised,
+        ));
     }
     libtest_mimic::run(&Arguments::from_args(), trials).exit_code()
 }
@@ -127,6 +160,11 @@ mod fake {
                 say(r#"THINKOS-BRIDGE {"v":2,"port":1}"#);
                 thread::sleep(PATIENCE);
                 return ExitCode::SUCCESS;
+            }
+            "ready-crash" => {
+                say(r#"THINKOS-BRIDGE {"v":1,"port":1,"ready":true,"state_dir":"no-such-folder"}"#);
+                thread::sleep(Duration::from_millis(50));
+                return ExitCode::from(3);
             }
             "never-ready" => {
                 thread::sleep(2 * PATIENCE);
@@ -149,6 +187,7 @@ mod fake {
             }
             _ => {}
         }
+        let is_overloaded = mode == "overloaded";
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
         say(&format!(r#"THINKOS-BRIDGE {{"v":1,"port":{port}}}"#));
@@ -157,7 +196,14 @@ mod fake {
             env::var("JAVIS_HOST").unwrap(),
             env::var("JAVIS_PORT").unwrap()
         ));
-        thread::spawn(move || answer_all(&listener, &hello));
+        match mode {
+            // The port stays taken, and nobody takes connections from it.
+            "deaf" => drop(Box::leak(Box::new(listener))),
+            "loop" | "overloaded" => drop(thread::spawn(move || {
+                Loop::new(is_overloaded).run(&listener);
+            })),
+            _ => drop(thread::spawn(move || answer_all(&listener, &hello))),
+        }
         if mode == "slow" {
             thread::sleep(Duration::from_millis(700));
         }
@@ -171,6 +217,73 @@ mod fake {
             std::fs::write(file, "stdin closed").unwrap();
         }
         ExitCode::SUCCESS
+    }
+
+    /// One thread serves all connections, as the event loop of Python does.
+    struct Loop {
+        /// It answers requests, and leaves the connections open on which none came.
+        is_overloaded: bool,
+        /// It serves only the connections it has.
+        is_deaf: bool,
+    }
+
+    impl Loop {
+        fn new(is_overloaded: bool) -> Self {
+            Self {
+                is_overloaded,
+                is_deaf: false,
+            }
+        }
+
+        fn run(mut self, listener: &TcpListener) {
+            listener.set_nonblocking(true).unwrap();
+            let mut open = Vec::new();
+            loop {
+                if !self.is_deaf
+                    && let Ok((stream, _)) = listener.accept()
+                {
+                    stream.set_nonblocking(true).unwrap();
+                    open.push((stream, Vec::new()));
+                }
+                open.retain_mut(|(stream, received)| self.serve(stream, received));
+                thread::sleep(Duration::from_millis(5));
+            }
+        }
+
+        /// Returns whether the connection stays open.
+        fn serve(&mut self, stream: &mut TcpStream, received: &mut Vec<u8>) -> bool {
+            let mut bytes = [0; 4096];
+            match stream.read(&mut bytes) {
+                Ok(0) => return self.is_overloaded,
+                Ok(length) => received.extend(&bytes[..length]),
+                Err(error) => return error.kind() == io::ErrorKind::WouldBlock,
+            }
+            while let Some(end) = received.windows(4).position(|four| four == b"\r\n\r\n") {
+                let head: Vec<_> = received.drain(..end + 4).collect();
+                let head = String::from_utf8(head).unwrap();
+                let path = head.split(' ').nth(1).unwrap();
+                let endless = "HTTP/1.1 200 OK\r\ntransfer-encoding: chunked\r\n\r\n";
+                if path == "/never" {
+                    continue;
+                }
+                let answer = match path {
+                    "/stop-listening" | "/freeze" => endless,
+                    "/health" => "HTTP/1.1 200 OK\r\ncontent-length: 2\r\n\r\nok",
+                    _ => "HTTP/1.1 200 OK\r\nconnection: close\r\ncontent-length: 0\r\n\r\n",
+                };
+                if path == "/busy" {
+                    thread::sleep(BUSY);
+                }
+                if stream.write_all(answer.as_bytes()).is_err() || answer.contains("close") {
+                    return false;
+                }
+                self.is_deaf |= path == "/stop-listening";
+                if path == "/freeze" {
+                    thread::sleep(2 * PATIENCE);
+                }
+            }
+            true
+        }
     }
 
     /// It keeps our stdout open after we are gone.
@@ -209,12 +322,23 @@ mod fake {
 
     /// Answers each request with what this process knows. "/crash" ends it instead.
     fn answer_all(listener: &TcpListener, hello: &Hello) {
+        thread::scope(|scope| {
+            for stream in listener.incoming() {
+                let stream = stream.unwrap();
+                scope.spawn(move || answer_one(stream, hello));
+            }
+        });
+    }
+
+    fn answer_one(mut stream: TcpStream, hello: &Hello) {
         let key = &hello.key;
-        for stream in listener.incoming() {
-            let mut stream = stream.unwrap();
+        {
             let mut head = String::new();
             let mut reader = BufReader::new(stream.try_clone().unwrap());
-            while !head.ends_with("\r\n\r\n") && reader.read_line(&mut head).unwrap() > 0 {}
+            while !head.ends_with("\r\n\r\n") && matches!(reader.read_line(&mut head), Ok(1..)) {}
+            if head.is_empty() {
+                return;
+            }
             if head.starts_with("GET /crash ") {
                 std::process::exit(4);
             }
@@ -232,8 +356,9 @@ mod fake {
                 port => format!("{port:?}"),
             };
             let offered = head.contains("x-thinkos-can: ");
+            let front = env::var("THINKOS_FRONT_PID").unwrap_or_default();
             let body = format!(
-                "key_matches={key_matches} exposed={exposed} offered={offered} line={line} key={key}"
+                "key_matches={key_matches} exposed={exposed} offered={offered} line={line} front={front} key={key}"
             );
             write!(
                 stream,
@@ -356,6 +481,8 @@ fn requests_wait_for_ready_then_reach_python() {
     let answer = server.get_when_ready();
     assert!(answer.contains("key_matches=true"), "{answer}");
     assert!(answer.contains("exposed=false"), "{answer}");
+    let front = format!(" front={} ", server.process.id());
+    assert!(answer.contains(&front), "{answer}");
 }
 
 fn a_crash_is_followed_by_a_new_start_with_a_new_key() {
@@ -444,6 +571,27 @@ fn a_signal_ends_both_cleanly() {
     }
 }
 
+/// A service often starts with no more than this.
+fn a_low_limit_on_open_files_is_raised() {
+    let folder = env::temp_dir().join(format!("thinkos-files-{}", std::process::id()));
+    std::fs::create_dir_all(folder.join("server")).unwrap();
+    std::fs::write(folder.join("server/thinkos_bridge.py"), "").unwrap();
+    let ended = Command::new("sh")
+        .args(["-c", "ulimit -S -n 256 && exec \"$0\""])
+        .arg(env!("CARGO_BIN_EXE_thinkos-server"))
+        .env("THINKOS_HOST", "127.0.0.1")
+        .env("THINKOS_PORT", "0")
+        .env("THINKOS_PYTHON", env::current_exe().unwrap())
+        .env("THINKOS_APP_ROOT", &folder)
+        .env("RUST_LOG", "info")
+        .env(MODE, "not-its-turn")
+        .output()
+        .unwrap();
+    std::fs::remove_dir_all(&folder).unwrap();
+    let said = String::from_utf8(ended.stderr).unwrap();
+    assert!(said.contains("raised the limit on open files"), "{said}");
+}
+
 // --- the supervisor alone, with short times ---
 
 fn python(mode: &str) -> PythonSide {
@@ -467,6 +615,7 @@ fn quick() -> RestartPolicy {
         window: Duration::from_secs(60),
         stop_timeout: Duration::from_secs(5),
         ready_timeout: PATIENCE,
+        ..RestartPolicy::default()
     }
 }
 
@@ -476,16 +625,23 @@ fn supervised(
     policy: &RestartPolicy,
     until: impl AsyncFnOnce(watch::Receiver<Option<Arc<Upstream>>>),
 ) -> (Result<(), PythonError>, Duration) {
-    let runtime = tokio::runtime::Builder::new_multi_thread()
-        .worker_threads(2)
+    supervised_side(&python(mode), policy, until)
+}
+
+fn supervised_side(
+    side: &PythonSide,
+    policy: &RestartPolicy,
+    until: impl AsyncFnOnce(watch::Receiver<Option<Arc<Upstream>>>),
+) -> (Result<(), PythonError>, Duration) {
+    // One thread, so that a test can let its time run.
+    let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
         .unwrap();
     let outcome = runtime.block_on(async {
         let (current, seen) = watch::channel(None);
         let (stop, stopping) = watch::channel(false);
-        let side = python(mode);
-        let supervisor = supervise(&side, policy, &current, stopping);
+        let supervisor = supervise(side, policy, &current, stopping);
         tokio::pin!(supervisor);
         tokio::select! {
             outcome = &mut supervisor => (outcome, Duration::ZERO),
@@ -545,6 +701,14 @@ fn a_python_whose_turn_it_is_not_ends_the_server_with_its_code() {
 fn too_many_crashes_are_the_end() {
     let (outcome, _) = supervised("crash", &quick(), never);
     assert!(
+        matches!(outcome, Err(PythonError::NeverReady(4))),
+        "{outcome:?}"
+    );
+}
+
+fn too_many_crashes_of_a_ready_python_are_the_end() {
+    let (outcome, _) = supervised("ready-crash", &quick(), never);
+    assert!(
         matches!(outcome, Err(PythonError::GaveUp(4))),
         "{outcome:?}"
     );
@@ -556,10 +720,29 @@ fn crashes_long_ago_do_not_count() {
         window: Duration::from_millis(1),
         ..quick()
     };
-    let (outcome, _) = supervised("crash", &policy, async |_| {
-        tokio::time::sleep(Duration::from_secs(1)).await;
+    let (outcome, _) = supervised("ready-crash", &policy, async |_| {
+        tokio::time::sleep(Duration::from_secs(2)).await;
     });
     assert!(outcome.is_ok(), "{outcome:?}");
+}
+
+/// However long each start takes, and so however far apart they are.
+fn starts_that_never_get_ready_are_the_end() {
+    let policy = RestartPolicy {
+        crashes: 2,
+        window: Duration::from_millis(1),
+        ready_timeout: Duration::from_millis(200),
+        ..quick()
+    };
+    for mode in ["never-ready", "crash"] {
+        let (outcome, _) = supervised(mode, &policy, async |_| {
+            tokio::time::sleep(PATIENCE).await;
+        });
+        assert!(
+            matches!(outcome, Err(PythonError::NeverReady(3))),
+            "{mode}: {outcome:?}"
+        );
+    }
 }
 
 fn a_python_that_never_gets_ready_counts_as_a_crash() {
@@ -571,7 +754,7 @@ fn a_python_that_never_gets_ready_counts_as_a_crash() {
     let start = Instant::now();
     let (outcome, _) = supervised("never-ready", &policy, never);
     assert!(
-        matches!(outcome, Err(PythonError::GaveUp(2))),
+        matches!(outcome, Err(PythonError::NeverReady(2))),
         "{outcome:?}"
     );
     assert!(start.elapsed() < PATIENCE);
@@ -591,11 +774,116 @@ fn a_ready_python_outlives_the_time_to_get_ready() {
     assert!(outcome.is_ok(), "{outcome:?}");
 }
 
+fn a_python_that_starts_slowly_is_waited_for_and_the_log_says_so() {
+    assert_eq!(
+        RestartPolicy::default().ready_timeout,
+        Duration::from_secs(30 * 60)
+    );
+    assert_eq!(
+        RestartPolicy::default().say_starting,
+        Duration::from_secs(60)
+    );
+    let policy = RestartPolicy {
+        say_starting: Duration::from_millis(200),
+        ..quick()
+    };
+    let log = tempfile::NamedTempFile::new().unwrap();
+    let subscriber = tracing_subscriber::fmt()
+        .with_writer(Arc::new(log.reopen().unwrap()))
+        .finish();
+    let (outcome, _) =
+        tracing::subscriber::with_default(subscriber, || supervised("slow", &policy, ready));
+    assert!(outcome.is_ok(), "{outcome:?}");
+    let said = std::fs::read_to_string(log.path()).unwrap();
+    let times = said.matches("still starting").count();
+    assert!((2..=10).contains(&times), "{said}");
+}
+
+async fn ask(upstream: &Upstream, path: &str) -> hyper::Response<hyper::body::Incoming> {
+    let (head, ()) = Request::get("/").body(()).unwrap().into_parts();
+    let target = path.parse().unwrap();
+    let answer = upstream.send(head, target, no_request_body()).await;
+    answer.unwrap()
+}
+
+/// Runs a fake Python through `test`, which gets the way to it, and checks that it was never ended.
+fn is_left_alone(mode: &str, test: impl AsyncFnOnce(&Upstream)) {
+    let (outcome, _) = supervised(mode, &quick(), async |mut seen| {
+        ready(seen.clone()).await;
+        let upstream = seen.borrow_and_update().clone().unwrap();
+        test(&upstream).await;
+        assert!(!seen.has_changed().unwrap(), "it was ended");
+    });
+    assert!(outcome.is_ok(), "{outcome:?}");
+}
+
+/// Every timer of this server runs through a whole day, in no time.
+async fn a_day() {
+    tokio::time::pause();
+    for _ in 0..24 * 60 {
+        // By hand: it does not run by itself while the output of a process is read.
+        tokio::time::advance(Duration::from_secs(60)).await;
+        for _ in 0..10 {
+            tokio::task::yield_now().await;
+        }
+    }
+    tokio::time::resume();
+}
+
+/// Sends a request and gives up on it.
+async fn abandon(upstream: &Upstream, path: &str) {
+    let asking = tokio::time::timeout(Duration::from_millis(300), ask(upstream, path));
+    assert!(asking.await.is_err());
+}
+
+fn a_busy_python_is_never_started_again() {
+    is_left_alone("loop", async |upstream| {
+        let asking = ask(upstream, "/busy");
+        let day = async {
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            a_day().await;
+        };
+        let start = Instant::now();
+        let (answer, ()) = tokio::join!(asking, day);
+        assert_eq!(answer.status(), 200);
+        assert!(start.elapsed() >= BUSY);
+        // And now for much longer, while somebody who waited has left.
+        let _answer = ask(upstream, "/freeze").await;
+        abandon(upstream, "/").await;
+        a_day().await;
+    });
+}
+
+fn an_overloaded_python_is_never_started_again() {
+    // It answers requests, and no knock.
+    is_left_alone("overloaded", async |upstream| {
+        for _ in 0..3 {
+            abandon(upstream, "/never").await;
+            a_day().await;
+            assert_eq!(ask(upstream, "/").await.status(), 200);
+        }
+    });
+}
+
+fn a_silent_python_is_never_started_again() {
+    // It takes no connection at all.
+    is_left_alone("deaf", async |upstream| {
+        abandon(upstream, "/").await;
+        a_day().await;
+    });
+    // It answers only on the connections it has.
+    is_left_alone("loop", async |upstream| {
+        let _answer = ask(upstream, "/stop-listening").await;
+        abandon(upstream, "/").await;
+        a_day().await;
+    });
+}
+
 fn another_protocol_version_counts_as_a_crash() {
     let start = Instant::now();
     let (outcome, _) = supervised("other-version", &quick(), never);
     assert!(
-        matches!(outcome, Err(PythonError::GaveUp(4))),
+        matches!(outcome, Err(PythonError::NeverReady(4))),
         "{outcome:?}"
     );
     assert!(start.elapsed() < PATIENCE, "it was not ended");
@@ -609,7 +897,7 @@ fn a_process_left_behind_does_not_block_the_restart() {
     let start = Instant::now();
     let (outcome, _) = supervised("orphan", &policy, never);
     assert!(
-        matches!(outcome, Err(PythonError::GaveUp(2))),
+        matches!(outcome, Err(PythonError::NeverReady(2))),
         "{outcome:?}"
     );
     assert!(start.elapsed() < Duration::from_millis(2900));
