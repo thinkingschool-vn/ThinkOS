@@ -113,7 +113,8 @@ class _Gathering:
             if not waits:
                 return
         held = self.items.get(key)
-        # A goal is also listed for the assistant that used to review it, who cannot act on it: the one doing it wins.
+        # A goal is also listed for the assistant that used to review it, who cannot act on it: the one doing it wins,
+        # a deleted one included.
         if held is None or held["job"].get("roles") == ["verifier_legacy"]:
             self.items[key] = _job_item(job, job["source"], self.who(slug))
 
@@ -158,13 +159,16 @@ class _Gathering:
 
 
 def collect(agents: list, *, jobs_of: Callable[[str], dict], kanban: Callable[[], list], loops: Callable[[], list],
-            incidents: Callable[[], list], now: Optional[float] = None, known_errors: Optional[list] = None) -> dict:
+            incidents: Callable[[], list], unclaimed: Optional[dict] = None, now: Optional[float] = None,
+            known_errors: Optional[list] = None) -> dict:
     """The body of GET /attention: {"ok", "count", "at", "errors", "items"}, what has waited longest first.
 
     `agents`: [{"slug", "name"}]; `jobs_of(slug)`: agent_jobs.collect of that assistant, every page; `kanban()`: the
-    board's live rows; `loops()`: loop views; `incidents()`: this brain's incidents. `known_errors`: the list the caller
-    puts its own read failures in, also while the readers run. `since` is 0 when the store does not know it; those come
-    last, since nothing says they are old."""
+    board's live rows; `loops()`: loop views; `incidents()`: this brain's incidents. `unclaimed`: {source: reader of
+    [(slug, job)]} of everything that waits in that source whoever it belongs to (agent_jobs.waiting_*), so work whose
+    assistant is deleted, missing or not known yet is listed too; the slug is "" when nobody is known. `known_errors`:
+    the list the caller puts its own read failures in, also while the readers run. `since` is 0 when the store does not
+    know it; those come last, since nothing says they are old."""
     now = now if now is not None else time.time()
     g = _Gathering(agents, known_errors)
     board = {f"kanban:{t['id']}": t for t in read(g.errors, "kanban", kanban, [])}
@@ -173,6 +177,8 @@ def collect(agents: list, *, jobs_of: Callable[[str], dict], kanban: Callable[[]
         got = read(g.errors, f"agent:{slug}", lambda slug=slug: jobs_of(slug), {})
         g.errors += got.get("errors") or []
         g.each(f"agent:{slug}", got.get("jobs") or [], lambda job, slug=slug: g.add_assistant_job(slug, job, board))
+    for source, rows in (unclaimed or {}).items():
+        g.each(source, read(g.errors, source, rows, []), lambda row: g.add_assistant_job(row[0], row[1], board))
     g.each("kanban", list(board.values()), g.add_board_job)
     g.drop_runs_asked_by_jobs(board)
     g.each("loops", read(g.errors, "loops", loops, []), lambda view: g.add_loop(view, now))

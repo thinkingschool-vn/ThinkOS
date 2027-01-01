@@ -45801,25 +45801,28 @@ async def _start_schedule_clock():
     SCHEDULE_CLOCK.start()
 
 
-# Batched reads (2026-11-08, performance stage 2): many dashboard GETs in one round trip, streamed back as each one
-# finishes. read_batch.py. Registered at the end so the route table only grows at the end.
-@app.post("/batch")
-async def batch_reads(request: Request):
-    import read_batch
-    return await read_batch.handle(app, request)
+# ============================================================
+# Everything that waits for the owner in one brain, each thing once (attention.py).
+# ============================================================
+import attention  # noqa: E402
 
 
-def _attention_agents(root: str, known: list) -> list:
-    """[{slug, name, key}] of every assistant of the brain, the system assistant last: a job it shares with another
-    assistant is listed under that one. Only reads: the system assistant's file is not made here."""
+def _resonance_store_exists() -> bool:
+    return _RESONANCE_STORE is not None or (Path(cfgmod.STATE_DIR) / "resonance.sqlite3").is_file()
+
+
+def _attention_agents(root: str, known: list) -> tuple:
+    """([{slug, name, key}], {agent_key: slug}). The first: every assistant of the brain, the system assistant last, so a
+    job it shares with another assistant is listed under that one. The second: every key ever given in this brain, the
+    ones of deleted and missing assistants included. Only reads: the system assistant's file is not made here."""
     rows = attention.read(known, "agents", lambda: agents_index(root, kem_prompt=False), [])
-    has_registry = _RESONANCE_STORE is not None or (Path(cfgmod.STATE_DIR) / "resonance.sqlite3").is_file()
-    registry = attention.read(known, "agents", lambda: _resonance_store().agents(root), []) if has_registry else []
+    registry = attention.read(known, "agents", lambda: _resonance_store().agents(root, include_retired=True),
+                              []) if _resonance_store_exists() else []
     keys = {a["slug"]: a["agent_key"] for a in registry if a.get("status") == "active"}
     own = javis_core.clean_name(_read_md(javis_core.core_path(root))[0].get("name"))
     core = {"slug": javis_core.SLUG, "name": javis_core.NAME if own in ("", javis_core.OLD_NAME) else own}
     return [{"slug": a["slug"], "name": a.get("name") or a["slug"], "key": keys.get(a["slug"], "")}
-            for a in [*rows, core]]
+            for a in [*rows, core]], {a["agent_key"]: a["slug"] for a in registry}
 
 
 def _attention_loops(root: str, known: list) -> list:
@@ -45830,18 +45833,20 @@ def _attention_loops(root: str, known: list) -> list:
 
 
 def _attention_view(brain: str) -> dict:
+    """What the brain holds as a whole (board, runs, blocked team jobs) is read once, and no store is written or made."""
     root, brain_keys, known, now = _brain_key(brain), _brain_keys(brain), [], time.time()
-    agents = _attention_agents(root, known)
+    agents, slugs = _attention_agents(root, known)
     keys = {a["slug"]: a["key"] for a in agents}
     store = tasks_feature.store
-    # Read once for the whole brain, as agent_jobs.active_counts does.
     rows = attention.read(known, "kanban", lambda: store.live_tasks(root, now, agent_jobs.NEEDS_INPUT,
                                                                     agent_jobs.KANBAN_LIMIT), [])
+    board_off = attention.read(known, "kanban", lambda: store.read_board_mode(root) == "off", False)
     sessions = attention.read(known, "chat", get_store, None)
     marks = attention.read(known, "marks", lambda: job_marks.marks(root), None)
-    runs = attention.read(known, "workflow", _workflow_runs_open, None)
-    goals = attention.read(known, "auto", _resonance_store, None) if any(keys.values()) else None
-    teams = attention.read(known, "team", _TEAM_API.teams, None) if any(keys.values()) and _TEAM_API.exists() else None
+    has_runs = (Path(cfgmod.STATE_DIR) / "workflow_runs.sqlite3").is_file()
+    runs = attention.read(known, "workflow", lambda: _workflow_runs_open().open_runs(root), None) if has_runs else None
+    goals = attention.read(known, "auto", _resonance_store, None) if _resonance_store_exists() else None
+    teams = attention.read(known, "team", _TEAM_API.teams, None) if _TEAM_API.exists() else None
     try:
         ahead = agent_jobs.team_live(keys, root, teams, store, now)
     except Exception:  # noqa: BLE001 - each assistant then reads its own teams, and reports what it cannot read
@@ -45855,17 +45860,21 @@ def _attention_view(brain: str) -> dict:
             key, slug, root, brain_keys=brain_keys, teams=teams if key else None, tasks=store, sessions=sessions,
             goals=goals if key else None, principal=principal, now=now, bucket="needs_you", cursor=cursor,
             limit=agent_jobs.MAX_PAGE, history=False, kanban_rows=rows, done_since=now, marks=marks, runs=runs,
-            steps_of=steps_of, team_memo=team_memo, team_live=ahead))
+            steps_of=steps_of, team_memo=team_memo, team_live=ahead, board_off=board_off))
+
+    def slug_of(key):
+        return slugs.get(key, "")
 
     def incidents():
         return [i for i in incident_desk.read() if not i.get("brain") or i["brain"] in brain_keys]
 
+    unclaimed = {"team": lambda: agent_jobs.waiting_team_jobs(root, teams, store, slug_of)}
+    if goals is not None:
+        unclaimed["auto"] = lambda: agent_jobs.waiting_goals(goals, principal, slug_of)
+    if runs is not None:
+        unclaimed["workflow"] = lambda: agent_jobs.waiting_runs(runs.rows, steps_of, now)
     return attention.collect(agents, jobs_of=jobs_of, kanban=lambda: rows, loops=lambda: _attention_loops(root, known),
-                             incidents=incidents, now=now, known_errors=known)
-
-
-# Everything that waits for the owner in one brain, each thing once (attention.py). Registered at the end, like /batch.
-import attention  # noqa: E402
+                             incidents=incidents, unclaimed=unclaimed, now=now, known_errors=known)
 
 
 @app.get("/attention")
@@ -45873,3 +45882,11 @@ async def attention_list(brain: str = "brain"):
     """What waits for the owner: {ok, count, at, errors, items}, oldest first. Read-only. `errors` names every source
     that could not be read: an empty list with errors does not mean that nothing waits."""
     return await asyncio.to_thread(_attention_view, brain)
+
+
+# Batched reads (2026-11-08, performance stage 2): many dashboard GETs in one round trip, streamed back as each one
+# finishes. read_batch.py. Registered at the end so the route table only grows at the end.
+@app.post("/batch")
+async def batch_reads(request: Request):
+    import read_batch
+    return await read_batch.handle(app, request)

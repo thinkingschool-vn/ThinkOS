@@ -11,8 +11,10 @@ Real stores through the real route of main (no model is called), then the pure g
 from _paths import ROOT, SERVER  # noqa: E402,F401
 import json
 import os
+import sqlite3
 import tempfile
 import time
+from contextlib import closing
 from pathlib import Path
 
 STATE = Path(tempfile.mkdtemp(prefix="javis-attention-")).resolve()
@@ -33,6 +35,7 @@ import agent_jobs  # noqa: E402
 import attention  # noqa: E402
 import config as c  # noqa: E402
 import job_marks  # noqa: E402
+import resonance_store  # noqa: E402
 import workflow_runs  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
@@ -65,8 +68,16 @@ def item(j, key):
 
 
 # ───────────── nothing waits, and asking creates nothing ─────────────
+def state_files():
+    return sorted(str(p.relative_to(STATE)) for p in STATE.rglob("*") if p.is_file())
+
+
+files_before = state_files()
 j = ask()
 check("an empty brain: no items and no errors", j.get("ok") is True and j["count"] == 0 and j["errors"] == [], j)
+made = [f for f in set(state_files()) - set(files_before) if "sessions" not in f]     # the server always has sessions.db
+check("asking creates no store", not made, made)
+check("nor a board", B not in store.board_roots())
 check("asking creates no file in the brain", not (BR / "agents" / "javis-core.md").exists()
       and not (BR / "Javis").exists(), list(BR.rglob("*")))
 
@@ -200,6 +211,86 @@ check("oldest first", [i["since"] for i in j["items"]] == sorted(i["since"] for 
       and keys[0] == "incident:inc_first", [(i["key"], i["since"]) for i in j["items"]])
 check("every source appears", sources >= {"team", "chat", "workflow", "loop", "kanban", "incident"}, sources)
 
+
+
+# ───────────── work whose assistant is gone, missing or not known yet ─────────────
+def contents():
+    """Every row of every store, to see whether a request changed one."""
+    out = {}
+    for db in sorted(STATE.rglob("*.sqlite3")) + sorted(STATE.rglob("*.db")):
+        with closing(sqlite3.connect(db)) as con:
+            out[db.name] = list(con.iterdump())
+    return out
+
+
+resonance = main._resonance_store()
+owner = resonance_store.Principal("owner", "owner", B)
+gone = {}
+for slug in ("hoa", "nga"):     # one to delete, one whose file disappears
+    (BR / "agents" / f"{slug}.md").write_text(f"---\nname: {slug.title()}\n---\nx\n", encoding="utf-8", newline="\n")
+team2 = client.post("/teams", params={"brain": B}, json={"name": "Nhóm cũ", "members": ["hoa", "nga"],
+                                                          "leader_slug": "hoa"}).json()["team"]
+key2 = {m["slug"]: m["agent_key"] for m in team2["members"]}
+
+
+def goal(slug, key, **state):
+    gid = f"g_{slug}"
+    with closing(resonance._conn()) as con:
+        cols = {"id": gid, "brain_id": B, "owner": "owner", "revision": 1, "status": "active", "session_id": "",
+                "request_ref": f"Mục tiêu {slug}", "idempotency_key": gid, "output_root": "x",
+                "user_constraints_json": "[]", "budget_calls": 0, "calls_used": 0, "paused": 0, "created_at": 100.0,
+                "updated_at": 100.0, **state}
+        con.execute(f"INSERT INTO goals({','.join(cols)}) VALUES({','.join('?' * len(cols))})", tuple(cols.values()))
+        con.execute("INSERT INTO goal_revisions VALUES(?,?,?,?,?,?,?)",
+                    (gid, 1, "i1", json.dumps({"understanding": f"Mục tiêu {slug}"}), "tạo", "owner", 100.0))
+        if key:
+            con.execute("INSERT INTO goal_agents(goal_id,brain_id,agent_key,by,created_at) VALUES(?,?,?,?,?)",
+                        (gid, B, key, "owner", 100.0))
+        con.commit()
+    return f"goal:{gid}"
+
+
+def team_block(ref, kind, **keys):
+    return "team:" + store.enqueue_team(B, team2["team_id"], ref, ref, ref, blocked_kind=kind, blocked_reason="Vì sao", **keys)[0]
+
+
+gone["no leader"] = (team_block("Việc mất trưởng nhóm", "no_leader", coordinator_key=key2["hoa"]), "hoa")
+gone["assignee removed"] = (team_block("Việc mất người làm", "assignee_removed", assignee_key=key2["hoa"]), "hoa")
+gone["goal of a deleted assistant"] = (goal("hoa", key2["hoa"], run_state="blocked", block_reason="budget"), "hoa")
+gone["team job of a missing assistant"] = (team_block("Việc của người vắng", "needs_input", assignee_key=key2["nga"]), "nga")
+gone["goal of a missing assistant"] = (goal("nga", key2["nga"], paused=1), "nga")
+gone["goal given to no assistant"] = (goal("khong_ai", "", paused=1), "javis-core")
+running_goal = goal("dang_chay", key2["hoa"], run_state="running")
+client.post("/agents/delete", data={"slug": "hoa", "brain": B})
+(BR / "agents" / "nga.md").unlink()
+resonance.agent_mark_missing(B, key2["nga"])
+check("the two assistants are as the test means them",
+      {a["slug"]: a["status"] for a in resonance.agents(B, include_retired=True) if a["slug"] in ("hoa", "nga")}
+      == {"hoa": "retired", "nga": "missing"}, resonance.agents(B, include_retired=True))
+
+gone["run waiting before any assistant step"] = (f"workflow:{waiting_run('Mo-dau', [])}", "javis-core")
+gone["run of a deleted assistant"] = (f"workflow:{waiting_run('Nguoi-cu', ['hoa'])}", "javis-core")
+crowd = [f"workflow:{waiting_run(f'Dong-{n}', ['minh'])}" for n in range(60)]
+
+before = contents()
+j = ask()
+check("no request writes to a store", contents() == before, [n for n, v in contents().items() if v != before.get(n)])
+check("no error", j["errors"] == [], j["errors"])
+for what, (key, who) in gone.items():
+    check(f"{what}: listed once, under {who}", keys_of(j).count(key) == 1 and item(j, key)["who"]["slug"] == who,
+          (key, item(j, key).get("who")))
+check("each of them opens somewhere and carries a job", all(item(j, k).get("open") and item(j, k)["job"]["bucket"] == "needs_you"
+                                                           for k, _ in gone.values()))
+check("a goal that runs is not the owner's", running_goal not in keys_of(j))
+check("more open runs than the Jobs tab reads are all listed", set(crowd) <= set(keys_of(j)))
+check("what had an assistant keeps it", item(j, f"team:{team_job}")["who"]["slug"] == "minh"
+      and item(j, f"workflow:{both}")["who"]["slug"] == "lan")
+(BR / "agents" / "nga.md").write_text("---\nname: Nga\n---\nx\n", encoding="utf-8", newline="\n")
+j = ask()
+check("a missing assistant whose file is back is still listed, by name",
+      item(j, gone["goal of a missing assistant"][0]).get("who") == {"slug": "nga", "name": "Nga"}, item(j, gone["goal of a missing assistant"][0]))
+keys = keys_of(j)
+
 # A finished job the owner pressed Done on stays out, as on the Jobs tab.
 job_marks.set_state(B, [f"kanban:{plain_done}"], "archived")
 check("marked jobs stay out", ask()["count"] == j["count"])
@@ -227,9 +318,11 @@ broken(loops, "list_loops", "loops", "loop:don-wiki", f"kanban:{question}")
 broken(store, "live_tasks", "kanban", f"kanban:{question}", "loop:don-wiki")
 broken(main.incident_desk, "read", "incidents", "incident:inc_rem", "loop:don-wiki")
 broken(workflow_runs, "get_store", "workflow", f"workflow:{both}", "loop:don-wiki")
-broken(main._TEAM_API, "teams", "team", f"team:{team_job}", "loop:don-wiki")
+broken(main._TEAM_API, "teams", "team", "nothing", f"team:{team_job}")
+broken(store, "blocked_team_jobs", "team", gone["no leader"][0], f"team:{team_job}")
+broken(resonance, "waiting_goal_rows", "auto", gone["goal of a deleted assistant"][0], "loop:don-wiki")
 broken(main, "agents_index", "agents", "nothing", f"kanban:{owned}")
-broken(main, "_resonance_store", "agents", f"team:{team_job}", f"kanban:{owned}")
+broken(main, "_resonance_store", "agents", gone["goal of a deleted assistant"][0], f"team:{team_job}")
 
 good = (STATE / "incidents.json").read_text(encoding="utf-8")
 (STATE / "incidents.json").write_text("{half", encoding="utf-8")

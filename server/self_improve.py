@@ -1491,8 +1491,10 @@ class LoopFeature:
         as `loop_view`, `lost` the names of paused loops whose file is there but cannot be read (`list_loops` skips
         those). Raises when the state file cannot be read, so "no paused loop" is never a guess."""
         st_all = damaged_store.peek(self._state_path(brain), _is_state) or {}
-        loops = {lp["slug"]: lp for lp in self.list_loops(brain)}
         paused = [slug for slug, st in st_all.items() if st.get("auto_paused_reason")]
+        if not paused:
+            return [], []
+        loops = {lp["slug"]: lp for lp in self.list_loops(brain)}
         views = [self.loop_view(brain, loops[slug], st_all) for slug in paused
                  if slug in loops and loops[slug]["enabled"]]
         lost = [slug for slug in paused if slug not in loops and (self._loops_dir(brain) / f"{slug}.md").is_file()]
