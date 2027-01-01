@@ -243,35 +243,38 @@ finally:
 check("5. the Store update check rings it", rung == ["staff"], rung)
 check("5. ...and clears the flag", ls.notify_wanted("staff") is False)
 
-# ---- 6. the dashboard (rail-layout.js in node) ----
+# ---- 6. the dashboard (rail-layout.js and nav-map.js in node). 2027-01-01: the place is the second tab of Settings ----
 node = shutil.which("node")
 if node:
     js = r"""
-const L = require(process.argv[1]);
-const groups = [{ id: "he_thong", ids: ["models", "resources", "settings", "account"] }];
+const L = require(process.argv[1]), N = require(process.argv[2]);
+const menu = (o) => N.build(Object.assign({ member: false, canOpen: () => true, plugins: [], locked: [], order: null }, o))
+  .find((s) => s.id === "settings").tabs.map((t) => t.id);
 const locked = L.lockedItems([{ id: "lock:staff", slot: "staff", group: "he_thong", after: "settings", icon: "users",
   state: "upgrade", upgrade_url: "javascript:alert(1)" }], []);
 const out = {
-  locked: L.groupIds(groups, [], locked)[0].ids,
+  locked: menu({ locked }).slice(0, 3),
   badUrl: locked[0].upgradeUrl,
   plugins: (() => { const p = L.pluginItems([{ id: "ext:biz", path: "/ext/biz/", label: "Staff", group: "he_thong",
-    unlocks: "staff", after: "settings" }]); return L.groupIds(groups, p, L.lockedItems([{ id: "lock:staff",
-    group: "he_thong", after: "settings" }], p))[0].ids; })(),
-  member: L.memberGroups(L.groupIds(groups, [], locked))[0].ids,
+    unlocks: "staff", after: "settings" }]); const all = menu({ plugins: p, locked:
+    L.lockedItems([{ id: "lock:staff", group: "he_thong", after: "settings" }], p) });
+    return all.includes("lock:staff") ? all : all.slice(0, 3); })(),
+  member: menu({ member: true, canOpen: L.memberPage, locked }),
   memberPage: L.memberPage("lock:staff"),
 };
 console.log(JSON.stringify(out));
 """
-    res = subprocess.run([node, "-e", js, str(ROOT / "dashboard" / "rail-layout.js")], capture_output=True, text=True)
+    res = subprocess.run([node, "-e", js, str(ROOT / "dashboard" / "rail-layout.js"),
+                          str(ROOT / "dashboard" / "nav-map.js")], capture_output=True, text=True)
     try:
         out = json.loads(res.stdout.strip().splitlines()[-1])
     except (ValueError, IndexError):
         out = {}
     check("6. the locked item sits right after Settings",
-          out.get("locked") == ["models", "resources", "settings", "lock:staff", "account"], (out, res.stderr[-300:]))
+          out.get("locked") == ["settings", "lock:staff", "models"], (out, res.stderr[-300:]))
     check("6. a link that is not https is dropped", out.get("badUrl") == "", out)
     check("6. the plugin that unlocks it takes the same spot and the lock is gone",
-          out.get("plugins") == ["models", "resources", "settings", "ext:biz", "account"], out)
+          out.get("plugins") == ["settings", "ext:biz", "models"], out)
     check("6. a member's menu never holds it", "lock:staff" not in (out.get("member") or ["lock:staff"])
           and out.get("memberPage") is False, out)
 else:

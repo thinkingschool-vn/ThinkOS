@@ -16,8 +16,8 @@ const en = JSON.parse(read("dashboard/i18n/en.json"));
 let fails = 0;
 function check(name, ok) { console.log((ok ? "ok   " : "FAIL ") + name); if (!ok) fails++; }
 
-// 2026-12-13 (owner, rail regrouped): Work is the four daily pages now, and Webhooks sits with the other ways in.
-check("webhooks in the Connections group", /id: "ket_noi",[^\n]*ids: \["mcp", "packs", "channels", "logins", "webhooks"\]/.test(cons));
+// 2027-01-01: Webhooks is one of the technical pages listed under Settings, Advanced (nav-map.js).
+check("webhooks in the Advanced list", require("../../dashboard/nav-map.js").ADVANCED.includes("webhooks"));
 check("webhooks page has an icon, meta and a renderer",
   /webhooks: "webhook"/.test(cons) && /if \(id === "webhooks"\) return renderWebhooks\(el\);/.test(cons)
   && /"tasks", "webhooks", "chatbots"/.test(cons));

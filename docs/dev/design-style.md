@@ -143,7 +143,7 @@ Chủ thử trên iPhone, iPad và app thêm vào màn hình chính, thường g
 
 ## 5. Bố cục và mật độ
 
-- **Không lặp tiêu đề trang;** phần tổng quan đầu trang chỉ một hàng thấp. Luật đầy đủ ở `docs/quy-uoc-dev.md`, mục
+- **Một dòng tên nhóm, thân trang không lặp tiêu đề** (2027-01-01): tên nhóm và hàng tab do `app-shell.js` vẽ, phần tổng quan đầu trang chỉ một hàng thấp. Luật đầy đủ ở `docs/quy-uoc-dev.md`, mục
   "Không lặp lại tiêu đề trang".
 - **Một mép trái chung cho cả trang.** Mục không có dấu sao vẫn thẳng hàng với mục có sao, không thụt vào.
 - **Bo góc lồng nhau phải song song:** góc trong bằng góc ngoài trừ khoảng đệm. Không bo quá tròn trên điện thoại. Khung
@@ -359,7 +359,7 @@ Chủ thử trên iPhone, iPad và app thêm vào màn hình chính, thường g
   xem dùng chấm đỏ ở từng chat, không báo trùng ở thư mục. Mở dự án không đánh dấu các chat là đã đọc.
 - **Chuông chỉ giữ thứ cần bạn, câu trả lời là chấm đỏ trên menu** (chủ chốt 19/11/2026: câu trả lời của cộng
   sự, trò chuyện và team không cần thông báo, chấm đỏ ở menu là đủ). Câu trả lời nằm trong một cuộc chat có chấm đỏ riêng (Trò chuyện, Cộng sự, Team) thì không vào chuông;
-  mục đó trên menu có chấm đỏ (`dashboard/rail-unread.js`), nhóm menu đang gập cũng có chấm. Chuông chỉ còn: câu hỏi,
+  mục menu chứa nó và chính tab đó có chấm đỏ (`dashboard/rail-unread.js`, `app-shell.js`). Chuông chỉ còn: câu hỏi,
   xin duyệt, nhắc hẹn chủ tự đặt, lỗi chủ phải sửa, và lần chạy tự báo có chuyện cần chủ ra tay. Việc chạy theo lịch
   chạy trót lọt không kêu. Tiêu đề thông báo nói KẾT QUẢ trong một dòng ngắn, không thuật lại việc đang làm
   ("Em kiểm tra..."), dòng dưới không lặp lại tiêu đề.

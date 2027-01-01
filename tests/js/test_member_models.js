@@ -131,11 +131,12 @@ const part = (html, a, b) => { const i = html.indexOf(a); return html.slice(i, b
 
   await check("in the menu once a plugin runs AI accounts for staff, never the owner's page", () => {
     const L = require("../../dashboard/rail-layout.js"), src = read("console.js");
-    const sys = [{ id: "he_thong", ids: ["models", "resources", "settings", "account"] }];
     L.setMemberExtra([]);
     assert.equal(L.memberPage("models"), false);
     L.setMemberExtra(["models"]);
-    assert.deepEqual(L.memberGroups(sys)[0].ids.filter((x) => x !== "account"), ["models"]);
+  // The menu is built by nav-map.js since 2027-01-01.
+  const menu = require("../../dashboard/nav-map.js").build({ member: true, canOpen: L.memberPage, plugins: [], locked: [], order: null });
+  assert.ok(menu.find(s => s.id === "settings").tabs.some(x => x.id === "models") && menu.every(s => s.tabs.every(x => L.memberPage(x.id.split(":")[0]))));
     L.setMemberExtra([]);
     assert.ok(src.includes('ask("models", "/me/ai-accounts", d => !!d.on)'));
     assert.ok(/models: \["membermodels", "models", "JavisMemberModels"\]/.test(src));

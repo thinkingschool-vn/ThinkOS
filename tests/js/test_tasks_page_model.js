@@ -213,7 +213,8 @@ check("skipped runs show next to the schedule", !!missedRow && missedRow.sc.inde
 check("a job with nothing skipped shows the schedule alone", !!fineRow && fineRow.sc.indexOf("·") === -1);
 
 const js = fs.readFileSync(path.join(__dirname, "..", "..", "dashboard", "tasks.js"), "utf8");
-check("the nav points to the Tasks page, first in the Work group", /id: "viec",[^\n]*ids: \["tasks", "workspace"/.test(fs.readFileSync(path.join(__dirname, "..", "..", "dashboard", "console.js"), "utf8")));
+// 2027-01-01: Work is a section of its own in the menu (nav-map.js).
+check("the menu's Work section is the Tasks page", require("../../dashboard/nav-map.js").SECTIONS.find((s) => s.id === "work").tabs.join() === "tasks");
 check("old page ids open the Tasks page", /kanban: "tasks", selfimprove: "tasks"/.test(fs.readFileSync(path.join(__dirname, "..", "..", "dashboard", "console.js"), "utf8")));
 check("the page asks which chatbot made which job", /getJSON\("\/tasks\/bots\?brain=" \+ enc\)/.test(js));
 check("the page exposes mount and unmount", /window\.JavisTasks = \{ mount: mount, unmount: unmount/.test(js));

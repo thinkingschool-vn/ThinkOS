@@ -93,7 +93,8 @@
   <link rel="stylesheet" href="/static/style.css?v=202">
   <link rel="stylesheet" href="/static/ui-kit.css?v=1">
   <link rel="stylesheet" href="/static/pin-bar.css?v=1">
-  <link rel="stylesheet" href="/static/console.css?v=159">
+  <link rel="stylesheet" href="/static/console.css?v=160">
+  <link rel="stylesheet" href="/static/app-shell.css?v=1">
   <!-- Áp tông đã lưu TRƯỚC khi vẽ để không nháy tối rồi mới đổi sang sáng.
        Giá trị cũ "dim" (tông tối-nhạt, gỡ ở 0.9.250) quy về tối; theme.js sẽ ghi đè lại.
        Chưa chọn gì thì SÁNG (2026-11-05; trước đó là "auto"). Chế độ "auto" (0.74.0) tính theo khung giờ "HH:MM-HH:MM", cùng quy tắc với lightAt() trong
@@ -267,6 +268,8 @@
 
     <!-- ===== BODY: 3 columns ===== -->
     <div class="hud-body">
+      <!-- The same header, for the graph page: it has no page area of its own (app-shell.js). -->
+      <header class="sec-head" id="homeHead"></header>
 
       <!-- LEFT: Vault explorer (cây thư mục kiểu Obsidian + tìm note). Thay cho panel số liệu KD cũ. -->
       <aside class="hud-left">
@@ -771,7 +774,7 @@
   <div class="nav-backdrop" id="navBackdrop" hidden></div>
 
   <!-- ===== Console layer: rail điều hướng + trang quản lý (Alpine-driven) ===== -->
-  <nav class="rail" x-data x-cloak :class="{ collapsed: $store.nav.collapsed }"
+  <nav class="rail" aria-label="Menu chính" data-i18n-aria="shell.menu" x-data x-cloak :class="{ collapsed: $store.nav.collapsed }"
        x-effect="document.body.classList.toggle('rail-collapsed', $store.nav.collapsed)">
     <!-- ĐỈNH cố định -->
     <div class="rail-top">
@@ -780,34 +783,29 @@
            bảng màu là chữ bị xoá theo. .brand .brand-icon trên thanh trên cũng cùng vai trò. -->
       <div class="rail-brand"><span class="brand-mark"><img src="/brand-logo" alt="ThinkOS" style="width:30px;height:30px;border-radius:8px;display:block;object-fit:cover"></span><span class="rail-brand-text">Think<i>OS</i></span></div>
     </div>
-    <!-- GIỮA cuộn được - gom theo nhóm; nhóm foot (Hệ thống) tự ghim xuống đáy -->
+    <!-- The menu's sections (app-shell.js, nav-map.js). Settings stays at the foot; the rest scrolls when the window is short.
+         Labels read i18nTick: the dictionary is not reactive, and a row kept by its key would stay on the raw word. -->
     <div class="rail-nav">
-      <template x-for="g in $store.nav.groups" :key="g.label">
-        <div class="rail-group" :class="{ foot: g.foot, solo: g.solo, open: $store.nav.isOpen(g.label), 'has-active': g.items.some(it => it.id === $store.nav.active) }">
-          <button class="rail-grp-lbl" x-show="!g.solo" @click="$store.nav.toggleGroup(g.label)" :title="g.label">
-            <span class="rail-grp-ico" x-html="g.icon"></span>
-            <span class="grp-name" x-text="g.label"></span>
-            <span class="rail-dot" x-show="!$store.nav.isOpen(g.label) && $store.nav.groupUnread(g)" aria-hidden="true"></span>
-          </button>
-          <div class="rail-grp-items">
-            <!-- Nhãn mục đọc qua getter gọi t(), mà từ điển KHÔNG phải dữ liệu phản ứng của Alpine. Nhóm thường
-                 được dựng lại vì khoá :key="g.label" đổi khi từ điển về; khối "solo:chat" (Trò chuyện trên đầu,
-                 0.480.0) có khoá cố định nên giữ nguyên chữ vẽ lúc từ điển chưa về: rail hiện `page.chat.label`
-                 sau khi cập nhật (khách báo 05/11/2026). Đọc i18nTick ở đây để mọi mục tự vẽ lại khi đổi chữ. -->
-            <!-- 2026-12-21: a locked item (server/locked_slots.py) is dimmer and carries a lock at its right edge. -->
-            <template x-for="it in g.items" :key="it.id">
-              <button class="rail-item" :class="{ active: $store.nav.active === it.id, locked: !!it.locked }"
-                      @click="$store.nav.go(it.id)" :title="($store.nav.i18nTick, it.label)" :data-page="it.id">
-                <span class="rail-ico" x-html="($store.nav.i18nTick, it.icon)"></span>
-                <span class="rail-lbl" x-text="($store.nav.i18nTick, it.label)"></span>
-                <span class="rail-lock" x-show="it.locked" aria-hidden="true" x-html="it.locked ? $store.nav.lockIcon : ''"></span>
-                <span class="rail-dot" x-show="$store.nav.unread[it.id]" role="img"
-                      :aria-label="($store.nav.i18nTick, t('nav.unread'))" :title="($store.nav.i18nTick, t('nav.unread'))"></span>
-              </button>
-            </template>
-          </div>
-        </div>
+      <template x-for="s in $store.nav.sections.filter(s => s.id !== 'settings')" :key="s.id">
+        <button class="rail-item" :aria-current="$store.nav.section === s.id ? 'page' : null" @click="$store.nav.openSection(s.id)"
+                :title="($store.nav.i18nTick, s.label)" :aria-label="($store.nav.i18nTick, s.label)" :data-page="$store.nav.landing(s)">
+          <span class="rail-ico" x-html="s.svg"></span>
+          <span class="rail-lbl" x-text="($store.nav.i18nTick, s.label)"></span>
+          <span class="rail-dot" x-show="$store.nav.sectionUnread(s)" role="img"
+                :aria-label="($store.nav.i18nTick, t('nav.unread'))" :title="($store.nav.i18nTick, t('nav.unread'))"></span>
+        </button>
       </template>
+      <div class="rail-end">
+        <template x-for="s in $store.nav.sections.filter(s => s.id === 'settings')" :key="s.id">
+          <button class="rail-item" :aria-current="$store.nav.section === s.id ? 'page' : null" @click="$store.nav.openSection(s.id)"
+                  :title="($store.nav.i18nTick, s.label)" :aria-label="($store.nav.i18nTick, s.label)" :data-page="$store.nav.landing(s)">
+            <span class="rail-ico" x-html="s.svg"></span>
+            <span class="rail-lbl" x-text="($store.nav.i18nTick, s.label)"></span>
+            <span class="rail-dot" x-show="$store.nav.sectionUnread(s)" role="img"
+                  :aria-label="($store.nav.i18nTick, t('nav.unread'))" :title="($store.nav.i18nTick, t('nav.unread'))"></span>
+          </button>
+        </template>
+      </div>
     </div>
     <!-- Ô đổi ngôn ngữ GIAO DIỆN ngay trên hàng version: console.js đổ danh sách từ /settings
          (lang_list - sổ đăng ký phía server, cùng nguồn với trang Cài đặt). Đổi là
@@ -830,8 +828,8 @@
   </nav>
 
   <section class="cview" id="cview" x-data x-cloak x-show="$store.nav.active !== 'home'" x-transition.opacity.duration.200ms>
-    <!-- 2026-12-14 (owner): no page heading. The title and its one-line description took a row on every page and said
-         nothing the menu had not already said; a page opens straight on its content. -->
+    <!-- The section's name, the page's main button and the tabs (app-shell.js). The page itself draws no title. -->
+    <header class="sec-head" id="sectionHead"></header>
     <div class="cview-body" id="cviewBody"></div>
   </section>
 
@@ -1203,7 +1201,7 @@
   "/static/improvement-experiments.js?v=1",
   "/static/improvement-candidates.js?v=3",
   "/static/studio.js?v=49",
-  "/static/workspace.js?v=37"
+  "/static/workspace.js?v=38"
  ],
  "teams": [
   "/static/team-github.js?v=1",
@@ -1219,12 +1217,12 @@
   "/static/packs.js?v=8"
  ],
  "hoithoai": [
-  "/static/inbox-v5.css?v=22",
-  "/static/inbox-compact.css?v=14",
+  "/static/inbox-v5.css?v=23",
+  "/static/inbox-compact.css?v=15",
   "/static/date-range.css?v=1",
   "/static/chatbots-reply-policy.js?v=2",
   "/static/chatbots-try.js?v=1",
-  "/static/chatbots.js?v=26",
+  "/static/chatbots.js?v=27",
   "/static/conversations-filters.js?v=10",
   "/static/date-range.js?v=1",
   "/static/inbox-v5.js?v=4",
@@ -1234,7 +1232,7 @@
   "/static/inbox-agent-chat.js?v=9",
   "/static/ht-media.js?v=6",
   "/static/zalo-style.js?v=1",
-  "/static/conversations.js?v=50"
+  "/static/conversations.js?v=51"
  ],
  "usage": [
   "/static/usage.js?v=4"
@@ -1255,11 +1253,11 @@
   "/static/set-password.js?v=2"
  ],
  "memberinbox": [
-  "/static/inbox-v5.css?v=22",
-  "/static/inbox-compact.css?v=14",
+  "/static/inbox-v5.css?v=23",
+  "/static/inbox-compact.css?v=15",
   "/static/member-inbox.css?v=2",
   "/static/zalo-style.js?v=1",
-  "/static/member-inbox.js?v=5"
+  "/static/member-inbox.js?v=6"
  ],
  "account": [
   "/static/member-account.css?v=7",
@@ -1268,7 +1266,7 @@
   "/static/profile-picture.js?v=1",
   "/static/set-password.js?v=2",
   "/static/member-background.js?v=3",
-  "/static/member-agents.js?v=5",
+  "/static/member-agents.js?v=6",
   "/static/member-account.js?v=8"
  ],
  "memberbrain": [
@@ -1307,10 +1305,10 @@
  "nhiemvu": [
   "/static/task-model.js?v=1",
   "/static/date-range.css?v=1",
-  "/static/tasks.css?v=10",
+  "/static/tasks.css?v=11",
   "/static/date-range.js?v=1",
   "/static/tasks-stats.js?v=1",
-  "/static/tasks.js?v=15"
+  "/static/tasks.js?v=16"
  ],
  "logins": [
   "/static/login-vault.js?v=3"
@@ -1348,7 +1346,7 @@
   <script src="/static/auto-domain.js?v=1"></script>
   <script src="/static/i18n/index.js?v=3"></script>
   <!-- E2 (2026-12-17): the plugins' items in the side menu. -->
-  <script src="/static/rail-layout.js?v=8"></script>
+  <script src="/static/rail-layout.js?v=9"></script>
   <!-- Which menu section and tab each page belongs to. -->
   <script src="/static/nav-map.js?v=2"></script>
   <!-- Start-up screen logic (2026-11-09): right after the dictionary, before the page modules. -->
@@ -1356,6 +1354,8 @@
   <script src="/static/vendor/lucide-icons.js?v=23"></script>
   <script src="/static/icons.js?v=3"></script>
   <script src="/static/ui-kit.js?v=1"></script>
+  <!-- The menu's sections and the header above each page. -->
+  <script src="/static/app-shell.js?v=1"></script>
   <script src="/static/info-tip.js?v=2"></script>
   <!-- Timezone picker shared by the first-run setup and Settings (tz-picker.js, 0.443.0). -->
   <script src="/static/tz-picker.js?v=1"></script>
@@ -1518,7 +1518,7 @@
   <!-- login-vault.js (the Cookies page) loads with the lazy group "logins" (2026-12-13). -->
   <!-- messenger-connect.js loads with the lazy group "packs" (2026-11-23): only the Apps page draws it. -->
   <script src="/static/voice-catalog.js?v=1"></script>
-  <script src="/static/console.js?v=235"></script>
+  <script src="/static/console.js?v=236"></script>
   <script src="/static/mobile-chat.js?v=17"></script>
   <script src="/static/brain-view.js?v=1"></script>
   <script src="/static/push.js?v=6"></script>

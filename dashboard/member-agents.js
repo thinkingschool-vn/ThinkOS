@@ -100,15 +100,19 @@
       (r.where ? "<small>Brain " + esc(r.where) + "</small>" : "") + (r.pending ? '<small class="mg-wait">' + esc(t("mag.pending")) + "</small>" : "") +
       "</div>" + chat + x + "</div>" + ask;
   }
+  // The page header has a tab for partners and one for workflows (app-shell.js): the card lists the one that is open.
+  function shownKind() { return root.JavisShell ? root.JavisShell.savedKind() : ""; }
   function drawAgents() {
     if (!A.host) return;
-    if (!A.rows.length) {
+    var kind = shownKind();
+    var rows = A.rows.map(function (r, i) { return !kind || r.what === kind ? agentRow(r, i) : ""; }).join("");
+    if (!rows) {
       A.host.innerHTML = '<section class="ma-card mg-card"><p class="ma-muted">' +
-        esc(t(A.got ? "mag.none" : A.failed ? "mag.err" : "common.loading")) + "</p></section>";
+        esc(t(A.got ? (kind === "workflow" ? "mag.none_workflow" : "mag.none") : A.failed ? "mag.err" : "common.loading")) + "</p></section>";
       return;
     }
-    A.host.innerHTML = '<section class="ma-card mb-card mg-card">' + cardHead("users", t("mag.title"), infoBody(t("mag.info"))) +
-      '<div class="ma-rows">' + A.rows.map(agentRow).join("") + "</div></section>";
+    A.host.innerHTML = '<section class="ma-card mb-card mg-card">' + cardHead(kind === "workflow" ? "workflow" : "users", t(kind === "workflow" ? "ws.tab_workflow" : "mag.title"), infoBody(t("mag.info"))) +
+      '<div class="ma-rows">' + rows + "</div></section>";
   }
   async function loadAgents() {
     var r = await call("/me/agents?brain=*");
@@ -200,6 +204,7 @@
   }
   root.JavisMemberAgents = {
     mount: mountAgents,
+    openTab: drawAgents,       // the header's other tab was pressed
     render: function (el) {    // the Partners page
       el.innerHTML = '<div class="ma-page"><div></div></div>';
       mountAgents(el.querySelector(".ma-page > div"));

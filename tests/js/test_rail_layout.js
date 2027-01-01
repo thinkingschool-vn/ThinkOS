@@ -4,9 +4,9 @@
 
    - pluginItems keeps only items worth drawing: an id "ext:<slug>", a page under that plugin's /ext/<slug>/, one of
      the five groups (else System), at most one per plugin, a short label.
-   - groupIds puts each item after the app's own pages of its group; with no plugin every group is unchanged.
+   - nav-map.js puts each item after the app's own tabs of its section; with no plugin the menu is unchanged.
    - account-mode.js reads a signed-in account that is not the owner as a member, everything else as the owner.
-   - console.js draws plugin items through railItem and opens their page in a frame inside Javis, not a new tab.
+   - console.js opens a plugin item's page in a frame inside Javis, not a new tab.
    - the i18n table takes a plugin's words only under "plugin.". */
 "use strict";
 const assert = require("node:assert/strict");
@@ -22,28 +22,24 @@ function check(name, fn) {
   catch (e) { console.error("FAIL " + name + ": " + e.message); failed++; }
 }
 
-const GROUPS = [
-  { id: "viec", ids: ["tasks", "workspace", "teams", "conversations"] },
-  { id: "bo_nao", ids: ["home", "files", "learn", "share"] },
-  { id: "nang_luc", ids: ["skills", "plugins", "terminal", "browser"] },
-  { id: "ket_noi", ids: ["mcp", "packs", "channels", "logins", "webhooks"] },
-  { id: "he_thong", ids: ["models", "resources", "settings", "account"] },
-];
+const N = require("../../dashboard/nav-map.js");
+const menu = (plugins) => N.build({ member: false, canOpen: () => true, plugins, locked: [], order: null });
+const tabs = (sections, id) => sections.find(s => s.id === id).tabs.map(x => x.id);
 const item = (o) => Object.assign({ id: "ext:team", path: "/ext/team/", label: "members", icon: "users", group: "he_thong" }, o);
 
-check("no plugin: every group is exactly as before", () => {
-  assert.deepEqual(L.groupIds(GROUPS, []), GROUPS.map(g => ({ id: g.id, ids: g.ids })));
-  assert.deepEqual(L.groupIds(GROUPS, L.pluginItems(null)), GROUPS.map(g => ({ id: g.id, ids: g.ids })));
+check("no plugin: the menu is the app's own", () => {
+  assert.deepEqual(menu([]).map(s => s.id), N.SECTIONS.map(s => s.id).filter(id => id !== "today"));
+  assert.deepEqual(menu(L.pluginItems(null)), menu([]));
 });
-check("a plugin's item goes after the app's pages of its group", () => {
-  const got = L.groupIds(GROUPS, L.pluginItems([item({ group: "viec" })]));
-  assert.deepEqual(got[0].ids, ["tasks", "workspace", "teams", "conversations", "ext:team"]);
-  assert.deepEqual(got[4].ids, GROUPS[4].ids);
+check("a plugin's item goes after the app's pages of its section", () => {
+  const got = menu(L.pluginItems([item({ group: "nang_luc" })]));
+  assert.deepEqual(tabs(got, "team"), tabs(menu([]), "team").concat("ext:team"));
+  assert.deepEqual(tabs(got, "settings"), tabs(menu([]), "settings"));
 });
 check("an unknown group lands in System", () => {
   const p = L.pluginItems([item({ group: "tien_ich" })]);
   assert.equal(p[0].group, "he_thong");
-  assert.deepEqual(L.groupIds(GROUPS, p)[4].ids.slice(-1), ["ext:team"]);
+  assert.equal(tabs(menu(p), "settings").at(-1), "ext:team");
 });
 check("one item per plugin, ordered by slug", () => {
   const p = L.pluginItems([item({ id: "ext:zeta", path: "/ext/zeta/" }), item(), item({ label: "second" })]);
@@ -76,7 +72,7 @@ check("console.js draws plugin items and opens their page inside Javis", () => {
   assert.ok(/String\(id\)\.indexOf\("ext:"\) === 0\) return renderPluginPage\(el, id\)/.test(src));
   assert.ok(/<iframe class="plugin-frame" src="' \+ esc\(item\.path\)/.test(src), "a frame inside the page, not a new tab");
   assert.ok(/addEventListener\("javis-theme-change", passTheme\)/.test(src), "the theme follows the dashboard");
-  assert.ok(/const item = railItem\(id\);\n\s+if \(item && item\.launch\)/.test(src), "the store finds plugin items");
+  assert.ok(/const item = _railPlugins\.find\(x => x\.id === id\);/.test(src), "the page is found by its item");
 });
 check("the dictionary takes plugin words only under plugin.", () => {
   const src = read("i18n/index.js");

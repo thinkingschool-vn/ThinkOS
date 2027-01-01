@@ -40,7 +40,9 @@ check("a Partners page of its own, in the menu once the server lists something i
   L.setMemberExtra([]);
   assert.equal(L.memberPage("workspace"), false);
   L.setMemberExtra(["workspace"]);
-  assert.deepEqual(L.memberGroups([{ id: "viec", ids: ["tasks", "workspace", "teams"] }]), [{ id: "viec", ids: ["workspace"] }]);
+  // The menu is built by nav-map.js since 2027-01-01.
+  const menu = require("../../dashboard/nav-map.js").build({ member: true, canOpen: L.memberPage, plugins: [], locked: [], order: null });
+  assert.ok(menu.find(s => s.id === "team").tabs.some(x => x.id === "workspace") && menu.every(s => s.tabs.every(x => L.memberPage(x.id.split(":")[0]))));
   L.setMemberExtra([]);
   assert.ok(src.includes('ask("workspace", "/me/agents?brain=*&first=1"'));
   assert.ok(src.includes("get: () => [MEMBER_VIEWS[id][isMember() ? 0 : 1]]"), "the owner keeps its own group");
@@ -134,9 +136,21 @@ async function drawnCard() {
   click({ target: { closest: () => ({ dataset: { achat: "1" }, disabled: false }) } });
   await new Promise(r => setTimeout(r, 20));
   await win.JavisMemberAgents.refresh();
-  return { vi, en, sent, said, none: el.innerHTML };
+  const none = el.innerHTML;
+  // The header's two tabs (app-shell.js): the card lists the kind that is open.
+  answer = { ok: true, status: 200, json: async () => ({ agents: [{ slug: "cu", name: "Cu" }], workflows: [{ slug: "chot", name: "Chot don" }] }) };
+  let kind = "agent";
+  win.JavisShell = { savedKind: () => kind };
+  await win.JavisMemberAgents.refresh();
+  const agents = el.innerHTML;
+  kind = "workflow"; win.JavisMemberAgents.openTab(kind);
+  return { vi, en, sent, said, none, agents, flows: el.innerHTML };
 }
-drawnCard().then(({ vi, en, sent, said, none }) => {
+drawnCard().then(({ vi, en, sent, said, none, agents, flows }) => {
+  check("Partners and Workflows each list their own", () => {
+    assert.ok(agents.includes("<b>Cu</b>") && !agents.includes("Chot don"));
+    assert.ok(flows.includes("<b>Chot don</b>") && !flows.includes("<b>Cu</b>"));
+  });
   check("Chat sends the brain's folder, and a refusal says why", () => {
     assert.equal(JSON.stringify(sent), JSON.stringify([["/me/sessions/new", { brain: "/b/Shop", agent: "cu" }]]));
     assert.deepEqual(Array.from(said), ["Refused, and why"]);

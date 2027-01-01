@@ -6,7 +6,6 @@
    a one-row head, the mode as a chip opening a sheet, a one-row composer. */
 
 /* ---- page head: title and tabs ---- */
-.ht-page .ht-title { font-size: 17px; padding: 6px 0; }
 .ht-page .ht-tab { font-size: 14px; padding: 8px 10px; display: inline-flex; align-items: center; gap: 6px; }
 .ht-page .ht-tab svg { width: 16px; height: 16px; }
 
@@ -285,14 +284,12 @@ button.ib-post-go { border: 0; background: none; border-radius: var(--radius-sm)
 
 /* ---- phones ---- */
 @media (max-width: 640px) {
-  .ht-page .ht-title { display: none; }
   .ht-page .ht-tabs { display: grid; grid-template-columns: repeat(4, 1fr); width: 100%; gap: 0; }
   .ht-page .ht-tab { flex-direction: row; justify-content: center; padding: 10px 2px; position: relative; }
   .ht-page .ht-tab svg { width: 22px; height: 22px; }
   .ht-page .ht-tab-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .ht-page .ht-tab .ht-badge { position: absolute; top: 3px; left: calc(50% + 6px); right: auto; margin: 0; }
-  /* The tab in use also shows its name (2026-12-13). The page title is hidden on a phone, so four bare icons were all
-     that said where one is. Only the tab in use spends the width; the other three stay icons of equal width. */
+  /* The tab in use also shows its name (2026-12-13). Four bare icons were all that said where one is. Only the tab in use spends the width; the other three stay icons of equal width. */
   .ht-page .ht-tabs { display: flex; }
   .ht-page .ht-tab { flex: 1 1 0; min-width: 0; }
   .ht-page .ht-tab.on { flex: 0 0 auto; padding: 10px 14px; }

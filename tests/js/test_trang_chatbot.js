@@ -60,12 +60,10 @@ check("module phơi ra đúng một cửa vào", /window\.JavisChatbots\s*=\s*\{
 // là nguồn icon + nhãn, và là bí danh cho lệnh nói / bookmark cũ) nhưng KHÔNG được hiện thành
 // một mục trên thanh bên: trang Chatbot là tab của trang Hội thoại từ 0.61.0.
 check("console vẫn biết id chatbots (nguồn icon, nhãn, bí danh)", /"chatbots"/.test(CON));
-// 0.62.5: `chatbots` nằm trong RAIL_AN nhưng KHÔNG nằm trong `ids` của nhóm nào, nên tới
-// 0.62.4 nó rơi qua nhánh "mục chưa xếp nhóm" và hiện ra ở CUỐI nhóm Hệ thống - cạnh Tài
-// khoản, đúng chỗ chẳng ai ngờ (chủ repo thấy 21/09). Lọc phải áp cho cả nhánh đó.
-check("CANARY: mục chưa xếp nhóm cũng phải đi qua RAIL_AN",
-  /RAIL_ITEMS\.filter\(i => !seen\.has\(i\.id\) && !RAIL_AN\.has\(i\.id\)\)/.test(CON));
-// Hidden items (including chatbots) are checked through railGroups in test_settings_tabs.js.
+// Until 2027-01-01 a page outside every group fell through to the end of the System group, and `chatbots` once showed
+// there. The menu now lists only the tabs nav-map.js names.
+check("CANARY: chatbots không tự hiện thành một tab trên menu",
+  !require("../../dashboard/nav-map.js").SECTIONS.some((s) => s.tabs.includes("chatbots")));
 check("console định tuyến sang trang Chatbot",
   /if \(id === "chatbots"\) return renderChatbots\(el\)/.test(CON));
 check("console uỷ quyền cho module chứ không tự vẽ lại",
@@ -78,7 +76,8 @@ check("CSS của trang đã có", /\.cb-grid/.test(CSS) && /\.cb-card/.test(CSS)
 // ============================================================
 check("có lưới thẻ", /class="cb-grid"/.test(CB));
 check("có ô tìm bot theo tên", /class="cb-search"/.test(CB) && /_q/.test(CB));
-check("có nút tạo bot mới", /class="s-btn cb-new"/.test(CB));
+// 2027-01-01: it is the main button of the section header.
+check("có nút tạo bot mới", /setAction\("conversations",[^\n]*mainButton\("plus", window\.t\("cb\.bot_moi"\)\)[^\n]*moForm\(null\)/.test(CB));
 check("mỗi bot một thẻ, dựng bằng vòng lặp", /ds\.forEach\(function \(b\) \{ box\.appendChild\(the\(b\)\)/.test(CB));
 check("thẻ nào cũng có bật/tắt tại chỗ", /cb-toggle/.test(CB));
 check("thẻ nào cũng có sửa", /cb-edit/.test(CB));

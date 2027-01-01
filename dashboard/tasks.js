@@ -833,8 +833,7 @@
   }
   function sideHtml() {
     var c = counts();
-    var h = '<div class="nv-title">' + esc(tw("nv.title")) + "</div>";
-    h += lists().map(function (L) {
+    var h = lists().map(function (L) {
       var n = c[L[0]];
       return '<button type="button" class="nv-li' + (S.view === L[0] ? " on" : "") + '" data-view="' + L[0] + '">' + ic(L[1], L[3]) + '<span class="nv-lbl">' + esc(tw(L[2])) + '</span><span class="nv-n' + ((L[0] === "over" || L[0] === "err") && n ? " warn" : "") + '">' + (n || "") + "</span></button>";
     }).join("");
@@ -2247,7 +2246,9 @@
       + '<div class="nv-search">' + ic("search") + '<input type="search" id="nvQ" autocomplete="off" placeholder="' + esc(tw("nv.search_ph")) + '" aria-label="' + esc(tw("nv.search_ph")) + '"></div>'
       + '<div class="nv-askbox"></div><div class="nv-view"><div class="nv-empty">' + esc(tw("common.loading")) + "</div></div></section></div>"
       + '<div class="nv-phone"><div class="nv-ptabs"></div><div class="nv-pbody"></div></div>'
-      + '<button type="button" class="nv-fab" data-act="new" aria-label="' + esc(tw("nv.f.add_any")) + '" title="' + esc(tw("nv.f.add_any")) + '">' + ic("plus") + "</button><div class=\"nv-layer\"></div>";
+      + '<div class="nv-layer"></div>';
+    var shell = window.JavisShell;
+    if (shell) shell.setAction("tasks", function () { return shell.mainButton("plus", tw("nv.f.add_any")); }, function () { if (S) openForm(null); });
     el.addEventListener("click", onClick);
     el.addEventListener("change", onChange);
     el.addEventListener("submit", onSubmit);

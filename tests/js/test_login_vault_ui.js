@@ -85,11 +85,12 @@ check("page has an Upload file button wired to the picker", lvSrc.includes('clas
 check("upload refuses files over 1 MB", /MAX_FILE = 1024 \* 1024/.test(lvSrc) && /file\.size > MAX_FILE/.test(lvSrc));
 
 const cons = D("console.js");
-// 2026-12-13: Webhooks joined this group after logins (rail regrouped, see test_rail_groups_daily_first.js).
-check("sidebar: Connections group has logins", /ids: \["mcp", "packs", "channels", "logins", "webhooks"\]/.test(cons));
+// 2027-01-01: the technical pages are one list under Settings, Advanced (nav-map.js).
+const NAV = require("../../dashboard/nav-map.js");
+check("sidebar: the Advanced list has logins", NAV.ADVANCED.includes("logins"));
 // Owner, 2026-10-28: choosing the brain is Javis's own setting, not an outside connection: Models sits under System.
 // 2026-12-13: the share links left System for Brain; Models stays here and System stays pinned at the foot.
-check("sidebar: Models is in the System group", /ids: \["models", "resources", "settings", "account"\], foot: true/.test(cons));
+check("sidebar: Models is in Settings", NAV.SECTIONS.at(-1).id === "settings" && NAV.SECTIONS.at(-1).tabs.includes("models"));
 check("sidebar: logins has the cookie icon", /logins: "cookie"/.test(cons));
 check("page is called Cookies in both languages", VI["page.logins.label"] === "Cookies" && EN["page.logins.label"] === "Cookies");
 check("cookie and file-up icons are vendored", /"cookie":/.test(D("vendor/lucide-icons.js")) && /"file-up":/.test(D("vendor/lucide-icons.js")));

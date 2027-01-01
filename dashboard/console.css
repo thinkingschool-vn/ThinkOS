@@ -4,8 +4,7 @@
    Cockpit (.hud) giữ nguyên; layer này bọc thêm bên ngoài.
    ============================================ */
 :root {
-  /* 2026-12-14 (owner): 160 -> 176px so the longest label, "Webhook & API", is not cut on a computer. */
-  --rail-w: 176px;
+  --rail-w: 232px;   /* the seven-section menu; app-shell.css draws its rows */
   --rail-w-collapsed: 60px;
   --font-ui: var(--font);
   --rail-bg: var(--bg);
@@ -46,45 +45,8 @@ body.in-console .hud-actions { display: none; }
 }
 .rail-nav::-webkit-scrollbar { width: 0; }            /* ẩn thanh cuộn cho gọn */
 .rail-nav { scrollbar-width: none; }
-/* Rail 2 tầng: tầng 1 = nhãn nhóm bấm gập/mở; tầng 2 = mục con xổ ra dưới. Nhóm .foot ghim đáy. */
-.rail-group { display: flex; flex-direction: column; }
-.rail-group.foot { margin-top: auto; }                /* đẩy Hệ thống xuống đáy rail */
-/* A long menu scrolls under System and never pushes it off a short screen (2026-12-13). The phone drawer scrolls whole. */
-@media (min-width: 861px) {
-  .rail-group.foot { position: sticky; bottom: -6px; z-index: 1; background: var(--bg); }
-}
-.rail-grp-lbl {                                        /* tầng 1: nút nhãn nhóm, bấm để gập/mở */
-  display: flex; align-items: center; width: 100%;
-  background: transparent; border: 0; cursor: pointer;
-  font-family: var(--font-ui); font-size: 12.5px; font-weight: 600; letter-spacing: 0.2px;
-  color: var(--text2); text-align: left; white-space: nowrap;
-  padding: 8px 8px 8px 5px; border-radius: var(--radius-md); user-select: none;
-  transition: color var(--rail-anim), background var(--rail-anim);
-}
-.rail-grp-lbl::before {                                /* mũi tên ▸, xoay xuống ▾ khi mở */
-  content: ""; flex: 0 0 auto; margin-right: 6px;
-  width: 0; height: 0; border-left: 4px solid currentColor;
-  border-top: 4px solid transparent; border-bottom: 4px solid transparent;
-  opacity: 0.55; transition: transform var(--rail-anim);
-}
-.rail-grp-ico { flex: 0 0 auto; display: flex; align-items: center; margin-right: 9px; opacity: 0.8; }
-.rail-grp-ico svg { width: 17px; height: 17px; }
-.rail-group.open > .rail-grp-lbl::before { transform: rotate(90deg); }
-.rail-grp-lbl:hover { color: var(--text); background: var(--surface-2); }
-.rail-group.has-active:not(.open) > .rail-grp-lbl { color: var(--accent); }   /* nhóm gập nhưng đang chứa trang hiện tại → hé màu cam */
-.rail-group.foot .rail-grp-lbl { border-top: 1px solid var(--glass-brd); border-radius: 0; margin-top: 6px; padding-top: 12px; }
-/* tầng 2: khối mục con, trượt mở/đóng bằng max-height */
-.rail-grp-items {
-  display: flex; flex-direction: column; gap: 2px;
-  max-height: 0; overflow: hidden; opacity: 0;
-  transition: max-height var(--rail-anim), opacity var(--rail-anim);
-}
-.rail-group.open > .rail-grp-items { max-height: 340px; opacity: 1; padding: 2px 0 4px; }
-/* A solo group (Chat, owner 2026-11-05) has no header and never folds: its row is always on screen, first in the rail. */
-.rail-group.solo > .rail-grp-lbl { display: none !important; }
-.rail-group.solo > .rail-grp-items { max-height: none; opacity: 1; overflow: visible; padding: 0 0 4px; }
 .rail-brand {
-  height: 42px; display: flex; align-items: center; justify-content: center; gap: 9px;
+  height: 42px; display: flex; align-items: center; padding: 0 10px; gap: 9px;
   color: var(--accent); font-size: 22px;
 }
 .rail-brand .brand-mark {
@@ -97,38 +59,6 @@ body.in-console .hud-actions { display: none; }
   color: var(--text); white-space: nowrap;
 }
 .rail-brand-text i { font-style: normal; color: var(--accent); }
-.rail-item {
-  /* width 100% (19/11/2026): on a phone the rail's item list is a block, where a <button> shrinks to its text; the row
-     must span the drawer like on a computer so the unread dot lines up on the right edge. */
-  position: relative; width: 100%; background: transparent; border: 0; cursor: pointer;
-  color: var(--text3); border-radius: var(--radius-sm); padding: 7px 8px 7px 16px;
-  display: flex; flex-direction: row; align-items: center; gap: 10px;
-  transition: color var(--rail-anim), background var(--rail-anim);
-}
-.rail-item .rail-ico { flex: 0 0 auto; line-height: 0; display: flex; align-items: center; justify-content: center; }
-.rail-item .rail-ico svg { width: 19px; height: 19px; }
-.rail-item .rail-ico .rail-av { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; display: block; margin: -1.5px; }
-.rail-item .rail-lbl {
-  font-family: var(--font-ui); font-size: 13.5px; letter-spacing: 0.1px; opacity: 0.95;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-/* Owner, 19/11/2026: red dot on Chat, Partners and Team when something there is unread (rail-unread.js), at the end of
-   the row, the same red as the unread dot on a chat in the history; on a folded group's header too. */
-.rail-dot { flex: none; width: 8px; height: 8px; margin-left: auto; border-radius: 50%; background: var(--red); }
-.rail-grp-lbl .rail-dot { margin-right: 4px; }
-/* 2026-12-21: a locked item for a paid feature (server/locked_slots.py): dimmer than its neighbours, a small lock at the
-   right edge. A tap opens its intro page; it is never a dead row. */
-.rail-item.locked .rail-ico, .rail-item.locked .rail-lbl { opacity: 0.7; }
-.rail-item.locked:hover .rail-ico, .rail-item.locked:hover .rail-lbl,
-.rail-item.locked.active .rail-ico, .rail-item.locked.active .rail-lbl { opacity: 1; }
-.rail-lock { flex: none; margin-left: auto; line-height: 0; color: var(--text3); opacity: 0.8; }
-.rail-lock svg { width: 15px; height: 15px; }
-.rail-item:hover { color: var(--text); background: var(--surface-2); }
-.rail-item.active { color: var(--accent); background: var(--accent-wash-2); }
-.rail-item.active::before {
-  content: ""; position: absolute; left: -8px; top: 18%; bottom: 18%;
-  width: 3px; border-radius: 0 3px 3px 0; background: var(--accent);
-}
 /* Select Brain - dời lên navbar (header trái), dùng dropdown sẵn có (.orb-graph-ctl) */
 .hud-top .navbar-brain { position: static; z-index: auto; gap: 8px; }
 .hud-top .navbar-brain .graph-select { max-width: 200px; }
@@ -598,17 +528,7 @@ button.ord-mi:hover, button.ord-mi:focus-visible { background: var(--bg3); }
 /* ===== Chế độ THU GỌN sidebar (chỉ desktop): còn mỗi icon, tên hiện qua tooltip ===== */
 @media (min-width: 861px) {
   body.rail-collapsed { --rail-w: var(--rail-w-collapsed); }
-  .rail.collapsed .rail-grp-lbl { display: none; }              /* ẩn header nhóm */
-  .rail.collapsed .rail-grp-items {                             /* hiện HẾT mục (bỏ accordion), icon xếp dọc */
-    max-height: none; opacity: 1; overflow: visible; padding: 0;
-  }
-  .rail.collapsed .rail-group + .rail-group > .rail-grp-items { /* vạch ngăn mờ giữa các nhóm */
-    border-top: 1px solid var(--glass-brd); margin-top: 5px; padding-top: 5px;
-  }
-  .rail.collapsed .rail-item { justify-content: center; padding: 9px 0; gap: 0; }
-  .rail.collapsed .rail-item .rail-lbl { display: none; }       /* giấu chữ, chỉ còn icon */
-  .rail.collapsed .rail-item .rail-lock { display: none; }
-  .rail.collapsed .rail-item .rail-dot { position: absolute; top: 6px; right: 12px; margin: 0; } /* chấm nằm ở góc icon */
+  .rail.collapsed .rail-brand { justify-content: center; padding: 0; }
   .rail.collapsed .rail-brand-text { display: none; }           /* thu gọn: chỉ còn dấu ấn, chữ không vừa */
   .rail.collapsed .rf-meta { display: none; }                   /* giấu version/tác giả cho vừa bề ngang hẹp, chỉ còn nút */
   .rail.collapsed .rail-lang { display: none; }                 /* ô ngôn ngữ cũng không vừa bề ngang thu gọn */
@@ -626,8 +546,7 @@ body.has-rail .hud { margin-left: var(--rail-w); width: calc(100% - var(--rail-w
   background: var(--bg);
   overflow: hidden;
 }
-/* 2026-12-14 (owner): no page heading on any page. The title and its one-line description took a row and said nothing
-   the menu had not already said, so .cview-head left index.html and a page opens straight on its content. */
+/* The page area: the section header (app-shell.css), then the page. */
 .cview-body { flex: 1; overflow-y: auto; padding: 24px 26px; }
 
 /* ===== Cards chung ===== */
@@ -1197,11 +1116,6 @@ body.has-rail .hud { margin-left: var(--rail-w); width: calc(100% - var(--rail-w
      it scroll on its own; left in the drawer, a long menu was squeezed below its content and the "System" group spilled
      over the language picker under it (owner, iPhone 13 Safari, 2026-11-06). */
   .rail > * { flex-shrink: 0; }
-  .rail-group, .rail-grp-items { display: block; }
-  .rail-grp-lbl { display: flex; }
-  .rail-item { flex: none; flex-direction: row; gap: 10px; padding: 9px 10px; border-radius: var(--radius-sm); }
-  .rail-item .rail-lbl { font-size: 13px; }
-  .rail-item.active::before { left: 0; right: auto; top: 15%; bottom: 15%; width: 3px; height: auto; }
 
   /* Mục "Hệ thống" ở đáy ngăn kéo: chọn brain, đổi tông, loa và trạng thái; Cài đặt dùng mục rail duy nhất. */
   .rail-sys { margin-top: 8px; padding: 10px 6px 4px; border-top: 1px solid var(--glass-brd);
@@ -2537,20 +2451,6 @@ label.acc-ck { cursor: pointer; }
 .ws-rpane.on { display: flex; flex-direction: column; }
 .ws-rpane[data-rpane="cai"] { gap: 0; }
 
-/* Hai nút Trợ lý | Quy trình: một viên thuốc chia đôi, nút đang chọn tô cam nhạt. */
-.ws-seg { display: flex; gap: 6px; }
-/* In ĐẬM: đây là hai tiêu đề chia đôi cả cột trái, không phải hai nút phụ. Chữ thường 13px
-   làm chúng chìm ngang hàng với ô lọc nhóm ngay bên dưới (chủ dự án yêu cầu 15/09). */
-.ws-seg button { flex: 1; min-width: 0; display: inline-flex; align-items: center;
-  justify-content: center; gap: 6px; padding: 7px 6px; border-radius: var(--radius-sm);
-  border: 1px solid var(--border); background: none; color: var(--text2); cursor: pointer;
-  font-family: var(--font); font-size: 13px; font-weight: 700; white-space: nowrap; }
-.ws-seg button:hover { color: var(--accent); border-color: var(--accent); }
-.ws-seg button.on { color: var(--accent); border-color: var(--accent-line); background: color-mix(in srgb, var(--accent) 12%, transparent); }
-/* 2026-11-27: red dot on the tab that holds an unread chat (workspace.js veTabUnread). In the folded strip the label is
-   gone, so the dot sits on the button's corner. */
-.ws-seg button { position: relative; }
-.wspage.ws-mini .ws-tab-unread { position: absolute; top: 3px; right: 3px; }
 .ws-search, .ws-group { width: 100%; box-sizing: border-box; padding: 7px 9px; border-radius: var(--radius-md);
   border: 1px solid var(--border); background: none; color: var(--text); font-family: var(--font);
   font-size: 13px; }
@@ -3380,14 +3280,10 @@ body.aa-crop-open { overflow:hidden; }
 
 /* ---- Trang Hội thoại 0.61.0: ba tab (Hộp thư | Kênh | Chatbot) + thẻ tài khoản kênh + ô trả lời ---- */
 .ht-page { display: flex; flex-direction: column; gap: 12px; height: 100%; min-height: 0; }
-/* Tiêu đề và hai tab cùng một hàng (0.65.10); đường kẻ dưới thuộc về hàng, tab đang chọn đè lên nó. */
 .ht-top { display: flex; align-items: flex-end; gap: 18px; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
-.ht-title { display: inline-flex; align-items: center; gap: 8px; padding: 8px 0; font-family: var(--font); font-size: 18px;
-  font-weight: 700; letter-spacing: 1px; color: var(--text); }
-.ht-title svg { color: var(--accent); }
 .ht-tabs { display: flex; gap: 4px; flex-wrap: wrap; }
 /* Trang Chatbot tự lo đầu trang và chiều cao: thân không cuộn (từng tab tự cuộn), đệm gọn hơn. */
-.cview.cview-hoi-thoai .cview-body { padding: 10px 20px 14px; overflow: hidden; display: flex; flex-direction: column; }
+.cview.cview-hoi-thoai .cview-body { padding: 10px 26px 14px; overflow: hidden; display: flex; flex-direction: column; }
 .cview.cview-hoi-thoai .ht-page { flex: 1 1 auto; height: auto; margin-bottom: 0; }
 .ht-tab { background: none; border: 0; border-bottom: 2px solid transparent; cursor: pointer; padding: 8px 12px;
   font-size: 14px; color: var(--text3); display: inline-flex; align-items: center; gap: 6px; margin-bottom: -1px; }
@@ -3488,7 +3384,6 @@ body.aa-crop-open { overflow:hidden; }
 .ht-send { flex: none; white-space: nowrap; }
 @media (max-width: 900px) {
   .cview.cview-hoi-thoai .cview-body { padding: 8px 14px 10px; }
-  .ht-title { font-size: 16px; }
   .ht-tab { font-size: 16px; padding: 10px 12px; }
   .ht-acc-title strong, .ht-compose textarea, .ht-form input, .ht-form select { font-size: 16px; }
   .ht-acc-meta, .ht-acc-title small, .ht-compose-note, .ht-form label { font-size: 14px; }
@@ -5008,10 +4903,9 @@ button.tm-gh-st { border: 0; background: none; padding: 0; font: inherit; font-s
   .wspage.ws-mini .ws-filters, .wspage.ws-mini .ws-empty, .wspage.ws-mini .ws-item-text,
   .wspage.ws-mini .ws-item-end, .wspage.ws-mini .ws-item-more, .wspage.ws-mini .ws-item-info,
   .wspage.ws-mini .ws-grp-more { display: none; }
-  .wspage.ws-mini .ws-seg { flex-direction: column; gap: 4px; }
-  .wspage.ws-mini .ws-seg button, .wspage.ws-mini .ws-left-foot .ws-btn { font-size: 0; gap: 0; padding: 8px 0;
+  .wspage.ws-mini .ws-left-foot .ws-btn { font-size: 0; gap: 0; padding: 8px 0;
     justify-content: center; }
-  .wspage.ws-mini .ws-seg button svg, .wspage.ws-mini .ws-left-foot .ws-btn svg { width: 18px; height: 18px; }
+  .wspage.ws-mini .ws-left-foot .ws-btn svg { width: 18px; height: 18px; }
   .wspage.ws-mini .ws-list { gap: 6px; align-items: center; scrollbar-width: none; }
   .wspage.ws-mini .ws-item-wrap { width: 100%; }
   .wspage.ws-mini .ws-item-wrap > .ws-item, .wspage.ws-mini .ws-item { justify-content: center; padding: 6px;

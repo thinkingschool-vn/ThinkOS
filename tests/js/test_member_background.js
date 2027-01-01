@@ -80,11 +80,12 @@ check("loaded in the lazy group 'account', before member-account.js", () => {
 });
 check("a Tasks page of its own, in the menu once the server says so", () => {
   const L = require("../../dashboard/rail-layout.js"), src = read("console.js");
-  const viec = [{ id: "viec", ids: ["tasks", "workspace", "teams"] }];
   L.setMemberExtra([]);
   assert.equal(L.memberPage("tasks"), false);
   L.setMemberExtra(["tasks"]);
-  assert.deepEqual(L.memberGroups(viec), [{ id: "viec", ids: ["tasks"] }]);
+  // The menu is built by nav-map.js since 2027-01-01.
+  const menu = require("../../dashboard/nav-map.js").build({ member: true, canOpen: L.memberPage, plugins: [], locked: [], order: null });
+  assert.ok(menu.find(s => s.id === "work").tabs.some(x => x.id === "tasks") && menu.every(s => s.tabs.every(x => L.memberPage(x.id.split(":")[0]))));
   L.setMemberExtra([]);
   assert.ok(src.includes('ask("tasks", "/me/background?menu=1", d => !!d.shown)'));
   assert.ok(src.includes("get: () => [MEMBER_VIEWS[id][isMember() ? 0 : 1]]"), "the owner keeps its own group");

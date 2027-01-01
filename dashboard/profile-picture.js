@@ -83,7 +83,7 @@
     } catch (e) { return { ok: false, data: { error: t("macc.net_err") } }; }
   }
   // The new picture for the whole page: JavisAccount keeps it, and the menu's Account item redraws (its icon is read
-  // through the rail template, which follows the nav store's i18nTick).
+  // through whatever draws from the nav store, which follows the nav store's i18nTick).
   function changed(u) {
     if (account() && account().setAvatar) account().setAvatar(u);
     try { root.Alpine.store("nav").i18nTick++; } catch (e) {}

@@ -126,11 +126,12 @@ _defs = _defs[:_defs.find("\n]")]
 _so_provider = len(re.findall(r'^\s*\{"id":', _defs, re.MULTILINE))
 check(f"đọc được số nhà cung cấp từ mã nguồn ({_so_provider})", _so_provider >= 8)
 
-_console = (R / "dashboard" / "console.js").read_text(encoding="utf-8")
-_groups = _console[_console.find("const RAIL_GROUPS = ["):]
-_groups = _groups[:_groups.find("\n  ];")]
-_so_nhom = len(re.findall(r"\bids:\s*\[", _groups))
-check(f"đọc được số nhóm rail từ mã nguồn ({_so_nhom})", _so_nhom >= 5)
+# 2027-01-01: the menu is the sections of nav-map.js. Today is listed there but not drawn until its page exists.
+_nav_map = (R / "dashboard" / "nav-map.js").read_text(encoding="utf-8")
+_sections = re.findall(r'^    \{ id: "(\w+)", icon:', _nav_map, re.MULTILINE)
+_has_today = "hasToday: false" not in (R / "dashboard" / "app-shell.js").read_text(encoding="utf-8")
+_menu_count = len([s for s in _sections if s != "today" or _has_today])
+check(f"đọc được số mục menu từ mã nguồn ({_menu_count})", _menu_count >= 6)
 
 _readme_vi = (R / "docs" / "i18n" / "vi" / "README.md").read_text(encoding="utf-8")
 for _f in ("README.md", "README.en.md"):
@@ -141,7 +142,7 @@ _notice = (R / "NOTICE").read_text(encoding="utf-8")
 check("NOTICE ghi công Javis OS", "Javis OS" in _notice and "Nguyễn Minh Quý" in _notice and "MIT License" in _notice)
 check(f"README (vi) nói đúng {_so_provider} nhà cung cấp",
       f"{_so_provider} nhà cung cấp" in _readme_vi)
-check(f"README (vi) nói đúng {_so_nhom} nhóm rail", f"**{_so_nhom} nhóm**" in _readme_vi)
+check(f"README (vi) nói đúng {_menu_count} mục menu", f"**{_menu_count} mục**" in _readme_vi)
 
 
 # ============================================================

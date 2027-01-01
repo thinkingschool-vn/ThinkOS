@@ -91,7 +91,7 @@ ALIASES = {
 # mọi câu nói về nhóm thanh bên ("nhóm việc" -> Việc, "nhóm code" -> Code), làm hỏng lệnh nói quen tay (review 0.140.0).
 _EXACT_PAGE = {"nhom": "teams"}
 
-# Nhóm trên thanh bên = RAIL_GROUPS trong dashboard/console.js (khoá `id`) và GROUPS trong
+# The five groups of voice commands. dashboard/nav-map.js (LEGACY_GROUP) opens the menu section of each. Khớp GROUPS trong
 # dashboard/ui-actions.js. Mở NHÓM khác mở TRANG: người dùng hay muốn bung phần đang gập để
 # nhìn xem trong đó có gì, chứ chưa chọn trang nào.
 GROUPS = ("viec", "bo_nao", "nang_luc", "ket_noi", "he_thong")

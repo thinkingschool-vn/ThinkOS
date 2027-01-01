@@ -107,7 +107,8 @@ check("computer: 14px lists, 15px messages", /\.ib-v5 \{ font-size: 14px; \}/.te
 check("messages and composer in a centred column", (CSS.match(/max\(16px, calc\(\(100% - 760px\) \/ 2\)\)/g) || []).length === 2);
 check("a narrow chat column swaps the modes for the chip, hides the Info button behind it and the head's tags",
   /@container \(max-width: 540px\) \{\s*\.ib-hmode \{ display: none; \}\s*\.ib-mchip \{ display: inline-flex; \}\s*\.ht-head:has\(\.ib-mchip\) \.ib-info-btn \{ display: none; \}\s*\.ib-htags \{ display: none; \}/.test(CSS));
-check("phones: no page title, icon-only tabs with the name kept for screen readers", /\.ht-page \.ht-title \{ display: none; \}/.test(CSS) &&
+// 2027-01-01: the page has no title at all any more, so there is none to hide.
+check("phones: no page title, icon-only tabs with the name kept for screen readers", !/\.ht-title/.test(CSS) &&
   /\.ht-page \.ht-tab-t \{ position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect\(0 0 0 0\);/.test(CSS));
 check("phones: an open chat takes the whole page", /\.ht-page:has\(\.ht-wrap\.thread-on\) \.ht-top \{ display: none; \}/.test(CSS) &&
   /\.cview\.cview-hoi-thoai:has\(\.ht-wrap\.thread-on\) \.cview-body \{ padding: 0; \}/.test(CSS));

@@ -24,10 +24,11 @@ function check(name, cond, extra) {
 }
 
 // ---- 1. the tab in use shows its name ----
-const a = IC.indexOf("@media (max-width: 640px) {\n  .ht-page .ht-title { display: none; }");
+const a = IC.indexOf("@media (max-width: 640px) {\n  .ht-page .ht-tabs { display: grid;");
 const phone = a < 0 ? "" : IC.slice(a, IC.indexOf("\n}\n", a));
 check("the phone block of the Chatbot page is found", phone.length > 0);
-check("the page title is still hidden on a phone (why the tab must say where one is)", /\.ht-page \.ht-title \{ display: none; \}/.test(phone));
+// 2027-01-01: the page has no title of its own; the header above names the section, not the tab.
+check("the page draws no title on a phone (why the tab must say where one is)", !/ht-title/.test(IC + CSS + CV));
 check("the other tabs keep their name for screen readers only", /\.ht-page \.ht-tab-t \{ position: absolute; width: 1px; height: 1px;/.test(phone));
 check("the tab in use shows its name",
   /\.ht-page \.ht-tab\.on \.ht-tab-t \{[^}]*position: static;[^}]*width: auto;[^}]*height: auto;[^}]*clip: auto;/.test(phone));
