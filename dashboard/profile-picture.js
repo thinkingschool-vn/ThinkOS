@@ -11,7 +11,7 @@
    bytes again and keeps the picture as sent (server/profile_picture.py): POST /me/avatar, POST /me/avatar/remove.
 
    The address of the current picture is JavisAccount.avatar() (account-mode.js); a change goes back through
-   JavisAccount.setAvatar, and the Account item of the menu is redrawn (`changed`).
+   JavisAccount.setAvatar, and the user row of the menu is redrawn (`changed`).
 
    Loaded with the lazy group "account". The pure helpers are tested in node (tests/js/test_profile_picture.js).
    No em dash here. */
@@ -82,8 +82,8 @@
       return { ok: r.ok && d.ok !== false, data: d };
     } catch (e) { return { ok: false, data: { error: t("macc.net_err") } }; }
   }
-  // The new picture for the whole page: JavisAccount keeps it, and the menu's Account item redraws (its icon is read
-  // through whatever draws from the nav store, which follows the nav store's i18nTick).
+  // The new picture for the whole page: JavisAccount keeps it, and the user row of the menu and the phone header redraw
+  // with the nav store's i18nTick (app-shell.js).
   function changed(u) {
     if (account() && account().setAvatar) account().setAvatar(u);
     try { root.Alpine.store("nav").i18nTick++; } catch (e) {}

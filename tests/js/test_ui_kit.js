@@ -81,6 +81,21 @@ check("a new toast replaces the old one and its timer", body.kids.length === 1 &
   toasts()[0].kids[0].textContent === "second" && buttons().length === 1);
 [...timers.values()][0].f();
 check("the timer removes it", toasts().length === 0);
+const why = [];
+let ran = 0;
+W.toast("News", { top: true, action: { label: "Open", run: () => ran++ }, onEnd: (w) => why.push(w) });
+check("toast: an action of its own, at the top", buttons()[0].textContent === "Open" && toasts()[0].className === "uk-toast at-top" && W.toastOpen());
+toasts()[0].listeners.mouseenter();
+check("toast: stays while the pointer is on it", timers.size === 0);
+toasts()[0].listeners.mouseleave(); toasts()[0].listeners.focusin();
+check("toast: and while the keyboard is in it", timers.size === 0);
+toasts()[0].listeners.focusout();
+check("toast: then counts again", timers.size === 1);
+buttons()[0].listeners.click();
+check("toast: the action runs once and says why the toast left", ran === 1 && why.join() === "action" && !W.toastOpen() && timers.size === 0);
+W.toast("a", { onEnd: (w) => why.push(w) }); W.toast("b", { onEnd: (w) => why.push(w) }); buttons()[0].listeners.click();
+W.toast("c", { onEnd: (w) => why.push(w) }); [...timers.values()][0].f();
+check("toast: replaced, closed and timed out are told apart", why.join() === "action,replaced,x,time", why.join());
 
 // The open tab is scrolled into view inside its own strip, never the page.
 const strip = { scrollLeft: 100, getBoundingClientRect: () => ({ left: 0, right: 300 }) };

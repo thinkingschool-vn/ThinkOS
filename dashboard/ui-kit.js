@@ -72,32 +72,39 @@
 
   var host = null, current = null, timer = 0;
 
-  function closeToast() {
+  function closeToast(why) {
     clearTimeout(timer);
-    if (current) current.remove();
+    var was = current;
     current = null;
+    if (!was) return;
+    was.box.remove();
+    if (was.onEnd) was.onEnd(why);
   }
 
-  // One toast at a time, inside a live region that stays in the page. It leaves by itself after TOAST_MS.
+  // One toast at a time, inside a live region that stays in the page. It leaves by itself after TOAST_MS, counted again
+  // from the start once the pointer or the keyboard has left it. Options:
+  //   undo     a function: an "Undo" button. action: {label, run}, a button with other words.
+  //   top      at the top of the screen, clear of what is being typed: for news nobody asked for.
+  //   onEnd    told once why it left: "time", "x", "action" or "replaced" (by another toast).
   function toast(text, opts) {
-    var undo = opts && opts.undo;
+    var o = opts || {}, act = o.undo ? { label: tw("common.undo"), run: o.undo } : o.action;
     if (!host) {
       host = document.createElement("div");
       host.setAttribute("role", "status");
       document.body.appendChild(host);
     }
-    closeToast();
+    closeToast("replaced");
     var box = document.createElement("div");
-    box.className = "uk-toast";
+    box.className = "uk-toast" + (o.top ? " at-top" : "");
     var msg = document.createElement("span");
     msg.textContent = text;
     box.appendChild(msg);
-    if (undo) {
+    if (act) {
       var back = document.createElement("button");
       back.type = "button";
       back.className = "uk-toast-undo";
-      back.textContent = tw("common.undo");
-      back.addEventListener("click", function () { closeToast(); undo(); });
+      back.textContent = act.label;
+      back.addEventListener("click", function () { closeToast("action"); act.run(); });
       box.appendChild(back);
     }
     var x = document.createElement("button");
@@ -105,14 +112,22 @@
     x.className = "uk-toast-x";
     x.setAttribute("aria-label", tw("common.close"));
     x.innerHTML = icon("x") || "&times;";
-    x.addEventListener("click", closeToast);
+    x.addEventListener("click", function () { closeToast("x"); });
     box.appendChild(x);
-    current = host.appendChild(box);
-    timer = setTimeout(closeToast, TOAST_MS);
+    host.appendChild(box);
+    current = { box: box, onEnd: o.onEnd };
+    var hold = function () { clearTimeout(timer); };
+    var count = function () { hold(); if (current && current.box === box) timer = setTimeout(function () { closeToast("time"); }, TOAST_MS); };
+    box.addEventListener("mouseenter", hold);
+    box.addEventListener("focusin", hold);
+    box.addEventListener("mouseleave", count);
+    box.addEventListener("focusout", count);
+    count();
   }
+  function toastOpen() { return !!current; }
 
   var api = { tabs: tabs, segment: segment, chip: chip, empty: empty, error: error, skeleton: skeleton,
-    toast: toast, revealTab: revealTab };
+    toast: toast, toastOpen: toastOpen, revealTab: revealTab };
   if (typeof window !== "undefined") window.JavisUiKit = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })();

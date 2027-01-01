@@ -13,7 +13,7 @@ const path = require("path");
 const SRC = fs.readFileSync(
   path.join(__dirname, "..", "..", "dashboard", "console.js"), "utf8");
 const CSS = fs.readFileSync(
-  path.join(__dirname, "..", "..", "dashboard", "console.css"), "utf8");
+  path.join(__dirname, "..", "..", "dashboard", "app-shell.css"), "utf8");   // 2027-01-02: it sits at the top of the menu
 // Chu trong dai bao da doi vao tu dien i18n o 0.55.14: console.js goi window.t("cs.eng_*"),
 // cau tieng Viet nam o dashboard/i18n/vi.json. Nen moi khang dinh ve loi chu phai kiem DU HAI
 // VE - giao dien goi DUNG khoa, va khoa do mang DUNG cau - chu kiem mot ve la test ho.

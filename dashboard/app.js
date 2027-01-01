@@ -4834,7 +4834,7 @@ async function loadBrainStats() {
 window.loadBrainStats = loadBrainStats;   // Studio gọi lại sau khi tạo/xoá
 
 // window.openStudio = go to a page that Studio used to hold. Here since 2026-11-23, when studio.js became a lazy
-// file: the Studio button in the header and the count strip below must work from the first second. The pages
+// file: the count strip below must work from the first second. The pages
 // "agents" and "workflows" are gone, both merged into the partners page, and old buttons still pass the old names.
 const STUDIO_OLD_PAGES = { agents: "workspace", workflows: "workspace" };
 window.openStudio = (tab) => {
@@ -4842,8 +4842,6 @@ window.openStudio = (tab) => {
   if (window.JavisNav && window.JavisNav.go) window.JavisNav.go(id);
   else if (window.Alpine) Alpine.store("nav").go(id);
 };
-const _studioOpenBtn = document.getElementById("studioOpenBtn");
-if (_studioOpenBtn) _studioOpenBtn.addEventListener("click", () => window.openStudio("workspace"));
 document.querySelectorAll(".bstat").forEach(btn =>
   btn.addEventListener("click", () => {
     if (window.openStudio) window.openStudio(btn.dataset.tab);
@@ -5477,15 +5475,6 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-// Reset
-document.getElementById("resetBtn").addEventListener("click", () => {
-  tatRanhTay();
-  if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ action: "reset" }));
-  chatArea.innerHTML = "";
-  convo = []; savedSessionId = null;   // xoá phiên đã lưu (số liệu giữ nguyên)
-  persistSession();
-});
-
 // ---- Chọn giọng / tốc độ / ngôn ngữ nghe ----
 // 0.58.8: bảy thẻ radio giọng + thanh trượt tốc độ + hai thẻ ngôn ngữ nghe đổi hết thành ô
 // chọn, và popover nổi (di sản từ hồi bộ chọn nằm trên thanh tiêu đề) đã gỡ - mọi thứ nay
@@ -5974,8 +5963,7 @@ function _saveSetting(section, dataObj, btn) {
     return d;
   }).catch(() => { btn.textContent = old; btn.disabled = false; });
 }
-if (document.getElementById("settingsBtn")) {
-  document.getElementById("settingsBtn").addEventListener("click", openSettings);
+if (settingsOverlay) {
   document.getElementById("settingsClose").addEventListener("click", () => settingsOverlay.classList.remove("open"));
   settingsOverlay.addEventListener("click", (e) => { if (e.target === settingsOverlay) settingsOverlay.classList.remove("open"); });
 

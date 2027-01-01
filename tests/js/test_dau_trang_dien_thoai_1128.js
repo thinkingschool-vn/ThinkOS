@@ -2,7 +2,8 @@
 
        node tests/js/test_dau_trang_dien_thoai_1128.js
 
-   1. Header điện thoại chỉ còn nút ba gạch bên trái và chuông bên phải. Nút "+" hội thoại mới ít người
+   1. Header điện thoại chỉ còn nút ba gạch bên trái và chuông bên phải (từ 2027-01-02: logo, chọn brain, tìm, ảnh người
+      dùng; chuông nằm trong menu người dùng, xem test_shell_relocated.js). Nút "+" hội thoại mới ít người
       biết tới, hội thoại mới đã có sẵn trong ngăn hội thoại của trang Trò chuyện và Cộng sự.
    2. Thanh trên trang Trò chuyện bỏ nút "Thu nhỏ" về màn Javis: bộ não không còn là trang chính, có
       nhiều đường khác để vào, và nút này chiếm chỗ khiến nút mục lục "≡ 7/7" dính vào chip project.
@@ -34,15 +35,14 @@ function mediaBodies(css, px) {
   return out;
 }
 
-// 1) Header: không còn nút +, chuông về góc phải.
+// 1) Header: không còn nút +, ảnh người dùng (dẫn tới chuông) ở góc phải.
 check("index.html không còn nút + (#newChatBtn)", !/id="newChatBtn"/.test(HTML));
 check("mobile-chat.js không còn đụng tới #newChatBtn", !/newChatBtn/.test(MOB));
-check("mobile-chat.js đặt chuông làm con CUỐI của header (góc phải)",
-  /headerRoot\.appendChild\(notificationTrigger\)/.test(MOB));
+const phoneTop = (HTML.match(/<header class="phone-top"[\s\S]*?<\/header>/) || [""])[0];
+check("ảnh người dùng là nút CUỐI của header (góc phải)", phoneTop.lastIndexOf("<button") > 0 && phoneTop.slice(phoneTop.lastIndexOf("<button")).includes("data-user"));
 check("console.css không còn lớp .new-chat-btn", !/\.new-chat-btn/.test(CCSS));
 const phone = mediaBodies(CCSS, 860);
-check("chuông tự đẩy về mép phải header trên điện thoại (margin-left:auto)",
-  /\.hud-top \.notification-trigger\s*\{[^}]*margin-left:\s*auto/.test(phone));
+check("ô chọn brain lấy hết bề ngang còn lại, đẩy tìm và ảnh về mép phải", /\.phone-top \.navbar-brain\s*\{[^}]*flex:\s*1/.test(mediaBodies(doc("app-shell.css"), 860)));
 check("trang Cộng sự không còn bắt cú bấm của nút + cũ", !/bindHeaderNewChat|#newChatBtn/.test(WS));
 check("thanh trang Cộng sự trên điện thoại vẫn ẩn nút Hội thoại mới riêng (đã có trong ngăn phải)",
   /\.ws-bar #wsNewChat\s*\{\s*display:\s*none;?\s*\}/.test(phone));

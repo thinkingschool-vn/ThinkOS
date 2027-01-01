@@ -1,5 +1,5 @@
 /* app-shell.js - the menu's sections, the header above each page (the section's name, the page's main button and the
-   tabs) and, on a phone, the bottom bar's "More" sheet. Which page belongs where is nav-map.js; changing page stays navigateTo in console.js, which hands over what this
+   tabs), the user menu and, on a phone, the header's brain picker and the bottom bar's "More" sheet. Which page belongs where is nav-map.js; changing page stays navigateTo in console.js, which hands over what this
    file needs through connect(). Design: docs/superpowers/specs/2027-01-01-dashboard-huong-b-design.md, sections 3, 4. */
 (function () {
   "use strict";
@@ -93,8 +93,7 @@
     if (!host) return;
     var nav = host.nav, page = nav.active, where = page === "home" ? "homeHead" : "sectionHead", at = nav.lit;
     void nav.i18nTick;
-    // An account with no "More" in its bar still reaches the sheet's other things, through the header's button.
-    if (document.body) document.body.classList.toggle("bar-no-more", !phoneItems(nav.sections).more.length);
+    drawUser();
     if (drawn.page && drawn.page !== page) closeMore();
     // Every page that comes on screen becomes its section's last tab, the one restored at start-up too. Only the store's
     // first value ("home", before any page was opened) does not count.
@@ -142,6 +141,7 @@
   function isMac() { return /Mac|iP(hone|ad)/.test((window.navigator || {}).platform); }
   function goTo(how) {
     if (!window.JavisNapCham) return;
+    closeUserMenu();
     window.JavisNapCham.goi("goto", function () {
       if (window.JavisGoTo) window.JavisGoTo[how]();
       else UK.toast(window.t("goto.failed"));
@@ -191,15 +191,15 @@
     return { bar: list.filter(inBar), more: list.filter(function (s) { return !inBar(s); }) };
   }
 
+  function drawnControls(box) {
+    return Array.prototype.filter.call(box.querySelectorAll("button, select, a[href]"), function (el) { return el.getClientRects().length > 0; });
+  }
   // On a phone the menu (.rail) is the sheet; console.css draws it while <body> carries "more-open".
   function showMore(open) {
     var rail = document.querySelector(".rail");
     more.open = open;
     document.body.classList.toggle("more-open", open);
-    ["moreBtn", "navToggle"].forEach(function (id) {
-      var b = document.getElementById(id);
-      if (b) b.setAttribute("aria-expanded", String(open));
-    });
+    document.getElementById("moreBtn").setAttribute("aria-expanded", String(open));
     [".hud", "#cview"].forEach(function (sel) {   // nothing behind the sheet takes the keyboard or a screen reader
       var el = document.querySelector(sel);
       if (el) el.inert = open;
@@ -215,10 +215,7 @@
     var rail = showMore(true);
     // Android's Back closes the sheet instead of leaving the app.
     try { window.history.pushState({ jvm: 1 }, ""); more.step = true; } catch (e) { /* no history: Back leaves as before */ }
-    // The first drawn control: the bar's rows are hidden here, for some accounts all of them.
-    var first = Array.prototype.filter.call(rail.querySelectorAll("button, select, a[href]"), function (el) {
-      return el.getClientRects().length > 0;
-    })[0];
+    var first = drawnControls(rail)[0];   // the bar's own rows are hidden here
     if (first) first.focus({ preventScroll: true });
   }
   function closeMore(byBack) {
@@ -248,10 +245,106 @@
   if (phone && phone.addEventListener) phone.addEventListener("change", function () { if (!phone.matches) closeMore(); });
   document.addEventListener("click", function (e) {
     var near = function (sel) { return e.target.closest ? e.target.closest(sel) : null; };
-    if (near("#moreBtn, #navToggle")) { if (more.open) tapClose(); else openMore(); }
+    if (near("#moreBtn")) { if (more.open) tapClose(); else openMore(); }
     else if (near("#moreBackdrop")) tapClose();
     else if (near(".rail .rail-item, .phone-bar [data-page]")) closeMore();   // the row's own handler has opened the page
   });
+
+  // ---- the user menu, and the brain picker's place ----
+  // The buttons in it keep the ids and the handlers they had on the old top bar. These three leave it open, so the
+  // change is seen; anything else pressed in it closes it.
+  var STAYS = "#themeToggle, #soundToggle, #railLangWrap";
+  var me = { from: null, at: 0, width: 0, unread: 0 };   // from: the button that opened it, null while it is shut
+
+  function userMenu() { return document.getElementById("userMenu"); }
+  function drawUser() {
+    var A = window.JavisAccount, name = (A && A.username && A.username()) || window.t("um.you"), photo = A && A.avatar ? A.avatar() : "";
+    var spoken = name + (me.unread ? ", " + window.t("um.unread", { count: me.unread }) : "");
+    Array.prototype.forEach.call(document.querySelectorAll("[data-user]"), function (b) {
+      var words = b.querySelector(".user-name");
+      b.querySelector(".user-av").innerHTML = photo ? '<img src="' + esc(photo) + '" alt="">' : esc(Array.from(name)[0].toUpperCase());
+      if (words) words.innerHTML = "<b>" + esc(name) + "</b><small>" + esc(window.t(A && A.member() ? "um.member" : "um.owner")) + "</small>";
+      b.setAttribute("aria-label", spoken);
+      b.title = spoken;
+    });
+  }
+  // notifications.js: how many notices are unread. A dot on the picture, and words in its name.
+  function setUnread(n) {
+    me.unread = n;
+    document.body.classList.toggle("noti-unread", n > 0);
+    drawUser();
+  }
+
+  function openUserMenu(anchor) {
+    var box = userMenu();
+    if (me.from) return;
+    closeMore();
+    me.from = anchor;
+    me.at = Date.now();
+    me.width = window.innerWidth;
+    box.hidden = false;
+    anchor.setAttribute("aria-expanded", "true");
+    var r = anchor.getBoundingClientRect(), below = r.bottom + 4;
+    box.style.left = Math.max(8, Math.min(r.left, window.innerWidth - box.offsetWidth - 8)) + "px";
+    box.style.top = Math.max(8, below + box.offsetHeight > window.innerHeight ? r.top - box.offsetHeight - 4 : below) + "px";
+    window.addEventListener("keydown", userKey, true);
+    drawnControls(box)[0].focus({ preventScroll: true });
+  }
+  function closeUserMenu() {
+    var box = userMenu(), from = me.from, at = document.activeElement;
+    if (!from) return;
+    var back = !at || at === document.body || box.contains(at);
+    me.from = null;
+    box.hidden = true;
+    from.setAttribute("aria-expanded", "false");
+    window.removeEventListener("keydown", userKey, true);
+    if (back) from.focus({ preventScroll: true });
+  }
+  // The user menu is the top layer while it is open: Esc is read on window, before anything under it.
+  function userKey(e) {
+    if (e.key === "Escape") { e.stopImmediatePropagation(); closeUserMenu(); }
+    else if (e.key === "Tab") {
+      var all = drawnControls(userMenu()), i = all.indexOf(document.activeElement) + (e.shiftKey ? -1 : 1);
+      all[(i + all.length) % all.length].focus({ preventScroll: true });
+    } else return;
+    e.preventDefault();
+  }
+  document.addEventListener("pointerdown", function (e) {
+    if (!(e.target.closest && e.target.closest("#userMenu, [data-user]"))) closeUserMenu();
+  }, true);
+  document.addEventListener("click", function (e) {
+    var near = function (sel) { return e.target.closest ? e.target.closest(sel) : null; }, b = near("[data-user]");
+    if (b) {
+      if (!me.from) openUserMenu(b);
+      else if (Date.now() - me.at >= GHOST_MS) closeUserMenu();
+    } else if (near("#userMenu button") && !near(STAYS)) {
+      closeUserMenu();
+      if (near("[data-account]")) openTab("account");
+    }
+  });
+  // A phone also reports a new height when its address bar slides away: only a new width moves the button.
+  window.addEventListener("resize", function () { if (window.innerWidth !== me.width) closeUserMenu(); });
+  // status-line.js: a notice waits while one of the menus is open, at the top of a phone it would cover them.
+  function menuOpen() { return more.open || !!me.from; }
+  // notifications.js: the bell's panel closed, the keyboard goes back to the button that leads to it.
+  function focusUser() {
+    Array.prototype.filter.call(document.querySelectorAll("[data-user]"), function (b) { return b.getClientRects().length > 0; })
+      .forEach(function (b) { b.focus({ preventScroll: true }); });
+  }
+
+  // The brain picker and the "no AI connected" warning: the top of the side menu, or the phone's header. One of each,
+  // moved, so what other files wired on them keeps working.
+  function placeTop() {
+    var to = phone && phone.matches ? document.getElementById("phoneTop") : document.querySelector(".rail-top");
+    if (!to) return;
+    [".navbar-brain", "#engineBanner"].forEach(function (sel) {
+      var el = document.querySelector(sel);
+      if (el && el.parentNode !== to) to.insertBefore(el, to.querySelector("[data-goto]"));
+    });
+  }
+  if (phone && phone.addEventListener) phone.addEventListener("change", placeTop);
+  placeTop();
+  if (window.JavisAccount && window.JavisAccount.ready) window.JavisAccount.ready.then(drawUser);   // its name arrives with the answer
 
   function connect(h) {
     host = h;
@@ -262,5 +355,6 @@
   window.JavisShell = { connect: connect, sections: sections, menu: menu, word: word, lit: lit, landing: landing, savedKind: savedKind,
     tabUnread: tabUnread, openTab: openTab, openSection: openSection, setAction: setAction, mainButton: mainButton,
     canOpen: function (id) { return !!host && host.env().canOpen(id); },
-    relocate: relocate, renderAdvanced: renderAdvanced, phoneItems: phoneItems, closeMore: closeMore };
+    relocate: relocate, renderAdvanced: renderAdvanced, phoneItems: phoneItems, closeMore: closeMore,
+    openUserMenu: openUserMenu, closeUserMenu: closeUserMenu, setUnread: setUnread, focusUser: focusUser, menuOpen: menuOpen };
 })();

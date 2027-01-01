@@ -33,7 +33,7 @@ function load({ member = null, plugins = [], locked = [], order = null, saved = 
   const box = { console, setTimeout, clearTimeout, Promise, JSON, Object, Array, String,
     localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)) },
     addEventListener(n, f) { (handlers[n] = handlers[n] || []).push(f); },
-    document: { activeElement: null, hidden: false, body: el("body"), getElementById: el, querySelector: () => null,
+    document: { activeElement: null, hidden: false, body: el("body"), getElementById: el, querySelector: () => null, querySelectorAll: () => [],
       addEventListener(n, f) { (handlers[n] = handlers[n] || []).push(f); } } };
   box.window = box;
   box.t = (k) => VI[k] || k;

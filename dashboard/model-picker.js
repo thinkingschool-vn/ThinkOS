@@ -622,10 +622,10 @@
     if (!card || !row || row.offsetParent !== card) return;
     card.style.setProperty("--cp-pop-bottom", Math.max(POP_GAP, card.clientHeight - row.offsetTop + POP_GAP) + "px");
     const chips = under && under.offsetParent === card ? under : row;
-    // The highest point a popover may reach: under the global header, and inside every box that clips its overflow
+    // The highest point a popover may reach: under a phone's header, and inside every box that clips its overflow
     // (the console view, a page body), or its top rows are cut off.
     let top = 0;
-    const head = document.querySelector(".hud-top");
+    const head = document.querySelector(".phone-top");
     if (head) { const r = head.getBoundingClientRect(); if (r.height) top = r.bottom; }
     for (let el = card.parentElement; el && el !== document.body; el = el.parentElement) {
       const cs = getComputedStyle(el);

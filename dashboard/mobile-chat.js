@@ -1,105 +1,9 @@
 // Wiring giao diện chat trên điện thoại (mobile-only, <=860px):
-//  - phone: the notification bell moves into the header's right corner, a computer gets it back
-//    (owner 2026-11-28: menu on the left, bell on the right; the old + for a new conversation is gone)
-//    (the model chip stays in the composer next to the Effort chip on every width since 2026-11-09)
-//  - moves the System group (brain picker, theme, sound) to the foot of the "More" sheet (the menu, app-shell.js)
+//  (the phone's header, its brain picker and the "More" sheet are app-shell.js)
 //  - rút gọn placeholder ô nhập cho vừa bề ngang điện thoại
 (function () {
   function init() {
     var mq = window.matchMedia("(max-width: 860px)");
-    var railEl = document.querySelector(".rail");
-
-    // ---- 1) Phone header: the bell moves up into its right corner; a computer gets it back ----
-    // The model chip (#mbOpen) and its picker (#mbPop) are NOT moved: owner, 2026-11-09, "chuyển khung lựa chọn model về
-    // cạnh lựa chọn mức suy luận ở bản điện thoại, làm giống bản máy tính". From 0.182.0 to then a phone carried the chip
-    // in the header; now the composer is compact enough to hold it next to the Effort chip, as on a computer.
-    var headerRoot = document.querySelector(".hud-top");
-    var notificationTrigger = document.getElementById("notificationTrigger");
-    var origNotificationParent = notificationTrigger ? notificationTrigger.parentElement : null;
-    var origNotificationNext = notificationTrigger ? notificationTrigger.nextSibling : null;
-    function placeHeader() {
-      if (!headerRoot) return;
-      if (mq.matches) {
-        // Last child of the header = the right corner (console.css pushes it there with margin-left:auto).
-        if (notificationTrigger && notificationTrigger.parentElement !== headerRoot) headerRoot.appendChild(notificationTrigger);
-      } else {
-        if (notificationTrigger && origNotificationParent && notificationTrigger.parentElement !== origNotificationParent) {
-          if (origNotificationNext && origNotificationNext.parentElement === origNotificationParent) {
-            origNotificationParent.insertBefore(notificationTrigger, origNotificationNext);
-          } else {
-            origNotificationParent.appendChild(notificationTrigger);
-          }
-        }
-      }
-    }
-
-    // ---- 2) Nhóm Hệ thống: mobile dời vào đáy ngăn kéo, desktop trả về chỗ cũ ----
-    var sysHost = null, sysBtns = null, sysLbl = null, moved = [];
-    function ensureSysHost() {
-      if (sysHost || !railEl) return;
-      sysHost = document.createElement("div");
-      sysHost.className = "rail-sys";
-      sysLbl = document.createElement("div");
-      sysLbl.className = "rail-sys-lbl";
-      sysLbl.textContent = window.t("nav.group.he_thong");
-      sysHost.appendChild(sysLbl);
-      sysBtns = document.createElement("div");
-      sysBtns.className = "rail-sys-btns";
-      sysHost.appendChild(sysBtns);
-      var foot = railEl.querySelector(".rail-foot");
-      railEl.insertBefore(sysHost, foot || null);
-    }
-    // `toFoot` (0.393.0, owner): the light/dark switch goes to the drawer's foot, just left of the collapse button,
-    // instead of a row of its own under the "System" label.
-    function moveEl(el, toBtns, toFoot) {
-      if (!el) return;
-      ensureSysHost();
-      if (!sysHost) return;
-      moved.push({ el: el, parent: el.parentElement, next: el.nextSibling });
-      var foot = toFoot && railEl && railEl.querySelector(".rail-foot");
-      if (foot) foot.insertBefore(el, foot.querySelector(".rail-collapse-btn"));
-      else (toBtns ? sysBtns : sysHost).appendChild(el);
-    }
-    function traVe(m) {
-      if (m.next && m.next.parentElement === m.parent) m.parent.insertBefore(m.el, m.next);
-      else m.parent.appendChild(m.el);
-    }
-    // Gỡ hẳn khung "Hệ thống" khỏi rail. PHẢI có hàm này: `ensureSysHost` dựng khung một lần
-    // rồi giữ tham chiếu, còn `placeSystem` trước đây chỉ trả các nút về chỗ cũ mà KHÔNG dọn
-    // cái khung rỗng. Nên sau một lần đi qua màn hẹp là cái nhãn "Hệ thống" ở lại vĩnh viễn,
-    // đứng chình ình trên hàng version mà bên dưới chẳng còn gì (chủ repo báo 01/09: "thi
-    // thoảng chữ hệ thống to lại hiện ra trong khi chỗ đó đáng nhẽ là không có gì").
-    function boSysHost() {
-      if (sysHost && sysHost.parentElement) sysHost.parentElement.removeChild(sysHost);
-      sysHost = null; sysBtns = null; sysLbl = null;
-    }
-    function placeSystem() {
-      if (mq.matches) {
-        if (!moved.length) {
-          moveEl(document.querySelector(".navbar-brain"), false);
-          moveEl(document.getElementById("soundToggle"), true, true);   // 06/11/2026: loa ngay trước nút sáng/tối
-          moveEl(document.getElementById("themeToggle"), true, true);
-          // Nút loa header đã bỏ (0.48.3), nút loa thanh nhập cũng bỏ (02/09): giọng đi theo
-          // mic, bấm mic là bật loa. Không còn nút loa nào để dời cả.
-          // Dải "VỪA GỌI" cũng bỏ (0.64.15): bước tool đã hiện ngay trong khung chat.
-        }
-        // Nhãn không được đứng một mình. Mấy nút mượn nằm trong HUD, mà HUD bị vẽ lại ở vài
-        // đường (đổi brain, đổi trang) - lúc đó chúng biến mất khỏi khung này và để lại đúng
-        // cái nhãn trơ ra. Còn nút thì giữ, hết nút thì dọn.
-        if (sysHost && !sysHost.querySelector(".navbar-brain, #themeToggle")) {
-          var cu = moved; moved = [];
-          // Whatever still sits in the foot goes home, so the next pass borrows it again from its real place.
-          cu.forEach(function (m) { if (m.el.parentElement && m.el.parentElement !== m.parent) traVe(m); });
-          boSysHost();
-        }
-      } else if (moved.length) {
-        moved.forEach(traVe);
-        moved = [];
-        boSysHost();   // trả nút về desktop rồi thì cái khung rỗng cũng phải đi theo
-      } else {
-        boSysHost();   // desktop mà vẫn còn khung (dựng hụt, hoặc nút bị vẽ lại mất) -> dọn
-      }
-    }
 
     // ---- 3) Placeholder ngắn cho ô nhập trên mobile ----
     // Cả hai chuỗi đều TRA TỪ ĐIỂN lúc vẽ. Bản trước CHỤP placeholder từ DOM một lần lúc
@@ -241,14 +145,13 @@
     document.addEventListener("visibilitychange", function () { if (!document.hidden) setTimeout(pageToTop, 60); });
     document.addEventListener("touchstart", pageToTop, { capture: true, passive: true });
 
-    function applyAll() { placeHeader(); placeSystem(); setPlaceholder(); syncBrainMax(); syncKeyboard(); }
+    function applyAll() { setPlaceholder(); syncBrainMax(); syncKeyboard(); }
     applyAll();
 
     // Từ điển nạp bất đồng bộ (i18n/index.js fetch xong mới bắn "javis:i18n"), nên mọi chữ
     // vẽ bằng window.t() ở trên đều chạy TRƯỚC khi có từ điển. Vẽ lại đúng những chỗ đó.
     window.addEventListener("javis:i18n", function () {
       setPlaceholder();
-      if (sysLbl) sysLbl.textContent = window.t("nav.group.he_thong");
       if (brainMaxBtn) {
         var dangBung = document.body.classList.contains("brain-max");
         brainMaxBtn.title = dangBung ? window.t("mchat.brain_min_title") : window.t("orb.max_title");

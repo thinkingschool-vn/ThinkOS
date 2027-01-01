@@ -163,10 +163,10 @@
   // paste, a dimmed sheet). Found by what is at the corners and the middle, so a new dialog needs no entry anywhere.
   function blocked() {
     if (document.querySelector("dialog[open]")) return true;
-    var w = window.innerWidth, h = window.innerHeight;
+    var w = window.innerWidth, h = window.innerHeight;   // whole numbers: display scaling can round them past the layer
     var holds = function (el) {
       var r = el.getBoundingClientRect();
-      return r.left <= 0 && r.top <= 0 && r.right >= w && r.bottom >= h && window.getComputedStyle(el).position === "fixed";
+      return r.left <= 1 && r.top <= 1 && r.right >= w - 1 && r.bottom >= h - 1 && window.getComputedStyle(el).position === "fixed";
     };
     return [[1, 1], [w - 2, 1], [1, h - 2], [w - 2, h - 2], [w / 2, h / 2]].some(function (point) {
       for (var el = document.elementFromPoint(point[0], point[1]); el && el !== document.body; el = el.parentElement) {

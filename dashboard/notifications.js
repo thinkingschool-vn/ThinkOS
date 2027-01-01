@@ -457,12 +457,12 @@
     var unread = unreadItems();
     // Chấm đỏ trên chuông đếm CẢ HAI tầng: thư riêng chưa đọc + tin chung chưa đọc.
     var tong = unread.length + unreadInbox().length;
-    trigger.classList.toggle("has-unread", tong > 0);
+    if (window.JavisShell) window.JavisShell.setUnread(tong);   // the dot on the user's picture
     badge.hidden = tong === 0;
     badge.textContent = tong > 99 ? "99+" : String(tong);
     var count = byId("notificationCount");
     if (count) { count.hidden = tong === 0; count.textContent = tong > 99 ? "99+" : String(tong); }
-    if (window.JavisStatusLine) window.JavisStatusLine.sync();   // a notice pinned on the header leaves once read
+    if (window.JavisStatusLine) window.JavisStatusLine.sync();   // what the open bell shows is seen
     var panel = byId("notificationPanel");
     if (!panel || panel.hidden) return;
     if (window.JavisBellPanel) { window.JavisBellPanel.draw(PANEL); return; }
@@ -487,7 +487,7 @@
       state.thuTai = true;
       if (again.length) docThu({ ids: again }, again);
       render();
-      // Header status line (status-line.js, lazy: ask now, idle loading comes after the big groups).
+      // New notices as toasts (status-line.js, lazy: ask now, idle loading comes after the big groups).
       if (window.JavisNapCham) window.JavisNapCham.cho("statusline");
       try { window.dispatchEvent(new CustomEvent("javis:inbox", { detail: { items: state.thu } })); } catch (e) {}
     } catch (e) {}
@@ -513,9 +513,11 @@
   function openPanel() {
     var panel = byId("notificationPanel"), shade = byId("notificationShade"), trigger = byId("notificationTrigger");
     if (!panel || !trigger) return;
+    if (window.JavisShell) window.JavisShell.closeMore();   // opened from a toast: a phone's sheet would cover it
     panel.hidden = false; panel.setAttribute("aria-hidden", "false");
     if (shade) shade.hidden = false;
     trigger.setAttribute("aria-expanded", "true");
+    byId("notificationClose").focus();   // its button is in the user menu, which closes
     render();
     load(false);
     if (!(window.JavisAccount && window.JavisAccount.member())) veNutPush();
@@ -523,9 +525,11 @@
   function closePanel() {
     state.flash = ""; state.menu = false; state.pop = null; state.xemDaDoc = false; state.limit = 0;
     var panel = byId("notificationPanel"), shade = byId("notificationShade"), trigger = byId("notificationTrigger");
+    var back = panel && !panel.hidden && window.JavisShell && panel.contains(document.activeElement);
     if (panel) { panel.hidden = true; panel.setAttribute("aria-hidden", "true"); }
     if (shade) shade.hidden = true;
     if (trigger) trigger.setAttribute("aria-expanded", "false");
+    if (back) window.JavisShell.focusUser();
   }
   // ---------- Công tắc thông báo đẩy ----------
   // `loi`: a failed press keeps its reason on screen.
@@ -643,7 +647,7 @@
       readHere.add(String(id));
       docThu({ ids: [id] }, [id]);
     },
-    // For the header status line (status-line.js).
+    // For the toasts of new notices (status-line.js).
     open: function () { state.f = "all"; state.view = "list"; openPanel(); },
     items: function () { return state.thuTai ? state.thu : null; },
     isOpen: function () { var p = byId("notificationPanel"); return !!(p && !p.hidden); },

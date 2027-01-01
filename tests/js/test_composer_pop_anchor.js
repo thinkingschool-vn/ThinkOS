@@ -74,7 +74,7 @@ function fakePage(o) {
   const els = Object.assign({ hudVoice: cardEl, cpRight: row, cpUnder: under }, pops);
   const document = {
     readyState: "complete", body,
-    querySelector: (s) => (s === ".hud-top" ? { getBoundingClientRect: () => ({ height: 52, bottom: 52 }) } : null),
+    querySelector: (s) => (s === ".phone-top" ? { getBoundingClientRect: () => ({ height: 52, bottom: 52 }) } : null),
     addEventListener: () => {},
   };
   const getComputedStyle = (el) => ({ overflowX: el.overflow, overflowY: el.overflow });

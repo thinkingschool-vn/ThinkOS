@@ -97,7 +97,7 @@
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (!root || typeof document === "undefined") return;
 
-  var hint = false, avatar = "", fresh;
+  var hint = false, avatar = "", username = "", fresh;
   try { fresh = JSON.parse(document.getElementById("javis-fresh").textContent); hint = fresh.member === true; } catch (e) {}
   avatar = avatarUrl(fresh && fresh.me_avatar);
   var state = { user: "", owner: !hint, member: hint };
@@ -131,6 +131,7 @@
   api.setAvatar = function (u) { avatar = avatarUrl(u); };
   api.member = function () { return state.member; };
   api.user = function () { return state.user; };
+  api.username = function () { return username; };   // the sign-in name to show; "" on an install with no sign-in
   // The owner routes this page did not send (for diagnostics and the Playwright check).
   api.held = function () { return held.slice(); };
   if (hint) { mark(); guardFetch(); }
@@ -157,6 +158,7 @@
     if (!s) return state;
     if (needsReload(hint, s) && reloadOnce()) return state;
     state = modeOf(s);
+    username = String(s.username || "");
     mark();
     if (state.member) guardFetch();
     return state;

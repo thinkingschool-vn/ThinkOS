@@ -28,12 +28,11 @@ check("đồng bộ nhẹ hỏi lại một lần khi mạng chưa kịp dậy",
 check("đồng bộ nhẹ nhường cho hội thoại đang được mở", /seq !== sessionOpenSeq/.test(APP));
 check("đồng bộ nhẹ không tải lại khi lượt đang chạy", APP.includes("if (!sid || (turns[sid] && turns[sid].running)) return;"));
 
-const BGS = fs.readFileSync(path.join(D, "background-strip.js"), "utf8");
-check("dải trạng thái có nhãn cho việc chạy nền", BGS.includes('job: "bgs.kind.job"'));
+// 2027-01-02: the strip of the old top bar, which had a label for each kind of job, is gone with that bar.
 for (const l of ["vi", "en"]) {
   const j = JSON.parse(fs.readFileSync(path.join(D, "i18n", l + ".json"), "utf8"));
   check(`từ điển ${l} đủ khoá việc chạy nền`,
-    ["bgs.kind.job", "viec.job_done", "viec.job_cancelled", "viec.job_timeout"].every(k => j[k]));
+    ["viec.job_done", "viec.job_cancelled", "viec.job_timeout"].every(k => j[k]));
 }
 
 if (hong) { console.log("\nTHAT BAI " + hong); process.exit(1); }

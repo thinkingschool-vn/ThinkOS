@@ -23,8 +23,7 @@ function check(name, cond, detail) {
 const ids = (list) => list.map((x) => x.id).join();
 
 // One page load of the shell on a phone (or a computer), with a history that answers popstate like a browser.
-// `allInBar`: an account with four sections or fewer, whose rows are all hidden in the sheet.
-function load({ phone = true, allInBar = false } = {}) {
+function load({ phone = true } = {}) {
   const docOn = {}, winOn = {}, mqOn = [], clock = { now: 1000 };
   const doc = { activeElement: null };
   const classes = new Set();
@@ -40,16 +39,14 @@ function load({ phone = true, allInBar = false } = {}) {
       querySelector: () => null, querySelectorAll: () => [] };
     return el;
   };
-  const row = node("row"), moreBtn = node("moreBtn"), navToggle = node("navToggle");
-  const langBox = node("langBox");
-  row.hidden = allInBar;
-  const rail = node("rail", [row, langBox]);
-  const controls = [row, langBox];   // in page order
-  rail.querySelector = (s) => (s.indexOf(":not(.in-bar)") >= 0 ? (allInBar ? null : row) : controls[0]);
-  rail.querySelectorAll = () => controls;
+  const row = node("row"), moreBtn = node("moreBtn");
+  const barRow = node("barRow");   // a section the bar already has: in the sheet's markup, not drawn
+  barRow.hidden = true;
+  const rail = node("rail", [barRow, row]);
+  rail.querySelectorAll = () => [barRow, row];   // in page order
   let layer = null;   // what is open above the sheet, as a selector it matches
   const hud = node("hud"), cview = node("cview"), input = node("chatInput");
-  const byId = { moreBtn, navToggle, cview, sectionHead: node("sectionHead"), homeHead: node("homeHead") };
+  const byId = { moreBtn, cview, sectionHead: node("sectionHead"), homeHead: node("homeHead") };
   const entries = [null];
   let at = 0;
   const pending = [];
@@ -77,8 +74,8 @@ function load({ phone = true, allInBar = false } = {}) {
   const click = (...matches) => (docOn.click || []).forEach((f) =>
     f({ target: { closest: (q) => (matches.some((m) => q.split(/\s*,\s*/).indexOf(m) >= 0) ? { dataset: {} } : null) } }));
   return {
-    box, S: box.JavisShell, doc, classes, rail, row, langBox, captured,
-    above(sel) { layer = sel; }, moreBtn, navToggle, hud, cview, input, history, clock, click,
+    box, S: box.JavisShell, doc, classes, rail, row, captured,
+    above(sel) { layer = sel; }, moreBtn, hud, cview, input, history, clock, click,
     open: () => classes.has("more-open"),
     key: (key) => (docOn.keydown || []).forEach((f) => f({ key })),
     back() { history.back(); this.settle(); },
@@ -150,17 +147,8 @@ check("reopening before the step back has landed leaves the sheet open", p.open(
 p = load();
 p.back();
 check("back with no sheet does nothing here", !p.open());
-p = load();
-p.navToggle.focus(); p.click("#navToggle");
-check("the header button opens the same sheet (accounts with no More)", p.open() && p.navToggle.attrs["aria-expanded"] === "true");
-p.key("Escape"); p.settle();
-check("... and focus returns to it", p.doc.activeElement === p.navToggle);
-
-// ---- an account with four sections or fewer ----
-p = load({ allInBar: true });
-p.navToggle.focus(); p.click("#navToggle");
-check("with every row in the bar, focus goes to the first control that is drawn", p.doc.activeElement === p.langBox,
-  p.doc.activeElement && p.doc.activeElement.name);
+// 2027-01-02: an account with no "More" has nothing behind a sheet; what it held is in the header and the user menu.
+check("the header's own button for that sheet is gone", !/navToggle|bar-no-more/.test(HTML + CSS + CCSS + read("dashboard/app-shell.js")));
 
 // ---- Esc closes the top layer only ----
 for (const sel of [".bp-pop.open", ".mp-overlay.open", ".modal-overlay.open", ".info-pop", ".sn-wrap", ".inud-wrap"]) {
@@ -174,21 +162,18 @@ check("Esc is read before a layer above closes itself", load().captured.indexOf(
 
 // ---- 44px targets on a phone, and nothing over the bar ----
 const STAR = read("dashboard/star-nudge.css");
-const phoneConsole = CCSS.slice(CCSS.indexOf("/* The menu is the \"More\" sheet"));
-const tall = (sel) => {
-  const rule = phoneConsole.split("}").find((r) => r.split("{")[0].split(",").some((s) => s.replace(/\/\*[\s\S]*?\*\//g, "").trim() === sel));
-  return !!rule && /(min-)?height: 44px/.test(rule);
-};
-for (const sel of [".rail .rail-lang-sel", ".rail .rail-foot #themeToggle", ".rail .rail-foot #soundToggle",
-  ".rail .rail-foot .rf-star", ".rail .rail-foot .rf-install", ".rail .rail-sys .bp-btn", ".rail .rail-foot .rf-author"]) {
-  check(sel + " is at least 44px high in the sheet", tall(sel));
-}
+// 2027-01-02: the sheet holds rows only; the other controls it held are rows of the user menu.
+check("what is pressed in the sheet and in the user menu is at least 44px high", /\.rail-item \{ height: 44px; \}/.test(CSS)
+  && /\.um-row \{[^}]*min-height: 44px;/.test(CSS) && /\.um-lang \{ height: 44px;/.test(CSS) && /\.ver-meta \.rf-author \{[^}]*min-height: 44px;/.test(CSS));
+check("the sheet does not draw the top and the user row of the computer's menu", /\.rail-top, \.rail-item\.in-bar,[^{]*\{ display: none; \}/.test(CCSS)
+  // In the last stylesheet, after the rule that draws the row: a rule in an earlier file loses.
+  && CSS.lastIndexOf(".rail-user { display: none; }") > CSS.indexOf(".rail-user {\n"));
 check("the star card stays above the bar", /\.sn-wrap \{\s*position: fixed; right: 20px; bottom: calc\(20px \+ var\(--bar-h, 0px\)\);/.test(STAR));
 check("... and, lifted, gives the same room off its height, so its top stays on a sideways phone",
   /\.sn-the \{\s*position: relative; max-height: calc\(100vh - 40px - var\(--bar-h, 0px\)\);/.test(STAR));
 
 // ---- the bar in the page ----
-const phoneCss = CSS.slice(CSS.indexOf("/* ---- phone: bottom bar"));
+const phoneCss = CSS.slice(CSS.indexOf("/* ---- phone: header, bottom bar"));
 const barHidden = ({ keyboard }) => (keyboard ? /body\.kb-open \.phone-bar \{ display: none; \}/.test(phoneCss)
   : !/\.phone-bar \{[^}]*display: flex/.test(phoneCss));
 check("bar hides while the keyboard is open", barHidden({ keyboard: true }) === true);

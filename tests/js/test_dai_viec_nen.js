@@ -1,119 +1,65 @@
-/* Dải việc nền chỉ được hiện khi có việc THẬT SỰ đang chạy hoặc đang kẹt.
+/* Background work draws nothing over the pages; only its count is kept, for the orb and the voice.
 
        node tests/js/test_dai_viec_nen.js
 
-   Chủ repo báo (2026-08-07, kèm ảnh): "sao lại hiển thị 9 việc nền như này? anh không muốn
-   vào chat mà hiện ra như này đâu." Chín cái trong ảnh là chín NHẮC HẸN đang đợi tới giờ -
-   không chạy, không hỏng, không cần ai làm gì, và trang Việc định kỳ đã liệt kê sẵn. Bản đầu
-   của dải gom chúng vào mức xám "đang chờ tới giờ" rồi dựng một khối chữ giữa khung chat.
+   The strip that listed it lived in the old top bar and left with it (design of 2027-01-01, section 4). The rule it was
+   built on stays true in a stronger form: work that only waits for its time never shows up by itself. What runs and what
+   waits is on the Tasks page, and a chat shows its own jobs (chat-viec.js). Runs the real background-strip.js. */
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+const ROOT = path.join(__dirname, "..", "..");
+const read = (f) => fs.readFileSync(path.join(ROOT, "dashboard", f), "utf8");
+const SRC = read("background-strip.js");
 
-   Test này khoá hai luật: mức "idle" thì ẩn hẳn, và khi có hiện thì chỉ vẽ đúng mấy việc gây
-   ra mức đó (chứ không đổ cả hàng đợi ra), tối đa 4 chip. */
-const { quyetDinh } = require("../../dashboard/background-strip.js");
-
-let fails = [];
-function check(name, cond) {
-  console.log((cond ? "ok   " : "FAIL ") + name);
+const fails = [];
+function check(name, cond, detail) {
+  console.log((cond ? "ok   " : "FAIL ") + name + (cond || detail === undefined ? "" : "  -> " + JSON.stringify(detail)));
   if (!cond) fails.push(name);
 }
+const tick = () => new Promise((r) => setImmediate(r));
 
-function nhac(i) {
-  return { kind: "reminder", id: "r" + i, title: "Nhắc " + i, status: "pending", mine: false };
+// One page: `answers` are what GET /background says, in order (null: the network is down).
+async function page(answers, { hidden = false, session = "s 1" } = {}) {
+  const told = [], urls = [], waits = [], on = {}, next = [];
+  const box = { console, Promise, JSON, Number, encodeURIComponent, clearTimeout() {}, setTimeout: (f, ms) => { waits.push(ms); next.push(f); return next.length; },
+    document: { hidden, addEventListener: (t, f) => { on[t] = f; } },
+    JavisSessions: { current: () => session, brain: () => "path:/b" },
+    JavisOrb: { setBackground: (n) => told.push(["orb", n]), setVoiceJobs: (n) => told.push(["voice", n]) },
+    fetch: (u) => { urls.push(u); const a = answers.shift(); return a ? Promise.resolve({ json: () => Promise.resolve(a) }) : Promise.reject(new Error("offline")); } };
+  box.window = box;
+  vm.createContext(box);
+  vm.runInContext(SRC, box);
+  const settle = async () => { for (let i = 0; i < 6; i++) await tick(); };
+  await settle();
+  return { told, urls, waits, box, on, settle, async next() { next.shift()(); await settle(); } };
 }
-function viec(i, status, extra) {
-  return Object.assign({ kind: "task", id: "t" + i, title: "Việc " + i, status: status,
-    mine: false, stalled: false }, extra || {});
-}
 
-// ---- 1. Ca chủ repo chụp được: 9 nhắc hẹn chờ tới giờ -> ẩn hẳn ----
-const CHIN_NHAC = {
-  ok: true, level: "idle", count: 9, mine_count: 0, running_count: 0, stalled_count: 0,
-  orchestration: "off", items: [1, 2, 3, 4, 5, 6, 7, 8, 9].map(nhac), truncated: 0
-};
-let q = quyetDinh(CHIN_NHAC);
-check("9 nhắc hẹn chờ tới giờ: dải ẩn hẳn", q.hien === false);
-check("9 nhắc hẹn chờ tới giờ: không dựng chip nào", q.chips.length === 0);
-check("9 nhắc hẹn chờ tới giờ: không có dòng tiêu đề nào", q.dau === "");
+(async () => {
+  check("no strip in the page, and the file draws nothing", !/bgStrip/.test(read("index.html")) && !/innerHTML|createElement|getElementById/.test(SRC));
 
-check("loop đang bật nhưng chưa tới giờ cũng ẩn", quyetDinh({
-  level: "idle", items: [{ kind: "loop", id: "l1", title: "Canh doanh thu", status: "enabled" }]
-}).hien === false);
-check("rỗng hoàn toàn: ẩn", quyetDinh({ level: "idle", items: [] }).hien === false);
-check("dữ liệu hỏng / không có gì: ẩn chứ không nổ", quyetDinh(null).hien === false
-  && quyetDinh({}).hien === false);
+  const reminders = Array.from({ length: 9 }, (_, i) => ({ kind: "reminder", id: "r" + i, status: "pending" }));
+  let p = await page([{ ok: true, level: "idle", count: 9, running_count: 0, voice_count: 0, items: reminders }]);
+  check("nine reminders waiting for their time: nothing runs", JSON.stringify(p.told) === '[["orb",0],["voice",0]]', p.told);
+  check("... so the server is asked rarely", p.waits.join() === "20000", p.waits);
+  check("it asks for this brain and this chat", p.urls[0] === "/background?brain=path%3A%2Fb&chat_id=web%3As%201", p.urls);
 
-// ---- 2. Có việc đang chạy thật -> hiện, và chỉ hiện việc đang chạy ----
-const DANG_CHAY = {
-  level: "run", running_count: 1, stalled_count: 0, orchestration: "auto", count: 10,
-  items: [viec(1, "running", { mine: true })].concat([1, 2, 3, 4, 5, 6, 7, 8, 9].map(nhac))
-};
-q = quyetDinh(DANG_CHAY);
-check("có việc đang chạy: dải hiện, tông xanh", q.hien === true && q.muc === "run");
-check("có việc đang chạy: chỉ vẽ việc đang chạy, không kèm 9 nhắc hẹn", q.chips.length === 1
-  && q.chips[0].status === "running");
-check("có việc đang chạy: tiêu đề nói đúng số", q.dau.indexOf("1 việc đang chạy ngầm") === 0);
-check("việc của chính hội thoại này được đếm riêng",
-  q.dau.indexOf("1 của hội thoại này") !== -1);
-check("đang chạy thì không kèm cảnh báo điều phối", q.warn === "");
+  p = await page([{ ok: true, running_count: 2, voice_count: 1, items: [] }, null, { ok: true, running_count: 0, items: [] }]);
+  check("two jobs run, one handed over by voice", JSON.stringify(p.told) === '[["orb",2],["voice",1]]', p.told);
+  check("... so it is asked often", p.waits.join() === "6000", p.waits);
+  await p.next();
+  check("offline: the last counts stand, and it asks again", p.told.length === 2 && p.waits.length === 2, [p.told, p.waits]);
+  await p.next();
+  check("the work ended: both are told, an answer with no voice count means none", JSON.stringify(p.told.slice(2)) === '[["orb",0],["voice",0]]', p.told);
 
-// ---- 3. Đã giao mà điều phối tắt -> tông vàng, nói thẳng ----
-const KET = {
-  level: "stall", running_count: 0, stalled_count: 2, orchestration: "off", count: 12,
-  items: [viec(1, "todo", { stalled: true, mine: true }), viec(2, "triage", { stalled: true })]
-    .concat([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(nhac))
-};
-q = quyetDinh(KET);
-check("việc kẹt: dải hiện, tông vàng", q.hien === true && q.muc === "stall");
-check("việc kẹt: chỉ vẽ đúng việc kẹt", q.chips.length === 2
-  && q.chips.every(function (x) { return x.stalled; }));
-check("việc kẹt: nói thẳng là KHÔNG tự chạy",
-  q.dau.indexOf("KHÔNG tự chạy") !== -1);
-check("việc kẹt: chỉ đúng cách bật", q.warn.indexOf("AI tự vận hành") !== -1
-  && q.warn.indexOf("off") !== -1);
+  p = await page([{ ok: false }, { ok: true, running_count: 1 }], { hidden: true, session: "" });
+  check("a refused answer tells nothing", p.told.length === 0);
+  check("a hidden tab asks once a minute", p.waits.join() === "60000", p.waits);
+  check("no chat open: no chat id", p.urls[0].endsWith("&chat_id="), p.urls);
+  p.box.document.hidden = false; p.on.visibilitychange(); await p.settle();
+  check("back on the tab it asks at once", p.urls.length === 2 && p.told.length === 2);
+  check("app.js can ask after a turn and after another chat opens", typeof p.box.JavisBackground.refresh === "function" && typeof p.box.JavisBackground.reset === "function");
 
-// ---- 4. Trần 4 chip ----
-const NHIEU = {
-  level: "run", running_count: 7, orchestration: "auto",
-  items: [1, 2, 3, 4, 5, 6, 7].map(function (i) { return viec(i, "running"); })
-};
-q = quyetDinh(NHIEU);
-check("nhiều việc chạy: cắt còn 4 chip", q.chips.length === 4);
-check("nhiều việc chạy: phần dư đếm đúng vào '+N nữa'", q.them === 3);
-check("nhiều việc chạy: tiêu đề vẫn nói tổng số thật", q.dau.indexOf("7 việc") === 0);
-
-// ---- 5. Máy chủ đời trước (không có `level`, không có `stalled`) ----
-q = quyetDinh({ running_count: 1, items: [viec(1, "running")] });
-check("máy chủ cũ không gửi level: suy từ running_count", q.hien === true && q.muc === "run");
-q = quyetDinh({ stalled_count: 1, orchestration: "off", items: [viec(1, "todo")] });
-check("máy chủ cũ không gửi stalled: vẫn vẽ được chip", q.hien === true && q.chips.length === 1);
-q = quyetDinh({ running_count: 0, stalled_count: 0, items: [nhac(1)] });
-check("máy chủ cũ, chỉ có nhắc hẹn: vẫn ẩn", q.hien === false);
-
-// ---- 6. Một dòng (2026-10-15): viên thuốc chỉ mang MỘT việc, phần còn lại vào khung chi tiết ----
-// Chủ repo: khối ba dòng cũ "chiếm cả màn hình"; chỉ cần hiện 1 việc, bấm vào mới ra chi tiết.
-const { tuoi } = require("../../dashboard/background-strip.js");
-q = quyetDinh({ level: "run", running_count: 3, items: [
-  viec(1, "running"), viec(2, "running", { mine: true }), viec(3, "running")] });
-check("viên thuốc mang việc của chính hội thoại này trước", q.chinh && q.chinh.id === "t2");
-check("viên thuốc đếm phần còn lại thành +N", q.con === 2);
-q = quyetDinh({ level: "run", running_count: 1, items: [viec(1, "running")] });
-check("một việc thì không có +N", q.chinh.id === "t1" && q.con === 0);
-q = quyetDinh(NHIEU);
-check("+N tính theo tổng thật, không theo 4 việc đã cắt", q.con === 6);
-const BAY_GIO = 1_800_000_000_000;
-check("đã chạy dưới 1 phút: vừa bắt đầu", tuoi(BAY_GIO / 1000 - 20, BAY_GIO) === "vừa bắt đầu");
-check("đã chạy 7 phút", tuoi(BAY_GIO / 1000 - 420, BAY_GIO) === "đã chạy 7 phút");
-check("đã chạy 1 giờ 7 phút", tuoi(BAY_GIO / 1000 - 4020, BAY_GIO) === "đã chạy 1 giờ 7 phút");
-check("không có mốc thời gian: không bịa số", tuoi(0, BAY_GIO) === "vừa bắt đầu");
-const SRC = require("fs").readFileSync(require("path").join(__dirname, "../../dashboard/background-strip.js"), "utf8");
-check("khung chi tiết đóng sẵn, chỉ mở khi bấm viên thuốc",
-  SRC.indexOf("aria-expanded=\"false\"") !== -1 && /class="bg-pop"[^>]*hidden/.test(SRC));
-check("bấm ra ngoài hay Esc thì đóng khung chi tiết",
-  SRC.indexOf('ev.key === "Escape"') !== -1 && SRC.indexOf("!e.contains(ev.target)") !== -1);
-check("không còn hàng chip dàn ngang trên khung nhập", SRC.indexOf('class="bg-chips"') === -1);
-
-if (fails.length) {
-  console.log("\nFAIL - test_dai_viec_nen: " + fails.length + " lỗi");
-  process.exit(1);
-}
-console.log("\nOK - test_dai_viec_nen: tất cả pass");
+  if (fails.length) { console.log("\nFAIL - test_dai_viec_nen: " + fails.length); process.exit(1); }
+  console.log("\nOK - test_dai_viec_nen: all pass");
+})();

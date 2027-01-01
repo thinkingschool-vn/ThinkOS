@@ -4,17 +4,16 @@
 
    1. Chatbot page: the page title is hidden on a phone and the four tabs were bare icons, so nothing on screen said
       which tab one is on. The tab in use now shows its name; the other three stay icons.
-   2. Header: with no model connected AND something on the status line, the red banner kept its whole sentence and the
-      status line was squeezed into an empty pill beside the bell. The banner now steps back to its icon in that case.
+   2. Header: the red "no model connected" banner kept its whole sentence and squeezed what stood beside it. In the phone's
+      header (2027-01-02, app-shell.css) it is always its icon, so the brain's name keeps the room.
 
-   Source contracts on the two style sheets: a browser check measured them (banner 34px wide with a 16px icon while a
-   notice shows, 260px with its sentence alone; the tab in use shows its name at 390px). */
+   Source contracts on the style sheets; a browser check measured them. */
 const fs = require("fs");
 const path = require("path");
 const root = path.join(__dirname, "..", "..");
 const read = (p) => fs.readFileSync(path.join(root, p), "utf8");
 const IC = read("dashboard/inbox-compact.css");
-const CSS = read("dashboard/console.css");
+const CSS = read("dashboard/console.css"), SHELL = read("dashboard/app-shell.css");
 const CV = read("dashboard/conversations.js");
 
 let fails = [];
@@ -40,16 +39,14 @@ check("only the tab in use spends the width, the other three share the rest equa
 check("its unread badge sits after the name instead of floating over it", /\.ht-page \.ht-tab\.on \.ht-badge \{ position: static;/.test(phone));
 check("the tab markup still marks the tab in use and carries the name", /class="ht-tab' \+ \(t === _tab \? " on" : ""\)/.test(CV) && /<span class="ht-tab-t">/.test(CV));
 
-// ---- 2. the banner leaves room for the status line ----
-const b = CSS.indexOf(".hud-center-title:has(.status-line > :not([hidden])) .engine-banner {");
-check("the banner has a rule for a busy status line", b !== -1);
-const before = CSS.lastIndexOf("@media", b), rule = CSS.slice(b, CSS.indexOf("}", b));
-check("only on a phone", /^@media \(max-width: 700px\) \{/.test(CSS.slice(before, before + 40)), CSS.slice(before, before + 40));
-check("there the banner is its icon only: fixed width, no text", /flex: none;/.test(rule) && /width: 34px;/.test(rule) && /font-size: 0;/.test(rule), rule);
-check("the icon keeps a real size (font-size 0 would shrink an em-sized icon to nothing)",
-  /\.hud-center-title:has\(\.status-line > :not\(\[hidden\]\)\) \.engine-banner svg \{[^}]*width: 16px; height: 16px;/.test(CSS));
-check("alone, the banner still shows its sentence (the old phone rule is kept)",
-  /@media \(max-width: 700px\) \{ \.engine-banner \{ max-width: 70vw; font-size: 11\.5px; \} \}/.test(CSS));
+// ---- 2. the banner leaves room for the brain's name ----
+const top = SHELL.slice(SHELL.indexOf("/* ---- phone: header"));
+const rule = (top.match(/\.phone-top :is\(\.goto-phone, \.user-pic, \.engine-banner:not\(\[hidden\]\)\) \{[^}]*\}/) || [""])[0];
+check("on a phone the banner is one 44px button like the two beside it", /flex: none;/.test(rule) && /width: 44px; height: 44px;/.test(rule), rule);
+check("its sentence stays for screen readers only", /\.phone-top \.engine-banner span \{ position: absolute; width: 1px; height: 1px;/.test(top));
+check("the icon keeps a real size", /\.engine-banner svg \{ width: 18px; height: 18px; flex: none; \}/.test(SHELL));
+check("on a computer the sentence shows, and wraps inside the menu", !/\.engine-banner \{[^}]*white-space: nowrap/.test(SHELL));
+check("hidden stays hidden although it is drawn as a flex box", /\.engine-banner\[hidden\] \{ display: none; \}/.test(SHELL));
 
 console.log();
 if (fails.length) {

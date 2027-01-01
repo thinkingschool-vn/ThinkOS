@@ -15,7 +15,7 @@ const VI = JSON.parse(read("i18n/vi.json"));
 const els = {};
 function el(id) {
   if (!els[id]) els[id] = { id, hidden: false, innerHTML: "", textContent: "", dataset: {}, className: "", _h: {},
-    classList: { toggle() {}, add() {}, remove() {} }, setAttribute() {}, querySelector: () => null, querySelectorAll: () => [],
+    classList: { toggle() {}, add() {}, remove() {} }, setAttribute() {}, focus() {}, querySelector: () => null, querySelectorAll: () => [],
     addEventListener(ev, fn) { (this._h[ev] = this._h[ev] || []).push(fn); } };
   return els[id];
 }

@@ -325,6 +325,10 @@ function load({ member = null, plugins = [], platform = "Win32", lazyFails = fal
   const scrim = node("fixed", full);
   const sheet = node("fixed", { left: 0, top: 400, right: 1000, bottom: 800 });
   check("a dimmed screen beside its sheet holds it too", !under((x, y) => (y < 400 ? scrim : sheet)).overlay());
+  // Display scaling: the window's size is rounded, the layer's is not.
+  const rounded = node("fixed", { left: 0.4, top: 0.4, right: 999.2, bottom: 799.2 });
+  check("a full-screen layer that is under 1px short still holds the screen", !under(() => rounded).overlay());
+  check("one that is 2px short does not", !!under(() => node("fixed", { left: 0, top: 0, right: 998, bottom: 800 })).overlay());
   check("a page that fills the screen but is not fixed holds nothing", !!under(() => node("static", full)).overlay());
   check("nor does a side column or a small floating box", !!under(() => node("fixed", { left: 0, top: 0, right: 240, bottom: 800 })).overlay());
   p = load();

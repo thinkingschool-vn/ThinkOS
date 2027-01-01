@@ -134,7 +134,7 @@
     _railTick();
     memberLang(me);
   }
-  // A member's language (2026-12-17): its account's `ui_lang`, saved there by the rail box. I.init, not setLang, which
+  // A member's language (2026-12-17): its account's `ui_lang`, saved there by the user menu. I.init, not setLang, which
   // writes the browser's shared key (the owner's on a shared device).
   function memberLang(me) {
     const I = window.JavisI18n, langs = (me && me.ui_langs) || [];
@@ -4286,7 +4286,6 @@
   // rời trang. Cùng một cuộc trò chuyện hiển thị ở cả màn Javis lẫn tab này.
   // ============================================
   // attachBar lives INSIDE #hudVoice since 0.153.0, so it is no longer borrowed on its own.
-  // bgStrip left this list on 2026-11-29: it lives in the header status line now, the same on every page.
   const CHAT_NODE_IDS = ["callBar", "chatArea", "goalBar", "modelBar", "hudVoice"];
   let _chatSlots = [];        // vị trí gốc từng node để trả về đúng chỗ trong HUD
 
@@ -4296,7 +4295,7 @@
     body.on-chat .cview-body{ padding:0; overflow:hidden; }
     /* Ẩn hẳn THÂN HUD (metrics/graph/panels) khi ở tab chat. cview fade-in 200ms của Alpine
        + canvas WebGL bị đẩy lớp compositing có thể để lộ HUD phía sau (loé orb) lúc mở tab. Giữ
-       .hud-top (thanh trên toàn cục) hiển thị. Rời tab (bỏ .on-chat) HUD tự hiện lại + graph thức. */
+       .phone-top (đầu trang điện thoại) hiển thị. Rời tab (bỏ .on-chat) HUD tự hiện lại + graph thức. */
     body.on-chat .hud-body{ visibility:hidden; }
     .chatpage{ display:flex; height:100%; min-height:0; position:relative; }
     .chatpage-side{ width:var(--cp-side-w, 280px); flex:none; display:flex; flex-direction:column; gap:10px;
@@ -6243,7 +6242,7 @@
       }
     } catch (e) { /* dựng lại hỏng thì giữ khung cũ, phần quét nhãn tĩnh bên dưới vẫn phải chạy */ }
     try { window.JavisI18n && JavisI18n.applyDom(); } catch (e) { /* noop */ }
-    // Hai ô chọn ngôn ngữ (đáy rail + trang Cài đặt) phải chỉ cùng một giá trị: đổi ở đâu
+    // Hai ô chọn ngôn ngữ (menu người dùng + trang Cài đặt) phải chỉ cùng một giá trị: đổi ở đâu
     // thì ô kia tự nhảy theo, không cần F5.
     try {
       for (const id of ["railLang", "vpUiLang"]) {
@@ -6282,7 +6281,7 @@
     });
   }
 
-  // ── Đèn báo não: bộ não (Claude/Codex) mất đăng nhập thì thắp dải đỏ trên thanh trạng thái.
+  // ── Đèn báo não: bộ não (Claude/Codex) mất đăng nhập thì thắp nhãn đỏ ở đầu menu (điện thoại: đầu trang).
   // Não chết thì chính não không tự báo được, nên server probe + cắm cờ, UI chỉ việc hỏi.
   // Thông báo phải NGẮN và nói được VIỆC CẦN LÀM. Bản cũ ghép tên engine với câu báo lỗi
   // của server rồi nối thêm hướng dẫn, ra một chuỗi dài hơn cả thanh trạng thái nên bị cắt
@@ -6315,9 +6314,9 @@
     if (!b) return;
     const dead = _engineDead;
     if (!dead.length) { b.hidden = true; return; }
-    b.innerHTML = WARN_ICON + " " + esc(window.t("cs.eng_nomodel"));
+    b.innerHTML = WARN_ICON + "<span>" + esc(window.t("cs.eng_nomodel")) + "</span>";
     // Chi tiết kỹ thuật (engine nào, lỗi gì) chuyển vào tooltip: cần khi đi hỏi, nhưng
-    // không đáng chiếm chỗ trên thanh trạng thái.
+    // không đáng chiếm chỗ trên nhãn.
     const [name, rec] = dead[0];
     b.title = window.t("cs.eng_dead", { ten: name, loi: rec.message || window.t("cs.eng_noresp") })
       + " " + window.t("cs.eng_gotomodels");
@@ -6473,7 +6472,7 @@
           }
         }
       } catch (e) { /* lỗi thì giữ ngôn ngữ đang hiện, không chặn phần còn lại */ }
-      // Ô đổi ngôn ngữ giao diện dưới đáy rail. Danh sách từ sổ đăng ký phía server
+      // Ô đổi ngôn ngữ giao diện trong menu người dùng. Danh sách từ sổ đăng ký phía server
       // (s.lang_list) - cùng nguồn với trang Cài đặt, không khai lại ở client. Chỉ hiện khi
       // có từ 2 ngôn ngữ: một ngôn ngữ thì ô chọn là đồ trang trí.
       try {
