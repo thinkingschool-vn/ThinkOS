@@ -8912,6 +8912,7 @@
   "sec.ev.invite_refused": "Từ chối một link mời",
   "sec.ev.invite_expired": "Một link mời hết hạn",
   "sec.ev.invite_revoked": "Huỷ link mời",
+  "sec.ev.people_changed": "Đổi nhân viên, team hoặc quyền",
   "sec.ev.invite_failures": "Nhiều link mời sai trong thời gian ngắn",
   "sec.ev.temporary_password_set": "Đặt mật khẩu tạm cho một tài khoản",
   "sec.ev.account_password_set": "Một tài khoản tự đặt mật khẩu",
