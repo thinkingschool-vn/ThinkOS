@@ -64,6 +64,14 @@ jobs:
           (cd rust && cargo build --release --locked -p thinkos-brain --example brain_probe)
           python rust/crates/thinkos-store/tests/parity.py
           python rust/crates/thinkos-brain/parity/compare.py --probe rust/target/release/examples/brain_probe
+      # Rust xét quyền lần cuối trước khi gọi công cụ MCP. Mã Python đổi mà dữ liệu mẫu chưa sinh lại thì báo đỏ.
+      - name: Dữ liệu mẫu về quyền MCP còn khớp với Python
+        working-directory: .
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          python rust/crates/thinkos-hub/tests/permission_fixtures.py
+          git diff --exit-code --stat -- rust/crates/thinkos-hub/tests/fixtures
 
   python-nhanh:
     name: Python nhanh

@@ -7,6 +7,7 @@ alone too.
 """
 import json
 import os
+import socket
 from dataclasses import dataclass, field
 
 import httpx
@@ -361,6 +362,19 @@ def test_wrong_passwords_lock_the_address_they_came_from_only():
 
 # ---- the Python server behind the Rust one ----
 
+def answer_to(port: int, sent: bytes) -> bytes:
+    """All that the port says to these bytes until it closes the connection."""
+    with socket.create_connection(("127.0.0.1", port), 10) as connection:
+        said = b""
+        try:
+            connection.sendall(sent)
+            while more := connection.recv(4096):
+                said += more
+        except ConnectionError:   # closed with our bytes still unread
+            pass
+        return said
+
+
 def test_the_internal_port_refuses_everybody_without_the_key(server):
     if not os.environ.get("THINKOS_CONTRACT_SERVER_CMD", "").strip() or server.pid is None:
         pytest.skip("the server is Python itself: there is no internal port")
@@ -373,6 +387,15 @@ def test_the_internal_port_refuses_everybody_without_the_key(server):
     ports = process_ports.listening_ports(server.pid)
     assert public in ports
     internal = ports - {public}
+    # The line over which Python hands work to Rust is no HTTP port (dot-4-dac-ta.md, section 3): without the key it says
+    # nothing, whatever it is sent. An HTTP server always answers this.
+    hello = json.dumps({"v": 1, "key": "0" * 64, "open": "mcp", "job": {}}).encode() + b"\n"
+    lines = {port for port in internal if answer_to(port, hello) == b""}
+    assert len(lines) <= 1
+    for port in lines:
+        assert answer_to(port, b"GET /health HTTP/1.1\r\nHost: a\r\n\r\n") == b""
+        assert answer_to(port, hello.replace(b"0" * 64, b"")) == b""
+    internal -= lines
     assert internal, "the Rust server runs, but no port of its Python process was found"
     for port in internal:
         behind = type(server)(f"http://127.0.0.1:{port}")
