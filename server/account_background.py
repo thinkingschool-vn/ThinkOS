@@ -319,6 +319,7 @@ class AccountEngine:
 
     provider = ""
     model = ""
+    spend_stopped = False   # the last run was refused or stopped by the account's daily limit
 
     def __init__(self, user_id, brain_root, mode="full", tag="account", role=""):
         self.user_id = identity.clean_user_id(user_id)
@@ -343,6 +344,7 @@ class AccountEngine:
         self.session_id = None
 
     async def query(self, prompt):
+        self.spend_stopped = False
         if _RUNNER is None or not self.user_id:
             yield {"type": "error", "content": localefmt.chu("Chưa chạy được việc của tài khoản này.",
                                                               "Work of this account cannot run yet.")}

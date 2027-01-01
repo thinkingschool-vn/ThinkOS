@@ -1,6 +1,6 @@
 name: CI
 
-# Repo riêng tư trả tiền theo phút máy, nên mỗi commit của một PR chỉ chạy các kiểm tra nhanh, đúng một lần.
+# Mỗi commit của một PR chỉ chạy các kiểm tra nhanh, đúng một lần, để có kết quả sớm.
 # - Không nghe `push`: nhánh có PR sẽ bị kiểm hai lần cho cùng một commit.
 # - Trọn bộ test Python và máy Windows chỉ chạy khi bấm tay (Actions, CI, Run workflow). Nên bấm trên `main` sau khi
 #   merge thay đổi lớn: lượt đó cũng tạo bộ nhớ đệm mà mọi PR dùng lại được (đệm của một PR thì PR khác không đọc được).
