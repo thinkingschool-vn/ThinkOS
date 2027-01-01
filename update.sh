@@ -107,17 +107,9 @@ else
   else
     # Mac / Linux không systemd: kill tiến trình đang giữ cổng rồi chạy lại nền (như install.sh)
     PORT="${JAVIS_PORT:-7787}"
-    # Only a listener that runs from this folder: another program on the port (a Javis OS install) is not ours.
-    PIDS=""
-    for p in $(lsof -t -iTCP:"$PORT" -sTCP:LISTEN 2>/dev/null || true); do
-      cwd="$(lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p' | head -1 || true)"
-      if [ "$cwd" = "$(pwd -P)/server" ] || [ "$cwd" = "$(pwd -P)" ]; then PIDS="$PIDS $p"; fi
-    done
-    if [ -n "$PIDS" ]; then
-      echo "==> Stopping the old process (PID: $PIDS)..."
-      kill $PIDS 2>/dev/null || true
-      sleep 2
-    fi
+    . bin/stop-lib.sh
+    # Something that cannot be ended keeps the data folder: a new server would only give up after a minute.
+    thinkos_stop "$(pwd -P)" "$PORT" || exit 1
     if [ -n "$AS_OWNER" ]; then
       # As in install.sh: setsid keeps runuser (the server's parent) out of this terminal's session, and the log
       # redirect sits inside the owner's own shell so javis.log is not left owned by root.
