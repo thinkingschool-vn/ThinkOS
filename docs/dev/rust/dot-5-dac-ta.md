@@ -44,7 +44,33 @@ Khoá thứ hai, `BRAINS_DIR/.thinkos-background.lock`, dành cho hai bản có 
 
 **Hai thư mục dữ liệu là hai sổ riêng.** Máy chủ này tắt giữa một lần chạy thì máy chủ kia chạy lại lần đó từ đầu, kể cả các lời gọi công cụ đã gọi: sổ ghi và sổ "làm đúng một lần" của máy chủ cũ không theo sang. Khi máy chủ cũ trở lại, nó không kết lần chạy ấy nữa nếu bên kia đã làm xong. Cần tránh hẳn điều này thì chỉ dùng một máy chủ.
 
-Nhắc hẹn được tìm trong mọi thư mục của `BRAINS_DIR`. Vòng lặp chỉ chạy ở những brain mà chủ đã từng tạo hoặc bật vòng lặp, như trước. Danh sách đó được ghi thêm vào `BRAINS_DIR/.thinkos-loops.json`, cạnh các brain chứ không nằm trong brain nào, để máy chủ vừa nhận khoá biết các vòng lặp của máy kia. Một thư mục brain mới chép vào không tự khởi động vòng lặp của nó.
+### Bộ não nào được tự chạy việc
+
+Mỗi máy chủ giữ một danh sách riêng trong thư mục dữ liệu của nó: `STATE_DIR/accepted_brains.json`. Việc tự khởi động (nhắc hẹn mọi kiểu, vòng lặp, việc Kanban, lời nhắc của mục "Của tôi", dọn tệp cũ) chỉ chạy ở các bộ não có trong danh sách. Một chỗ duy nhất quyết định: `server/accepted_brains.py`.
+
+```
+{"version": 1, "seeded": true, "brains": ["Shop"], "outside": ["/duong/dan"], "told": []}
+```
+
+`brains` là tên thư mục trong `BRAINS_DIR`, nên dời `BRAINS_DIR` không mất gì. `outside` là bộ não nằm nơi khác, ghi bằng đường dẫn. `told` là các bộ não đang chờ mà chuông đã báo.
+
+| Vào danh sách | Ra khỏi danh sách |
+|---|---|
+| Lần đầu chạy bản này trên thư mục dữ liệu đã từng dùng (cập nhật): mọi bộ não đang có, trừ trường hợp vòng lặp nói dưới đây | Xoá bộ não trong app, trên máy này hoặc qua đồng bộ GitHub |
+| App tạo bộ não (kể cả bộ não mặc định, bộ não riêng của tài khoản) hoặc nhập từ tệp .zip. Không thành thì tên được gỡ ra | Lần đồng bộ GitHub đầu tiên của bộ não đó trên máy này mang việc tự chạy từ nơi khác vào, mà trước đó nó chưa có việc nào |
+| Chủ bấm **Cho phép tự chạy** trên trang Việc: `POST /brains/allow-background` | |
+
+Không có gì khác thêm vào được: mở trang, xem danh sách, tạo việc, bật, tắt, chạy ngay, đặt làm mặc định, tệp nằm trong bộ não hay trong `BRAINS_DIR`. Đổi tên trong app chỉ đổi tên hiển thị, nên danh sách giữ nguyên.
+
+- Bộ não đang chờ: mọi việc vẫn xem, sửa, lưu và "Chạy ngay" được. Trang Việc có một dòng kèm nút cho từng bộ não có việc tự chạy. Câu trả lời của các đường tạo và bật việc có thêm `waits`. Chuông báo một lần khi có việc tới giờ.
+- Cài mới thì danh sách bắt đầu trống, kể cả khi `BRAINS_DIR` đã có sẵn bộ não chép từ nơi khác. Dấu hiệu "đã từng dùng" là một trong ba tệp `kanban.sqlite3`, `conversations.db`, `loop_config.json`.
+- Hai máy chủ chung bộ não: mỗi máy chỉ chạy những gì được cho phép trên chính nó, cả khi vừa nhận khoá của máy kia.
+- Cập nhật và vòng lặp: bản trước chỉ chạy vòng lặp ở bộ não đã ghi trong `loop_config.json`. Bộ não chưa được ghi ở đó, có vòng lặp đang bật và không có việc nào khác từng tự chạy thì nằm chờ. Nếu nó còn việc khác từng tự chạy thì cả bộ não được nhận, và chuông báo một lần tên các vòng lặp từ nay bắt đầu chạy.
+- Cập nhật khi `BRAINS_DIR` còn trống (ổ đĩa chưa kịp gắn): `seeded` là `false`, lần khởi động sau nhận lại. Bộ não do app vừa tạo không tính là đã có.
+- Đồng bộ GitHub: "lần đầu" nghĩa là bộ não không có trong bản chung gần nhất của máy này và kho. Tên được gỡ trước khi tệp được chép vào. Không ghi được danh sách thì lần đồng bộ đó dừng lại. Các lần sau không đụng tới danh sách.
+- Danh sách mất mà thư mục dữ liệu này từng có nó (tệp dấu `accepted_brains.made`): coi như trống, chuông báo một lần, không nhận lại tự động.
+- Danh sách hỏng: coi như trống, bản hỏng được cất cạnh đó, chuông báo một lần. Chưa đọc được: coi như trống, thử lại mỗi 30 giây, không ghi đè. Không ghi được: một dòng nhật ký, và nút bấm trả lời lỗi.
+- Danh sách nhận bộ não theo tên thư mục, không theo nội dung. Chữ hoa chữ thường (trên Windows) và cách ghép dấu không làm thành tên khác. Ai xoá một thư mục bằng tay rồi chép thư mục khác vào đúng tên đó thì bộ não mới vẫn được coi là bộ não cũ.
 
 Nút bật tắt trên trang Việc luôn hiện, ở cả hai máy. Tắt lịch cũng tắt lời nhắc của mục "Của tôi" trên máy đó.
 
@@ -108,7 +134,7 @@ Mỗi bản ghi được đọc riêng: mã số thành chữ, thiếu giờ th�
 - `fire` đọc lại bản ghi ngay trước khi chạy và sau khi chờ khoá.
 - Đọc và ghi tệp của các bước này ở luồng phụ, để chat không đứng. Chỉ một lớp thử lại khi Windows đang giữ tệp (`replace_file.py`).
 - Không ghi được tệp là lỗi: lần chạy chưa `settled`, nghỉ 30 giây rồi làm lại phần kết.
-- Khi máy chủ đang tắt, kết quả hỏng hoặc dở dang không được tính. Lần chạy đó làm lại sau khi bật. "Đang tắt" tính từ lúc tín hiệu dừng tới, có hay không có Rust, vì tín hiệu đó có thể tắt luôn AI. Áp dụng cho nhắc hẹn, vòng lặp và Kanban. Lần "Chạy ngay" bị cắt như vậy thì không tự chạy lại, lịch của việc giữ nguyên. Việc do chủ bấm dừng vẫn là đã dừng.
+- Khi máy chủ đang tắt, kết quả hỏng hoặc dở dang không được tính. Lần chạy đó làm lại sau khi bật. "Đang tắt" tính từ lúc tín hiệu dừng tới, có hay không có Rust, vì tín hiệu đó có thể tắt luôn AI. Áp dụng cho nhắc hẹn, vòng lặp và Kanban. Bước kiểm chứng của vòng lặp hay bước nghiệm thu của việc Kanban bị cắt ngang cũng là bị cắt ngang, không phải là đạt. Lần "Chạy ngay" bị cắt như vậy thì không tự chạy lại, lịch của việc giữ nguyên. Việc do chủ bấm dừng vẫn là đã dừng.
 - Kết quả cũ không ghi đè kết quả của lần chạy sau.
 - Lượt của vòng lặp mang `job` cho `once_ledger` như nhắc hẹn, để lần chạy lại không gửi lại thứ đã gửi.
 - Việc đang chạy thì không dời sang brain khác được, cả nhắc hẹn lẫn vòng lặp. Xoá hay dời vòng lặp không thành thì trạng thái của nó giữ nguyên và chủ nhận được lý do.
@@ -150,6 +176,7 @@ Việc bị cắt ngang được chạy lại. Việc quá hạn khi máy tắt 
 | Khoá | Hai máy chủ thật chung thư mục dữ liệu; chung brain khác thư mục dữ liệu, cả vòng lặp mà máy chủ thứ hai chưa biết và một lần chạy đã có kết quả nhưng chưa báo; bản cũ bị giết rồi bản mới lên |
 | Không chạy hai lần | Giết cứng Python, rồi Rust, ở từng bước của mục 3, nhiều lượt. Đếm số lượt AI giả, số báo cáo, số lời gọi công cụ giả |
 | Việc Kanban | Một việc có lời gọi công cụ: cắt ở từng bước (chuẩn bị, bắt đầu, công cụ, trả lời, kiểm, báo cáo), giết cả hai hoặc một bên; hai máy chủ cùng lúc |
+| Bộ não chép tay | `tests/contract/background_accepted.py`: chép vào, mở trang, bật tắt, khởi động lại, bấm nút; cập nhật; cài mới; xoá rồi chép lại; hai máy chủ |
 | Cắt ngẫu nhiên | Mỗi lần chạy test có 8 lần cắt ở thời điểm ngẫu nhiên, hạt giống cố định. Chạy dài bằng dòng lệnh |
 | Không mất việc | Cùng kịch bản: mọi việc tới hạn đều có kết quả hoặc một báo cáo `give_up` |
 | Kết nối đóng, tệp viết tay, tệp ghi dở, tạm dừng giữa chừng, tắt nhẹ nhàng, AI hỏng đúng lúc máy chủ đang tắt, vòng lặp làm lại tên cũ | `tests/contract/background_turns.py`, chạy có và không có Rust |

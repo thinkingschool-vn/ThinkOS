@@ -16,13 +16,14 @@ Không nằm trong cổng này: tin Telegram gửi lúc ThinkOS tắt vẫn bị
 
 | Phần | Nội dung |
 |---|---|
-| Hai bản vá | Việc đi kèm một brain nằm chờ tới khi chủ bật. Báo lỗi tải tệp ở tám kênh chỉ còn mã lỗi |
+| Hai bản vá | Bảng việc đi kèm một brain nằm chờ tới khi chủ bật. Báo lỗi tải tệp ở tám kênh chỉ còn mã lỗi |
 | Khoá | Một máy chủ cho một thư mục dữ liệu. Chung brain thì chỉ một máy chạy nhắc hẹn và vòng lặp |
 | Rust | Giữ nhịp 5 giây và sổ từng lần chạy. Việc bị cắt ngang chạy lại tối đa 3 lần rồi báo chủ |
 | Python | Tách "chạy" và "báo kết quả". Khởi động lại chỉ báo nốt việc đã xong |
 | Kanban | Việc đã xong mà chưa kịp báo thì báo sau khi khởi động lại. Việc bị cắt đúng lúc gọi công cụ thì hỏi chủ |
 | Tệp hỏng | Tệp lịch hỏng được cất lại và báo một lần, không còn bị ghi đè thành rỗng |
 | Script | Dừng và cập nhật chờ bản cũ tắt hẳn |
+| Brain được phép | Việc chỉ tự chạy trong brain mà chủ đã cho phép trên máy đó |
 
 Một nhắc hẹn hẹn sau 4 giây được xử lý xong sau 5 giây khi Rust giữ nhịp, so với 29 giây khi Python giữ nhịp. Đây là một lần đo cho mỗi cấu hình.
 
@@ -57,7 +58,10 @@ GitHub Actions, bộ kiểm đầy đủ, hai lượt cuối:
 
 - **Vòng 1, hai người:** ba lỗi mức cao, đã sửa. Vòng lặp tạo lại cùng tên không chạy; một bản ghi sai làm dừng mọi nhắc hẹn; máy đã tắt lịch vẫn giữ khoá.
 - **Vòng 2, hai người:** hai lỗi mức cao, đã sửa. Việc nền bằng giọng nói bị báo lại sau khi khởi động lại (do chính bản sửa vòng 1); chạy bằng Python thường mà tắt giữa lúc đang làm thì việc bị ghi là hỏng.
-- **Sau vòng 2:** cách tìm vòng lặp được sửa lại, để một brain vừa chép vào không tự chạy vòng lặp của nó. **Các bản sửa sau vòng 2 chưa có người thứ ba đọc.**
+- **Vòng 3, một người mới,** đọc riêng cách chọn brain được tự chạy việc và các bản sửa sau vòng 2. Người này thấy cách chọn cũ chưa đủ chặt, nên phần đó được thay hẳn: mỗi máy giữ danh sách các brain mà chủ đã cho phép tự chạy việc, dùng chung cho nhắc hẹn, vòng lặp, Kanban và nhắc thói quen.
+- **Vòng 4, cũng người đó,** đọc lại bản thay thế: các điểm của vòng 3 đã hết, thêm một điểm về lần đồng bộ GitHub đầu tiên và vài điểm nhỏ. Đã sửa hết. Các bản sửa sau vòng 4 chưa có ai đọc lại.
+
+Với người dùng: brain đang có khi cập nhật vẫn chạy việc như trước. Brain được chép tay vào, hoặc đồng bộ từ máy khác về, nằm chờ tới khi chủ bấm cho phép trên trang Việc.
 
 ## Rủi ro còn lại
 
@@ -68,6 +72,8 @@ GitHub Actions, bộ kiểm đầy đủ, hai lượt cuối:
 | `JAVIS_STATE_DIR` chỉ khai trong `.env` thì một phần ThinkOS không thấy, dữ liệu bị chia hai thư mục | Vừa, có từ trước, chưa sửa |
 | Giới hạn giữ kết nối của máy chủ Rust, còn từ Đợt 2 | Vừa |
 | Xoá vòng lặp qua chat chỉ xoá tệp, trạng thái cũ còn lại | Nhẹ |
+| Danh sách brain được phép tính theo tên thư mục. Thay thư mục bằng tay dưới cùng tên thì vẫn được coi là đã cho phép | Nhẹ |
+| Brain đã có sẵn việc của chính nó vẫn được phép khi lần đồng bộ GitHub đầu tiên mang thêm việc về | Nhẹ |
 | Chung brain, cùng bật Kanban cho một brain ở cả hai máy thì việc đang chờ có thể chạy ở cả hai | Nhẹ |
 
 ## Chưa kiểm
@@ -78,7 +84,7 @@ GitHub Actions, bộ kiểm đầy đủ, hai lượt cuối:
 
 ## Việc và token
 
-- 4 người khảo sát, 4 người dựng, 4 lượt kiểm độc lập, 3 người sửa. Khoảng 5,8 triệu token cho các agent. Chưa tính phiên này.
+- 4 người khảo sát, 4 người dựng, 6 lượt kiểm độc lập, 3 người sửa. Khoảng 7,9 triệu token cho các agent. Chưa tính phiên này.
 - Không có lượt AI thật nào trong đợt này.
 - Một bài kiểm cũ có thể đã gọi chương trình `codex` thật để lấy danh sách mô hình. Đường này đã được chặn trong bộ chạy test.
 
