@@ -25,6 +25,8 @@ from task_store import TaskStore
 
 ERROR_CHARS = 200
 MESSAGE_CHARS = 240
+# A team job blocked for one of these goes on by itself: it is tried again, or its result is being checked.
+TEAM_MOVES_ON = (team_retry.BLOCK_KIND, "acceptance_checking")
 
 
 def _error(source: str, ex: Exception) -> dict:
@@ -97,8 +99,8 @@ class _Gathering:
     def add_assistant_job(self, slug: str, job: dict, board: dict) -> None:
         if job.get("bucket") != "needs_you":
             return
-        if job.get("block_kind") == team_retry.BLOCK_KIND:
-            return      # a team job that runs again by itself
+        if job.get("block_kind") in TEAM_MOVES_ON:
+            return
         key = job["id"]
         if key.startswith("kanban:"):
             task = board.get(key)

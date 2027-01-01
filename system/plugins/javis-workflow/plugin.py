@@ -113,7 +113,7 @@ def _xem(args, ctx, who: str = "") -> str:
     if not r or not _brain_readable(who, r.get("brain")):
         return chu(f"ERROR: không có lần chạy id {rid}.", f"ERROR: No run with ID {rid}.")
     ra = [f"{r['name']} ({r['slug']}) · {r['nhan']} · {chu('bắt đầu', 'started')} {_gio(r['started_at'])}"
-          + (f" · {chu('xong', 'finished')} {_gio(r['finished_at'])}" if r.get("finished_at") else ""),
+          + (f" · {chu('xong', 'finished')} {_gio(r['finished_at'])}" if r.get("finished_at") and r["status"] != "running" else ""),
           chu("Đầu vào: ", "Input: ") + (r["input"] or chu("(trống)", "(empty)"))]
     buoc = r.get("steps") or []
     # Quy trình dài hàng chục bước, mỗi bước lại có thể mang lỗi dài - liệt kê hết là tràn trần

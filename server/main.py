@@ -19653,6 +19653,8 @@ async def _ghi_lich_su(gen, *, brain, slug, name, input, source, session_id, run
             t = ev.get("type")
             if t == "start":
                 ev = dict(ev, run_id=rid)
+            elif t == "resume":     # only after the right code: a wrong one leaves the run waiting
+                st.resumed(rid)
             elif t == "step_start":
                 _aslug = str(ev.get("agent_slug") or "")
                 _akey = ""
@@ -46044,6 +46046,9 @@ def _attention_view(brain: str) -> dict:
     store = tasks_feature.store
     rows = attention.read(known, "kanban", lambda: store.live_tasks(root, now, agent_jobs.NEEDS_INPUT,
                                                                     agent_jobs.KANBAN_LIMIT), [])
+    size = attention.read(known, "kanban", lambda: store.board_size(root), 0)
+    if size > agent_jobs.KANBAN_LIMIT:
+        known.append({"source": "kanban", "error": f"only {agent_jobs.KANBAN_LIMIT} of {size} jobs were read"})
     board_off = attention.read(known, "kanban", lambda: store.read_board_mode(root) == "off", False)
     sessions = attention.read(known, "chat", get_store, None)
     marks = attention.read(known, "marks", lambda: job_marks.marks(root), None)
