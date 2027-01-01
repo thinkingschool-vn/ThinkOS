@@ -27,6 +27,8 @@ import time
 from pathlib import Path
 from typing import List, Optional
 
+import background_lock
+
 
 def _c(vi: str, en: str) -> str:
     """Câu lỗi hiện trên màn hình (trang Học, trang Sao lưu) theo ngôn ngữ giao diện."""
@@ -743,7 +745,7 @@ def _sync_mirror(src: str, mirror: str, sync_images: bool = False) -> dict:
         for fn in filenames:
             full = Path(dirpath) / fn
             rel = str(full.relative_to(src))
-            if _derived_skill_copy(rel, src):
+            if _derived_skill_copy(rel, src) or rel == background_lock.NAME:
                 continue
             if _backup_skip(rel, sync_images):
                 if not la_file_chu(fn):

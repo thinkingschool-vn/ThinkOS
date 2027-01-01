@@ -16,8 +16,8 @@ tay (mã việc + tên tool + tham số đã chuẩn hoá) ghi vào sổ TRƯỚ
   chủ (tasks.py, cơ chế hỏi đáp của 0.235.0).
 - `failed` rõ ràng (dịch vụ trả lỗi): được gọi lại.
 
-Chỉ áp cho lượt có `job` trong `turn_context` (việc Kanban gắn vào lúc chạy). Chat thường không có
-`job` nên đi thẳng như cũ. Loop không cần: vòng hỏng không được chạy lại, vòng sau là việc mới.
+Chỉ áp cho lượt có `job` trong `turn_context` (việc Kanban, nhắc hẹn và vòng lặp gắn vào lúc chạy). Chat thường không
+có `job` nên đi thẳng như cũ. Vòng lặp bị máy chủ tắt giữa chừng được chạy lại với cùng `job`; vòng sau là việc mới.
 
 Sổ dùng chung công thức băm tham số với `capability_executor.arguments_hash` (json sort_keys) và
 chung bộ trạng thái với sổ write của Adaptive Runtime (STARTED/SUCCEEDED/UNKNOWN), nhưng là bảng

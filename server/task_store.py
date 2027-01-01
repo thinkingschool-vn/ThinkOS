@@ -22,6 +22,7 @@ import identity
 import team_migration
 
 
+REPORTED = ("done", "review", "blocked")     # a run that ends like this is told to whoever asked
 VALID_STATUS = {
     "triage", "todo", "ready", "running", "review", "blocked", "done",
     "cancelled", "archived",
@@ -341,6 +342,9 @@ class TaskStore:
                 self._db.execute(
                     "ALTER TABLE tasks ADD COLUMN not_before REAL NOT NULL DEFAULT 0"
                 )
+            # 1 from the moment a run is over until its report is out: a server that ends in between tells it at the next start.
+            if "report_due" not in cot:
+                self._db.execute("ALTER TABLE tasks ADD COLUMN report_due INTEGER NOT NULL DEFAULT 0")
             # Làn `team` (0.140.0, nhóm chat): việc nhóm là dòng `tasks` với lane='team' và trạng
             # thái riêng `team_*`, nên next_candidate/reclaim_stale của Kanban (kể cả bản cũ khi hạ
             # phiên bản) không bao giờ nhặt. `team_prio` để null = việc thường.
@@ -1584,12 +1588,13 @@ class TaskStore:
                        SET status=?, result=?, block_kind=?, block_reason=?,
                            metadata_json=?, artifacts_json=?, claimed_by='',
                            claim_expires_at=0, not_before=?, last_heartbeat_at=?,
-                           current_run_id='', updated_at=?
+                           current_run_id='', updated_at=?, report_due=?
                        WHERE id=?""",
                     (
                         status, (result or "")[:20000], block_kind or "",
                         (block_reason or "")[:2000], _json(metadata or {}),
-                        _json(artifacts or []), float(not_before or 0.0), ts, ts, task_id,
+                        _json(artifacts or []), float(not_before or 0.0), ts, ts,
+                        int(status in REPORTED and bool(worker_id)), task_id,
                     ),
                 )
                 if keep_attempt:
@@ -1620,6 +1625,20 @@ class TaskStore:
                 self._db.rollback()
                 raise
         return self.get_task(task_id)
+
+    def unreported(self) -> list[str]:
+        """The jobs of Kanban workers that are over and whose report is not out. At a start: the server ended before it was.
+        A voice job has no run: it tells the chat of its call by itself, whatever mark its card has."""
+        with self._lock:
+            rows = self._db.execute(
+                f"SELECT id FROM tasks WHERE report_due=1 AND status IN ({','.join('?' * len(REPORTED))}) "
+                "AND EXISTS (SELECT 1 FROM task_runs WHERE task_id=tasks.id) ORDER BY updated_at", REPORTED).fetchall()
+        return [str(row["id"]) for row in rows]
+
+    def report_sent(self, task_ids: Iterable[str]) -> None:
+        with self._lock:
+            self._db.executemany("UPDATE tasks SET report_due=0 WHERE id=?", [(str(tid),) for tid in task_ids])
+            self._db.commit()
 
     def complete(
         self,

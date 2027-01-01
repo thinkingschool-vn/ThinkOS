@@ -11,7 +11,10 @@ import loop_guard   # never on uvloop: its fork can freeze the server for good (
 loop_guard.keep_asyncio()
 import port_guard
 port_guard.claim_port()
+import server_lock   # one server per state folder: waits for the one before it, or ends here
+server_lock.claim()
 import brain_seed_i18n   # file hạt giống của brain mới theo ngôn ngữ người dùng
+import background_lock   # which server runs the reminders and loops of these brains
 import brain_label   # tên hiển thị của brain, tách khỏi thư mục (0.219.0)
 import brain_export   # xuất/nhập cả bộ não thành một file .zip (2026-11-09)
 import brain_inbox   # the customer chats of one brain, for its scripts (2026-12-24)
@@ -124,6 +127,7 @@ import antigravity_cli   # bộ não thứ 10: Antigravity CLI (`agy`) - bản G
 import grok_cli          # bộ não thứ 11: Grok Build CLI (`grok`) - gói SuperGrok / X Premium+
 import engine_grants     # D8: Grok Build's and Antigravity's own tools for an account the owner chose
 import secret_guard       # the tripwire on Javis's secret files (the granted Grok turn judges step arguments with it)
+import thinkos_line
 import thinkos_plans   # reads handed to the Rust server, only when it asked for them
 import sign_in_verdict  # a password check the Rust server made, used only when it matches what is read here
 import totp            # xác thực 2 lớp (TOTP) cho cổng đăng nhập - thuần toán, không đụng cấu hình
@@ -212,6 +216,7 @@ import usage_saving   # tiết kiệm đối chứng ngược, mốc sự kiện
 import context_runtime   # Phase 0-8: trace + Registry/Resolver/Compiler + canary paths
 import release_channel   # THINKOS_UPDATE_REPO: where new releases come from, if anywhere
 import release_feed      # the one scheduled check for new releases (release_feed.py)
+import replace_file      # os.replace that waits for a reader on Windows
 import install_ping      # daily install count: a turn starting is activity (install_ping.py)
 import turn_context      # who is talking in this turn, for tool hooks (`turn` in pre/post_tool_call)
 import identity          # which account a request or a dashboard turn belongs to
@@ -242,6 +247,7 @@ import resonance_api           # Javis Resonance MVP: API thẻ mục tiêu và 
 import agent_presence          # Auto registry in step with the assistant files (pack reinstall, 2026-11-11)
 import limit_learner          # học hạn mức từ chính lỗi nhà cung cấp trả về
 import limit_resume           # tự chạy lại lượt chat khi gói thuê bao mở lại hạn mức
+import damaged_store         # reminders.json and loop-state.json that cannot be read are kept aside
 import turn_ledger            # chat turns in flight, on disk: a restart cuts them, the next process runs them again
 import quota_scheduler        # sổ cái TPM dùng chung (Việc 6)
 import model_limits           # hạn mức GỢI Ý theo provider, để khai quota profile cho canary
@@ -894,7 +900,7 @@ def _atomic_write_text(path, content: str, encoding: str = "utf-8"):
                 os.fsync(fh.fileno())
             except OSError:
                 pass
-        os.replace(tmp, p)
+        replace_file.replace(tmp, p)
     except Exception:
         try:
             if tmp.exists():
@@ -20307,11 +20313,13 @@ async def _bo_vao_hom_thu(owner_chat, text, *, kind="answer", label="", source="
                       and not (dec.get("verdict") == "loud" and dec.get("level") == "urgent"))
         if hidden:
             quiet = True
-        item = inbox.add(text, kind=kind, session_id=sid, source=source, label=label, title=title,
-                         summary=summary or notice_text.summary(text, title or inbox._title_from_text(text)),
-                         read=bool(quiet), channel=kenh, brain=brain, dedup=dedup, routing=routing,
-                         group=dec.get("group") or "", level=dec.get("level") or "", sig=dec.get("sig") or "",
-                         filtered=filtered, why=dec.get("why") or "", hidden=hidden, user_id=user_id)
+        # In a worker thread: writing the file may have to wait for a program that reads it (replace_file.py).
+        item = await asyncio.to_thread(
+            inbox.add, text, kind=kind, session_id=sid, source=source, label=label, title=title,
+            summary=summary or notice_text.summary(text, title or inbox._title_from_text(text)),
+            read=bool(quiet), channel=kenh, brain=brain, dedup=dedup, routing=routing,
+            group=dec.get("group") or "", level=dec.get("level") or "", sig=dec.get("sig") or "",
+            filtered=filtered, why=dec.get("why") or "", hidden=hidden, user_id=user_id)
     except Exception as e:
         print(f"[inbox] bỏ thư lỗi: {type(e).__name__}: {e}", file=sys.stderr)
         return None
@@ -20870,6 +20878,7 @@ loop_feature = self_improve.register(app, self_improve.LoopDeps(
     # A lambda: `_agent_job_spec` is defined further down, after `_agent_persona`.
     agent_job_spec=lambda brain, slug: _agent_job_spec(brain, slug, tag="loop"),
     aux_swap_spec=_aux_swap_spec,
+    brains_dir=BRAINS_DIR,
 ))
 
 _LOOP_LOCK = loop_feature.lock   # shim: giữ tên cũ cho code phía dưới (scheduler)
@@ -21464,6 +21473,7 @@ async def _incident_retry_reminder(inc: dict) -> tuple:
         # ones so it gets its own inbox entry and schedules no further retries.
         run["retry_of"] = rem["last_slot"]
         run["retry_count"] = len(reminders_mod.RETRY_DELAYS_S) + 1
+    run["by_hand"] = True       # not by its due time
     reminders_feature._chay_nen(brain, run)
     return True, "reminder fired again"
 
@@ -21591,22 +21601,53 @@ async def cache_keepwarm_set(payload: dict = Body(None)):
     return {"ok": True, **cur}
 
 
+def _schedules_wanted() -> bool:
+    return not cfgmod.read_settings().get("schedules_off_here")
+
+
 def schedules_run_here() -> bool:
     """False when the owner switched scheduled work off on THIS machine. The flag lives in settings.json, which
     never syncs, while reminders and loops sync to every machine through the brain repo: without it, a reminder
-    fires once on each machine running Javis."""
-    return not cfgmod.read_settings().get("schedules_off_here")
+    fires once on each machine running Javis. Also False while another server runs the schedules of these brains."""
+    return background_lock.may_run() and _schedules_wanted()
+
+
+def _schedules_answer() -> dict:
+    why = background_lock.why() if _schedules_wanted() else ""
+    return {"ok": True, "runs": schedules_run_here(), **({"why": why} if why else {})}
+
+
+_SCHEDULES_TICK = [False]     # the 30 second loop is at its steps for reminders, loops and habits
+
+
+def _schedules_busy() -> bool:
+    """Something of the brains' schedules runs here. Reads only, from any thread."""
+    return bool(_SCHEDULES_TICK[0] or reminders_feature._dang_chay or loop_feature.lock.locked())
+
+
+def _follow_brains_lock() -> None:
+    background_lock.follow(BRAINS_DIR, _schedules_wanted, _schedules_busy)
+
+
+async def _keep_following_brains_lock() -> None:
+    while True:
+        await asyncio.sleep(background_lock.RETRY_S)
+        try:
+            await asyncio.to_thread(_follow_brains_lock)
+        except Exception as e:  # noqa: BLE001 - tried again at the next round
+            print(f"[background-lock] {type(e).__name__}: {e}", file=sys.stderr)
 
 
 @app.get("/schedules/this-machine")
 async def schedules_this_machine_get():
-    return {"ok": True, "runs": schedules_run_here()}
+    return _schedules_answer()
 
 
 @app.post("/schedules/this-machine")
 async def schedules_this_machine_set(runs: str = Form("1")):
     cfgmod.update_settings({"schedules_off_here": runs.strip().lower() not in ("1", "true", "on", "yes")})
-    return {"ok": True, "runs": schedules_run_here()}
+    await asyncio.to_thread(_follow_brains_lock)
+    return _schedules_answer()
 
 
 @app.get("/viec/all")
@@ -22784,6 +22825,7 @@ async def plugins_remove(slug: str = Form(...), removed: str = Form("1"),
 # Mốc lần dọn media gần nhất. Dùng list 1 phần tử để hàm lồng bên trong _scheduler_loop
 # gán được mà không cần `global`. Khởi tạo 0.0 -> chạy ngay ở tick đầu sau khi server lên.
 _MEDIA_GC_LAST = [0.0]
+_BRAINS_LOCK_TASK: list = []   # keeps the task of _keep_following_brains_lock alive
 
 
 @app.on_event("startup")
@@ -22791,6 +22833,8 @@ async def _start_scheduler():
     # Bootstrap bảo mật cho deploy public: (1) tạo admin từ env nếu có; (2) nếu vẫn chưa có admin
     # mà đang public → in MÃ THIẾT LẬP ra log để chính chủ tạo tài khoản (chống kẻ chỉ-có-URL chiếm admin).
     import sys as _sys
+    if server_lock.is_server():
+        thinkos_line.heed_signals()   # a stop may end the engines too: what fails from then on is no failure of the work
     _migrate_legacy_brain()   # dữ liệu brain cũ → <BRAINS_DIR>/Brain Default (không mất data)
     _ensure_default_brain()   # brain mặc định có sẵn cấu trúc chuẩn (ghi được trên mount /brains)
     _sync_system_all_brains() # năng lực hệ thống → mọi brain (update theo phiên bản app)
@@ -22826,6 +22870,11 @@ async def _start_scheduler():
         tasks_feature.start()
     except Exception as e:
         print(f"[kanban start] {e}", file=_sys.stderr)
+    try:
+        await asyncio.to_thread(_follow_brains_lock)   # before the first look at what is due
+    except Exception as e:
+        print(f"[background-lock] {e}", file=_sys.stderr)
+    _BRAINS_LOCK_TASK.append(asyncio.create_task(_keep_following_brains_lock()))
     try:
         watch_feature.start()      # 0.239.0: vòng canh trang web (web_watch.py), không gọi model
     except Exception as e:
@@ -22896,10 +22945,14 @@ async def _start_scheduler():
         while True:
             try:
                 await asyncio.sleep(30)
+                await damaged_store.tell(lambda text: _loop_notify(text, source="schedules", level="urgent"))
+                _SCHEDULES_TICK[0] = True
                 # 1) Multi-loop tự cải thiện: mỗi tick chọn TỐI ĐA 1 loop đến hạn
                 #    (quá hạn lâu nhất), chạy tuần tự qua lock toàn cục.
                 try:
-                    if schedules_run_here():
+                    if SCHEDULE_CLOCK.keeps_time():
+                        pass            # the Rust server asks what is due
+                    elif schedules_run_here():
                         await loop_feature.tick()
                 except Exception as lpe:
                     print(f"[loop tick] {type(lpe).__name__}: {lpe}", file=__import__('sys').stderr)
@@ -22916,13 +22969,17 @@ async def _start_scheduler():
                     print(f"[kanban tick] {type(te).__name__}: {te}", file=__import__('sys').stderr)
                 # 3b) Nhắc hẹn từ chat: tới giờ → bắn Telegram (mode task: chạy engine rồi báo)
                 try:
-                    if schedules_run_here():
+                    if SCHEDULE_CLOCK.keeps_time():
+                        pass            # the Rust server asks what is due
+                    elif schedules_run_here():
                         await reminders_feature.tick()
-                    await my_tasks_feature.tick()   # habit reminders (0.424.0)
+                    if schedules_run_here():
+                        await my_tasks_feature.tick()   # habit reminders (0.424.0)
                     # 0.202.0: prompt-cache keep-warm (off unless switched on, see cache_keepwarm.py).
                     asyncio.create_task(_KEEPWARM.tick())
                 except Exception as rte:
                     print(f"[reminders tick] {type(rte).__name__}: {rte}", file=__import__('sys').stderr)
+                _SCHEDULES_TICK[0] = False
                 # 3b2) Bộ phán xử tự soát (0.77.0): tick() tự giữ nhịp 30 phút, đo các lần soát cũ rồi khởi tối đa
                 #      một lần soát mới chạy NỀN (create_task), nên không giữ chân vòng lặp này.
                 try:
@@ -24586,8 +24643,11 @@ def inbox_list(request: Request, limit: int = 50):
 async def inbox_read(request: Request, payload: dict = Body(None)):
     """Đánh dấu đã đọc. `id` một mẩu, `ids` một danh sách, `session_id` cả hội thoại, `all` toàn bộ.
     Only the items of the account asking: "all" never marks another account's bell read."""
-    p = payload or {}
-    who = _account_of(request)
+    return await asyncio.to_thread(_inbox_mark_read, payload or {}, _account_of(request))
+
+
+def _inbox_mark_read(p: dict, who) -> dict:
+    """In a worker thread: writing the bell may have to wait for a program that reads its file (replace_file.py)."""
     if p.get("all"):
         return {"ok": True, "changed": inbox.doc_het(who), "unread": inbox.so_chua_doc(who)}
     if p.get("session_id"):
@@ -24603,8 +24663,8 @@ async def inbox_read(request: Request, payload: dict = Body(None)):
 @app.post("/inbox/delete")
 async def inbox_delete(request: Request, payload: dict = Body(None)):
     who = _account_of(request)
-    ok = inbox.xoa(str((payload or {}).get("id") or ""), who)
-    return {"ok": ok, "unread": inbox.so_chua_doc(who)}
+    ok = await asyncio.to_thread(inbox.xoa, str((payload or {}).get("id") or ""), who)
+    return {"ok": ok, "unread": await asyncio.to_thread(inbox.so_chua_doc, who)}
 
 
 # ── 0.403.0: Javis Core, the notification commander (docs/dev/2026-10-javis-core-chi-huy-thong-bao.md) ────────────
@@ -24631,7 +24691,7 @@ async def inbox_react(request: Request, payload: dict = Body(None)):
         return JSONResponse({"ok": False, "error": localefmt.chu("Cảm xúc không hợp lệ", "Invalid reaction")}, status_code=400)
     if axis and axis not in notify_policy.AXES:
         return JSONResponse({"ok": False, "error": localefmt.chu("Lựa chọn không hợp lệ", "Invalid choice")}, status_code=400)
-    item = inbox.phan_hoi(iid, value, axis, user=_account_of(request))
+    item = await asyncio.to_thread(inbox.phan_hoi, iid, value, axis, user=_account_of(request))
     if not item:
         return JSONResponse({"ok": False, "error": localefmt.chu("Không còn thông báo này", "This notice is gone")},
                             status_code=404)
@@ -45590,3 +45650,20 @@ async def local_mcp_callback(request: Request, state: str = "", code: str = "",
 async def batch_reads(request: Request):
     import read_batch
     return await read_batch.handle(app, request)
+
+
+# ============================================================
+# The clock of reminders and loops in the Rust server (schedule_clock.py, docs/dev/rust/dot-5-dac-ta.md).
+# The last startup step: whatever is due may run from here on.
+# ============================================================
+import schedule_clock  # noqa: E402
+import schedule_work  # noqa: E402
+
+SCHEDULE_CLOCK = schedule_clock.ScheduleClock(
+    {"reminder": schedule_work.ReminderWork(reminders_feature), "loop": schedule_work.LoopWork(loop_feature)},
+    runs_here=lambda: schedules_run_here(), closing=lambda: turn_ledger.closing)
+
+
+@app.on_event("startup")
+async def _start_schedule_clock():
+    SCHEDULE_CLOCK.start()

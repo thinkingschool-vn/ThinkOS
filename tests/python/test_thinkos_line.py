@@ -940,3 +940,36 @@ def test_the_arguments_judged_are_the_ones_sent(own_pool):
     run(go())
     assert seen[-1]["args"] == {"zone": "z", "a": 1}
     assert seen[-1]["gate"]["perm"] == "safe"
+
+
+def test_the_end_of_the_rust_server_is_told_apart_from_having_none(monkeypatch):
+    import asyncio
+    monkeypatch.setattr(thinkos_line, "_door", None)
+    monkeypatch.setattr(thinkos_line, "_had_door", False)
+    assert not asyncio.run(thinkos_line.server_goes())          # Python alone: a failure is a failure
+    thinkos_line.configure(1, "k")
+    assert not thinkos_line.server_gone() and not asyncio.run(thinkos_line.server_goes(0.1))
+
+    async def ends_a_moment_later():
+        asyncio.get_running_loop().call_later(0.1, thinkos_line.configure, None, None)
+        return await thinkos_line.server_goes()
+    assert asyncio.run(ends_a_moment_later()) and thinkos_line.server_gone()
+
+
+def test_a_signal_to_stop_is_known_under_uvicorn_alone(monkeypatch):
+    """The handler that was there still runs, after ours."""
+    import signal
+    before, heard = signal.getsignal(signal.SIGTERM), []
+    signal.signal(signal.SIGTERM, lambda *args: heard.append((args[0], thinkos_line.is_stopping())))
+    others = {number: signal.getsignal(number) for number in (signal.SIGINT, getattr(signal, "SIGBREAK", signal.SIGINT))}
+    try:
+        thinkos_line.heed_signals()
+        assert not thinkos_line.is_stopping()
+        signal.raise_signal(signal.SIGTERM)
+        assert heard == [(signal.SIGTERM, True)]
+        import asyncio
+        assert asyncio.run(thinkos_line.server_goes())
+    finally:
+        for number, handler in {**others, signal.SIGTERM: before}.items():
+            signal.signal(number, handler)
+        thinkos_line.configure(None, None)

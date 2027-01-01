@@ -45,6 +45,7 @@ import plugins_host
 import once_ledger
 import task_store
 import install_ping   # daily install count (on activity)
+import thinkos_line
 import turn_context
 import verify_rubric      # the six criteria every independent check applies (after Harness2)
 from task_store import TaskStore, VALID_STATUS, agent_prefix as _agent_prefix
@@ -587,6 +588,8 @@ class TasksFeature:
         self._verify_jobs: set[asyncio.Task] = set()
         # Reason given with a cancel of a running job, read by that worker when it stops (`cancel`).
         self._cancel_reasons: dict[str, str] = {}
+        # Jobs that were over when the last server ended, and not reported. Told at the first `tick`.
+        self._unreported: list[str] = []
         self.router = self._make_router()
 
     # ------------------------------------------------------------------
@@ -736,6 +739,7 @@ class TasksFeature:
         # 16/11/2026: jobs the restart cut short go back to the queue now, once per process (task_store.reclaim_boot).
         if not getattr(self, "_boot_reclaimed", False):
             self._boot_reclaimed = True
+            self._unreported = self.store.unreported()
             for root in self._brain_roots():
                 try:
                     if self.store.reclaim_boot(root):
@@ -775,6 +779,11 @@ class TasksFeature:
         It only registers/migrates boards and wakes the independent dispatcher. It
         never waits for a model run, so reminders and cron cannot be delayed.
         """
+        cut, self._unreported = self._unreported, []
+        if cut:
+            telling = asyncio.create_task(self._report_cut(cut))
+            self._bg.add(telling)
+            telling.add_done_callback(self._bg.discard)
         brains = list(brains or [])
         if brains:
             active = set(self._worker_ids.values())
@@ -789,6 +798,15 @@ class TasksFeature:
             # Performance (2026-11-08): SQLite writes and file checks, so in a worker thread (see _dispatch_available).
             await asyncio.to_thread(_run)
         self.wake()
+
+    async def _report_cut(self, task_ids: list[str]) -> None:
+        """Not at the start itself: by the first tick the chats and channels are up. The key of a report keeps one that
+        got as far as the bell from ringing twice."""
+        for tid in task_ids:
+            task = await asyncio.to_thread(self.store.get_task, tid)
+            if task and task.get("status") in task_store.REPORTED:
+                with localefmt.job_context((task.get("metadata") or {}).get("languages")):
+                    await self._report_once(task)
 
     async def _dispatcher_loop(self) -> None:
         while not self._closing:
@@ -888,6 +906,8 @@ class TasksFeature:
     async def _claim_and_spawn(self, task_id: str) -> bool:
         if task_id in self._workers and not self._workers[task_id].done():
             return False
+        if self._closing or thinkos_line.is_stopping() or thinkos_line.server_gone():
+            return False     # the next server starts it
         worker_id = f"worker:{os.getpid()}:{uuid.uuid4().hex[:8]}"
 
         def _claim() -> Optional[dict]:
@@ -956,7 +976,9 @@ class TasksFeature:
                     self._specify(task), timeout=SPECIFIER_TIMEOUT_SECONDS
                 )
                 het_luot = self._het_luot(error, "") if error else None
-                if het_luot:
+                if spec.get("specifier") == "heuristic" and await thinkos_line.server_goes():
+                    await self._back_to_the_queue(tid, worker_id)     # the AI was cut off, it did not fail
+                elif het_luot:
                     final_task = self._hoan_vi_het_luot(tid, worker_id, het_luot)
                 elif error:
                     final_task = await asyncio.to_thread(self.store.block, tid, worker_id, "transient", error, transient=True)
@@ -1027,6 +1049,9 @@ class TasksFeature:
                 # Một lời gọi ra ngoài hết giờ hay đứt kết nối giữa chừng: chạy lại hay báo xong đều có thể sai.
                 final_task = await asyncio.to_thread(self.store.ask, tid, worker_id, self._cau_hoi_ghi_ngoai(treo), result=result,
                                             extra_meta={"once_pending": True})
+                return
+            if (error or not str(result or "").strip()) and await thinkos_line.server_goes():
+                await self._back_to_the_queue(tid, worker_id)
                 return
             # Soi CẢ result: nhà cung cấp hay in câu hết lượt ngay chỗ câu trả lời chứ không
             # báo lỗi, và bản trước coi đó là việc XONG với "kết quả" là một câu tiếng Anh.
@@ -1126,9 +1151,7 @@ class TasksFeature:
                 # `cancelled` câm cho việc đang chạy, nên mỗi lần bấm Cập nhật là việc nền dở
                 # dang biến mất, không thông báo, không chạy lại. Trả về ready (không tính lượt)
                 # để dispatcher nhặt lại sau khi khởi động.
-                await asyncio.to_thread(self.store.block, tid, worker_id, "transient",
-                                 "Máy chủ khởi động lại giữa chừng, việc sẽ tự chạy lại.",
-                                 transient=True, keep_attempt=True)
+                await self._back_to_the_queue(tid, worker_id)
             else:
                 await asyncio.to_thread(self.store.cancel_running, tid, why)
             raise
@@ -1138,7 +1161,9 @@ class TasksFeature:
             # tiếp và gửi/ghi thật, trong khi dispatcher đã nhặt lại việc và chạy bản thứ hai.
             cancel_all(f"dispatch:{tid}")
             het_luot = self._het_luot(str(exc), "")
-            if het_luot:
+            if await thinkos_line.server_goes():
+                await self._back_to_the_queue(tid, worker_id)
+            elif het_luot:
                 final_task = self._hoan_vi_het_luot(tid, worker_id, het_luot)
             else:
                 final_task = await asyncio.to_thread(self.store.block, tid,
@@ -1150,9 +1175,14 @@ class TasksFeature:
             heartbeat.cancel()
             await asyncio.gather(heartbeat, return_exceptions=True)
             await self._asnapshot(root)
-            if final_task and final_task.get("status") in ("done", "review", "blocked"):
-                await self._report(final_task)
+            if final_task and final_task.get("status") in task_store.REPORTED:
+                await self._report_once(final_task)
                 await self._hoc_tu_viec(root, final_task)
+
+    async def _back_to_the_queue(self, tid: str, worker_id: str) -> None:
+        """This server stops in the middle of the job. The next one runs it, and the attempt does not count."""
+        await asyncio.to_thread(self.store.block, tid, worker_id, "transient",
+                                "Máy chủ khởi động lại giữa chừng, việc sẽ tự chạy lại.", transient=True, keep_attempt=True)
 
     # ------------------------------------------------------------------
     # AI specification and execution lanes
@@ -2118,6 +2148,7 @@ Return ONLY one line of JSON, no markdown:
         except Exception:
             cho = []
         self._ro_bao.setdefault(chat_id, []).append({
+            "id": str(task.get("id") or ""),
             "title": str(task.get("title") or ""),
             "reason": (localefmt.chu(LY_DO_CAN_QUYEN, "This action changes external data.")
                        if task.get("block_reason") == LY_DO_CAN_QUYEN else
@@ -2166,6 +2197,7 @@ Return ONLY one line of JSON, no markdown:
                     **_report_extra(self.deps.report, root, "", "urgent" if kieu == "permission" else "", user=who))
             except Exception as e:
                 print(f"[kanban] báo gộp việc kẹt lỗi: {type(e).__name__}: {e}", file=sys.stderr)
+            await asyncio.to_thread(self.store.report_sent, [it["id"] for it in nhom])
 
     @staticmethod
     def _tin_tam_dung(items: list, kieu: str) -> list:
@@ -2416,6 +2448,12 @@ Return ONLY one line of JSON, no markdown:
         self.wake()
         return {"ok": True, "status": done["status"],
                 "orchestration": await asyncio.to_thread(self.store.board_mode, str(done["brain_root"]))}
+
+    async def _report_once(self, task: dict) -> None:
+        await self._report(task)
+        tid = str(task.get("id") or "")
+        if not any(tid == item["id"] for items in self._ro_bao.values() for item in items):   # else `_xa_bao` tells it
+            await asyncio.to_thread(self.store.report_sent, [tid])
 
     async def _report(self, task: dict) -> None:
         if not self.deps.report:

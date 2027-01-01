@@ -11,6 +11,7 @@ import json
 import os
 import queue
 import secrets
+import signal
 import socket
 import subprocess
 import sys
@@ -19,6 +20,7 @@ import time
 
 import httpx
 import pytest
+import uvicorn
 from websockets.exceptions import InvalidStatus
 from websockets.sync.client import connect as ws_connect
 
@@ -353,9 +355,19 @@ def test_no_line_is_opened_once_the_rust_server_is_gone(monkeypatch):
         os.close(theirs)
         with pytest.raises(SystemExit):
             bridge._watch(ours, threading.Event())
-        assert not thinkos_line.available("mcp")
+        assert not thinkos_line.available("mcp") and thinkos_line.is_stopping()
     finally:
         os.close(ours)
+        thinkos_line.configure(None, None)
+
+
+def test_a_signal_to_stop_is_known_at_once():
+    """It may end the engines too, before the shutdown step of main.py: what they answer then is not their work."""
+    server = bridge.Server(uvicorn.Config(lambda: None), "state", threading.Event())
+    try:
+        server.handle_exit(signal.SIGTERM, None)
+        assert server.should_exit and thinkos_line.is_stopping()
+    finally:
         thinkos_line.configure(None, None)
 
 

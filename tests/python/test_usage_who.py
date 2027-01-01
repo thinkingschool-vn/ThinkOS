@@ -157,10 +157,13 @@ check("3. a reminder task run with no turn of its own runs in one that names its
       got.get("brain") == str(_BRAINS / "Work") and got.get("kenh") == "background", got)
 
 
-class FakeLoops:
+class FakeLoops(self_improve.LoopFeature):
     lock = asyncio.Lock()
     deps = SimpleNamespace(brain_root=lambda b: str(b))
     _running = None
+
+    def __init__(self):
+        pass
 
     def get_loop(self, brain, slug):
         return {"name": slug, "mode": "full"}
@@ -306,11 +309,11 @@ check("4. the channel and member lanes get one usage event per Grok turn, not tw
       got == [{"type": "usage", "input": 300, "output": 40}], got)
 
 # ---- 3 (cont.). the scheduled reminder firing, team steps and pulse turns ----
-# A scheduled firing binds its own turn in `_fire`, so `_run_task` (driven above) never stamps it. `_fire` needs a full
+# A scheduled firing binds its own turn in `_task_turn`, so `_run_task` (driven above) never stamps it. It needs a full
 # reminder store to drive, so its stamp is pinned on the source: the line right after the turn is made.
 import inspect  # noqa: E402
 
-_src = inspect.getsource(reminders.RemindersFeature._fire).splitlines()
+_src = inspect.getsource(reminders.RemindersFeature._task_turn).splitlines()
 _at = [i for i, x in enumerate(_src) if 'turn_context.make("reminder"' in x]
 check("3. a scheduled reminder firing stamps the brain on the turn it binds",
       len(_at) == 1 and '_turn["brain"] = str(brain' in _src[_at[0] + 1], _at)

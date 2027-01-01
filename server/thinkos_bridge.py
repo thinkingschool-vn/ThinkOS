@@ -209,6 +209,10 @@ class Server(uvicorn.Server):
         if self.started and not self._gone.is_set():
             announce(ready=True, state_dir=self._state_dir)
 
+    def handle_exit(self, sig, frame) -> None:
+        thinkos_line.stop()
+        super().handle_exit(sig, frame)
+
     async def shutdown(self, sockets=None) -> None:
         # Not only when stdin ends: on SIGTERM the Rust server still sends requests here, and the port is held.
         threading.Thread(target=_force_exit, name="thinkos-bridge-stop", daemon=True).start()
@@ -227,7 +231,7 @@ def _watch(pipe: int, gone: threading.Event) -> None:
     except OSError:   # Windows can report a broken pipe instead of an end of file
         pass
     # Before anything else: the port of the line is free again, and whoever takes it must not be sent the key.
-    thinkos_line.configure(None, None)
+    thinkos_line.leave()
     gone.set()
     _force_exit()
 
@@ -238,7 +242,9 @@ def _force_exit() -> None:
     os._exit(1)
 
 
-def _load_main():
+def _load_main(gone: threading.Event):
+    import server_lock
+    server_lock.hold(stop=gone.is_set)   # before main: the server before this one may still be stopping
     import main   # reads .env and the settings: the whole of ThinkOS
     return main.app, os.path.abspath(main.cfgmod.STATE_DIR)
 
@@ -255,8 +261,8 @@ def server_config(app, key: bytes) -> uvicorn.Config:
 BEHIND_RUST = "THINKOS_BEHIND_RUST"   # tells main.py that another process holds the public port
 
 
-def run(load=_load_main) -> int:
-    """Serve until told to stop. `load` returns the app and its state folder. Returns the exit code."""
+def run(load=None) -> int:
+    """Serve until told to stop. `load` returns an app and its state folder, None: ThinkOS. Returns the exit code."""
     if sys.stdin is not None and sys.stdin.isatty():
         return _not_by_hand("stdin is a terminal")
     try:
@@ -274,7 +280,7 @@ def run(load=_load_main) -> int:
         os.environ[BEHIND_RUST] = "1"
         announce(port=listener.getsockname()[1])
         heed_env_file(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env"))
-        app, state_dir = load()
+        app, state_dir = load() if load else _load_main(gone)
         if gone.is_set():
             return 0
         Server(server_config(app, key), state_dir, gone).run(sockets=[listener])
