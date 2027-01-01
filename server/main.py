@@ -2492,8 +2492,8 @@ async def auth_login(request: Request, username: str = Form(...), password: str 
             # off or gone. It opens again by itself when the plugin is back.
             _sec(request, "login_fail", user=username, detail="account paused: no permission provider")
             return JSONResponse({"ok": False, "paused": True, "error": localefmt.chu(
-                "Tài khoản này đang tạm dừng. Hãy báo chủ máy ThinkOS bật lại phần quản lý người dùng.",
-                "This account is paused. Ask the owner of this ThinkOS to turn user management back on.")},
+                "Tài khoản này đang tạm dừng. Hãy báo chủ máy ThinkOS bật lại trang Nhân viên.",
+                "This account is paused. Ask the owner of this ThinkOS to turn the Staff page back on.")},
                 status_code=403)
         keep = str(remember or "").strip().lower() not in ("0", "false", "no", "off")
         # A temporary password (2026-12-20): the session is made, held to setting the account's own password
@@ -2915,9 +2915,9 @@ async def invite_redeem(request: Request):
         # D12: the password is set, but nothing can say what this account may do while user management is off. The
         # person signs in once it is back on.
         return JSONResponse({"ok": False, "paused": True, "error": localefmt.chu(
-            "Đã lưu mật khẩu. Tài khoản đang tạm dừng: hãy báo chủ máy ThinkOS bật lại phần quản lý người dùng, rồi "
+            "Đã lưu mật khẩu. Tài khoản đang tạm dừng: hãy báo chủ máy ThinkOS bật lại trang Nhân viên, rồi "
             "đăng nhập.",
-            "Your password is saved. The account is paused: ask the owner of this ThinkOS to turn user management back "
+            "Your password is saved. The account is paused: ask the owner of this ThinkOS to turn the Staff page back "
             "on, then sign in.")}, status_code=403)
     # `user`: the name this person signs in with next time; the page shows it once (set-password.js).
     return _session_cookie(JSONResponse({"ok": True, "user": user}),

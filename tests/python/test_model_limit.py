@@ -367,6 +367,16 @@ said = [main._member_model_not_granted(), main._member_model_refusal("lan", {"mo
 check("8. a refusal of a model does not speak of a brain", not any("bộ não" in s.lower() for s in said)
       and all("model" in s.lower() for s in said), said)
 
+# 9. What a person reads names the page where rights are given, not a "user management" nobody finds in the menu.
+import mcp_hub            # noqa: E402
+import member_chat        # noqa: E402
+
+for source in (main, mcp_hub, member_chat):
+    text = Path(source.__file__).read_text(encoding="utf-8")
+    check(f"9. {source.__name__} names the Staff page", "phần quản lý người dùng" not in text
+          and "in user management" not in text and "turn user management" not in text)
+check("9. the two refusals", "trang Nhân viên" in mcp_hub._NOT_GRANTED[0] and "the Staff page" in mcp_hub._NOT_GRANTED[1])
+
 print()
 if _fails:
     print("FAIL:", len(_fails), _fails)

@@ -87,7 +87,7 @@
     warn_brain_team: "Mọi người trong team sẽ đọc được mọi ghi chú và trí nhớ trong bộ não {name}.",
     warn_plan: "Nhiều người dùng chung một gói cá nhân nằm ngoài cách dùng thông thường của nhà cung cấp. Tài khoản có thể bị khóa.",
     plan_yes: "Tôi hiểu và vẫn chia sẻ", plan_needed: "Muốn chia sẻ gói cá nhân thì tích ô xác nhận ngay dưới gói đó.",
-    warn_limit: "Trần chỉ tính tiền API. Lượt chạy bằng gói cá nhân không bị chặn.",
+    warn_limit: "Hạn mức chỉ tính tiền API. Lượt chạy bằng gói cá nhân không bị chặn.",
     limit: "Hạn mức", limit_per_day: "Mỗi người mỗi ngày", limit_usd: "Số USD mỗi ngày", limit_number: "Đặt một số",
     limit_next_person: "Theo team hoặc mức chung", limit_next_team: "Theo mức chung", limit_common: "Theo mức chung, {limit}",
     limit_bad: "Gõ một số từ 0 đến 10000, tối đa hai số lẻ, ví dụ 2,5.",

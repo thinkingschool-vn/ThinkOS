@@ -283,7 +283,8 @@ check("words of the design", () => {
   assert.equal(WORDS.vi.tab_people, "Người");
   assert.equal(WORDS.vi.warn_brain, "Người này sẽ đọc được mọi ghi chú và trí nhớ trong bộ não {name}.");
   assert.equal(WORDS.vi.warn_plan, "Nhiều người dùng chung một gói cá nhân nằm ngoài cách dùng thông thường của nhà cung cấp. Tài khoản có thể bị khóa.");
-  assert.equal(WORDS.vi.warn_limit, "Trần chỉ tính tiền API. Lượt chạy bằng gói cá nhân không bị chặn.");
+  assert.equal(WORDS.vi.warn_limit, "Hạn mức chỉ tính tiền API. Lượt chạy bằng gói cá nhân không bị chặn.");
+  assert.ok(!/trần(?![a-zà-ỹ])/i.test(JSON.stringify(WORDS.vi)), "one word for it: hạn mức");
 });
 check("a word is filled in as text", () => assert.equal(P.word("warn_brain", { name: "<b>{name}</b>" }, "vi"),
   "Người này sẽ đọc được mọi ghi chú và trí nhớ trong bộ não <b>{name}</b>."));
