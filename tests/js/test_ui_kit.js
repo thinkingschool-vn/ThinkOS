@@ -47,9 +47,10 @@ check("skeleton: one bar per row, busy and named", (sk.match(/class="uk-skel-row
   sk.includes('aria-busy="true"') && sk.includes('aria-label="' + vi["common.loading"] + '"'), sk);
 check("undo word in both languages", vi["common.undo"] && en["common.undo"]);
 
+let toastTall = 60;
 // Toast, in a window with the smallest DOM it needs and a clock the test turns by hand.
 function el(tag) {
-  const node = { tag, vars: {}, style: { setProperty(k, v) { node.vars[k] = v; } }, kids: [], parent: null, attrs: {}, listeners: {}, className: "", textContent: "", innerHTML: "", type: "",
+  const node = { tag, get offsetHeight() { return toastTall; }, contains(x) { return x === node || node.kids.includes(x); }, vars: {}, style: { setProperty(k, v) { node.vars[k] = v; } }, kids: [], parent: null, attrs: {}, listeners: {}, className: "", textContent: "", innerHTML: "", type: "",
     setAttribute(k, v) { node.attrs[k] = String(v); }, addEventListener(k, f) { node.listeners[k] = f; },
     appendChild(c) { c.parent = node; node.kids.push(c); return c; },
     remove() { if (node.parent) node.parent.kids = node.parent.kids.filter((x) => x !== node); node.parent = null; } };
@@ -58,7 +59,7 @@ function el(tag) {
 const body = el("body");
 const timers = new Map();
 let seq = 0;
-const ctx = { window: { t: (k) => "T:" + k }, document: { body, createElement: el, querySelectorAll: () => [] },
+const ctx = { window: { t: (k) => "T:" + k, addEventListener() {}, removeEventListener() {} }, document: { body, createElement: el, querySelectorAll: () => [], elementsFromPoint: () => [] },
   setTimeout: (f, ms) => { timers.set(++seq, { f, ms }); return seq; }, clearTimeout: (id) => timers.delete(id) };
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(ROOT, "dashboard", "ui-kit.js"), "utf8"), ctx);
@@ -105,26 +106,44 @@ check("toast: replaced, closed and timed out are told apart", why.join() === "ac
 W.toast("d", { onEnd: (w) => why.push(w) }); W.endToast("replaced");
 check("toast: another file can end it", why.pop() === "replaced" && !W.toastOpen());
 
-// The chat box: a toast at the foot of a phone stands above it, not on it. `boxes`: top and bottom of each one drawn.
-const low = (boxes, view) => {
-  ctx.window.innerHeight = 844; ctx.window.visualViewport = view;
-  ctx.document.querySelectorAll = () => boxes.map(([top, bottom, under]) => {
-    const node = { under, top, bottom, contains: (x) => x === node, getBoundingClientRect: () => ({ top, bottom, left: 10, width: 370, height: bottom - top }) };
-    return node;
-  });
-  const drawn = ctx.document.querySelectorAll();
-  ctx.document.querySelectorAll = () => drawn;
-  ctx.document.elementFromPoint = (x, y) => drawn.find((n) => !n.under && y > n.top && y < n.bottom) || null;
-  W.toast("x"); W.endToast();
-  return body.kids[0].vars["--toast-low"];
+// The chat box: a toast at the foot of the screen stands above it, not on it. `boxes`: top and bottom of each one, and
+// whether another page lies over it. `tall`: the toast's own height.
+let chatBoxes = [];
+const shape = (top, bottom) => ({ top, bottom, left: 10, width: 370, height: bottom - top });
+const view = (boxes, vv, tall = 60) => {
+  ctx.window.innerHeight = 844; toastTall = tall;
+  ctx.window.visualViewport = vv && Object.assign(eyes, vv);
+  chatBoxes = boxes.map(([top, bottom, under]) => { const node = { under, top, bottom, contains: (x) => x === node, getBoundingClientRect: () => shape(top, bottom) }; return node; });
 };
+ctx.document.querySelectorAll = () => chatBoxes;
+// The toast itself is the first thing at every point: on screen it may lie over the box it has to clear.
+ctx.document.elementsFromPoint = (x, y) => [toasts()[0]].filter(Boolean).concat(chatBoxes.filter((n) => !n.under && y > n.top && y < n.bottom));
+const listeners = (o) => { const on = {}; o.addEventListener = (k, f) => { (on[k] = on[k] || []).push(f); };
+  o.removeEventListener = (k, f) => { on[k] = (on[k] || []).filter((x) => x !== f); }; return on; };
+const eyes = {}, eyesOn = listeners(eyes), winOn = listeners(ctx.window);
+const settled = () => [...timers].filter(([, t]) => t.ms < 1000).forEach(([id, t]) => { timers.delete(id); t.f(); });
+const lowNow = () => body.kids[0].vars["--toast-low"];
+const low = (boxes, vv, tall) => { view(boxes, vv, tall); W.toast("x"); const at = lowNow(); W.endToast(); return at; };
 check("no chat box: nothing to stand on", low([]) === "0px");
 check("a chat box at the foot: above it", low([[650, 770]]) === "194px", low([[650, 770]]));
 check("one in the middle of an empty chat: nothing to avoid", low([[352, 444]]) === "0px");
+check("... unless the toast is so tall that it would reach it", low([[352, 650]], null, 60) === "0px" && low([[352, 650]], null, 150) === "492px", [low([[352, 650]], null, 60), low([[352, 650]], null, 150)]);
 check("one that is not drawn does not count", low([[0, 0]]) === "0px");
 check("one that lies under the page on screen (the graph page's own) does not count", low([[650, 770, true]]) === "0px", low([[650, 770, true]]));
 check("keyboard up: above the box over the keyboard", low([[380, 480]], { offsetTop: 0, height: 490 }) === "464px", low([[380, 480]], { offsetTop: 0, height: 490 }));
 check("keyboard up with no chat box: above the keyboard", low([], { offsetTop: 0, height: 490 }) === "354px");
+view([[650, 770]], { offsetTop: 0, height: 844 }); W.toast("x");
+view([[380, 480]], { offsetTop: 0, height: 490 }); (eyesOn.resize || []).forEach((f) => f());
+check("the chat box moves only after the same event: not measured at once", lowNow() === "194px", lowNow());
+settled();
+check("the keyboard opens under a toast: it moves up", lowNow() === "464px", lowNow());
+W.endToast();
+check("... and nobody listens once it has gone", (eyesOn.resize || []).length === 0);
+view([], { offsetTop: 0, height: 844 }); W.toast("x"); eyesOn.resize.forEach((f) => f()); W.endToast(); settled();
+check("... a measure still to come finds no toast and does nothing", !W.toastOpen());
+view([[650, 770]]); W.toast("x"); view([]); (winOn.resize || []).forEach((f) => f()); settled();
+check("the window changes under a toast, in a browser without the visual viewport", lowNow() === "0px", lowNow());
+W.endToast();
 check("the boxes it looks for are the chat boxes of the chat, the teams and the customers", ["hudVoice", "tm-composer", "ib-cin"].every((n) =>
   fs.readFileSync(path.join(ROOT, "dashboard", "ui-kit.js"), "utf8").includes(n)));
 check("tabs of any kind are brought into view, the sub-tabs of Settings too",

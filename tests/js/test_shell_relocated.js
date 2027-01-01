@@ -365,9 +365,10 @@ function load({ width = 1440, member = false, name = "", avatar = "", member_wai
 
   // ---- where a toast sits: one place for every page ----
   const APP = read("dashboard/app-shell.css").replace(/\/\*[\s\S]*?\*\//g, "");
-  check("on a computer: at the right, under the section's title and tabs", /\.uk-toast \{[^}]*right: 24px;[^}]*top: calc\(var\(--topbar-h\) \+ 124px\);/.test(APP));
-  check("on a phone: above the bottom bar, or above the chat box when that is higher",
-    /\.uk-toast \{[^}]*top: auto;[^}]*bottom: calc\(max\(var\(--bar-h, 0px\), var\(--toast-low, 0px\)\) \+ 12px\);/.test(APP.slice(APP.indexOf("@media (max-width: 860px)"))));
+  const TOAST = [...APP.matchAll(/\.uk-toast \{([^}]*)\}/g)].map((m) => m[1]);
+  check("at the foot, above the bottom bar, the chat box or the keyboard, whichever is higher, at every width", TOAST.length === 2
+    && /right: 24px; bottom: calc\(max\(var\(--bar-h, 0px\), var\(--toast-low, 0px\)\) \+ 12px\);/.test(TOAST[0]) && !/top:/.test(TOAST.join()), TOAST);
+  check("a phone only makes it as wide as the screen", /left: 16px; right: 16px; width: auto; max-width: none;/.test(TOAST[1]) && !/bottom:/.test(TOAST[1]));
 
   // ---- words ----
   const keys = [...new Set((read("dashboard/app-shell.js") + menu + side + rail + phoneTop + read("dashboard/status-line.js")).match(/\b(?:um|sl)\.[a-z_]+/g))];

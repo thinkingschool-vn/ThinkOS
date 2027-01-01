@@ -369,8 +369,8 @@ Chủ thử trên iPhone, iPad và app thêm vào màn hình chính, thường g
   tin đáng xem mà không gấp vào bản tin gộp; có trần số lần rung mỗi ngày (`server/push_policy.py`).
 - **Tin mới và lịch sắp tới là thông báo nổi, tự ẩn** (thiết kế 2027-01-01, mục 4; thay dòng trạng thái trên thanh trên
   cùng, thanh đó không còn). `dashboard/status-line.js` quyết định tin nào, `JavisUiKit.toast` vẽ:
-  - một chỗ cho mọi trang: máy tính ở bên phải, ngay dưới tên mục và hàng tab; điện thoại ở trên thanh dưới, hoặc trên
-    khung nhập và bàn phím khi có. Không che tên mục, tab, nút chính, khung nhập;
+  - một chỗ cho mọi trang, mọi bề ngang: dưới cùng bên phải (điện thoại: hết bề ngang, trên thanh dưới), và trên khung
+    nhập hay bàn phím khi có. Ở đó nó không với tới tên mục hay hàng tab nào, kể cả tab riêng của trang;
   - một câu và nút Mở, tự ẩn sau 6 giây; con trỏ hay bàn phím đang ở trên thì đứng yên;
   - chỉ tin cần chủ; kết quả của hội thoại đang mở thì không; từ 3 tin gộp thành một, bấm thì mở chuông;
   - lịch hẹn báo một lần khi tới giờ nhắc, kèm số phút còn lại; thông báo nhắc của chính lịch đó không hiện thêm lần nữa;

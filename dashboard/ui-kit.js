@@ -78,20 +78,26 @@
     current = null;
     if (!was) return;
     was.box.remove();
+    watchScreen(false);
     if (was.onEnd) was.onEnd(why);
   }
 
-  // --toast-low: how high a toast at the foot of a phone has to stand to clear the chat box and the keyboard (app-shell.css).
+  // --toast-low: how high a toast at the foot of the screen has to stand to clear the chat box and the keyboard
+  // (app-shell.css). Measured when it appears, and again when the keyboard or the window changes under it.
   function liftToast() {
-    var h = window.innerHeight, v = window.visualViewport, low = v ? Math.max(0, h - v.offsetTop - v.height) : 0, foot = h - low - 150;
+    var h = window.innerHeight, v = window.visualViewport, low = v ? Math.max(0, h - v.offsetTop - v.height) : 0;
+    var top = h - low - 90 - current.box.offsetHeight;   // what the toast may reach: its height, its margin, the phone's bar
     document.querySelectorAll("#hudVoice, .tm-composer, .ib-cin").forEach(function (el) {
       var r = el.getBoundingClientRect();
       // The graph page's own box stays in place under every other page.
-      var seen = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-      if (r.bottom > foot && seen && el.contains(seen)) low = Math.max(low, h - r.top);
+      var seen = document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2).filter(function (x) { return !host.contains(x); })[0];
+      if (r.bottom > top && seen && el.contains(seen)) low = Math.max(low, h - r.top);
     });
     host.style.setProperty("--toast-low", low + "px");
   }
+  // The pages move their chat box in answer to the same event (mobile-chat.js): measured once that is done.
+  function screenMoved() { setTimeout(function () { if (current) liftToast(); }, 250); }
+  function watchScreen(on) { (window.visualViewport || window)[on ? "addEventListener" : "removeEventListener"]("resize", screenMoved); }
 
   // One toast at a time, inside a live region that stays in the page. It leaves by itself after TOAST_MS, counted again
   // from the start once neither the pointer nor the keyboard is on it. Options:
@@ -125,9 +131,10 @@
     x.innerHTML = icon("x") || "&times;";
     x.addEventListener("click", function () { closeToast("x"); });
     box.appendChild(x);
-    liftToast();
     host.appendChild(box);
     current = { box: box, onEnd: o.onEnd };
+    liftToast();
+    watchScreen(true);
     var held = { pointer: false, keyboard: false };
     var hold = function (what, on) {
       return function () {
