@@ -50,6 +50,10 @@ check("Python packages are installed before Claude Code and Codex",
 text, n = proxy_dockerfile.route_through_proxy(dockerfile)
 runs = len(re.findall(r"^\s*RUN\s", dockerfile, re.M))
 check("every shell RUN step is routed through the proxy", n == runs and n > 0, (n, runs))
+check("a test in brackets is a shell command, a JSON list is not",
+      proxy_dockerfile.route_through_proxy('RUN [ "$A" = b ] || true\nRUN ["a", "b"]\n')[1] == 1)
+check("cargo of the Rust stage trusts the proxy's CA", re.search(r"^RUN .*CARGO_HTTP_CAINFO=/run/proxy/ca\.pem.*cargo build",
+                                                              text.replace("\\\n", " "), re.M))
 strip = lambda t: [ln for ln in t.splitlines() if not re.match(r"^\s*RUN\s", ln)]
 check("every other line is unchanged", strip(text) == strip(dockerfile))
 check("the proxy and its CA never reach ENV or ARG",

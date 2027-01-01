@@ -129,4 +129,11 @@ if [ "${JAVIS_AUTO_INSTALL_CLIS:-1}" != "0" ] && mkdir -p "$CLI_STATE" 2>/dev/nu
     ) </dev/null >/dev/null 2>&1 & )
 fi
 
+# A compose file from before THINKOS_SERVER existed starts uvicorn by itself, past server/launch.py that would read it.
+case "$(printf %s "${THINKOS_SERVER:-}" | tr '[:upper:]' '[:lower:]') $*" in
+    *launch.py*) ;;
+    "rust "*uvicorn*main:app*)
+        echo "[entrypoint] THINKOS_SERVER=rust nhưng vẫn chạy Python: tệp compose này tự gọi uvicorn. Dùng tệp compose mới rồi dựng lại ảnh / still runs Python: this compose file starts uvicorn itself. Use the new compose file and build the image again." >&2 ;;
+esac
+
 exec "$@"

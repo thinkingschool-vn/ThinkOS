@@ -9,6 +9,8 @@
 #   JAVIS_NAME=thinkos-shop JAVIS_PORT=7778 ./install.sh
 # JAVIS_NAME dat ten dich vu systemd (thinkos-shop.service); JAVIS_PORT la cong nghe.
 # Bo trong ca hai = thinkos.service + cong 7787.
+#
+# THINKOS_SERVER=rust ./install.sh   puts the Rust server in front of Python (kept in .env). Python alone is the default.
 # ============================================================================
 set -euo pipefail
 
@@ -450,6 +452,26 @@ codex_sandbox_probe() {
 codex_sandbox_probe
 own .env
 
+# --- 7e. The Rust server, only when it is switched on ---
+#
+# A published program is downloaded; otherwise it is compiled here, which takes long on a small machine.
+# Nothing in this step can end the install: without a program server/launch.py starts Python.
+. "$APP_DIR/bin/rust-lib.sh"
+install_rust_server() {
+  if [ -n "${THINKOS_SERVER:-}" ]; then _env_set THINKOS_SERVER "$THINKOS_SERVER"; own .env; fi
+  thinkos_wants_rust "$APP_DIR" || return 0
+  log "Getting the Rust server (compiling it can take many minutes)..."
+  own "$APP_DIR"
+  if thinkos_rust_ready "$APP_DIR" as_user; then ok "Rust server ready"; return 0; fi
+  if ! command -v cc >/dev/null 2>&1; then
+    if command -v apt-get >/dev/null 2>&1; then $SUDO apt-get install -y build-essential >/dev/null 2>&1 || true
+    elif command -v dnf >/dev/null 2>&1; then $SUDO dnf install -y gcc gcc-c++ make >/dev/null 2>&1 || true; fi
+  fi
+  if thinkos_rust_build "$APP_DIR" as_user; then ok "Rust server ready"
+  else warn "Could not get the Rust server. ThinkOS starts with Python; run ./install.sh again to retry."; fi
+}
+install_rust_server
+
 # --- 8. one-time Claude auth reminder ---
 # The sign-in belongs to the account that runs ThinkOS: one made as root would sit in /root, out of its reach.
 if ! as_user claude auth status >/dev/null 2>&1; then
@@ -492,11 +514,12 @@ Environment="JAVIS_HOST=127.0.0.1"
 Environment="JAVIS_PORT=$PORT"
 Environment="JAVIS_STATE_DIR=$APP_DIR/server"
 Environment="PATH=$APP_DIR/.venv/bin:/usr/local/bin:/usr/bin:/bin"
-ExecStart=$PY -m uvicorn main:app --host 127.0.0.1 --port $PORT
+ExecStart=$PY $APP_DIR/server/launch.py --host 127.0.0.1 --port $PORT
 Restart=always
 RestartSec=5
 KillMode=mixed
 KillSignal=SIGTERM
+TimeoutStopSec=30
 StandardOutput=journal
 StandardError=journal
 
@@ -504,7 +527,10 @@ StandardError=journal
 WantedBy=multi-user.target
 UNIT
   $SUDO systemctl daemon-reload
+  # A service that is up already keeps the command of the unit from before until it is restarted.
+  if systemctl is-active --quiet "$SVC.service"; then RUNNING=1; else RUNNING=0; fi
   $SUDO systemctl enable --now "$SVC.service"
+  if [ "$RUNNING" = 1 ]; then $SUDO systemctl restart "$SVC.service"; fi
   # The Update button of a service that is not root restarts ThinkOS through the account's own systemd manager
   # (server/updater.py), which only exists while nobody is logged in if the account lingers.
   if [ -n "$RUN_AS" ]; then loginctl enable-linger "$RUN_AS" >/dev/null 2>&1 || warn "Could not enable linger for '$RUN_AS': the Update button may ask for a manual restart."; fi
@@ -519,10 +545,10 @@ else
     DETACH=""; command -v setsid >/dev/null 2>&1 && DETACH="setsid"
     ( cd "$APP_DIR/server" && export JAVIS_STATE_DIR="$APP_DIR/server" JAVIS_PORT="$PORT" && \
       exec $DETACH runuser -u "$RUN_AS" -- env HOME="$RUN_HOME" USER="$RUN_AS" LOGNAME="$RUN_AS" \
-        bash -c 'exec nohup "$0" -m uvicorn main:app --host 127.0.0.1 --port "$1" > "$2" 2>&1' \
+        bash -c 'exec nohup "$0" launch.py --host 127.0.0.1 --port "$1" > "$2" 2>&1' \
         "$PY" "$PORT" "$APP_DIR/server/javis.log" ) </dev/null >/dev/null 2>&1 &
   else
-    ( cd "$APP_DIR/server" && JAVIS_STATE_DIR="$APP_DIR/server" JAVIS_PORT="$PORT" nohup "$PY" -m uvicorn main:app --host 127.0.0.1 --port "$PORT" > "$APP_DIR/server/javis.log" 2>&1 & )
+    ( cd "$APP_DIR/server" && JAVIS_STATE_DIR="$APP_DIR/server" JAVIS_PORT="$PORT" nohup "$PY" launch.py --host 127.0.0.1 --port "$PORT" > "$APP_DIR/server/javis.log" 2>&1 & )
   fi
   ok "Started. Logs: $APP_DIR/server/javis.log"
 fi
