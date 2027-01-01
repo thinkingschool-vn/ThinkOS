@@ -258,11 +258,11 @@ class RustHttpSession(McpHttpSession):
             self._init_done = False         # the next line starts with a handshake of its own
         await super().ensure_init()
 
-    async def _rpc(self, method, params=None, notify=False, cho_lam_moi=True):
+    async def _rpc(self, method, params=None, notify=False, **more):
         # Only the handshake opens a line: a call without one would go out on a session nobody has greeted.
         in_rust = await self._open() if method == "initialize" else self._client is None
         if not in_rust:
-            return await super()._rpc(method, params, notify=notify, cho_lam_moi=cho_lam_moi)
+            return await super()._rpc(method, params, notify=notify, **more)
         if notify:
             return None                     # notifications/initialized: part of `initialize` there
         if method == "tools/call":
