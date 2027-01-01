@@ -11,6 +11,8 @@
  *   post, confirm       optional, for tests
  * run() resolves true only when the server accepted. An accepted decision cannot be undone; it is announced with one
  * `javis:agent-jobs-changed`, so every card on screen reads its job again.
+ * A job is decided once at a time in this browser tab, whichever surface asks: a second press while the first one is
+ * being sent sends nothing, and its card is held until the answer comes.
  *
  * The card's words and its box rules stay in agent-jobs.js (window.JavisAgentJobs), read when a decision runs.
  */
@@ -46,6 +48,8 @@
     return null;
   }
 
+  var sending = {};   // brain + job id -> the request on its way, whoever sent it
+
   function create(o) {
     var ui = o.ui;
     var send = o.post || post;
@@ -53,8 +57,12 @@
 
     function run(job, what) {
       var C = card(), no = Promise.resolve(false);
-      // `busy` is also the double-click guard: one request per job at a time.
+      var brain = o.brain(), key = brain + "\n" + job.id;
       if (!job.ask || !job.ask.task_id || ui.busy[job.id]) return no;
+      if (sending[key]) {
+        ui.busy[job.id] = true; o.draw();
+        return sending[key].then(function () { delete ui.busy[job.id]; o.draw(); return false; });
+      }
       var text = String(ui.askDraft[job.id] || "").trim();
       if (what === "send") what = C.boxOf(job, ui);
       if (what === "redo") { what = "fix"; text = ""; }
@@ -64,17 +72,18 @@
         return no;
       }
       if (what === "grant" && !ask(C.tw("kanban.confirm_grant"))) return no;
-      var req = request(what, job, ui, text, o.brain());
+      var req = request(what, job, ui, text, brain);
       if (!req) return no;
       ui.busy[job.id] = true; delete ui.askErr[job.id]; o.draw();
-      return send(req[0], req[1]).then(function (res) {
-        delete ui.busy[job.id];
+      var free = function () { delete sending[key]; delete ui.busy[job.id]; };
+      return (sending[key] = send(req[0], req[1]).then(function (res) {
+        free();
         if (!res.ok) { ui.askErr[job.id] = C.tw("ajobs.action_err", { e: (res.j && res.j.error) || "" }); o.draw(); return false; }
         delete ui.askDraft[job.id]; delete ui.askBox[job.id]; delete ui.askPick[job.id];
         announce();
         o.done(job, what, res);
         return true;
-      }, function () { delete ui.busy[job.id]; ui.askErr[job.id] = C.tw("ajobs.net_err"); o.draw(); return false; });
+      }, function () { free(); ui.askErr[job.id] = C.tw("ajobs.net_err"); o.draw(); return false; }));
     }
     return { run: run };
   }

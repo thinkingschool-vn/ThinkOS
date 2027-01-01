@@ -84,6 +84,28 @@ function rig(over) {
     (await r.a.run({ id: "kanban:7", ask: { kind: "review" } }, "approve")) === false
     && (await r.a.run(job("review"), "send")) === false && r.calls.length === 0 && !r.ui.busy["kanban:7"]);
 
+  // ───────────── two surfaces on the same job (an assistant's Jobs tab and Today) ─────────────
+  events = 0;
+  const tab = rig(), today = rig(), elsewhere = rig({ brain: () => "other" });
+  let answer;
+  tab.reply = () => new Promise((res) => { answer = res; });
+  const sent = tab.a.run(job("review"), "approve"), again = today.a.run(job("review"), "approve");
+  check("the second surface sends nothing while the first one is sending", tab.calls.length === 1 && today.calls.length === 0, today.calls);
+  check("and its card is held too", today.ui.busy["kanban:7"] === true && today.draws === 1);
+  await elsewhere.a.run(job("review"), "approve");
+  check("the same id in another brain is another job", elsewhere.calls.length === 1);
+  await today.a.run({ id: "kanban:8", ask: { task_id: "8", kind: "review" } }, "approve");
+  check("another job of the brain is free", today.calls.length === 1 && today.calls[0][1].id === "8");
+  answer({ ok: true, j: {} });
+  check("only the sender is told", (await sent) === true && (await again) === false && tab.done.length === 1 && today.done.length === 1
+    && today.done[0].id === "kanban:8");
+  check("both cards are free again, and the job can be decided again", !tab.ui.busy["kanban:7"] && !today.ui.busy["kanban:7"]
+    && (await today.a.run(job("review"), "approve")) === true);
+  const cut = rig(), after = rig();
+  cut.reply = () => Promise.reject(new Error("offline"));
+  await cut.a.run(job("review"), "approve");
+  check("a lost connection frees it for the other surface", (await after.a.run(job("review"), "approve")) === true);
+
   // ───────────── every decision, its route and fields ─────────────
   const cases = [
     ["question", { via: "answer" }, "send", "answer", "/kanban/task/answer", { id: "7", answer: "chữ", brain: "b" }],
