@@ -22,7 +22,8 @@ function cut(head) {
   if (from < 0 || to < 0) throw new Error("not found in console.js: " + head);
   return page.slice(from, to + 6);
 }
-const SOURCE = [cut("function confirmSheet("), cut("function holderSheet("), cut("async function toggle("),
+const line = (head) => page.slice(page.indexOf(head), page.indexOf("\n", page.indexOf(head)));
+const SOURCE = [line("const menuAgain ="), cut("function confirmSheet("), cut("function holderSheet("), cut("async function toggle("),
   cut("async function setRemoved("), cut("function onClick(")].join("\n");
 
 const fill = (s, o) => s.replace(/\{(\w+)\}/g, (m, k) => (o && k in o ? o[k] : m));
@@ -34,7 +35,7 @@ function translate(dict) {
 }
 
 function world(plugin, dict) {
-  const w = { calls: [], sheet: "", closed: 0 };
+  const w = { calls: [], sheet: "", closed: 0, menu: 0 };
   const deps = {
     tt: translate(dict || vi),
     esc: (s) => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;"),
@@ -43,6 +44,7 @@ function world(plugin, dict) {
     closeLayer: () => { w.sheet = ""; w.closed++; },
     post: async (url, fields) => { w.calls.push([url, fields]); return {}; },
     toast: () => {}, load: async () => {}, alert: () => {}, ui: {},
+    window: { JavisReloadPluginMenu: () => { w.menu++; } },
     findP: (slug) => (slug === plugin.slug ? plugin : undefined),
   };
   const api = new Function(...Object.keys(deps), SOURCE + "\nreturn { toggle, setRemoved, onClick };")(...Object.values(deps));
@@ -77,6 +79,7 @@ const WARN = "3 tài khoản sẽ không đăng nhập được cho tới khi b�
   w = world({ ...holder, enabled: false });
   await w.click("sw", holder.slug);
   check("turning on never asks", w.calls.length === 1 && w.calls[0][1].enabled === "1" && w.sheet === "");
+  check("the menu is read again, so the plugin's page is in it without a reload", w.menu === 1, w.menu);
 
   // Remove
   w = world(holder);
@@ -101,6 +104,7 @@ const WARN = "3 tài khoản sẽ không đăng nhập được cho tới khi b�
     && !w.sheet.includes("tài khoản sẽ không"), w.sheet);
   await w.click("rmYes", plain.slug);
   check("and removes after its yes", w.calls.length === 1 && w.calls[0][1].removed === "1");
+  check("removing takes its page out of the menu", w.menu === 1, w.menu);
 
   w = world(holder);
   await w.setRemoved(holder, false);
