@@ -122,7 +122,7 @@ REM = (SERVER / "reminders.py").read_text(encoding="utf-8")
 check("nhắc hẹn: chỉ truyền thẻ khi hàm gửi nhận được",
       'if _nhan_kw(self.deps.send_telegram, "viec"):' in REM)
 check("nhắc hẹn: thẻ kind=reminder, lỗi thì failed",
-      '"kind": "reminder", "status": "failed" if loi else "done"' in REM)
+      '"kind": "reminder", "status": "blocked" if out.get("asks") else "failed" if loi else "done"' in REM)
 check("nhắc hẹn: bản web của nhắc thường là đúng lời nhắc, không kèm 'Nhắc bạn:'",
       'if mode == "notify":\n                web = text' in REM)
 check("main: _bao_nhac_hen chuyển thẻ sang _notify_owner",

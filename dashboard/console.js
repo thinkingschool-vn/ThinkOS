@@ -2405,11 +2405,17 @@
         + `<div class="pl-sheet-foot">${infoPair(`${esc(tt("cs.pl_dir_a"))} <code>${dir}</code> ${esc(tt("cs.pl_dir_b"))} <code>plugin.yaml</code> + <code>plugin.py</code>${esc(tt("cs.pl_dir_c"))}<br>${esc(tt("cs.pl_intro_a"))} <b>tool</b> ${esc(tt("cs.pl_intro_b"))} <b>hook</b> ${esc(tt("cs.pl_intro_c"))}<br><br>${esc(tt("plzip.btn_info"))}`)}</div></div>`);
     }
 
-    function confirmSheet(title, body, yesAttr, yesLabel) {
+    function confirmSheet(title, body, yesAttr, yesLabel, yesIcon = "trash-2") {
       openLayer(`<div class="pl-sheet pl-confirm" role="alertdialog" aria-modal="true" aria-label="${esc(title)}">`
         + `<div class="pl-sheet-h"><b>${esc(title)}</b></div><p>${esc(body)}</p>`
         + `<div class="pl-acts"><button type="button" class="pl-btn ghost" data-close data-autofocus>${esc(tt("common.cancel"))}</button>`
-        + `<button type="button" class="pl-btn danger" ${yesAttr}>${ic("trash-2")}${esc(yesLabel)}</button></div></div>`);
+        + `<button type="button" class="pl-btn danger" ${yesAttr}>${yesIcon ? ic(yesIcon) : ""}${esc(yesLabel)}</button></div></div>`);
+    }
+    // The plugin that holds the other accounts: without it none of them can sign in, so off and remove say so first.
+    function holderSheet(p, removing) {
+      const warn = tt("cs.pl_holder_body", { count: p.accounts_count });
+      if (removing) confirmSheet(tt("cs.pl_rm_q", { ten: p.name }), `${warn} ${tt("cs.pl_rm_body")}`, `data-drop-yes="${esc(p.slug)}"`, tt("cs.ct_go"));
+      else confirmSheet(tt("cs.pl_off_q", { ten: p.name }), warn, `data-off-yes="${esc(p.slug)}"`, tt("cs.pl_off_go"), "");
     }
 
     // ---------- actions ----------
@@ -2419,7 +2425,8 @@
       fd.append("brain", fbrain());
       try { return await (await fetch(url, { method: "POST", body: fd })).json(); } catch (e) { return { error: e.message }; }
     };
-    async function toggle(p, btn) {
+    async function toggle(p, btn, confirmed) {
+      if (p.enabled && p.holds_accounts && !confirmed) { holderSheet(p, false); return; }
       if (btn) btn.disabled = true;
       ui.refocus = p.slug;   // the row is redrawn: hand the keyboard focus to its new switch
       const r = await post("/plugins/toggle", { slug: p.slug, enabled: p.enabled ? "0" : "1" });
@@ -2430,7 +2437,8 @@
     }
     // Remove does not delete the files of the install: the code tree is read-only on Docker, and a git pull would bring
     // them back. The plugin is marked removed and its tools leave every brain.
-    async function setRemoved(p, removed) {
+    async function setRemoved(p, removed, confirmed) {
+      if (removed && p.holds_accounts && !confirmed) { holderSheet(p, true); return; }
       const r = await post("/plugins/remove", { slug: p.slug, removed: removed ? "1" : "0" });
       if (r && r.error) { alert(r.error); return load(); }
       if (removed) toast(tt("cs.pl_t_removed", { ten: p.name }), () => setRemoved(p, false));
@@ -2495,10 +2503,13 @@
       if (d.askChat !== undefined) { closeLayer(true); askInChat(); return; }
       if (d.rm) {
         const p = findP(d.rm);
-        if (p) confirmSheet(tt("cs.pl_rm_q", { ten: p.name }), tt("cs.pl_rm_body"), `data-rm-yes="${esc(p.slug)}"`, tt("cs.ct_go"));
+        if (p && p.holds_accounts) holderSheet(p, true);
+        else if (p) confirmSheet(tt("cs.pl_rm_q", { ten: p.name }), tt("cs.pl_rm_body"), `data-rm-yes="${esc(p.slug)}"`, tt("cs.ct_go"));
         return;
       }
       if (d.rmYes) { const p = findP(d.rmYes); closeLayer(true); if (p) setRemoved(p, true); return; }
+      if (d.offYes) { const p = findP(d.offYes); closeLayer(true); if (p) toggle(p, null, true); return; }
+      if (d.dropYes) { const p = findP(d.dropYes); closeLayer(true); if (p) setRemoved(p, true, true); return; }
       if (d.restore) { const p = findP(d.restore); closeLayer(true); if (p) setRemoved(p, false); return; }
       if (d.fold !== undefined) { ui.rmOpen = !ui.rmOpen; drawList(); const f = el.querySelector("[data-fold]"); if (f) f.focus(); return; }
       if (d.clear !== undefined) { setQuery(""); return; }

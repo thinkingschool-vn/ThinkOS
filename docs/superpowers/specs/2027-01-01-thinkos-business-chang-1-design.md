@@ -152,7 +152,7 @@ Trần đặt theo người, bằng USD mỗi ngày, theo múi giờ của máy.
 5. Một vòng đã gửi đi thì nhà cung cấp vẫn tính tiền, nên có thể vượt trần bằng phí một vòng cho mỗi lượt đang chạy. Vòng bị ngắt giữa chừng có thể không có số để ghi.
 6. Model tính tiền mà không có giá trong `usage_pricing.json`: từ chối với người có trần, nói rõ model nào. Người không giới hạn thì chạy.
 7. Gói cá nhân và model chạy tại máy tính là 0 USD, nên trần không chặn. Giao diện ghi rõ điều này.
-8. Việc nền chạm trần: việc trên bảng chờ rồi tự chạy lại khi có hạn mức. Việc lặp và nhắc hẹn lặp bỏ qua lần đó, vẫn bật, chạy lại ở lịch kế tiếp còn hạn mức. Nhắc hẹn một lần có dùng AI thì chờ và chạy khi có hạn mức. Nhắc hẹn chỉ có chữ vẫn gửi. Không lần nào tính là lỗi, không việc nào chuyển sang Chủ.
+8. Việc nền chạm trần: việc trên bảng chờ rồi tự chạy lại khi có hạn mức. Việc lặp và nhắc hẹn lặp bỏ qua lần đó, vẫn bật, chạy lại ở lịch kế tiếp còn hạn mức. Nhắc hẹn một lần có dùng AI thì chờ và chạy khi có hạn mức. Nhắc hẹn chỉ có chữ vẫn gửi. Không lần nào tính là lỗi, không việc nào chuyển sang Chủ. Một việc trên bảng hay nhắc hẹn một lần bị dừng giữa chừng vì hạn mức đủ ba lần thì dừng hẳn và hỏi người đặt việc một lần, để việc lớn hơn hạn mức một ngày không ăn hết tiền của mỗi ngày mà không bao giờ xong.
 
 Người dùng được báo một lần mỗi ngày khi tới 80%. Khi chạm trần, người đó thấy: "Bạn đã dùng hết hạn mức hôm nay. Hạn mức mở lại lúc 0 giờ, hoặc nhờ chủ máy nâng." Số tiền là ước tính từ bảng giá, không phải hóa đơn.
 

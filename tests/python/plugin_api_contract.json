@@ -233,7 +233,8 @@
    "agent",
    "channel_account",
    "ai_account",
-   "brain_admin"
+   "brain_admin",
+   "model_limit"
   ],
   "inbox_question_keys": [
    "channel_account",
@@ -294,6 +295,9 @@
    "brain_kind",
    "kind",
    "sub_brain_of"
+  ],
+  "model_limit_question_keys": [
+   "kind"
   ]
  },
  "principal_fields": [

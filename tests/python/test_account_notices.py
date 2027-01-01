@@ -322,7 +322,7 @@ check("a hook that does not take it is called as before",
 check("the real report hook takes it", "user_id" in tasks._report_extra(main._notify_owner, "b", "d", user="lan"))
 src = (Path(SERVER) / "tasks.py").read_text(encoding="utf-8")
 check("every report of the runner names the job's account",
-      src.count('user=task.get("user_id")') == 3 and src.count("user=who)") == 1)
+      src.count('user=task.get("user_id")') == 4 and src.count("user=who)") == 1)
 
 access.clear_provider()
 if _fails:

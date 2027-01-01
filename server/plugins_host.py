@@ -369,11 +369,26 @@ def _effective_enabled(source: str, slug: str, manifest: dict) -> bool:
     return bool(manifest.get("enabled", False))
 
 
+def _account_holder() -> Tuple[str, int]:
+    """(slug of the plugin that answers the permission questions, number of accounts besides the owner's), or ("", 0)
+    when there is no such plugin or no account. Reads the slot as it is: nothing is loaded. Never raises."""
+    try:
+        import access
+        import accounts
+        holder = access.provider_name()
+        held = accounts.count() if holder else 0
+    except Exception as e:  # noqa: BLE001 - describing plugins must not fail on the account store
+        print(f"[plugins] cannot tell who holds the accounts: {type(e).__name__}: {e}", file=sys.stderr)
+        return "", 0
+    return (holder, held) if held else ("", 0)
+
+
 def describe(vault_root: Optional[str] = None) -> List[dict]:
     """Metadata MỌI plugin (KHÔNG chạy code plugin) - cho UI/index/endpoint.
     Kèm trạng thái load lỗi nếu cache đã từng nạp."""
     errors = (_cache.get(_key(vault_root)) or {}).get("errors") or {}
     env_ok = _env_user_enabled()
+    holder, held = _account_holder()
     out: List[dict] = []
     for source, pdir in _iter_plugin_dirs(vault_root):
         slug = pdir.name
@@ -396,6 +411,8 @@ def describe(vault_root: Optional[str] = None) -> List[dict]:
             "tools": list(manifest.get("tools") or []),
             "hooks": list(manifest.get("hooks") or []),
             "valid_slug": valid_slug(slug), "removed": da_go(slug),
+            # Turning this one off or removing it stops every account besides the owner's: the Plugins page asks first.
+            "holds_accounts": slug == holder, "accounts_count": held if slug == holder else 0,
             "requires_api": plugin_api.required_api(manifest), "api_ok": plugin_api.supports(manifest),
             # Trang riêng của plugin: chỉ đưa ra khi plugin có quyền mở đường HTTP và đang nạp
             # được, không thì nút "Mở trang" trỏ vào một đường 404.
@@ -660,7 +677,8 @@ class PluginContext:
         accounts could do before. Older kinds are always asked, declared or not. List the kinds by name; never pass
         access.DECLARED_KINDS itself, or a later core's new kinds would be declared for a provider that cannot answer
         them. The spend question wants a number (USD a day; 1 is one dollar) or True (no limit) rather than a yes; see
-        access.spend_limit. A pack that must also load on a core without `kinds` calls it as
+        access.spend_limit. "model_limit" is answered True when the account's model grants are a hard limit
+        (access.model_limited). A pack that must also load on a core without `kinds` calls it as
         `try: ctx.register_permission_provider(fn, kinds=[...])` / `except TypeError: ctx.register_permission_provider(fn)`.
 
         One plugin holds this at a time, and only a plugin that ships with Javis or came in an installed pack: a

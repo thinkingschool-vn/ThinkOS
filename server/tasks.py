@@ -34,6 +34,7 @@ from fastapi import APIRouter, Form, Query
 from claude_cli import claude_engine, cancel_all, _empty_mcp_file
 import accepted_brains
 import access
+import account_background   # C7: an account's jobs run in its own confined lane
 import aux_engine
 import identity
 import job_scorecard
@@ -88,7 +89,8 @@ def _account_hold_reason(stored_user, brain_root=None) -> str:
 
     With `brain_root` (the job's board), the account must also still open that brain, asked exactly as its chat asks
     (member_chat.brain_refusal, the default brain included), so a brain taken back, or someone else's private Sub
-    Brain (own_sub_brain.py, 2026-12-20), holds its queued work as it holds its chat. The words go on the board card."""
+    Brain (own_sub_brain.py, 2026-12-20), holds its queued work as it holds its chat. Last, its daily limit: a job of an
+    account that used it up starts by itself once there is money again. The words go on the owner's board card."""
     stored_user = str(stored_user or "").strip()
     if not stored_user:
         return ""
@@ -101,7 +103,7 @@ def _account_hold_reason(stored_user, brain_root=None) -> str:
         return localefmt.chu("Đang chờ: tài khoản này không còn được chạy việc nền.",
                              "Waiting: this account may no longer run background work.")
     if brain_root is None:
-        return ""
+        return account_background.for_owner(account_background.spend_wait(stored_user))
     closed = localefmt.chu("Đang chờ: tài khoản này không còn được mở brain này.",
                            "Waiting: this account may no longer open this brain.")
     try:
@@ -115,11 +117,13 @@ def _account_hold_reason(stored_user, brain_root=None) -> str:
             is_default = Path(root).resolve() == default_brain.path(brains_dir).resolve()
         except OSError:
             is_default = False
-        return closed if member_chat.brain_refusal(stored_user, root, root, brains_dir, default=is_default) else ""
+        if member_chat.brain_refusal(stored_user, root, root, brains_dir, default=is_default):
+            return closed
     except Exception as e:  # noqa: BLE001 - in doubt the job waits
         print(f"[tasks] cannot tell whether a job's brain is open to its account: {type(e).__name__}: {e}",
               file=sys.stderr)
         return closed
+    return account_background.for_owner(account_background.spend_wait(stored_user))
 
 
 # C7: how many jobs of one account (not the owner) run at once, across every board.
@@ -134,7 +138,6 @@ def _own_board_account(store, root) -> str:
         queued = store.queued_users(root)
         if not queued:
             return ""
-        import account_background
         import own_sub_brain
         uid = own_sub_brain.owner_of(root)
         if not uid or uid not in queued or not access.account_open(uid):
@@ -161,6 +164,13 @@ def _scan_gate():
             answers[key] = _account_may_run(key[0], key[1])
         return answers[key]
     return allow
+
+
+def _ask_first(gate, store, root: str) -> None:
+    """Ask `gate` about every account with a job queued on this board before the store holds its lock: the first question
+    of a day reads the usage log."""
+    for user in store.queued_users(root):
+        gate(user, root)
 
 
 def _ten_goi_het_luot(engine: str) -> str:
@@ -490,6 +500,7 @@ def _report_extra(fn, brain, dedup, level: str = "", user=None) -> dict:
 
 
 _STALE_RUN_META_KEYS = ("fallback_from", "fallback_reason")
+_LIMIT_META_KEYS = (task_store.LIMIT_STOPS, task_store.HALF_DONE)
 
 
 def _keep_verdict(meta: dict, verdict: Any, every: bool = False) -> dict:
@@ -589,6 +600,8 @@ class TasksFeature:
         self._verify_jobs: set[asyncio.Task] = set()
         # Reason given with a cancel of a running job, read by that worker when it stops (`cancel`).
         self._cancel_reasons: dict[str, str] = {}
+        # Jobs whose worker has put them back in the queue for the daily limit and is about to end (`_wait_for_limit`).
+        self._put_back: set[str] = set()
         # Jobs that were over when the last server ended, and not reported. Told at the first `tick`.
         self._unreported: list[str] = []
         self.router = self._make_router()
@@ -874,10 +887,12 @@ class TasksFeature:
                 # stops them by taking the level back or locking the account. Only that account's jobs.
                 uid = _own_board_account(self.store, root)
                 if uid:
+                    gate(uid, root)
                     task = self.store.next_candidate(root, allow=lambda user, r=root, u=uid: user == u and allow(user, r))
                     if task:
                         candidates.append(task)
                 continue
+            _ask_first(gate, self.store, root)
             task = self.store.next_candidate(root, allow=lambda user, r=root: allow(user, r))
             if task:
                 candidates.append(task)
@@ -973,7 +988,16 @@ class TasksFeature:
 
     async def _run_worker(self, task: dict, worker_id: str) -> None:
         with localefmt.job_context((task.get("metadata") or {}).get("languages")):
-            await self._run_localized_worker(task, worker_id)
+            try:
+                await self._run_localized_worker(task, worker_id)
+            except asyncio.CancelledError:
+                tid = str(task["id"])
+                if tid in self._put_back and not self._closing:
+                    # Cancelled while it went back to the queue: nobody claims it before this worker has ended.
+                    await asyncio.to_thread(self.store.move, tid, "cancelled", self._cancel_reasons.get(tid, "worker cancelled"))
+                raise
+            finally:
+                self._put_back.discard(str(task["id"]))
 
     async def _run_localized_worker(self, task, worker_id):
         tid = str(task["id"])
@@ -1067,6 +1091,8 @@ class TasksFeature:
             if (error or not str(result or "").strip()) and await thinkos_line.server_goes():
                 await self._back_to_the_queue(tid, worker_id)
                 return
+            if not error:           # it came to its end: what the limit had cut short before is over
+                task = {**task, "metadata": {k: v for k, v in (task.get("metadata") or {}).items() if k not in _LIMIT_META_KEYS}}
             # Soi CẢ result: nhà cung cấp hay in câu hết lượt ngay chỗ câu trả lời chứ không
             # báo lỗi, và bản trước coi đó là việc XONG với "kết quả" là một câu tiếng Anh.
             het_luot = self._het_luot(error, "" if error else result) or self._limit_from_meta(metadata)
@@ -1097,7 +1123,7 @@ class TasksFeature:
                     self.store.ask, tid, worker_id, self._needs_input_reason(result, task_store.QA_TEXT_MAX),
                     result=result, extra_meta=_ask_meta or None,
                     qa_extra={"wf_wait": _wf_wait} if _wf_wait else None,
-                    clear_keys=_STALE_RUN_META_KEYS)
+                    clear_keys=_STALE_RUN_META_KEYS + _LIMIT_META_KEYS)
             elif channel_context.is_silent_report(result):
                 # Issue 1483: "[SILENT]" means nothing to report, the same flag reminders and webhooks honour. The job
                 # is done, its result stays on the card, the acceptance check is skipped (an empty-looking answer
@@ -1172,6 +1198,8 @@ class TasksFeature:
             else:
                 await asyncio.to_thread(self.store.cancel_running, tid, why)
             raise
+        except account_background.SpendStopped as stop:
+            final_task = await self._wait_for_limit(task, worker_id, stop)
         except Exception as exc:
             # Hết giờ (TimeoutError) hay lỗi lạ: GIẾT tiến trình engine của việc này trước khi
             # ghi kho. Không giết thì engine CLI (Codex/Grok/Antigravity là Popen rời) vẫn chạy
@@ -1194,7 +1222,32 @@ class TasksFeature:
             await self._asnapshot(root)
             if final_task and final_task.get("status") in task_store.REPORTED:
                 await self._report_once(final_task)
-                await self._hoc_tu_viec(root, final_task)
+                if not self._limit_asks(final_task):        # nothing went wrong that could be learned from
+                    await self._hoc_tu_viec(root, final_task)
+
+    async def _wait_for_limit(self, task: dict, worker_id: str, stop) -> Optional[dict]:
+        """The daily limit refused or stopped the run. Not a failure: no attempt is counted and nobody is told, until work
+        that had begun was stopped SPEND_STOPS_MAX times. What went out is remembered (once_ledger.py)."""
+        tid = str(task["id"])
+        half = str((task.get("metadata") or {}).get(task_store.HALF_DONE) or "")
+        if (task.get("capability") or "auto") != "auto":        # half a plan is no work done
+            half = account_background.add_half(half, stop.said, task_store.QA_PROGRESS_MAX)
+        self._put_back.add(tid)
+        putting = asyncio.ensure_future(asyncio.to_thread(
+            self.store.wait_again, tid, worker_id, str(stop),
+            time.time() + account_background.SPEND_REST_S if stop.lasts else 0.0, half,
+            account_background.SPEND_STOPS_MAX if stop.began else 0, account_background.too_big()))
+        try:
+            return await asyncio.shield(putting)
+        except asyncio.CancelledError:
+            await asyncio.wait({putting})       # `_run_worker` then cancels the job
+            raise
+
+    @staticmethod
+    def _limit_asks(task: dict) -> bool:
+        """Is this a job of an account that the daily limit stopped for good (TaskStore.wait_again)."""
+        return (task.get("status") == "blocked" and task.get("block_kind") == "limit"
+                and bool((task.get("metadata") or {}).get(task_store.LIMIT_STOPS)))
 
     async def _back_to_the_queue(self, tid: str, worker_id: str) -> None:
         """This server stops in the middle of the job. The next one runs it, and the attempt does not count."""
@@ -1283,7 +1336,6 @@ class TasksFeature:
         if str(task.get("user_id") or "").strip():
             # C7: every engine run of an account's job (specifier, worker, checker) runs in the account's confined lane:
             # hub tools only, its model, its connection levels, at this step's level. Never the owner's engine.
-            import account_background
             uid = identity.created_by(task.get("user_id"))
             return account_background.AccountEngine(uid, root, mode, f"dispatch:{task['id']}:{tag_suffix}",
                                                     role=self._account_persona(task, root, uid))
@@ -1365,6 +1417,9 @@ class TasksFeature:
         except Exception as exc:
             error = f"{type(exc).__name__}: {exc}"
         out = final.strip() or "\n".join(v for v in narration if v).strip()
+        stop = account_background.spend_stop(cli, error, out)
+        if stop:
+            raise stop
         return out, error, tool_calls
 
     ROSTER_MAX = 30
@@ -1820,7 +1875,7 @@ answers and the job continues with that answer. If a done condition turns out to
 then say so plainly in the report: what is left, why you cannot do it, and the path of the file the
 owner needs. When finished, report briefly: what you did, which data/files/artifacts were created,
 and how you verified it. Use the pinned response language for reports and questions, otherwise the language of the goal.
-""".strip()
+""".strip() + account_background.half_note(meta_exec.get(task_store.HALF_DONE))
         cfg_spec = aux_engine.read_spec(tag=getattr(cli, "tag", None) or f"dispatch:{task.get('id')}:execute")
         result, error, tool_calls = await self._query(cli, prompt)
         exec_info = aux_engine.execution_info(cli, configured=cfg_spec)
@@ -2369,6 +2424,19 @@ Return ONLY one line of JSON, no markdown:
         except Exception as e:
             print(f"[kanban] báo câu hỏi của việc {tid} lỗi: {type(e).__name__}: {e}", file=sys.stderr)
 
+    async def _report_limit_asks(self, task: dict) -> None:
+        """Tell the account, once and nobody else, that this job costs more than a day's limit."""
+        tid, title, why = str(task.get("id") or ""), str(task.get("title") or ""), str(task.get("block_reason") or "")
+        text = channel_context.strip_control_blocks(f"{title}\n\n{why}")
+        try:
+            await self.deps.report(
+                task.get("chat_id", ""), text, quiet=False, ngan=text,
+                viec={"kind": "task", "status": "blocked", "title": title, "id": tid}, web=why,
+                **_report_extra(self.deps.report, task.get("brain_root"), f"limit:{tid}:{task.get('updated_at') or ''}",
+                                "urgent", user=task.get("user_id")))
+        except Exception as e:  # noqa: BLE001 - the card says it too
+            print(f"[kanban] limit notice of {tid}: {type(e).__name__}: {e}", file=sys.stderr)
+
     async def _report_acceptance_failed(self, task: dict) -> None:
         """Tell whoever asked that a job's result did not pass the acceptance check and what the two choices are.
         No reply box: the owner picks a button on the Tasks page (2026-11-08).
@@ -2495,6 +2563,9 @@ Return ONLY one line of JSON, no markdown:
             return
         if status == "blocked" and str(task.get("block_kind") or "") == task_store.ACCEPTANCE_FAILED:
             await self._report_acceptance_failed(task)
+            return
+        if TasksFeature._limit_asks(task):
+            await self._report_limit_asks(task)
             return
         if status == "blocked":
             await self._gom_bao(task)
@@ -2641,6 +2712,8 @@ Return ONLY one line of JSON, no markdown:
                                  "không thì cứ để đó.",
                                  "This job needs your permission before it acts outside on its own. Press Grant if "
                                  "you agree, otherwise leave it.")
+        if kind == task_store.SPEND:
+            return account_background.unpriced_for_owner()
         if kind == "limit" and reason:
             return reason  # already written for people: which plan, and when it runs again
         if st == "blocked":
@@ -2711,6 +2784,8 @@ Return ONLY one line of JSON, no markdown:
             # A queued job of an account that may not start it now says why on its card (2026-12-20).
             if card.get("status") in ("triage", "todo", "ready") and held.get(str(card.get("user_id") or "")):
                 card["held"] = held[str(card.get("user_id") or "")]
+            elif card.get("status") == "ready" and card.get("block_kind") == task_store.SPEND:
+                card["held"] = account_background.unpriced_for_owner()
             columns.setdefault(task.get("status", "triage"), []).append(card)
         # Counts are the real totals: `columns` holds only the newest finished jobs.
         counts = {status: int(lists["counts"].get(status, 0)) for status in columns}
@@ -3110,6 +3185,7 @@ Return ONLY one line of JSON, no markdown:
                 root = self._ensure(brain)
                 self._housekeep(root, active)
                 gate = _scan_gate()
+                _ask_first(gate, self.store, root)
                 return self.store.next_candidate(root, allow=lambda user, r=root: gate(user, r))
             candidate = await asyncio.to_thread(_scan)
             if not candidate:

@@ -68,6 +68,9 @@ server/..accounts.json.*.tmp
 # Invite links of those accounts: token hashes and expiry (invites.py), with its staged copy.
 server/.invites.json
 server/..invites.json.*.tmp
+# ThinkOS Business (system/plugins/thinkos-business/store.py) writes under server/plugin-data/, ignored as a whole. This
+# line is here because test_ignore_files asks for every secret_guard._ALWAYS name as server/<name>.
+server/.business_people.json
 server/.oauth_mcp.json
 server/mcp_audit.jsonl*
 # Thư mục CHỨA CREDENTIAL do kết nối sinh ra lúc chạy. connector-cred là kho token mà một số

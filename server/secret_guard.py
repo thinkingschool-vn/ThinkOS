@@ -30,6 +30,7 @@ _ALWAYS = (
     ".credentials.json",            # ~/.claude login of the Claude Code plan
     "authorized_keys",              # SSH keys of the machine (bare-metal installs)
     "key_box.sqlite3",              # keys the owner saved for coding (key_box.py)
+    ".business_people.json",        # who may use what (ThinkOS Business), its copies .1 to .5 and staged files too
 )
 # Name PREFIXES refused the same way. Kept apart from _ALWAYS, which lists whole file names (tests/python/
 # test_ignore_files.py checks each of those against .gitignore). 2026-11-10: the per-run MCP configs Javis writes for
