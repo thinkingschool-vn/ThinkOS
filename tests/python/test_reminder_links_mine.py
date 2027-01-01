@@ -70,7 +70,7 @@ async def notify(chat_id, text, brain="", dedup="", source="habit", ngan=""):
 
 
 feat = my_tasks.MyTasks(my_tasks.MyTasksDeps(brain_root=lambda b: str(brain), atomic_write_text=atomic_write,
-                                             scheduler_brains=lambda: [], notify=notify, tz=lambda: timezone.utc,
+                                             scheduler_brains=lambda: ["brain"], notify=notify, tz=lambda: timezone.utc,
                                              brain_ui=lambda b: "path:/brains/Work"))
 today = datetime.now(timezone.utc).date().isoformat()
 feat.save("brain", {"rev": 0, "projects": [], "agenda_sent": today, "tasks": [
