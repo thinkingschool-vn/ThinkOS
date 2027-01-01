@@ -3,8 +3,8 @@
 Bộ test này nói chuyện với máy chủ ThinkOS **chỉ qua HTTP và WebSocket**. Hôm nay nó ghi lại hành vi thật của máy chủ
 Python (bản 0.817.0). Sau này nó chấm máy chủ Rust bằng đúng những câu hỏi đó.
 
-Không test nào nạp mô-đun trong `server/`. Chỉ `golden/generate.py` được làm vậy, vì việc của nó là chụp dữ liệu do mã
-Python ghi ra.
+Không test nào nạp mô-đun trong `server/`, trừ hai chỗ: `golden/generate.py`, vì việc của nó là chụp dữ liệu do mã Python ghi
+ra, và phép so vòng lặp công cụ (`engine_runner.py`), chạy trong tiến trình riêng.
 
 ## Chạy với máy chủ Python
 
@@ -13,8 +13,8 @@ pip install -r requirements.txt pytest
 python -m pytest tests/contract
 ```
 
-Test tự mở máy chủ ở một cổng trống, chờ sẵn sàng, rồi luôn tắt cả cây tiến trình và xoá thư mục tạm. Cả bộ mất hai đến
-ba phút (gồm tám lần khởi động máy chủ).
+Test tự mở máy chủ ở một cổng trống, chờ sẵn sàng, rồi luôn tắt cả cây tiến trình và xoá thư mục tạm. Cả bộ mất ba đến
+bốn phút (gồm tám lần khởi động máy chủ).
 
 `tests/run.py` **không** chạy thư mục này: nó chỉ quét `tests/python/test_*.py` và `tests/js/`. Muốn chạy trong CI thì thêm
 một bước riêng với lệnh ở trên.
@@ -79,6 +79,17 @@ chạy lại nhiều lần trong 15 phút trên cùng một máy chủ có thể
 | `test_golden_data.py`, `golden/` | Dữ liệu mẫu do Python ghi |
 | `test_read_parity.py` | Các route đọc chuyển sang Rust: so từng câu trả lời với Python, đọc thấy ngay thứ vừa ghi, đọc trong lúc ghi, quay lại Python |
 | `parity.py`, `parity_requests.py`, `parity_data.py` | Cách so, danh sách yêu cầu, dữ liệu có ca khó của tệp trên |
+| `test_engine_parity.py` | Vòng lặp công cụ trong Rust so với `engine.py`: gần 300 ca có tên và các lượt ngẫu nhiên; kèm các bản cố ý làm sai để chắc phép so bắt được lỗi |
+| `engine_parity.py` | Chạy phép so đó từ dòng lệnh: nhiều lượt ngẫu nhiên hơn, hoặc một ca theo tên |
+| `engine_cases.py`, `engine_named_cases.py`, `engine_hard_cases.py`, `engine_random_cases.py` | Dữ liệu của các lượt; `engine_hard_cases.py`: JSON khó, proxy, TLS, câu trả lời nén, yêu cầu rất dài |
+| `tls_front.py` | TLS và proxy `CONNECT` trước nhà cung cấp giả, chứng chỉ tạo lúc chạy |
+| `engine_runner.py`, `engine_compare.py`, `engine_line.py`, `engine_variants.py` | Chạy một lượt và ghi lại; so; nối tới Rust; các bản làm sai |
+| `test_chat_turn.py`, `chat_world.py` | Lượt chat thật qua `/ws`: có công cụ, mức quyền, đóng trang, dừng, hai tab, chen lời, đứt mạng, máy chủ chết giữa lượt |
+| `test_mcp_sessions.py`, `mcp_sessions.py`, `mcp_servers_that_wait.py` | Phiên MCP của Python và của Rust chạy cùng kịch bản: dừng, gọi song song, số lớn, máy chủ im lặng, đóng giữa lời gọi, tiến trình tự thoát, lần xét quyền cuối |
+| `fake_provider.py`, `fake_mcp.py`, `fake_stdio_mcp.py`, `test_fakes.py` | Nhà cung cấp AI giả, máy chủ MCP giả (HTTP và stdio), và test của chúng |
+| `test_cli_process.py`, `cli_player.py` | Tiến trình `claude`, `codex` do Rust giữ: so với Python, việc nền, dừng, máy chủ chết |
+| `test_cli_turn.py` | Lượt chat qua `/ws` với `claude` giả. Đặt `THINKOS_RUST_ENGINE=api,mcp,process` để Rust giữ tiến trình |
+| `fake_cli.py`, `fake_claude.py`, `fake_codex.py` | `claude` và `codex` giả |
 | `bench_reads.py` | Đo tốc độ các route đọc, không phải test |
 
 ### Người gọi không phải máy này
@@ -116,6 +127,33 @@ Không đặt biến thì phần so được bỏ qua, các test còn lại ch�
 THINKOS_CONTRACT_SERVER_CMD="..." python tests/contract/bench_reads.py    # bản release, máy đang rảnh
 ```
 
+### So sánh vòng lặp công cụ
+
+`test_engine_parity.py` cho Python chạy từng lượt với nhà cung cấp giả, rồi cho Rust chạy đúng lượt đó, và so: sự kiện, từng
+yêu cầu gửi đi, từng lời gọi công cụ, thứ tự của chúng, điều được nhớ sau lượt, số đo token, phần tiết kiệm, thời gian chờ trước khi gửi lại.
+Không đặt `THINKOS_CONTRACT_SERVER_CMD` thì so Python với chính nó.
+
+```
+python tests/contract/engine_parity.py                                          # Python với chính nó
+python tests/contract/engine_parity.py --with variants                          # bản làm sai phải bị bắt
+THINKOS_CONTRACT_SERVER_CMD="..." python tests/contract/engine_parity.py --with rust --random 2000 --seed 7
+... --only "random 7/123"                                                       # chạy lại một ca
+```
+
+| Biến | Dùng khi |
+|---|---|
+| `THINKOS_PARITY_RANDOM`, `THINKOS_PARITY_SEED` | Số lượt ngẫu nhiên và hạt giống khi chạy bằng pytest (mặc định 60 và 1) |
+| `THINKOS_RUST_ENGINE` | Chuyển tới máy chủ Rust. `0`: các test cần Rust tự chạy vòng lặp được bỏ qua |
+| `THINKOS_TEST_PAUSE_SCALE` | Rust phải nhân mọi khoảng chờ với số này, ví dụ `0.05`. Thiếu thì Rust chờ đủ giây, test vẫn đúng nhưng chậm hơn |
+
+- Riêng `engine_runner.py` và `engine_variants.py` có nạp mô-đun trong `server/`, trong một tiến trình con với môi trường của
+  `build_env`. Khi `engine.py` đổi dòng mà một bản làm sai dựa vào, test báo rõ cần viết lại bản đó.
+- `engine_line.py` mở máy chủ Rust thật với một phần Python giả chỉ để nhận khoá và cổng của đường nối. Mỗi lượt phải đi qua
+  đường nối, nếu không là lỗi: tránh trường hợp Python lặng lẽ tự làm và mọi thứ trông như giống hệt.
+- Khác có chủ ý: `KNOWN` trong `engine_compare.py`. Surrogate lẻ được coi bằng U+FFFD. Lỗi mạng chỉ so loại lỗi, không so chữ
+  của thư viện HTTP.
+- Trên Windows, lượt chạy dài tự chậm lại vì hệ điều hành giữ cổng của kết nối đã đóng trong hai phút.
+
 ### Dữ liệu mẫu
 
 `golden/` do `golden/generate.py` sinh ra, mọi khoá và mật khẩu trong đó đều là giả:
@@ -139,8 +177,9 @@ Ba điều bản Rust dễ làm khác mà dữ liệu này bắt được:
 
 ## Chưa kiểm
 
-- Lượt chat thật, gọi model, luồng trả lời qua `/ws`, terminal, giọng nói, trình duyệt: chỉ kiểm việc mở kết nối, `ping` ở
-  `/ws` và việc đóng khi đăng xuất.
+- Terminal, giọng nói, trình duyệt: chỉ kiểm việc mở kết nối.
+- Lượt chat: chỉ với nhà cung cấp tương thích OpenAI, MCP qua HTTP và stdio. Chưa kiểm ảnh trong câu hỏi, hết hạn mức giữa lượt,
+  đổi bộ não, `claude`, `codex`, bot của khách, Telegram và việc nền.
 - Tài khoản phụ và quyền của họ (gồm trần tải lên cần `Content-Length`), API token hợp lệ, tắt mật khẩu, thu hồi từng
   thiết bị, 2 lớp khi mất `.secret_key`.
 - Người gọi qua IPv6 (`::1`), và địa chỉ thật ngoài máy này.

@@ -22,6 +22,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import httpx
+import psutil
 from websockets.exceptions import ConnectionClosed, InvalidStatus
 from websockets.sync.client import connect as ws_connect
 
@@ -39,6 +40,9 @@ NEIGHBOUR = "127.0.0.2"
 # The operating system variables a process needs. Everything else (keys, tokens, JAVIS_*, CLAUDE_*) stays behind.
 _OS_VARS = ("SYSTEMROOT", "WINDIR", "SYSTEMDRIVE", "COMSPEC", "PATHEXT", "NUMBER_OF_PROCESSORS", "OS",
             "PROCESSOR_ARCHITECTURE", "LANG", "LC_ALL", "TZ", "LD_LIBRARY_PATH")
+# Switches of the Rust server under test, taken over from the person who runs the tests: which engine work it takes, and
+# how long its pauses before another try last compared with Python's (docs in README.md).
+_SWITCHES = ("THINKOS_RUST_ENGINE", "THINKOS_TEST_PAUSE_SCALE")
 # The server looks for these on PATH and can run or update them.
 _ENGINE_CLIS = ("claude", "codex", "grok", "agy", "gemini", "npm", "npx")
 _EXECUTABLE_SUFFIXES = ("", ".exe", ".cmd", ".bat", ".ps1")
@@ -68,7 +72,7 @@ def build_env(root: Path, port: int) -> dict:
     # Windows only: with the owner's own Javis set to start with the machine, a server that lives for a minute
     # re-registers its scheduled task to point at THIS folder (server/windows_watchdog.py). The marker opts out.
     (folders["state"] / "watchdog-off").write_text("contract tests\n", encoding="utf-8")
-    env = {name: os.environ[name] for name in _OS_VARS if name in os.environ}
+    env = {name: os.environ[name] for name in (*_OS_VARS, *_SWITCHES) if name in os.environ}
     env.update(
         PATH=_safe_path(),
         HOME=str(folders["home"]), USERPROFILE=str(folders["home"]),
@@ -154,17 +158,35 @@ class Server:
         return httpx.Client(base_url=self.base_url, timeout=HTTP_TIMEOUT_S, trust_env=False, **kwargs)
 
 
+def _is_gone(process: psutil.Process) -> bool:
+    try:
+        return not process.is_running() or process.status() == psutil.STATUS_ZOMBIE
+    except psutil.NoSuchProcess:
+        return True
+
+
+def _wait_gone(processes: list) -> None:
+    """Not psutil.wait_procs: on Linux it fails for a process that is collected at that very moment."""
+    deadline = time.monotonic() + STOP_TIMEOUT_S
+    while not all(_is_gone(process) for process in processes):
+        if time.monotonic() > deadline:
+            raise TimeoutError("killed processes of the test server are still there")
+        time.sleep(0.02)
+
+
 class ServerProcess:
     """One server process and its temp folder. `stop` is safe to call twice and also runs at interpreter exit.
 
     `root`: a folder of the caller, kept after `stop`, so that several servers can run on the same data one after the
-    other. `command`: port -> command line, when it must not be the server THINKOS_CONTRACT_SERVER_CMD names."""
+    other. `command`: port -> command line, when it must not be the server THINKOS_CONTRACT_SERVER_CMD names. `extra`:
+    variables on top of `build_env`."""
 
-    def __init__(self, prepare=None, root: Path | None = None, command=None):
+    def __init__(self, prepare=None, root: Path | None = None, command=None, extra: dict | None = None):
         self._keep_root = root is not None
         self.root = root or temp_root()
         self._prepare = prepare
         self._command = command or server_command
+        self._extra = extra or {}
         self._process = None
         self._log = None
         self.server = None
@@ -174,7 +196,7 @@ class ServerProcess:
         try:
             for attempt in range(1, START_ATTEMPTS + 1):
                 port = free_port()
-                env = build_env(self.root, port)
+                env = {**build_env(self.root, port), **self._extra}
                 if self._prepare and attempt == 1:
                     self._prepare(self.root / "state", self.root / "brains")
                 self._spawn(port, env)
@@ -223,10 +245,21 @@ class ServerProcess:
             if os.name == "nt":
                 subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)], capture_output=True)
             else:
+                # The Rust server gives Python a group of its own, so the group of the server is not all of it.
+                try:
+                    tree = psutil.Process(process.pid).children(recursive=True)
+                except psutil.NoSuchProcess:
+                    tree = []
                 try:
                     os.killpg(process.pid, signal.SIGKILL)   # its own session, so its own group
                 except ProcessLookupError:
                     pass
+                for child in tree:
+                    try:
+                        child.kill()
+                    except psutil.NoSuchProcess:
+                        pass
+                _wait_gone(tree)
             if process.poll() is None:
                 process.kill()
             process.wait(timeout=STOP_TIMEOUT_S)
