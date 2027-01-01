@@ -14,8 +14,8 @@ Three parts:
    that raises or answers anything but True, the answer is no. Javis knows only "owner or not"; roles and grants are
    the provider's own data.
 4. Declared kinds (2026-12-20, Javis Business v4). The question kinds added from then on (DECLARED_KINDS: "inbox",
-   "background", "share", "spend", since 2026-12-22 "agent", "channel_account" and "ai_account", and since 2026-12-30
-   "brain_admin") are put to a provider only when it declared that kind
+   "background", "share", "spend", since 2026-12-22 "agent", "channel_account" and "ai_account", since 2026-12-30
+   "brain_admin", and since 2027-01-01 "model_limit") are put to a provider only when it declared that kind
    (`set_provider(fn, name, kinds=...)`). For a kind it did not declare the core answers a fixed fallback without
    asking (FALLBACKS): a provider written before the kind existed, which answers no to anything it does not know,
    must not suddenly block what worked before it. Every older kind ("route", "connection", "brain", "channel",
@@ -70,9 +70,12 @@ SHARE_WHATS = ("link", "export")
 #                           OWNER's AI accounts, as it always could; only an account someone else signed in is refused,
 #                           and nobody but the owner signs one in
 #   brain_admin      False  nobody sets up a brain but the owner (2026-12-30, brain_admin.py)
-DECLARED_KINDS = ("inbox", "background", "share", "spend", "agent", "channel_account", "ai_account", "brain_admin")
+#   model_limit      False  model grants only limit what a person picks; the install's own choice runs for them
+#                           (2027-01-01)
+DECLARED_KINDS = ("inbox", "background", "share", "spend", "agent", "channel_account", "ai_account", "brain_admin",
+                  "model_limit")
 FALLBACKS = {"inbox": "", "background": "", "share": False, "spend": None, "agent": False, "channel_account": False,
-             "ai_account": False, "brain_admin": False}
+             "ai_account": False, "brain_admin": False, "model_limit": False}
 # The agent question (2026-12-22): what an account does with an agent or a workflow of a brain. "use" is chatting with
 # an agent or handing it a task, and running a workflow or reading its runs; "edit" creates or changes one; "delete"
 # removes one; "share" puts one of the account's own into a team.
@@ -504,6 +507,30 @@ def models_allowed(user_id, provider, models, /):
                 yield model
     except Exception as e:  # noqa: BLE001
         print(f"[access] cannot tell which models are granted, answering no: {type(e).__name__}: {e}", file=sys.stderr)
+
+
+def model_limited(who) -> bool:
+    """Are the model grants a hard limit for this account: every turn of it, the install's own default and fallbacks
+    included, runs only a model `model_allowed` says yes to (2027-01-01).
+
+    The owner: never. Another account: the provider's answer to {"need": "member", "kind": "model_limit"} when it
+    declared "model_limit", and anything but False is a yes; else no (FALLBACKS). NOBODY, a closed account and no
+    provider are the fallback too, as before the kind existed: nothing runs for them anyway. A provider that raises:
+    yes. Never raises."""
+    declared = False
+    try:
+        principal = _principal(who)
+        if principal.is_owner or not principal.known:
+            return FALLBACKS["model_limit"]
+        ask, declared = _declared_provider(principal, "model_limit")
+        if ask is None or not declared:
+            return FALLBACKS["model_limit"]
+        return ask({"version": QUESTION_VERSION, "user_id": principal.user_id, "via": principal.via, "need": MEMBER,
+                    "kind": "model_limit"}) is not False
+    except Exception as e:  # noqa: BLE001
+        print(f"[access] cannot tell whether an account's models are limited: {type(e).__name__}: {e}",
+              file=sys.stderr)
+        return declared or "model_limit" in _slot[2]
 
 
 def engine_allowed(user_id, engine, /, **about) -> bool:

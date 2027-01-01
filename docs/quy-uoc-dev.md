@@ -415,6 +415,8 @@ trước khi có loại đó trả "không" cho thứ nó không biết, hỏi n
 - `brain_admin` (2026-12-30): `access.brain_admin(who, brain)` hỏi thêm `brain`, `brain_kind`, `sub_brain_of`, trả có/không.
   Không khai: không. Chỉ hỏi khi tài khoản đang mở được brain đó và ghi được vào đó; Sub Brain riêng của một người thì luôn
   không. Xem mục "Người quản trị một brain".
+- `model_limit` (2027-01-01): `access.model_limited(who)` không hỏi thêm khoá nào, trả có/không. Không khai: không. Có: mọi
+  lượt của tài khoản, kể cả model mặc định của máy và thẻ dự phòng, chỉ chạy model được cấp (câu hỏi `model`).
 - Mọi câu hỏi mang đủ khoá chung (`version`, `user_id`, `via`, `need: "member"`, `kind`); thêm loại, thêm khoá nên
   `QUESTION_VERSION` giữ nguyên. Cấp bậc hỏi từ trên xuống như `connection_level`; chỉ `True` mới là được.
 - `who` là mã tài khoản hoặc `identity.Principal`. Chủ luôn được tối đa (`"reply"`, `"loop"`, có, `None`). `NOBODY`,
