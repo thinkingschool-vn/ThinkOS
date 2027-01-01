@@ -91,7 +91,7 @@ const MEMBER = { supported: true, role: "member", own_accounts: true, may_add: [
     const { J } = load(), sec = section(["main", "acc_1", "acc_2", "acc_3"]);
     J.decorate(sec, P, OWNER, { signin: true, again() {} });
     assert.deepEqual(["main", "acc_1", "acc_2", "acc_3"].map((id) => text(sec, id, "tag")),
-      ["Chỉ bạn dùng", "3 người đang dùng", "1 người đang dùng", "Của Lan Anh"]);
+      ["Chỉ bạn dùng", "3 người dùng được", "1 người dùng được", "Của Lan Anh"]);
     assert.equal(text(sec, "acc_1", "sub"), " · Kinh doanh: An, <img src=x>, Chi");
     assert.equal(text(sec, "acc_2", "sub"), " · An");
     assert.equal(text(sec, "main", "sub"), "");

@@ -9,7 +9,7 @@
 
   var BASE = "/ext/thinkos-business/", PAGE = "ext:thinkos-business";
   var WORDS = { vi: {
-    only_you: "Chỉ bạn dùng", one_user: "1 người đang dùng", users: "{n} người đang dùng", of: "Của {name}",
+    only_you: "Chỉ bạn dùng", one_user: "1 người dùng được", users: "{n} người dùng được", of: "Của {name}",
     who: "Ai được dùng", who_sub: "Xem và sửa ở trang Nhân viên", and_more: "và {n} người nữa",
     mine: "Của bạn", shared: "Được chia sẻ", unnamed: "Tài khoản của bạn",
     again: "Đăng nhập lại", remove: "Gỡ khỏi máy", remove_go: "Gỡ", keep: "Giữ lại", cancel: "Hủy", done: "Xong",
@@ -20,7 +20,7 @@
     working: "Đang làm...", remove_ask: "Gỡ {name} khỏi máy này? Việc đang dùng tài khoản này sẽ chuyển sang tài khoản khác, nếu bạn có. Sau này bạn đăng nhập lại được.",
     err: "Chưa làm được. Hãy thử lại.",
   }, en: {
-    only_you: "Only you", one_user: "Used by 1 person", users: "Used by {n} people", of: "{name}'s own",
+    only_you: "Only you", one_user: "1 person can use it", users: "{n} people can use it", of: "{name}'s own",
     who: "Who may use it", who_sub: "See and change it on the Staff page", and_more: "and {n} more",
     mine: "Yours", shared: "Shared with you", unnamed: "Your account",
     again: "Sign in again", remove: "Remove from this machine", remove_go: "Remove", keep: "Keep", cancel: "Cancel", done: "Done",
