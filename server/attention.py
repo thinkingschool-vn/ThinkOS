@@ -4,8 +4,9 @@ What waits is spread over several stores: the Kanban board, team queues, workflo
 themselves and incidents. A page that reads some of them says "nothing waits for you" while something does, so this
 module gathers all of them under two rules:
 
-- each thing is listed once, even when two assistants share it, when an incident reports a job already listed, or when a
-  Kanban job asks for the approval its workflow run waits for;
+- each thing is listed once, even when two assistants share it or when an incident reports a job already listed. A
+  workflow run that waits for an approval is listed by itself only when no Kanban job started it: the job speaks for its
+  run (WorkflowRunStore.open_runs_to_ask_about);
 - a source that cannot be read is named in `errors` and never costs the others, so the page can tell "nothing waits"
   from "could not read".
 
@@ -19,6 +20,7 @@ from typing import Any, Callable, Optional
 
 import agent_jobs
 import javis_core
+import team_retry
 from task_store import TaskStore
 
 ERROR_CHARS = 200
@@ -76,16 +78,6 @@ def _board_waits(task: dict) -> bool:
                                                and agent_jobs.NEEDS_INPUT in str(task.get("result") or ""))
 
 
-def _approval_id(task: dict) -> str:
-    """The workflow approval this Kanban job asks for now (`wf_wait` of its last question, TaskStore.ask), "" when it
-    asks something else."""
-    meta = task.get("metadata")
-    asked = meta.get("qa") if isinstance(meta, dict) else None
-    last = asked[-1] if isinstance(asked, list) and asked and isinstance(asked[-1], dict) else {}
-    wait = last.get("wf_wait")
-    return str(wait.get("task_id") or "") if isinstance(wait, dict) else ""
-
-
 class _Gathering:
     def __init__(self, agents: list, known_errors: Optional[list]):
         self.names = {a["slug"]: a.get("name") or a["slug"] for a in agents}
@@ -105,6 +97,8 @@ class _Gathering:
     def add_assistant_job(self, slug: str, job: dict, board: dict) -> None:
         if job.get("bucket") != "needs_you":
             return
+        if job.get("block_kind") == team_retry.BLOCK_KIND:
+            return      # a team job that runs again by itself
         key = job["id"]
         if key.startswith("kanban:"):
             task = board.get(key)
@@ -151,12 +145,6 @@ class _Gathering:
             open={"kind": "incident", "id": inc["id"]},
             incident={"id": inc["id"], "source": source, "ref": ref, "message": message})
 
-    def drop_runs_asked_by_jobs(self, board: dict) -> None:
-        """A workflow run started by a Kanban job waits for the same approval as that job, which has the question and
-        the answer box: the job stays, the run goes."""
-        asked = {_approval_id(task) for key, task in board.items() if key in self.items} - {""}
-        self.items = {k: i for k, i in self.items.items() if (i["job"] or {}).get("wait_id") not in asked}
-
 
 def collect(agents: list, *, jobs_of: Callable[[str], dict], kanban: Callable[[], list], loops: Callable[[], list],
             incidents: Callable[[], list], unclaimed: Optional[dict] = None, now: Optional[float] = None,
@@ -180,7 +168,6 @@ def collect(agents: list, *, jobs_of: Callable[[str], dict], kanban: Callable[[]
     for source, rows in (unclaimed or {}).items():
         g.each(source, read(g.errors, source, rows, []), lambda row: g.add_assistant_job(row[0], row[1], board))
     g.each("kanban", list(board.values()), g.add_board_job)
-    g.drop_runs_asked_by_jobs(board)
     g.each("loops", read(g.errors, "loops", loops, []), lambda view: g.add_loop(view, now))
     g.each("incidents", read(g.errors, "incidents", incidents, []), g.add_incident)
     items = sorted(g.items.values(), key=lambda i: (i["since"] <= 0, i["since"], i["key"]))

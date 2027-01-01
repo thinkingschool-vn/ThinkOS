@@ -9,6 +9,7 @@ does. This route gathers them, each thing once, and names every source it could 
 Real stores through the real route of main (no model is called), then the pure gathering function with fakes.
 """
 from _paths import ROOT, SERVER  # noqa: E402,F401
+import asyncio
 import json
 import os
 import sqlite3
@@ -35,7 +36,9 @@ import agent_jobs  # noqa: E402
 import attention  # noqa: E402
 import config as c  # noqa: E402
 import job_marks  # noqa: E402
+import once_ledger  # noqa: E402
 import resonance_store  # noqa: E402
+import team_retry  # noqa: E402
 import workflow_runs  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
@@ -120,13 +123,13 @@ akey = {m["slug"]: m["agent_key"] for m in team["members"]}
 team_job = store.enqueue_team(B, team["team_id"], "Viết thông cáo", "Viết thông cáo", "m1", assignee_key=akey["minh"],
                               coordinator_key=akey["lan"], blocked_kind="needs_input", blocked_reason="Chọn tiêu đề")[0]
 
-# A workflow waiting for approval that both assistants worked on, one run by the system assistant only, and one whose
-# approval is asked by its Kanban job.
+# A workflow waiting for approval that both assistants worked on, one run by the system assistant only, and one that a
+# Kanban job started and asks about.
 runs = workflow_runs.get_store()
 
 
-def waiting_run(name, slugs, task_id=""):
-    rid = runs.bat_dau(brain=B, slug=name.lower(), name=name, input="", source="web")
+def waiting_run(name, slugs, task_id="", source="web"):
+    rid = runs.bat_dau(brain=B, slug=name.lower(), name=name, input="", source=source)
     for n, s in enumerate(slugs):
         runs.ghi_buoc(rid, n, agent=s, agent_slug=s, agent_key=akey.get(s, ""), output="ok")
     runs.ket_thuc(rid, "waiting", task_id=task_id)
@@ -135,7 +138,7 @@ def waiting_run(name, slugs, task_id=""):
 
 both = waiting_run("Dang-bai", ["lan", "minh"])
 core_run = waiting_run("Tong-ket", ["javis-core"])
-asked_by_job = waiting_run("Gui-thu", ["lan"], task_id="graph-1")
+asked_by_job = waiting_run("Gui-thu", ["lan"], task_id="graph-1", source="kanban")
 wf_job = job("Chạy quy trình gửi thư")
 store.claim(wf_job, "w1")
 store.ask(wf_job, "w1", "Workflow dừng chờ duyệt", qa_extra={"wf_wait": {"task_id": "graph-1", "node": "n1"}})
@@ -289,6 +292,99 @@ check("what had an assistant keeps it", item(j, f"team:{team_job}")["who"]["slug
 j = ask()
 check("a missing assistant whose file is back is still listed, by name",
       item(j, gone["goal of a missing assistant"][0]).get("who") == {"slug": "nga", "name": "Nga"}, item(j, gone["goal of a missing assistant"][0]))
+keys = keys_of(j)
+
+# ───────────── a workflow started by a Kanban job: the job speaks for its run ─────────────
+# The real worker and the real run history; only the workflow itself is a stand-in that stops at an approval step.
+feature = main.tasks_feature
+
+
+async def gate(_brain, slug, input="", tools=None, source="other", session_id="", mode=None):
+    async def steps():
+        yield {"type": "start"}
+        yield {"type": "wait_user", "node": "duyet", "code": "ABC", "task_id": f"graph-{time.time_ns()}", "prompt": "Duyệt nhé"}
+    async for ev in main._ghi_lich_su(steps(), brain=B, slug=slug, name=slug, input=input, source=source, session_id=session_id):
+        yield ev
+
+
+def work(tid):
+    """One round of the Kanban worker on this job."""
+    asyncio.run(feature._run_worker(store.claim(tid, "w9"), "w9"))
+
+
+def runs_of(slug):
+    return [r for r in runs.gan_nhat(B, slug=slug) if r["status"] == "waiting"]
+
+
+def listed(tid, slug):
+    """(whether the job is listed, how many of the workflow's runs are)."""
+    got = ask()
+    mine = {f"workflow:{r['id']}" for r in runs_of(slug)}
+    return f"kanban:{tid}" in keys_of(got), len(mine & set(keys_of(got)))
+
+
+def gated(slug):
+    tid = job(f"Chạy {slug}", capability="files", route=f"wf:{slug}")
+    work(tid)
+    return tid
+
+
+real_workflow, feature.deps.execute_workflow = feature.deps.execute_workflow, gate
+approval = gated("duyet-bai")
+check("the worker leaves the run waiting, marked as a Kanban run", [r["source"] for r in runs_of("duyet-bai")] == ["kanban"],
+      runs_of("duyet-bai"))
+check("job blocked with its question: the job is listed, not the run", listed(approval, "duyet-bai") == (True, 0), store.get_task(approval))
+store.answer(approval, "Duyệt")
+check("answered and queued: neither is listed", store.get_task(approval)["status"] == "ready"
+      and listed(approval, "duyet-bai") == (False, 0), listed(approval, "duyet-bai"))
+store.claim(approval, "w9")
+check("answered and running: neither is listed", listed(approval, "duyet-bai") == (False, 0))
+store.complete(approval, "w9", "Xong", metadata=store.get_task(approval)["metadata"])
+check("done: neither is listed", listed(approval, "duyet-bai") == (False, 0))
+store.move(approval, "archived")
+check("archived: neither is listed", listed(approval, "duyet-bai") == (False, 0))
+check("though the run still waits in its store", len(runs_of("duyet-bai")) == 1)
+store.purge_terminal(B, statuses=("archived",))
+check("job deleted for good: its run is not listed", store.get_task(approval) is None and listed(approval, "duyet-bai") == (False, 0))
+
+changed = gated("doi-mau")
+store.answer(changed, "Chưa duyệt, đổi màu xanh")
+work(changed)
+check("a change request starts a new run while the old one still waits", len(runs_of("doi-mau")) == 2, runs_of("doi-mau"))
+check("and only the job is listed", listed(changed, "doi-mau") == (True, 0), listed(changed, "doi-mau"))
+
+noted = gated("them-dan")
+store.answer(noted, "Duyệt")
+store.followup(noted, "Viết ngắn hơn")
+store.claim(noted, "w9")
+store.ask(noted, "w9", "Ngắn cỡ nào?")
+check("an approval asked before the last question: the job is listed once, its run is not",
+      "wf_wait" not in store.get_task(noted)["metadata"]["qa"][-1] and listed(noted, "them-dan") == (True, 0))
+
+real_unknowns, said = once_ledger.unknowns, []
+once_ledger.unknowns = lambda _job: said and [{"fp": "f", "tool": "gui_mail", "target": "a", "started_at": 1.0}] or said.append(1) or []
+try:
+    unsure = gated("gui-mail")
+finally:
+    once_ledger.unknowns = real_unknowns
+t = store.get_task(unsure)
+check("an outside action of unknown result: the job asks, without the approval's id",
+      t["status"] == "blocked" and t["block_kind"] == "needs_input" and t["metadata"].get("once_pending") is True
+      and "wf_wait" not in t["metadata"]["qa"][-1] and len(runs_of("gui-mail")) == 1, t)
+check("and the job itself is listed, not its run", listed(unsure, "gui-mail") == (True, 0), listed(unsure, "gui-mail"))
+feature.deps.execute_workflow = real_workflow
+web_run = waiting_run("Tu-chay", [])
+check("a waiting run no Kanban job started is listed", f"workflow:{web_run}" in keys_of(ask()))
+
+
+# ───────────── a team job that runs again by itself ─────────────
+retrying = team_block("Gặp lỗi mạng", team_retry.BLOCK_KIND, assignee_key=key2["nga"])
+retrying_lan = "team:" + store.enqueue_team(B, team["team_id"], "Lỗi mạng", "Lỗi mạng", "m2", assignee_key=akey["minh"],
+                                            blocked_kind=team_retry.BLOCK_KIND, blocked_reason="529")[0]
+check("a team job waiting for its own retry is not the owner's", not {retrying, retrying_lan} & set(keys_of(ask())))
+tab = client.get("/agents/minh/jobs", params={"brain": B, "source": "team"}).json()["jobs"]
+check("the Jobs tab still shows it as before", [x["bucket"] for x in tab if x["id"] == retrying_lan] == ["needs_you"], tab)
+j = ask()
 keys = keys_of(j)
 
 # A finished job the owner pressed Done on stays out, as on the Jobs tab.

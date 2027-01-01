@@ -45907,7 +45907,8 @@ def _attention_view(brain: str) -> dict:
     sessions = attention.read(known, "chat", get_store, None)
     marks = attention.read(known, "marks", lambda: job_marks.marks(root), None)
     has_runs = (Path(cfgmod.STATE_DIR) / "workflow_runs.sqlite3").is_file()
-    runs = attention.read(known, "workflow", lambda: _workflow_runs_open().open_runs(root), None) if has_runs else None
+    runs = attention.read(known, "workflow", lambda: _workflow_runs_open().open_runs_to_ask_about(root),
+                          None) if has_runs else None
     goals = attention.read(known, "auto", _resonance_store, None) if _resonance_store_exists() else None
     teams = attention.read(known, "team", _TEAM_API.teams, None) if _TEAM_API.exists() else None
     try:

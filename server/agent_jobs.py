@@ -247,6 +247,7 @@ def _team_record(task: dict, team: dict, live_steps: list, mine: list, bucket: s
         "my_steps": [{"kind": s["kind"], "status": s["status"]} for s in mine],
         "result": _excerpt(task.get("result")) if st == "done" else "",
         "reason": _excerpt(task.get("block_reason"), 200) if st == "team_blocked" else "", "next": nxt,
+        "block_kind": str(task.get("block_kind") or "") if st == "team_blocked" else "",
         "queue_pos": queue_pos, "cancelled": st == "cancelled",
         "updated_at": float(task.get("updated_at") or 0),
         "open": {"kind": "team", "team_id": team_id, "task_id": task["id"]},
@@ -782,9 +783,6 @@ def _workflow_record(r: dict, mine: list, slug: str, agent_key: str, steps_of, n
         "reason": _excerpt(r.get("error") or last.get("error"), 200) if st == "error" else "",
         "next": nxt, "queue_pos": None, "cancelled": False, "failed": st == "error",
         "updated_at": float(r.get("finished_at") or r.get("started_at") or 0),
-        # The id of the approval it waits for. A Kanban job that runs the workflow carries the same id
-        # (the wf_wait of its last question), so attention.py can tell that both wait for one answer.
-        "wait_id": str(r.get("task_id") or "") if st == "waiting" else "",
         "open": {"kind": "workflow", "slug": r.get("slug") or "", "session_id": r.get("session_id") or "",
                  "run_id": r["id"]},
         # A run has no cancel route of its own (it stops from its chat); no fake button.
@@ -1005,7 +1003,7 @@ def waiting_goals(goals, principal, slug_of) -> list:
 
 
 def waiting_runs(rows: list, steps_of=None, now: Optional[float] = None) -> list:
-    """Every open workflow run that waits for approval or was cut off, among `rows` (WorkflowRunStore.open_runs)."""
+    """Every open workflow run that waits for approval or was cut off, among `rows` (OpenRuns)."""
     records = [_workflow_record(r, [], "", "", steps_of, now) for r in rows]
     return [("", x) for x in records if x["bucket"] == "needs_you"]
 
