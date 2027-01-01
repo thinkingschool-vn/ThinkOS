@@ -303,6 +303,10 @@ check("text sizes and corners are those of the kit", () => {
 });
 
 // ---- beside the dashboard ----
+check("a list of models says where the missing ones come from", () => {
+  assert.equal(WORDS.vi.models_more, "Thiếu model? Ở trang Models, mở thẻ {card} và bấm vào ô model để tải danh sách mới, rồi quay lại đây.");
+  ["models_more", "models_unknown"].forEach((k) => assert.match(read("page-rights.js"), new RegExp(`w\\("${k}", \\{ card: `)));
+});
 check("a brain made here is in the dashboard's brain list at once", () => {
   let asked = 0;
   P.reloadBrains({ parent: { JavisBrains: { reload: () => { asked++; } } } });

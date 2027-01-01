@@ -146,13 +146,13 @@
     (form.draft[key] || []).forEach(function (n) { if (names.indexOf(n) < 0) names.push(n); });
     function draw() {
       var chosen = form.draft[key];
-      P.fill(some, !chosen ? null : !names.length ? el("p", { class: "st-hint" }, w("models_unknown"))
-        : el("div", { class: "st-models" }, filtered(names.map(function (n) { return { label: n }; }), function (item) {
+      P.fill(some, !chosen ? null : !names.length ? el("p", { class: "st-hint" }, w("models_unknown", { card: P.providerName(card) }))
+        : [el("div", { class: "st-models" }, filtered(names.map(function (n) { return { label: n }; }), function (item) {
           return P.check(item.label, chosen.indexOf(item.label) >= 0, function (on) {
             var now = form.draft[key].filter(function (n) { return n !== item.label; });
             set(form, key, on ? now.concat([item.label]) : now);
           });
-        })));
+        })), el("p", { class: "st-hint" }, w("models_more", { card: P.providerName(card) }))]);
     }
     draw();
     return el("div", { class: "st-card-models" }, P.choice(w("models_of", { card: P.providerName(card) }),
