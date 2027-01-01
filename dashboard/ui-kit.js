@@ -63,7 +63,7 @@
   // On a narrow screen the tab strip scrolls sideways. Call this after drawing tabs() into `root`: it moves the strip,
   // and only the strip, until the open tab is inside it.
   function revealTab(root) {
-    var tab = root.querySelector('.uk-tab[aria-selected="true"]');
+    var tab = root.querySelector('[role="tab"][aria-selected="true"]');
     if (!tab) return;
     var strip = tab.parentElement, box = strip.getBoundingClientRect(), at = tab.getBoundingClientRect();
     if (at.right > box.right) strip.scrollLeft += at.right - box.right;
@@ -81,10 +81,21 @@
     if (was.onEnd) was.onEnd(why);
   }
 
+  // --toast-low: how high a toast at the foot of a phone has to stand to clear the chat box and the keyboard (app-shell.css).
+  function liftToast() {
+    var h = window.innerHeight, v = window.visualViewport, low = v ? Math.max(0, h - v.offsetTop - v.height) : 0, foot = h - low - 150;
+    document.querySelectorAll("#hudVoice, .tm-composer, .ib-cin").forEach(function (el) {
+      var r = el.getBoundingClientRect();
+      // The graph page's own box stays in place under every other page.
+      var seen = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      if (r.bottom > foot && seen && el.contains(seen)) low = Math.max(low, h - r.top);
+    });
+    host.style.setProperty("--toast-low", low + "px");
+  }
+
   // One toast at a time, inside a live region that stays in the page. It leaves by itself after TOAST_MS, counted again
   // from the start once neither the pointer nor the keyboard is on it. Options:
   //   undo     a function: an "Undo" button. action: {label, run}, a button with other words.
-  //   top      at the top of the screen, clear of what is being typed: for news nobody asked for.
   //   onEnd    told once why it left: "time", "x", "action" or "replaced" (by another toast).
   function toast(text, opts) {
     var o = opts || {}, act = o.undo ? { label: tw("common.undo"), run: o.undo } : o.action;
@@ -95,7 +106,7 @@
     }
     closeToast("replaced");
     var box = document.createElement("div");
-    box.className = "uk-toast" + (o.top ? " at-top" : "");
+    box.className = "uk-toast";
     var msg = document.createElement("span");
     msg.textContent = text;
     box.appendChild(msg);
@@ -114,6 +125,7 @@
     x.innerHTML = icon("x") || "&times;";
     x.addEventListener("click", function () { closeToast("x"); });
     box.appendChild(x);
+    liftToast();
     host.appendChild(box);
     current = { box: box, onEnd: o.onEnd };
     var held = { pointer: false, keyboard: false };
@@ -135,7 +147,7 @@
   function toastOpen() { return !!current; }
 
   var api = { tabs: tabs, segment: segment, chip: chip, empty: empty, error: error, skeleton: skeleton,
-    toast: toast, toastOpen: toastOpen, revealTab: revealTab };
+    toast: toast, toastOpen: toastOpen, endToast: closeToast, revealTab: revealTab };
   if (typeof window !== "undefined") window.JavisUiKit = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })();

@@ -10,7 +10,7 @@
  * the app shows the latest one not seen yet. "Seen" means it stayed its time on screen while they were here, or they
  * closed it, opened it, or opened the bell; up to which one is kept in localStorage, so a seen notice never comes back.
  * An appointment is told once, when its reminder is due, with the minutes left: its own notice in the bell is the same
- * news and is not shown a second time. Jobs that wait because self-driving is off come from background-strip.js (tell).
+ * news and is not shown a second time.
  */
 (function () {
   "use strict";
@@ -155,9 +155,13 @@
     pumpIn(GATHER_MS);
   }
 
+  // A menu or a list is open: a notice would lie over it.
+  function overlaid() {
+    return (window.JavisShell && window.JavisShell.menuOpen()) || bellOpen() || !!document.querySelector(".goto-scrim, .bp-pop.open");
+  }
   function pump() {
     if (!queue.length || away()) return;   // away: presence() comes back here
-    if (window.JavisUiKit.toastOpen() || (window.JavisShell && window.JavisShell.menuOpen())) { pumpIn(BUSY_MS); return; }
+    if (window.JavisUiKit.toastOpen() || overlaid()) { pumpIn(BUSY_MS); return; }
     // Judged again at show time: the tab may have been hidden when they came (rule 2 could not apply), the owner may have
     // read them since, an appointment may have started.
     var vs = viewingSid(), have = inboxItems();
@@ -189,15 +193,18 @@
     }
     return s.length > MAX_CHARS ? s.slice(0, MAX_CHARS - 3) + "..." : s;
   }
+  var showing = false;   // the toast on screen is ours
   function show(p) {
     if (p.items[0].shown) p.items[0].shown();
-    window.JavisUiKit.toast(textOf(p), { top: true, action: { label: t("sl.open"), run: function () { openIt(p); } },
+    window.JavisUiKit.toast(textOf(p), { action: { label: t("sl.open"), run: function () { openIt(p); } },
       onEnd: function (why) {
+        showing = false;
         // Its time ran out with nobody here, or another toast took its place: it waits for its turn again.
         if (why === "replaced" || (why === "time" && away())) queue = p.items.concat(queue);
         else markSeen(p.items);
         pumpIn(NEXT_GAP_MS);
       } });
+    showing = true;
   }
   function openIt(p) {
     var box = inbox(), x = p.items[0];
@@ -209,6 +216,34 @@
   // News that is not in the inbox: {id, text (or a function), open(), still(): is it true at the moment it would show,
   // shown(): called when it does}. It waits for its turn like the rest.
   function tell(x) { queue.push(x); pumpIn(GATHER_MS); }
+
+  // background-strip.js, after each answer of the server: `count` jobs of the brain `where` only wait, because
+  // self-driving is off. People read that as "it is running", so until the Today page says it, each such stall is told
+  // once: not again while jobs of that brain keep waiting, here or after a reload, and again after it was back to zero.
+  var STALL_KEY = "javis.stallTold.";   // + brain
+  var stalled = { brain: "", count: 0 }, waiting = "";   // the last answer; the brain whose toast is in the queue
+  function onTasks() { try { return window.Alpine.store("nav").active === "tasks"; } catch (e) { return false; } }
+  function stall(where, count) {
+    var key = STALL_KEY + where, told = "";
+    stalled = { brain: where, count: count };
+    try {
+      if (!count) localStorage.removeItem(key);
+      told = localStorage.getItem(key);
+    } catch (e) {}
+    if (!count || told || waiting === where) return;
+    var done = function () { waiting = ""; try { localStorage.setItem(key, "1"); } catch (e) {} };
+    if (onTasks()) { done(); return; }   // that page says it itself
+    waiting = where;
+    window.JavisStatusLine.tell({ id: "stall:" + where,
+      text: function () { return t("nv.orch.waiting", { n: stalled.count }); },
+      open: function () { window.JavisShell.openTab("tasks"); },
+      still: function () {
+        var yes = stalled.brain === where && stalled.count > 0 && !onTasks();
+        if (!yes) waiting = "";
+        return yes;
+      },
+      shown: done });
+  }
 
   // Appointments inside their reminder window.
   function pollAppt() {
@@ -231,8 +266,12 @@
       .catch(function () {});
   }
 
-  // The bell redrew (notifications.js). Open, it shows every notice, so they are all seen.
-  function sync() { if (bellOpen()) markSeen(inboxItems()); }
+  // The bell redrew (notifications.js): open, it shows every notice, so they are all seen. Or a menu or a list has opened
+  // (app-shell.js, go-to.js, brain-picker.js): a notice on screen goes back to the queue.
+  function sync() {
+    if (bellOpen()) markSeen(inboxItems());
+    if (showing && overlaid()) window.JavisUiKit.endToast("replaced");
+  }
 
   function init() {
     // The owner's page only: the appointments are the owner's, and a member has the dot on the picture and the bell.
@@ -248,7 +287,7 @@
     setInterval(function () { if (!document.hidden) pollAppt(); }, APPT_POLL_MS);
   }
 
-  window.JavisStatusLine = { sync: sync, tell: tell };
+  window.JavisStatusLine = { sync: sync, tell: tell, stall: stall };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();
 })();

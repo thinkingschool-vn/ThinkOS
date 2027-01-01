@@ -125,6 +125,7 @@
     var from = box.from;
     window.removeEventListener("keydown", onEsc, true);
     box.scrim.remove();
+    box.stepOut();
     box = null;
     return from;
   }
@@ -190,6 +191,8 @@
     document.body.appendChild(scrim);
     box = { scrim: scrim, from: from, shown: [], at: 0, input: scrim.querySelector(".pal-in"),
       x: scrim.querySelector(".pal-x"), list: scrim.querySelector(".pal-list"), none: scrim.querySelector(".pal-none") };
+    box.stepOut = window.JavisShell.backCloses(close);
+    if (window.JavisStatusLine) window.JavisStatusLine.sync();   // a notice on screen waits
     window.addEventListener("keydown", onEsc, true);
     scrim.addEventListener("keydown", onKey);
     // A press on something that cannot take the cursor (an icon, the list's edge, the note) leaves it where it is.

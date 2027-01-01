@@ -369,11 +369,13 @@ Chủ thử trên iPhone, iPad và app thêm vào màn hình chính, thường g
   tin đáng xem mà không gấp vào bản tin gộp; có trần số lần rung mỗi ngày (`server/push_policy.py`).
 - **Tin mới và lịch sắp tới là thông báo nổi, tự ẩn** (thiết kế 2027-01-01, mục 4; thay dòng trạng thái trên thanh trên
   cùng, thanh đó không còn). `dashboard/status-line.js` quyết định tin nào, `JavisUiKit.toast` vẽ:
-  - nằm ở mép trên màn hình để không che khung nhập, một câu và nút Mở, tự ẩn sau 6 giây; con trỏ hay bàn phím đang ở
-    trên thì đứng yên;
+  - một chỗ cho mọi trang: máy tính ở bên phải, ngay dưới tên mục và hàng tab; điện thoại ở trên thanh dưới, hoặc trên
+    khung nhập và bàn phím khi có. Không che tên mục, tab, nút chính, khung nhập;
+  - một câu và nút Mở, tự ẩn sau 6 giây; con trỏ hay bàn phím đang ở trên thì đứng yên;
   - chỉ tin cần chủ; kết quả của hội thoại đang mở thì không; từ 3 tin gộp thành một, bấm thì mở chuông;
   - lịch hẹn báo một lần khi tới giờ nhắc, kèm số phút còn lại; thông báo nhắc của chính lịch đó không hiện thêm lần nữa;
-  - chờ khi một thông báo nổi khác (có thể là Hoàn tác), menu người dùng hay tấm "Thêm" đang mở.
+  - chờ khi một thông báo nổi khác (có thể là Hoàn tác), menu người dùng, khung Thông báo, tấm "Thêm", ô tìm trang hay
+    danh sách brain đang mở; cái nào mở lúc tin đang hiện thì tin lùi lại, đóng rồi mới hiện tiếp.
   **Không để mất tin mới:** chủ ở tab hay cửa sổ khác thì tin chờ, quay lại mới hiện. "Chưa đọc" ở đây là CHƯA THẤY: tin
   đã nằm đủ thời gian lúc chủ đang xem, hoặc chủ bấm X, bấm Mở, mở chuông, là đã thấy và không hiện lại. Mở app thì tin
   mới nhất chưa thấy hiện một lần; không ghim lại. Chấm đỏ ở ảnh người dùng giữ phần còn lại.

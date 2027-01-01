@@ -100,8 +100,9 @@ html:not(.is-member) .user-menu .ver-meta { display: none; }
 .hud-body > .sec-head { grid-column: 1 / -1; }
 .hud-body:has(> .sec-head:not(:empty)) { grid-template-rows: auto minmax(0, 1fr); }
 
-/* News nobody asked for (status-line.js) comes at the top, clear of the chat box. --vv-top: a phone with its keyboard up. */
-.uk-toast.at-top { bottom: auto; top: calc(var(--vv-top, 0px) + var(--topbar-h) + 12px); }
+/* A toast's place, the same on every page: at the right, under the section's title, main button and tabs (124px), far
+   from the chat box. On a phone it stands at the foot, see below. */
+.uk-toast { right: 24px; top: calc(var(--topbar-h) + 124px); width: max-content; max-width: 380px; }
 
 /* ---- the AI is not connected: one strip over the content of every page (console.js drawEngineBanner) ---- */
 /* Empty while all is well: no height, and it stays a live region the screen reader already knows. --banner-h (its
@@ -132,6 +133,8 @@ html:not(.is-member) .user-menu .ver-meta { display: none; }
   .rail.collapsed .rail-dot { position: absolute; top: 6px; right: 8px; margin: 0; }
 }
 @media (max-width: 860px) {
+  /* Above the bottom bar, and above the chat box or the keyboard when one is there (--toast-low, ui-kit.js). */
+  .uk-toast { top: auto; left: 16px; right: 16px; bottom: calc(max(var(--bar-h, 0px), var(--toast-low, 0px)) + 12px); width: auto; max-width: none; }
   .rail-item { height: 44px; }
   .rail-user { display: none; }   /* the picture in the header opens the same menu */
   .rail-end { position: static; }

@@ -1040,6 +1040,7 @@
       <section id="settings-panel" class="settings-tab-content" role="tabpanel"
         aria-labelledby="settings-tab-${tab}" tabindex="0" data-settings-tab="${tab}"></section>
     </div>`;
+    JavisUiKit.revealTab(el);
     const select = (id) => {
       navigateTo("settings", true, id);
       const btn = document.getElementById("settings-tab-" + id);

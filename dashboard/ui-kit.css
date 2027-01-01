@@ -97,11 +97,12 @@ button.uk-row { cursor: pointer; }
 
 /* toast */
 .uk-toast {
-  position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 10000;
-  display: flex; align-items: center; gap: 12px; min-height: 48px; max-width: calc(100vw - 32px); padding: 4px 4px 4px 16px;
+  position: fixed; z-index: 10000;   /* its place on the screen: app-shell.css */
+  display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 4px 4px 4px 16px;
   background: var(--text); color: var(--bg); border-radius: 4px; box-shadow: var(--shadow-2); font-size: 14px;
 }
-.uk-toast button { height: 40px; background: none; border: 0; border-radius: 4px; cursor: pointer; color: inherit; }
+.uk-toast span { flex: 1; }
+.uk-toast button { flex: none; height: 40px; background: none; border: 0; border-radius: 4px; cursor: pointer; color: inherit; }
 .uk-toast-undo { padding: 0 10px; font-size: 14px; font-weight: 600; text-decoration: underline; white-space: nowrap; }
 .uk-toast-x { display: inline-grid; place-items: center; width: 40px; flex: none; font-size: 20px; }
 
@@ -110,8 +111,6 @@ button.uk-row { cursor: pointer; }
   .uk-seg-btn { height: 44px; min-width: 44px; }
   .uk-tab { min-width: 44px; justify-content: center; }
   .uk-toast-x { width: 44px; }
-  .uk-toast { width: calc(100vw - 32px); bottom: calc(76px + max(env(safe-area-inset-bottom), var(--bar-h, 0px))); }
-  .uk-toast span { flex: 1; }
   .uk-detail {
     position: fixed; inset: auto 0 0; z-index: 21; max-height: 80vh; overflow-y: auto;
     background: var(--panel-solid); border: 0; border-top: 1px solid var(--border); border-top-left-radius: 8px; border-top-right-radius: 8px;

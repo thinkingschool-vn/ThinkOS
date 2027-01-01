@@ -213,6 +213,7 @@
   root.addEventListener("javis:i18n", drawButton);
 
   // ---- the panel ----
+  var stepOut;   // a phone's Back closes the list (app-shell.js)
   var open = false, reorder = false, query = "", work = null, saving = false;
   var shade = null, pop = null, listEl = null, searchEl = null, headBtn = null, hintEl = null, errEl = null, footEl = null;
   var infoSlot = null, infoSrc = null, infoLang = "";
@@ -629,6 +630,8 @@
     drawList();
     place();
     shade.classList.add("open"); pop.classList.add("open");
+    stepOut = root.JavisShell.backCloses(close);
+    if (root.JavisStatusLine) root.JavisStatusLine.sync();
     btn.setAttribute("aria-expanded", "true");
     document.addEventListener("keydown", onKey, true);
     root.addEventListener("resize", place);
@@ -661,6 +664,7 @@
     btn.setAttribute("aria-expanded", "false");
     document.removeEventListener("keydown", onKey, true);
     root.removeEventListener("resize", place);
+    stepOut();
     if (!isPhone()) btn.focus();
   }
   btn.addEventListener("click", function () { if (open) close(); else show(); });

@@ -82,7 +82,7 @@ check("not one the owner has already seen", SL.latestUnread(unread, 300, "open")
 check("no chat on screen: the chat's own result counts", (SL.latestUnread(unread, 0, "") || {}).id === "chat");
 check("the owner is here only with the tab on screen and its window in front",
   /function away\(\) \{\s*if \(document\.hidden\) return true;[\s\S]*?document\.hasFocus\(\)/.test(sl));
-check("the open bell counts as seen", /function sync\(\) \{ if \(bellOpen\(\)\) markSeen\(inboxItems\(\)\); \}/.test(sl));
+check("the open bell counts as seen", /function sync\(\) \{\s*if \(bellOpen\(\)\) markSeen\(inboxItems\(\)\);/.test(sl));
 check("the bell tells it when something was read", /window\.JavisStatusLine\.sync\(\);/.test(noti));
 // The bell's filter menu was cut off when the list was short (owner, 30/11/2026): it scrolls, and the panel grows.
 const bp = read("dashboard/bell-panel.js");

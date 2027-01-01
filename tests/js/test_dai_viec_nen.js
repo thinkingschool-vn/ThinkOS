@@ -23,15 +23,21 @@ const tick = () => new Promise((r) => setImmediate(r));
 async function page(answers, { hidden = false, session = "s 1", brain = "path:/b", active = "chat", store = {} } = {}) {
   const news = [], opened = [], told = [], urls = [], waits = [], on = {}, next = [];
   const box = { console, Promise, JSON, Number, encodeURIComponent, clearTimeout() {}, setTimeout: (f, ms) => { waits.push(ms); next.push(f); return next.length; },
-    document: { hidden, addEventListener: (t, f) => { on[t] = f; } },
+    document: { hidden, readyState: "complete", addEventListener: (t, f) => { on[t] = f; } },
     JavisSessions: { current: () => session, brain: () => brain },
     localStorage: { getItem: (k) => store[k] || null, setItem: (k, v) => { store[k] = v; }, removeItem: (k) => { delete store[k]; } },
     t: (k, v) => k + " " + v.n, Alpine: { store: () => ({ active }) }, JavisShell: { openTab: (id) => opened.push(id) },
-    JavisNapCham: { cho: () => Promise.resolve() }, JavisStatusLine: { tell: (x) => news.push(x) },
+    JavisNapCham: { cho: () => Promise.resolve() }, JavisAccount: { member: () => false }, addEventListener() {}, setInterval() {},
     JavisOrb: { setBackground: (n) => told.push(["orb", n]), setVoiceJobs: (n) => told.push(["voice", n]) },
     fetch: (u) => { urls.push(u); const a = answers.shift(); return a ? Promise.resolve({ json: () => Promise.resolve(a) }) : Promise.reject(new Error("offline")); } };
   box.window = box;
   vm.createContext(box);
+  box.window.JavisUiKit = { toastOpen: () => false };
+  const real = box.fetch, timer = box.setTimeout;
+  box.fetch = () => new Promise(() => {}); box.setTimeout = () => 0;   // status-line.js asks for appointments: not here
+  vm.runInContext(read("status-line.js"), box);
+  box.JavisStatusLine.tell = (x) => news.push(x);
+  box.fetch = real; box.setTimeout = timer;
   vm.runInContext(SRC, box);
   const settle = async () => { for (let i = 0; i < 6; i++) await tick(); };
   await settle();

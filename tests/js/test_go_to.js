@@ -9,6 +9,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
+const fakeHistory = require("./_history.js");
 const ROOT = path.resolve(__dirname, "../..");
 const read = (f) => fs.readFileSync(path.join(ROOT, f), "utf8").replace(/\r\n/g, "\n");
 const VI = JSON.parse(read("dashboard/i18n/vi.json")), EN = JSON.parse(read("dashboard/i18n/en.json"));
@@ -23,7 +24,7 @@ const ids = (list) => list.map((p) => p.id);
 const tick = () => new Promise((r) => setImmediate(r));
 
 // One page load. `member`: the pages this account may open, or null for the owner. `lazyFails`: go-to.js does not arrive.
-function load({ member = null, plugins = [], platform = "Win32", lazyFails = false, aliasesFail = false } = {}) {
+function load({ member = null, plugins = [], platform = "Win32", lazyFails = false, aliasesFail = false, phone = false } = {}) {
   const handlers = {}, captures = {}, winCaptures = {}, went = [], toasts = [], asked = [], fetched = [];
   const into = (map) => (n, f, capture) => { (map[n] = map[n] || []).push(f); };
   const doc = { hidden: false, querySelector: () => null, elementFromPoint: () => null,
@@ -49,10 +50,12 @@ function load({ member = null, plugins = [], platform = "Win32", lazyFails = fal
   Object.assign(doc, { body: element("body"), createElement: element, getElementById: (id) => (els[id] = els[id] || element(id)) });
   doc.activeElement = doc.body;
 
-  const box = { console: Object.assign({}, console, { warn() {} }), setTimeout, clearTimeout, Promise, JSON, Object, Array, String,
+  const onPop = [], h = fakeHistory((state) => onPop.forEach((f) => f({ state, stopImmediatePropagation() {} })));
+  const box = { console: Object.assign({}, console, { warn() {} }), setTimeout: h.setTimeout, clearTimeout, history: h.history,
+    matchMedia: () => ({ matches: phone, addEventListener() {} }), Promise, JSON, Object, Array, String,
     document: doc, navigator: { platform }, localStorage: { getItem: () => null, setItem() {} }, innerWidth: 1000, innerHeight: 800,
     getComputedStyle: (el) => ({ position: el.position || "static" }),
-    addEventListener(n, f, capture) { if (capture) into(winCaptures)(n, f); },
+    addEventListener(n, f, capture) { if (capture) into(winCaptures)(n, f); else if (n === "popstate") onPop.push(f); },
     removeEventListener(n, f) { winCaptures[n] = (winCaptures[n] || []).filter((x) => x !== f); } };
   box.window = box;
   box.t = (k) => VI[k] || k;
@@ -98,7 +101,7 @@ function load({ member = null, plugins = [], platform = "Win32", lazyFails = fal
   };
   const typed = (q) => { const input = overlay().querySelector(".pal-in"); input.value = q; input.fire("input", { target: input }); };
   const rows = () => [...overlay().querySelector(".pal-list").innerHTML.matchAll(/data-id="([^"]+)"/g)].map((m) => m[1]);
-  return { box, doc, element, winCaptures, overlay, press, click, control, typed, rows, went, toasts, asked, fetched, G: () => box.JavisGoTo };
+  return { h, box, doc, element, winCaptures, overlay, press, click, control, typed, rows, went, toasts, asked, fetched, G: () => box.JavisGoTo };
 }
 
 (async () => {
@@ -296,6 +299,24 @@ function load({ member = null, plugins = [], platform = "Win32", lazyFails = fal
   p.press("ArrowDown"); p.press("Enter");
   check("choosing a page does not send the cursor back to the old page", p.went.length === 1 && focused === 0, focused);
 
+  // ---- a phone's Back ----
+  const phoneOpen = () => { const q = load({ phone: true }); q.press("k", { ctrlKey: true }); return q; };
+  p = phoneOpen();
+  check("on a phone the box adds one history step", !!p.overlay() && p.h.depth() === 1, p.h.depth());
+  p.h.back();
+  check("Back closes it and stays in the app", !p.overlay() && p.h.depth() === 0 && !p.h.left() && p.went.length === 0);
+  const shut = (how) => { const q = phoneOpen(); how(q); q.h.settle(); return [!q.overlay(), q.h.depth(), q.h.left()].join(); };
+  check("Esc leaves no step behind", shut((q) => q.press("Escape")) === "true,0,false");
+  check("nor a tap outside", shut((q) => { const o = q.overlay(); o.fire("click", { target: o }); }) === "true,0,false");
+  check("nor choosing a page", shut((q) => q.press("Enter")) === "true,0,false");
+  p = load({ phone: true });
+  let under = true;
+  const underOut = p.box.JavisShell.backCloses(() => { under = false; underOut(); });
+  p.press("k", { ctrlKey: true }); p.h.back();
+  check("over the More sheet Back closes the box alone", !p.overlay() && under && p.h.depth() === 1, [under, p.h.depth()]);
+  p.h.back();
+  check("... then the sheet", !under && p.h.depth() === 0);
+
   // ---- a member's answer arrives while the box is open ----
   const allowed = ["chat", "account"];
   p = load({ member: allowed });
@@ -313,7 +334,7 @@ function load({ member = null, plugins = [], platform = "Win32", lazyFails = fal
   const node = (position, rect, parentElement) => ({ position, parentElement: parentElement || null,
     getBoundingClientRect: () => rect });
   const full = { left: 0, top: 0, right: 1000, bottom: 800 };
-  const under = (hit) => {
+  const pressAt = (hit) => {
     const q = load();
     q.doc.elementFromPoint = hit;
     q.press("k", { ctrlKey: true });
@@ -321,16 +342,16 @@ function load({ member = null, plugins = [], platform = "Win32", lazyFails = fal
   };
   const wizard = node("fixed", full);
   check("a full-screen layer (setup, new password, long paste): nothing opens",
-    !under(() => node("static", { left: 300, top: 200, right: 700, bottom: 600 }, wizard)).overlay());
+    !pressAt(() => node("static", { left: 300, top: 200, right: 700, bottom: 600 }, wizard)).overlay());
   const scrim = node("fixed", full);
   const sheet = node("fixed", { left: 0, top: 400, right: 1000, bottom: 800 });
-  check("a dimmed screen beside its sheet holds it too", !under((x, y) => (y < 400 ? scrim : sheet)).overlay());
+  check("a dimmed screen beside its sheet holds it too", !pressAt((x, y) => (y < 400 ? scrim : sheet)).overlay());
   // Display scaling: the window's size is rounded, the layer's is not.
   const rounded = node("fixed", { left: 0.4, top: 0.4, right: 999.2, bottom: 799.2 });
-  check("a full-screen layer that is under 1px short still holds the screen", !under(() => rounded).overlay());
-  check("one that is 2px short does not", !!under(() => node("fixed", { left: 0, top: 0, right: 998, bottom: 800 })).overlay());
-  check("a page that fills the screen but is not fixed holds nothing", !!under(() => node("static", full)).overlay());
-  check("nor does a side column or a small floating box", !!under(() => node("fixed", { left: 0, top: 0, right: 240, bottom: 800 })).overlay());
+  check("a full-screen layer that is under 1px short still holds the screen", !pressAt(() => rounded).overlay());
+  check("one that is 2px short does not", !!pressAt(() => node("fixed", { left: 0, top: 0, right: 998, bottom: 800 })).overlay());
+  check("a page that fills the screen but is not fixed holds nothing", !!pressAt(() => node("static", full)).overlay());
+  check("nor does a side column or a small floating box", !!pressAt(() => node("fixed", { left: 0, top: 0, right: 240, bottom: 800 })).overlay());
   p = load();
   p.doc.querySelector = (sel) => (sel === "dialog[open]" ? {} : null);
   p.press("k", { ctrlKey: true });

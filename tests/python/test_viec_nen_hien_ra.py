@@ -237,7 +237,8 @@ check("trang Nhiệm vụ bật được tự vận hành, nói rõ khi nó đan
       and re.search(r'if \(S\.ai\.orch === "off" && S\.ai\.waiting\) \{\s*h \+=[^\n]*"nv\.orch\.waiting"[^\n]*data-act="orch" data-v="auto"', TASKS)
       is not None and "AI tự vận hành đang tắt" in _VI.get("nv.orch.waiting", ""))
 check("trang khác báo một lần khi việc đã giao nằm chờ (tests/js/test_dai_viec_nen.js chạy thật)",
-      "stalled_count" in STRIP and "nv.orch.waiting" in STRIP)
+      "JavisStatusLine.stall(where, Number(d.stalled_count)" in STRIP
+      and '"nv.orch.waiting"' in (DASHBOARD / "status-line.js").read_text(encoding="utf-8"))
 check("app.js hỏi lại khi lượt xong và khi việc nền báo về",
       APPJS.count("window.JavisBackground.refresh()") >= 2)
 check("app.js hỏi lại khi đổi/mở hội thoại khác",

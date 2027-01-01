@@ -9,6 +9,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
+const fakeHistory = require("./_history.js");
 const ROOT = path.resolve(__dirname, "../..");
 const read = (f) => fs.readFileSync(path.join(ROOT, f), "utf8").replace(/\r\n/g, "\n");
 const NAV = require(path.join(ROOT, "dashboard/nav-map.js"));
@@ -47,15 +48,8 @@ function load({ phone = true } = {}) {
   let layer = null;   // what is open above the sheet, as a selector it matches
   const hud = node("hud"), cview = node("cview"), input = node("chatInput");
   const byId = { moreBtn, cview, sectionHead: node("sectionHead"), homeHead: node("homeHead") };
-  const entries = [null];
-  let at = 0;
-  const pending = [];
-  const fire = (state) => (winOn.popstate || []).forEach((f) => f({ state, stopImmediatePropagation() {} }));
-  const history = {
-    get state() { return entries[at]; },
-    pushState(s) { entries.splice(at + 1); entries.push(s); at++; },
-    back() { if (at) pending.push(() => { at--; fire(entries[at]); }); },
-  };
+  const h = fakeHistory((state) => (winOn.popstate || []).forEach((f) => f({ state, stopImmediatePropagation() {} })));
+  const history = h.history;
   const mq = { matches: phone, addEventListener: (t, f) => mqOn.push(f) };
   Object.assign(doc, { body, documentElement: {},
     getElementById: (id) => byId[id] || null,
@@ -64,7 +58,7 @@ function load({ phone = true } = {}) {
     querySelectorAll: () => [],
     addEventListener: (t, f, capture) => { (docOn[t] = docOn[t] || []).push(f); if (capture === true) captured.push(t); } });
   const captured = [];
-  const box = { console, setTimeout, JSON, Object, Array, String, Date: { now: () => clock.now }, document: doc, history,
+  const box = { console, setTimeout: h.setTimeout, JSON, Object, Array, String, Date: { now: () => clock.now }, document: doc, history,
     addEventListener: (t, f) => (winOn[t] = winOn[t] || []).push(f), matchMedia: () => mq,
     localStorage: { getItem: () => null, setItem() {} }, t: (k) => VI[k] || k, ic: () => "<svg></svg>",
     Alpine: { effect: (f) => f(), nextTick: (f) => f() } };
@@ -78,11 +72,10 @@ function load({ phone = true } = {}) {
     above(sel) { layer = sel; }, moreBtn, hud, cview, input, history, clock, click,
     open: () => classes.has("more-open"),
     key: (key) => (docOn.keydown || []).forEach((f) => f({ key })),
-    back() { history.back(); this.settle(); },
-    settle() { while (pending.length) pending.shift()(); },
+    back: h.back, settle: h.settle,
     resize(wide) { mq.matches = !wide; mqOn.forEach((f) => f({ matches: mq.matches })); },
     tapMore() { moreBtn.focus(); click("#moreBtn"); },
-    depth: () => at,
+    depth: h.depth,
   };
 }
 

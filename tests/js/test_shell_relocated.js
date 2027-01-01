@@ -9,6 +9,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
+const fakeHistory = require("./_history.js");
 const ROOT = path.resolve(__dirname, "../..");
 const read = (f) => fs.readFileSync(path.join(ROOT, f), "utf8").replace(/\r\n/g, "\n");
 const HTML = read("dashboard/index.html").replace(/<!--[\s\S]*?-->/g, "");
@@ -78,22 +79,17 @@ function load({ width = 1440, member = false, name = "", avatar = "", member_wai
   const body = node("body"); body.classList = classList(classes);
   const byId = { userMenu: box, phoneTop, moreBtn: node("moreBtn"), sectionHead: node("sectionHead"), homeHead: node("homeHead") };
   const mq = { matches: width <= 860, addEventListener: (t, f) => mqOn.push(f) };
-  // Like a browser: back() lands later, and the page hears popstate then. `others`: what another listener of it heard.
-  const entries = [null], landing = [], others = [];
-  let at = 0, left = false;
-  const history = { pushState(s) { entries.splice(at + 1); entries.push(s); at++; },
-    back() { landing.push(() => {
-      if (!at) { left = true; return; }
-      at--;
-      const e = { state: entries[at], now: false, stopImmediatePropagation() { e.now = true; } };
-      if (!send(winOn, "popstate", e).now) others.push(e.state);
-    }); } };
+  const others = [];   // what another listener of popstate heard
+  const h = fakeHistory((state) => {
+    const e = { state, now: false, stopImmediatePropagation() { e.now = true; } };
+    if (!send(winOn, "popstate", e).now) others.push(state);
+  });
   Object.assign(doc, { body, documentElement: {}, getElementById: (id) => byId[id] || null,
     querySelector: (s) => ({ ".rail-top": railTop, ".navbar-brain": brain, ".rail": node("rail") }[s] || null),
     querySelectorAll: (s) => (s === "[data-user]" ? [row, pic] : []),
     addEventListener: (t, f) => (docOn[t] = docOn[t] || []).push(f) });
-  const win = { console, setTimeout, JSON, Object, Array, String, Math, Date: { now: () => clock.now }, document: doc, innerWidth: width, innerHeight: 900,
-    history, matchMedia: () => mq, localStorage: { getItem: () => null, setItem() {} },
+  const win = { console, setTimeout: h.setTimeout, JSON, Object, Array, String, Math, Date: { now: () => clock.now }, document: doc, innerWidth: width, innerHeight: 900,
+    history: h.history, matchMedia: () => mq, localStorage: { getItem: () => null, setItem() {} },
     addEventListener: (t, f) => (winOn[t] = winOn[t] || []).push(f),
     removeEventListener: (t, f) => { winOn[t] = (winOn[t] || []).filter((x) => x !== f); },
     t: say, ic: () => "<svg></svg>", Alpine: { effect: (f) => f(), nextTick: (f) => f() },
@@ -117,8 +113,7 @@ function load({ width = 1440, member = false, name = "", avatar = "", member_wai
       send(winOn, "keydown", e); if (!e.stopped) send(docOn, "keydown", e);
       return e;
     },
-    depth: () => at, left: () => left, others, settle() { while (landing.length) landing.shift()(); },
-    back() { history.back(); this.settle(); },
+    depth: h.depth, left: h.left, others, settle: h.settle, back: h.back,
     resize(to, tall) { win.innerWidth = to; if (tall) win.innerHeight = tall; mq.matches = to <= 860; mqOn.forEach((f) => f({})); send(winOn, "resize", {}); } };
 }
 
@@ -223,6 +218,18 @@ function load({ width = 1440, member = false, name = "", avatar = "", member_wai
   check("... and Back closes the bell", bellShut === 1 && p.depth() === 0);
   p = load({ width: 390 }); bellOut = p.S.backCloses(() => {}); bellOut(); bellOut(); p.settle();
   check("a layer closed twice takes its step back once", p.depth() === 0 && !p.left());
+  // Two layers, one over the other (the page finder over the More sheet).
+  const both = () => { const q = load({ width: 390 }), log = [];
+    const out = ["under", "over"].map((n) => { const shut = q.S.backCloses(() => { log.push(n); shut(); }); return shut; });
+    return { q, log, out }; };
+  let two = both(); two.q.back();
+  check("Back closes the upper layer only", two.log.join() === "over" && two.q.depth() === 1, two.log);
+  two.q.back();
+  check("... the next one the lower", two.log.join() === "over,under" && two.q.depth() === 0);
+  two = both(); two.out[1](); two.out[0](); two.q.settle();
+  check("both closed in one go: both steps are gone", two.q.depth() === 0 && !two.q.left(), two.q.depth());
+  two = both(); two.out[1](); two.q.S.backCloses(() => two.log.push("new")); two.q.settle(); two.q.back();
+  check("one closed and another opened at once: Back closes the new one", two.log.join() === "new" && two.q.depth() === 1, [two.log, two.q.depth()]);
   const NOTI = read("dashboard/notifications.js");
   check("the bell's panel uses the same step", /JavisShell\.backCloses\(closePanel\)/.test(NOTI) && /if \(stepOut\) \{ stepOut\(\); stepOut = null; \}/.test(NOTI));
   check("... and the sheet too: one place writes to the history", (read("dashboard/app-shell.js").match(/pushState\(/g) || []).length === 1);
@@ -254,28 +261,29 @@ function load({ width = 1440, member = false, name = "", avatar = "", member_wai
   // ---- new notices and upcoming appointments are notices that leave by themselves ----
   async function line({ member = false, inbox = [], next = [], hidden = false } = {}) {
     const on = {}, timers = [], toasts = [], opened = [], store = {};
-    const doc = { hidden, readyState: "complete", hasFocus: () => true, addEventListener: (t, f) => (on["d:" + t] = on["d:" + t] || []).push(f) };
-    const st = { up: false }, menu = { open: false };
+    const doc = { hidden, readyState: "complete", hasFocus: () => true, querySelector: (q) => (layer.on && q.split(/\s*,\s*/).includes(layer.on) ? {} : null), addEventListener: (t, f) => (on["d:" + t] = on["d:" + t] || []).push(f) };
+    const st = { up: false }, menu = { open: false }, bell = { open: false }, layer = { on: "" }, gone = [];
     const w = { console, Promise, JSON, Date: { now: () => 1_800_000_000_000 }, document: doc, setInterval() {}, clearTimeout() {},
       setTimeout: (f) => { timers.push(f); return timers.length; }, localStorage: { getItem: (k) => store[k] || null, setItem: (k, v) => { store[k] = v; } },
       addEventListener: (t, f) => (on[t] = on[t] || []).push(f), t: say, JavisAccount: { member: () => member },
       fetch: () => Promise.resolve({ json: () => Promise.resolve({ ok: true, items: next }) }),
-      JavisUiKit: { toast: (text, o) => { toasts.push(Object.assign({ text }, o)); st.up = true; }, toastOpen: () => st.up },
-      JavisShell: { menuOpen: () => menu.open }, JavisInbox: { items: () => inbox, isOpen: () => false, open: () => opened.push("bell"), openItem: (id) => opened.push(id),
+      JavisUiKit: { toast: (text, o) => { toasts.push(Object.assign({ text }, o)); st.up = true; }, toastOpen: () => st.up,
+        endToast: (why) => { gone.push(why); st.up = false; toasts[toasts.length - 1].onEnd(why); } },
+      JavisShell: { menuOpen: () => menu.open }, JavisInbox: { items: () => inbox, isOpen: () => bell.open, open: () => opened.push("bell"), openItem: (id) => opened.push(id),
         openTask: (id, brain) => opened.push("task:" + id + ":" + brain), lines: (x) => ({ title: x.title, sub: x.summary || "" }) } };
     w.window = w; vm.createContext(w);
     vm.runInContext(read("dashboard/status-line.js"), w);
     const run = async () => { await tick(); await tick(); for (const f of timers.splice(0)) f(); await tick(); };
     await run();
-    return { w, toasts, opened, store, st, menu, doc, run,
+    return { w, toasts, opened, store, st, menu, bell, layer, gone, doc, run,
       async arrive(...items) { inbox = (inbox || []).concat(items); (on["javis:inbox"] || []).forEach((f) => f({ detail: { items: inbox } })); await run(); },
       async end(why) { const t = toasts[toasts.length - 1]; st.up = false; if (why === "action") t.action.run(); t.onEnd(why); await run(); },
       async back() { doc.hidden = false; (on["d:visibilitychange"] || []).forEach((f) => f()); await run(); } };
   }
   let s = await line();
   await s.arrive({ id: "a", title: "Báo cáo tuần", summary: "đã xong", ts: 5 });
-  check("a new notice is a toast at the top, with a button that opens it", s.toasts.length === 1 && s.toasts[0].text === "Báo cáo tuần: đã xong"
-    && s.toasts[0].top === true && !!s.toasts[0].action.label, s.toasts);
+  check("a new notice is a toast with a button that opens it", s.toasts.length === 1 && s.toasts[0].text === "Báo cáo tuần: đã xong"
+    && !!s.toasts[0].action.label, s.toasts);
   await s.end("action");
   check("... and it opens that notice", s.opened.join() === "a", s.opened);
   s = await line();
@@ -290,6 +298,28 @@ function load({ width = 1440, member = false, name = "", avatar = "", member_wai
   check("it waits while the user menu or the More sheet is open", s.toasts.length === 0);
   s.menu.open = false; await s.run();
   check("... and shows once that is closed", s.toasts.length === 1);
+  s.menu.open = true; s.w.JavisStatusLine.sync();
+  check("a menu that opens over a notice sends it back to its queue", s.gone.join() === "replaced" && !s.st.up);
+  await s.run();
+  check("... where it waits", s.toasts.length === 1);
+  s.menu.open = false; await s.run();
+  check("... and comes again", s.toasts.length === 2);
+  await s.end("x"); s.st.up = true; s.w.JavisStatusLine.sync();
+  check("a toast that is not a notice (an Undo) is left alone", s.gone.length === 1);
+  for (const [what, layer] of [["the page finder", ".goto-scrim"], ["the brain list", ".bp-pop.open"]]) {
+    s = await line(); s.layer.on = layer;
+    await s.arrive({ id: "a", title: "A", ts: 5 });
+    check("it waits under " + what, s.toasts.length === 0);
+  }
+  s = await line(); s.bell.open = true;
+  s.w.JavisStatusLine.tell({ id: "q", text: "x", open() {}, still: () => true, shown() {} });
+  await s.run();
+  check("it waits while the notices panel is open", s.toasts.length === 0);
+  s = await line({ inbox: [{ id: "a", title: "A", ts: 5 }] });
+  s.bell.open = true; s.w.JavisStatusLine.sync(); await s.run(); s.bell.open = false; await s.run();
+  check("the panel opening over a notice has shown it: it does not come again", s.gone.length === 1 && s.toasts.length === 1, [s.gone, s.toasts.length]);
+  check("the sheet, the user menu, the finder and the brain list say when they open", ["app-shell.js", "go-to.js", "brain-picker.js"]
+    .every((f) => /JavisStatusLine\.sync\(\)/.test(read("dashboard/" + f))));
   await s.end("time");
   s = await line({ inbox: [{ id: "a", title: "A", ts: 5 }], hidden: true });
   check("nothing shows while the person is away", s.toasts.length === 0);
@@ -332,6 +362,12 @@ function load({ width = 1440, member = false, name = "", avatar = "", member_wai
   s = await line({ member: true, inbox: [{ id: "a", title: "A", ts: 5 }] });
   await s.arrive({ id: "b", title: "B", ts: 6 });
   check("a member's page has none, as before: the dot and the bell tell them", s.toasts.length === 0);
+
+  // ---- where a toast sits: one place for every page ----
+  const APP = read("dashboard/app-shell.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  check("on a computer: at the right, under the section's title and tabs", /\.uk-toast \{[^}]*right: 24px;[^}]*top: calc\(var\(--topbar-h\) \+ 124px\);/.test(APP));
+  check("on a phone: above the bottom bar, or above the chat box when that is higher",
+    /\.uk-toast \{[^}]*top: auto;[^}]*bottom: calc\(max\(var\(--bar-h, 0px\), var\(--toast-low, 0px\)\) \+ 12px\);/.test(APP.slice(APP.indexOf("@media (max-width: 860px)"))));
 
   // ---- words ----
   const keys = [...new Set((read("dashboard/app-shell.js") + menu + side + rail + phoneTop + read("dashboard/status-line.js")).match(/\b(?:um|sl)\.[a-z_]+/g))];

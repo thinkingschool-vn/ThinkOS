@@ -203,7 +203,7 @@ function strip({ member = false, page = "chat", card = null } = {}) {
     const w = { console, Promise, JSON, Date, setInterval() {}, clearTimeout() {}, t, JavisAiHealth: health,
       setTimeout: (f) => { timers.push(f); return timers.length; },
       localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } },
-      document: { hidden: false, readyState: "complete", hasFocus: () => true, addEventListener() {} },
+      document: { hidden: false, readyState: "complete", hasFocus: () => true, querySelector: () => null, addEventListener() {} },
       addEventListener: (ev, f) => (on[ev] = on[ev] || []).push(f),
       fetch: () => Promise.resolve({ json: () => Promise.resolve({ ok: true, items: [] }) }),
       JavisUiKit: { toast: (text, o) => { toasts.push(text); up = o; }, toastOpen: () => !!up }, JavisShell: { menuOpen: () => false },

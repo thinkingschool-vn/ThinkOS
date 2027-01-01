@@ -49,7 +49,7 @@ check("undo word in both languages", vi["common.undo"] && en["common.undo"]);
 
 // Toast, in a window with the smallest DOM it needs and a clock the test turns by hand.
 function el(tag) {
-  const node = { tag, kids: [], parent: null, attrs: {}, listeners: {}, className: "", textContent: "", innerHTML: "", type: "",
+  const node = { tag, vars: {}, style: { setProperty(k, v) { node.vars[k] = v; } }, kids: [], parent: null, attrs: {}, listeners: {}, className: "", textContent: "", innerHTML: "", type: "",
     setAttribute(k, v) { node.attrs[k] = String(v); }, addEventListener(k, f) { node.listeners[k] = f; },
     appendChild(c) { c.parent = node; node.kids.push(c); return c; },
     remove() { if (node.parent) node.parent.kids = node.parent.kids.filter((x) => x !== node); node.parent = null; } };
@@ -58,7 +58,7 @@ function el(tag) {
 const body = el("body");
 const timers = new Map();
 let seq = 0;
-const ctx = { window: { t: (k) => "T:" + k }, document: { body, createElement: el },
+const ctx = { window: { t: (k) => "T:" + k }, document: { body, createElement: el, querySelectorAll: () => [] },
   setTimeout: (f, ms) => { timers.set(++seq, { f, ms }); return seq; }, clearTimeout: (id) => timers.delete(id) };
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(ROOT, "dashboard", "ui-kit.js"), "utf8"), ctx);
@@ -83,8 +83,8 @@ check("a new toast replaces the old one and its timer", body.kids.length === 1 &
 check("the timer removes it", toasts().length === 0);
 const why = [];
 let ran = 0;
-W.toast("News", { top: true, action: { label: "Open", run: () => ran++ }, onEnd: (w) => why.push(w) });
-check("toast: an action of its own, at the top", buttons()[0].textContent === "Open" && toasts()[0].className === "uk-toast at-top" && W.toastOpen());
+W.toast("News", { action: { label: "Open", run: () => ran++ }, onEnd: (w) => why.push(w) });
+check("toast: an action of its own", buttons()[0].textContent === "Open" && W.toastOpen());
 toasts()[0].listeners.pointerenter();
 check("toast: stays while the pointer is on it", timers.size === 0);
 toasts()[0].listeners.focusin(); toasts()[0].listeners.pointerleave();
@@ -101,6 +101,35 @@ check("toast: the action runs once and says why the toast left", ran === 1 && wh
 W.toast("a", { onEnd: (w) => why.push(w) }); W.toast("b", { onEnd: (w) => why.push(w) }); buttons()[0].listeners.click();
 W.toast("c", { onEnd: (w) => why.push(w) }); [...timers.values()][0].f();
 check("toast: replaced, closed and timed out are told apart", why.join() === "action,replaced,x,time", why.join());
+
+W.toast("d", { onEnd: (w) => why.push(w) }); W.endToast("replaced");
+check("toast: another file can end it", why.pop() === "replaced" && !W.toastOpen());
+
+// The chat box: a toast at the foot of a phone stands above it, not on it. `boxes`: top and bottom of each one drawn.
+const low = (boxes, view) => {
+  ctx.window.innerHeight = 844; ctx.window.visualViewport = view;
+  ctx.document.querySelectorAll = () => boxes.map(([top, bottom, under]) => {
+    const node = { under, top, bottom, contains: (x) => x === node, getBoundingClientRect: () => ({ top, bottom, left: 10, width: 370, height: bottom - top }) };
+    return node;
+  });
+  const drawn = ctx.document.querySelectorAll();
+  ctx.document.querySelectorAll = () => drawn;
+  ctx.document.elementFromPoint = (x, y) => drawn.find((n) => !n.under && y > n.top && y < n.bottom) || null;
+  W.toast("x"); W.endToast();
+  return body.kids[0].vars["--toast-low"];
+};
+check("no chat box: nothing to stand on", low([]) === "0px");
+check("a chat box at the foot: above it", low([[650, 770]]) === "194px", low([[650, 770]]));
+check("one in the middle of an empty chat: nothing to avoid", low([[352, 444]]) === "0px");
+check("one that is not drawn does not count", low([[0, 0]]) === "0px");
+check("one that lies under the page on screen (the graph page's own) does not count", low([[650, 770, true]]) === "0px", low([[650, 770, true]]));
+check("keyboard up: above the box over the keyboard", low([[380, 480]], { offsetTop: 0, height: 490 }) === "464px", low([[380, 480]], { offsetTop: 0, height: 490 }));
+check("keyboard up with no chat box: above the keyboard", low([], { offsetTop: 0, height: 490 }) === "354px");
+check("the boxes it looks for are the chat boxes of the chat, the teams and the customers", ["hudVoice", "tm-composer", "ib-cin"].every((n) =>
+  fs.readFileSync(path.join(ROOT, "dashboard", "ui-kit.js"), "utf8").includes(n)));
+check("tabs of any kind are brought into view, the sub-tabs of Settings too",
+  /JavisUiKit\.revealTab\(el\)/.test(fs.readFileSync(path.join(ROOT, "dashboard", "console-settings.js"), "utf8"))
+  && /\[role="tab"\]\[aria-selected="true"\]/.test(fs.readFileSync(path.join(ROOT, "dashboard", "ui-kit.js"), "utf8")));
 
 // The open tab is scrolled into view inside its own strip, never the page.
 const strip = { scrollLeft: 100, getBoundingClientRect: () => ({ left: 0, right: 300 }) };

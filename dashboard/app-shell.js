@@ -184,27 +184,35 @@
   var phone = window.matchMedia ? window.matchMedia("(max-width: 860px)") : null;
   var more = { open: false, at: 0, from: null, stepOut: null };
 
-  // On a phone Back closes the sheet, the user menu or the bell's panel instead of leaving the app. Each calls
-  // backCloses(its close function) when it opens, which adds a history entry, and what that returns when it closes,
-  // which takes the entry out again unless Back already did.
-  var backs = [];     // what Back closes, newest last
-  var skipPops = 0;   // popstate events our own history.back() is about to cause
+  // On a phone Back closes the top layer (the sheet, the user menu, the bell's panel, the page finder, the brain list)
+  // instead of leaving the app. Each calls backCloses(its close function) when it opens, which adds a history entry, and
+  // what that returns when it closes, which takes the entry out again unless Back already did.
+  var backs = [];     // what Back closes, newest last; an entry carries how many were open at it
+  var owed = 0;       // entries of closed layers, taken out together: a second back() at once would replace the first
+  var skipPops = 0;   // popstate events our own step back is about to cause
   function backCloses(close) {
     if (!phone || !phone.matches) return function () {};
-    try { window.history.pushState({ jvm: 1 }, ""); } catch (e) { return function () {}; }   // no history: Back leaves as before
     backs.push(close);
+    if (owed) owed--;   // takes over the entry of a layer that has just closed
+    else try { window.history.pushState({ jvm: backs.length }, ""); } catch (e) { backs.pop(); }   // no history: Back leaves as before
     return function () {
       var i = backs.indexOf(close);
       if (i < 0) return;
       backs.splice(i, 1);
-      skipPops++;
-      try { window.history.back(); } catch (e) { skipPops--; }
+      if (!owed++) setTimeout(stepBack, 0);
     };
+  }
+  function stepBack() {
+    if (!owed) return;
+    skipPops++;
+    window.history.go(-owed);
+    owed = 0;
   }
   window.addEventListener("popstate", function (e) {
     // Our own step back is not news: a page that has just opened may have a layer of its own on top by now.
     if (skipPops) { skipPops--; e.stopImmediatePropagation(); return; }
-    if (backs.length && !(e.state && e.state.jvm)) backs.pop()();
+    var n = (e.state && e.state.jvm) || 0;
+    while (backs.length > n) backs.pop()();
   });
 
   function phoneItems(list) {
@@ -236,6 +244,7 @@
     more.at = Date.now();
     var rail = showMore(true);
     more.stepOut = backCloses(closeMore);
+    noticeAway();
     var first = drawnControls(rail)[0];   // the bar's own rows are hidden here
     if (first) first.focus({ preventScroll: true });
   }
@@ -298,6 +307,7 @@
     me.height = window.innerHeight;
     me.stepOut = backCloses(closeUserMenu);
     box.hidden = false;
+    noticeAway();
     anchor.setAttribute("aria-expanded", "true");
     var r = anchor.getBoundingClientRect(), below = r.bottom + 4;
     box.style.left = Math.max(8, Math.min(r.left, window.innerWidth - box.offsetWidth - 8)) + "px";
@@ -344,6 +354,7 @@
     if (window.innerWidth !== me.width || (window.innerHeight !== me.height && !(phone && phone.matches))) closeUserMenu();
   });
   // status-line.js: a notice waits while one of the menus is open, at the top of a phone it would cover them.
+  function noticeAway() { if (window.JavisStatusLine) window.JavisStatusLine.sync(); }
   function menuOpen() { return more.open || !!me.from; }
   // notifications.js: the bell's panel closed, the keyboard goes back to the button that leads to it.
   function focusUser() {
