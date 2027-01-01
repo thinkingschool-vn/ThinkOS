@@ -27,7 +27,7 @@ PAUSE_S = 0.02
 WRITTEN_WITHIN_S = 2        # a bad file that stays the same for so long is not being written any more
 
 _moving = threading.Lock()
-_untold: list = []          # (brain folder, name of the damaged copy), until `tell` has reported it
+_untold: list = []          # (brain folder, name of the damaged copy) or a text, until `tell` has reported it
 _suspects: dict = {}        # file -> (hash of its bad content, since when), guarded by _moving
 
 
@@ -97,13 +97,26 @@ def _put_aside(path: Path) -> None:
     print(f"[schedules] {path} cannot be read, kept as {aside.name}", file=sys.stderr)
 
 
+def say(text: str) -> None:
+    """Something else about such a file, for the next `tell`."""
+    _untold.append(text)
+
+
 async def tell(notify: Callable) -> None:
     """Report every file put aside since the last call, each once. `notify(text)` is a coroutine function."""
     while _untold:
-        await notify(_message(*_untold.pop(0)))
+        one = _untold.pop(0)
+        await notify(one if isinstance(one, str) else _message(*one))
 
 
 def _message(brain: str, aside: str) -> str:
+    if aside.startswith("accepted_brains"):
+        return localefmt.chu(
+            f"⚠ Danh sách bộ não được phép tự chạy việc bị hỏng. ThinkOS giữ bản hỏng ở {aside} trong thư mục dữ liệu. Nhắc "
+            "hẹn, vòng lặp và việc nền đang chờ: mở trang Việc và bấm Cho phép tự chạy ở từng bộ não.",
+            f"⚠ The list of brains that may run work by themselves is damaged. ThinkOS kept the damaged copy as {aside} in "
+            "the data folder. Reminders, loops and background jobs wait: open the Tasks page and press Allow automatic runs "
+            "for each brain.")
     name, folder = Path(brain).name, f"{Path(brain).name}/Javis"
     if aside.startswith("loop-state"):
         return localefmt.chu(

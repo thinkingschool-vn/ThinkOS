@@ -519,3 +519,29 @@ def test_a_half_written_file_is_told_on_every_route(world, method, path, more):
     assert answer.status_code == 200 and answer.json()["ok"] is False
     assert answer.json()["error"].startswith("reminders.json"), answer.json()
     assert world.file("reminders.json").read_text("utf-8") == '{"reminders": ['
+
+
+@pytest.mark.parametrize("breaks", [False, True])
+def test_a_check_that_the_stop_cuts_is_no_pass(world, stopping, breaks):
+    """The round itself was done. It is due again, and its outside calls are not repeated (once_ledger.py)."""
+    world.add_loop("a", mode="full", last_run=5.0)
+    before = world.state("a")
+
+    class Checked:
+        max_wall_s = 0
+
+        def is_available(self):
+            return True
+
+        async def query(self, _prompt):
+            world.prompts.append(_prompt)
+            if len(world.prompts) == 1:
+                yield {"type": "final", "content": "did it"}
+                return
+            stopping()
+            if breaks:
+                raise RuntimeError("ended by signal 15")
+            yield {"type": "error", "content": "ended by signal 15"}
+    world.loops._make_cli = lambda *_a, **_k: Checked()
+    assert not run(world.loops.run_cycle(str(world.brain), "a", "scheduled"))["ok"]
+    assert len(world.prompts) == 2 and world.sent == [] and world.state("a") == before

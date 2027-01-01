@@ -278,7 +278,7 @@ def _create_loop_file(vault_root: str, name: str, prompt: str, schedule: str,
                 "suggest": "chỉ đọc rồi đề xuất"}[mode]
     return (f"Đã tạo việc lặp '{name}'{where} (Javis/loops/{slug}.md), chạy mỗi {interval} phút, "
              f"mức quyền {mode} ({ten_mode}). Đang TẮT (enabled: false): người dùng vào tab Việc "
-             f"trong dashboard bấm Bật thì nó mới chạy." + (FULL_LEVEL_NOTE if mode == "full" else ""))
+             f"trong dashboard bấm Bật thì nó mới chạy." + (FULL_LEVEL_NOTE if mode == "full" else "") + _waits(vault_root))
 
 
 def _list_loops(vault_root: str) -> list:
@@ -433,6 +433,16 @@ def _reminder_time_payload(schedule: str) -> dict:
 # cho tới khi hết timeout. Xem mẫu async đúng: system/plugins/meta-ads-graph/plugin.py `_get()`,
 # system/plugins/image-chatgpt/plugin.py `_gen()`. test_javis_schedule.py có lưới hồi quy
 # (inspect.iscoroutinefunction) chặn ai đó quay lại lối sync.
+def _waits(vault_root: str) -> str:
+    """Why work of this brain does not start by itself yet, for the end of an answer."""
+    try:
+        import accepted_brains
+        why = accepted_brains.waits(vault_root)
+    except ImportError:     # outside the server (tests of the plugin alone)
+        why = ""
+    return " " + why if why else ""
+
+
 async def _post_reminder(payload: dict, brain_name: str = "") -> str:
     """Tạo 1 nhắc hẹn/job qua HTTP POST /reminders trên localhost (miễn đăng nhập -
     main.py:70 _AUTH_LOCAL_EXACT, đúng đường agent vốn gọi bằng curl - reminders.py:17)."""
@@ -472,7 +482,7 @@ async def _post_reminder(payload: dict, brain_name: str = "") -> str:
     if data.get("call"):
         ra += (" Tới giờ ThinkOS sẽ GỌI ĐẾN trên trang ThinkOS đang mở: bấm Nghe là vào cuộc gọi và ThinkOS đọc"
                " kết quả; không mở ThinkOS thì kết quả vẫn tới như tin nhắn thường.")
-    return ra
+    return ra + (" " + data["waits"] if data.get("waits") else "")
 
 
 def _next_runs_line(runs) -> str:

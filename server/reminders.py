@@ -59,6 +59,7 @@ from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 
 import cron_util
+import accepted_brains
 import damaged_store
 import channel_context   # bóc khối JAVIS_* trước khi gửi Telegram - kênh chữ, không phải web
 import schedule_clock
@@ -1004,6 +1005,11 @@ class RemindersFeature:
         self._register(to_brain)
         return {"ok": True}
 
+    def _waits(self, brain: str) -> dict:
+        """For the answer of a route: why this reminder does not start by itself yet."""
+        why = accepted_brains.waits(self.deps.brain_root(brain))
+        return {"waits": why} if why else {}
+
     def _register(self, brain: str) -> None:
         if self.deps.register_brain:
             try:
@@ -1015,9 +1021,10 @@ class RemindersFeature:
         """The brains one tick visits, deduplicated by resolved root: "brain" and the default
         brain's path name the same folder, and visiting it twice would read its store twice."""
         try:
-            cands = list(self.deps.scheduler_brains() or []) + ["brain"]
-        except Exception:
-            cands = ["brain"]
+            cands = list(self.deps.scheduler_brains() or [])
+        except Exception as exc:  # noqa: BLE001 - the next tick asks again
+            print(f"[reminders] the list of brains: {type(exc).__name__}: {exc}", file=sys.stderr)
+            cands = []
         out, seen = [], set()
         for b in cands:
             try:
@@ -2006,7 +2013,7 @@ class RemindersFeature:
                 return {"ok": False, "error": str(e)}
             except Exception as e:
                 return {"ok": False, "error": f"{type(e).__name__}: {e}"}
-            return {"ok": True, "id": rem["id"], "mode": rem["mode"],
+            return {"ok": True, "id": rem["id"], "mode": rem["mode"], **self._waits(brain),
                     "due_at": rem["due_at"], "due_human": _fmt_vn(rem["due_at"]),
                     "cron": rem["cron"], "repeat_min": rem["repeat_min"],
                     "muc_quyen": rem.get("muc_quyen"),
@@ -2055,16 +2062,18 @@ class RemindersFeature:
             """Sửa nhắc/lịch đang chờ (trang Việc định kỳ: nút Sửa). Bỏ trống trường nào thì giữ
             nguyên trường đó; truyền cron HOẶC at/delay_min/due_at để đổi thời điểm."""
             async with self._io:
-                return self.update(brain, id, text=text, label=label, mode=mode, chat_id=chat_id,
+                done = self.update(brain, id, text=text, label=label, mode=mode, chat_id=chat_id,
                                    cron=cron, at=at, delay_min=delay_min, due_at=due_at,
                                    muc_quyen=muc_quyen, remember_last=remember_last, speak=speak, call=call,
                                    agent=agent)
+            return {**done, **self._waits(brain)} if done["ok"] else done
 
         @router.post("/reminders/pause")
         async def reminders_pause(id: str = Form(...), brain: str = Form("brain"), paused: str = Form("1")):
             """Pause (paused=1) or resume (paused=0) a live reminder (Tasks page switch)."""
             async with self._io:
-                return self.pause(brain, id, _truthy(paused))
+                done = self.pause(brain, id, _truthy(paused))
+            return {**done, **self._waits(brain)} if done["ok"] and not _truthy(paused) else done
 
         @router.post("/reminders/skip")
         async def reminders_skip(id: str = Form(...), brain: str = Form("brain")):

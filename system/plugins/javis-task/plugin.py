@@ -320,7 +320,11 @@ def _them(args, ctx) -> str:
         muc = f.board_view(ctx.vault_root).get("orchestration") or "off"
     except Exception:
         pass
-    if _dieu_phoi_chay(muc):
+    import accepted_brains
+    waits = accepted_brains.waits(ctx.vault_root)
+    if waits and _dieu_phoi_chay(muc):
+        ra.append(waits)
+    elif _dieu_phoi_chay(muc):
         ra.append("Việc chạy nền. Kết quả tự về, tiến độ xem ở trang Nhiệm vụ."
                   if ngon_ngu_tra_loi() == "vi" else
                   "Results return automatically. Track progress on the Tasks page.")

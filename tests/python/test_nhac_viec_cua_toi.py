@@ -92,7 +92,7 @@ now_utc = datetime.now(timezone.utc)
 tz = timezone(timedelta(minutes=8 * 60 - (now_utc.hour * 60 + now_utc.minute)))
 today = datetime.now(tz).date().isoformat()
 feat = my_tasks.MyTasks(my_tasks.MyTasksDeps(brain_root=lambda b: str(brain), atomic_write_text=atomic_write,
-                                             scheduler_brains=lambda: [], notify=notify, tz=lambda: tz))
+                                             scheduler_brains=lambda: ["brain"], notify=notify, tz=lambda: tz))
 feat.save("brain", {"rev": 0, "projects": [], "tasks": [
     {"id": "k1", "kind": "task", "title": "Uống thuốc", "date": today, "time": "08:00", "status": "open"},
     {"id": "k2", "kind": "task", "title": "Dọn kho", "date": today, "time": "", "status": "open"},

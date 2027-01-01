@@ -599,14 +599,15 @@ def test_the_outcome_of_a_deleted_reminder_is_dropped(world):
     assert world.sent == []
 
 
-def test_loops_of_a_server_that_is_gone_come_due_here(world):
-    """Right after another server is gone nobody has asked this one about the loops of its brains."""
+def test_loops_come_due_in_the_accepted_brains(world):
+    """No page has to be opened for that, and a brain that this server merely knows is left out."""
     other = world.brain.parent / "other"
     world.loops.deps.brain_root = lambda brain: str(world.brain if brain == "brain" else brain)
-    world.loops.deps.brains_dir = str(world.brain.parent)
-    write_text(world.brain.parent / ".thinkos-loops.json", '{"brains": ["other", "brain"]}')
+    world.loops.deps.brains = lambda: [str(other), str(world.brain)]
     world.add_loop("mine", last_run=6.0)
     write_text(other / "Javis" / "loops" / "theirs.md", world.file("loops/mine.md").read_text("utf-8"))
     found = asyncio.run(LoopWork(world.loops).due())
     assert sorted(item["item"] for item in found) == ["mine", "theirs"]       # and the brain that has two names once
     assert world.loops._pick_due()[1]["slug"] == "theirs"
+    world.loops.deps.brains = lambda: [str(other)]
+    assert [item["item"] for item in asyncio.run(LoopWork(world.loops).due())] == ["theirs"]

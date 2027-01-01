@@ -71,8 +71,8 @@ import fastyaml
 from fastapi import APIRouter, Form, Query
 
 from claude_cli import claude_engine, cancel_all, _empty_mcp_file
+import accepted_brains
 import damaged_store
-import shared_loop_brains
 import schedule_clock
 import thinkos_line
 import aux_engine   # engine viec nen theo model phu nguoi dung chon
@@ -222,7 +222,8 @@ class LoopDeps:
     # verification run stays on the background model. None = the background model, as before.
     agent_job_spec: Optional[Callable[[str, str], Optional[dict]]] = None
     aux_swap_spec: Optional[Callable] = None
-    brains_dir: Any = None      # the folder of brains, maybe shared with another server (shared_loop_brains.py)
+    # () -> the brains in which work may start by itself (main._background_brains). None = those that are known here.
+    brains: Optional[Callable[[], List[str]]] = None
 
 
 _AGENT_SLUG = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,119}")
@@ -693,13 +694,13 @@ class LoopFeature:
         return self._each_folder_once(list(cfg.get("brains") or []) + [cfg.get("brain") or "brain", "brain"])
 
     def visited_brains(self) -> List[str]:
-        """Where the scheduler looks for loops: these brains, and those that another server of the same brains knows."""
-        own = self.scheduler_brains()
-        if not self.deps.brains_dir:
-            return own
-        shared_loop_brains.add(self.deps.brains_dir, [kept.resolved(self.deps.brain_root(b)) for b in own],
-                               self.deps.atomic_write_text)
-        return self._each_folder_once(own + shared_loop_brains.read(self.deps.brains_dir))
+        """Where the scheduler looks for loops: in the brains that `deps.brains` names, under the name that is known here."""
+        if not self.deps.brains:
+            return self.scheduler_brains()
+        brains = self.deps.brains()
+        folders = {kept.resolved(self.deps.brain_root(brain)) for brain in brains}
+        known = [brain for brain in self.scheduler_brains() if kept.resolved(self.deps.brain_root(brain)) in folders]
+        return self._each_folder_once(known + brains)
 
     def _each_folder_once(self, cands: List[str]) -> List[str]:
         out, seen = [], set()
@@ -715,7 +716,8 @@ class LoopFeature:
         return out
 
     def register_brain(self, brain: str) -> None:
-        """Ghi nhớ brain có loop để scheduler quét (gọi khi tạo/toggle/run-now)."""
+        """Remember a brain outside BRAINS_DIR that holds work, so that the Tasks page finds it. Whether anything starts there
+        by itself is decided by accepted_brains.py."""
         try:
             root = str(Path(self.deps.brain_root(brain)).resolve())
             cfg = self._read_legacy_raw()
@@ -728,6 +730,20 @@ class LoopFeature:
             self.deps.atomic_write_text(self.config_path, json.dumps(cfg, ensure_ascii=False, indent=2))
         except Exception:
             pass
+
+    def _waits(self, brain: str, is_on: bool) -> dict:
+        """For the answer of a route: why a loop that is switched on does not start by itself yet."""
+        why = accepted_brains.waits(self.deps.brain_root(brain)) if is_on else ""
+        return {"waits": why} if why else {}
+
+    def has_due(self, brain: str) -> bool:
+        """Whether a loop would run now. Changes nothing."""
+        now, hour, states = time.time(), _now_vn().hour, self.read_state(brain)
+        for loop in self.list_loops(brain):
+            with contextlib.suppress(TypeError, ValueError, OverflowError):
+                if self._eligible_overdue(loop, states.get(loop["slug"], {}), now, hour) is not None:
+                    return True
+        return False
 
     def _eligible_overdue(self, loop: dict, st: dict, now_ts: float, hour: int) -> Optional[float]:
         """None = không đủ điều kiện; số >= 0 = đã quá hạn bấy nhiêu giây."""
@@ -1291,11 +1307,13 @@ class LoopFeature:
             if vcli is not None:
                 focus = verify_rubric.loop_focus(loop["tools_profile"], goal, mode)
                 vprompt = verify_rubric.loop_verifier(summary, focus)
-                v_out = ""
+                v_out = v_error = ""
                 try:
                     async for ev in vcli.query(vprompt):
                         if ev["type"] == "final":
                             v_out = ev.get("content", "") or v_out
+                        elif ev["type"] == "error":
+                            v_error = str(ev.get("content") or "error")
                 except Exception as _e:
                     # Its state must be written all the same, or the loop would start again at once, for ever.
                     print(f"[loops] {slug}: verification failed: {type(_e).__name__}: {_e}", file=sys.stderr)
@@ -1304,6 +1322,10 @@ class LoopFeature:
                     verify_line = localefmt.chu("✗ Không kiểm chứng được: ", "✗ Could not be verified: ") \
                         + f"{type(_e).__name__}: {_e}"[:200]
                 vm = re.search(r"\{.*\}", v_out, re.DOTALL)
+                if (v_error or verify_broke or not vm) and await thinkos_line.server_goes():
+                    # The check was cut off by the stop, so this round has not come to its end.
+                    return finish("Lỗi: " + localefmt.chu("ThinkOS tắt khi đang kiểm chứng vòng này",
+                                                          "ThinkOS stopped while it checked this round"), "", True)
                 if vm:
                     try:
                         vj = json.loads(vm.group(0))
@@ -1490,8 +1512,8 @@ class LoopFeature:
         lp["enabled"] = not lp["enabled"]
         if lp["enabled"]:   # bật lại = user chủ động → xoá auto-pause
             self._update_state(brain, slug, auto_paused_reason="", fail_streak=0)
+            self.register_brain(brain)
         self.save_loop(brain, lp)
-        self.register_brain(brain)
         return lp
 
     # ══════════════════════ API router ══════════════════════
@@ -1506,9 +1528,6 @@ class LoopFeature:
             self.ensure_migrated()
             st_all = self.read_state(brain)
             loops = [self.loop_view(brain, lp, st_all) for lp in self.list_loops(brain)]
-            if loops:
-                # brain có loop (kể cả loop do CHAT ghi file trực tiếp) → đăng ký cho scheduler
-                self.register_brain(brain)
             return {"loops": loops, "running": self.lock.locked(),
                     "running_slug": self._running[1] if self._running else ""}
 
@@ -1572,7 +1591,7 @@ class LoopFeature:
                 "account_since": old.get("account_since", 0) if old else 0,
             })
             self.register_brain(brain)
-            return {"ok": True, "loop": self.loop_view(brain, loop)}
+            return {"ok": True, "loop": self.loop_view(brain, loop), **self._waits(brain, loop["enabled"])}
 
         @router.post("/loops/toggle")
         async def loops_toggle(slug: str = Form(...), brain: str = Form("brain")):
@@ -1581,7 +1600,7 @@ class LoopFeature:
             if not lp:
                 return {"ok": False, "error": "not found"}
             return {"ok": True, "enabled": lp["enabled"],
-                    "status": "active" if lp["enabled"] else "paused"}
+                    "status": "active" if lp["enabled"] else "paused", **self._waits(brain, lp["enabled"])}
 
         @router.post("/loops/delete")
         async def loops_delete(slug: str = Form(...), brain: str = Form("brain")):

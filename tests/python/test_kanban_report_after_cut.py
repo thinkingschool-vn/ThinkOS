@@ -111,7 +111,8 @@ def test_a_voice_job_is_not_told_again(tmp_path, how):
 
 @pytest.mark.parametrize("part", ["_specify", "_execute", "_check_acceptance"])
 @pytest.mark.parametrize("breaks", [False, True])
-def test_a_job_cut_by_the_stop_goes_back_to_the_queue(tmp_path, monkeypatch, part, breaks):
+@pytest.mark.parametrize("empty", [True, False])
+def test_a_job_cut_by_the_stop_goes_back_to_the_queue(tmp_path, monkeypatch, part, breaks, empty):
     """With Python alone. The AI was ended with the server: no attempt is counted and nobody is told."""
     told = []
     one, root = feature(tmp_path, told)
@@ -124,10 +125,10 @@ def test_a_job_cut_by_the_stop_goes_back_to_the_queue(tmp_path, monkeypatch, par
             raise RuntimeError("ended by signal 15")
         return {"_specify": (one._heuristic_spec(one.store.get_task(job)), ""),
                 "_execute": ("", "ended by signal 15", False, {}),
-                "_check_acceptance": (False, "", "empty")}[part]
+                "_check_acceptance": (False, "", "empty") if empty else (True, "", "unverified")}[part]
 
     async def ran(_task):
-        return ("" if part == "_check_acceptance" and not breaks else "Kết quả"), "", False, {}
+        return ("" if part == "_check_acceptance" and not breaks and empty else "Kết quả"), "", False, {}
     monkeypatch.setattr(one, "_execute", ran)
     monkeypatch.setattr(one, part, ended)
 

@@ -83,7 +83,8 @@ class MyTasksDeps:
     brain_root: Callable[[str], str]
     atomic_write_text: Callable[[str, str], None]
     # Habit reminders (0.424.0): the brains the scheduler visits, how to reach the owner, and the local time zone.
-    scheduler_brains: Optional[Callable[[], list]] = None
+    scheduler_brains: Optional[Callable[[], list]] = None      # where nudges go out by themselves
+    shown_brains: Optional[Callable[[], list]] = None          # whose appointments the page counts down; None = the same
     notify: Optional[Callable[..., Any]] = None
     tz: Optional[Callable[[], Any]] = None
     # Habit coach (0.427.0): async ask(prompt) -> text from the background model, raises when none is ready.
@@ -937,7 +938,8 @@ class MyTasks:
         now = now or datetime.now(tz)
         today, hm = now.date().isoformat(), now.strftime("%H:%M")
         try:
-            brains = list(self.deps.scheduler_brains() or []) if self.deps.scheduler_brains else []
+            brains = self.deps.shown_brains or self.deps.scheduler_brains
+            brains = list(brains() or []) if brains else []
         except Exception:
             brains = []
         items, seen = [], set()
@@ -965,6 +967,20 @@ class MyTasks:
         items.sort(key=lambda x: x["start_ts"])
         return items
 
+    def nudging(self, brain: str, now: bool = False) -> int:
+        """How many tasks of this brain would be told about by themselves: habits and what has a time, or one list in the
+        morning. `now`: those whose
+        reminder is due, or the list of this morning. Changes nothing."""
+        if not self._path(brain).exists():
+            return 0
+        moment = datetime.now(self.deps.tz() if self.deps.tz else None)
+        today, hm = moment.date().isoformat(), moment.strftime("%H:%M")
+        tasks = [t for t in self.load(brain).get("tasks", []) if isinstance(t, dict) and t.get("status") != "done"]
+        if now:
+            return len([t for t in tasks if timed_due(t, today, hm)]) or (
+                len(agenda(tasks, today)[0]) if AGENDA_AT <= hm < AGENDA_UNTIL else 0)
+        return len([t for t in tasks if is_habit(t) or _TIME.match(str(t.get("time") or ""))]) or int(bool(tasks))
+
     # ---- habit reminders (0.424.0) ----
     async def tick(self) -> int:
         """Send what is due in "Mine": the morning list of today (once a day from AGENDA_AT), a timed task or
@@ -980,7 +996,7 @@ class MyTasks:
         except Exception:
             brains = []
         sent, seen = 0, set()
-        for brain in brains + ["brain"]:
+        for brain in brains:
             try:
                 root = kept.resolved(self.deps.brain_root(brain))   # from memory on the event loop (kept.py)
             except Exception:

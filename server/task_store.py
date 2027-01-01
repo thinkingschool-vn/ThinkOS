@@ -462,6 +462,12 @@ class TaskStore:
             ).fetchone()
         return str(row["orchestration"] if row else "off")
 
+    def count_queued(self, brain_root: str) -> int:
+        with self._lock:
+            row = self._db.execute("SELECT COUNT(*) AS n FROM tasks WHERE brain_root=? AND status IN ('triage','ready')",
+                                   (brain_root,)).fetchone()
+        return int(row["n"])
+
     def board_roots(self) -> list[str]:
         with self._lock:
             rows = self._db.execute(
