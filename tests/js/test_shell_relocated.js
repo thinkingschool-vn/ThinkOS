@@ -77,12 +77,22 @@ function load({ width = 1440, member = false, name = "", avatar = "", member_wai
   const body = node("body"); body.classList = classList(classes);
   const byId = { userMenu: box, phoneTop, moreBtn: node("moreBtn"), sectionHead: node("sectionHead"), homeHead: node("homeHead") };
   const mq = { matches: width <= 860, addEventListener: (t, f) => mqOn.push(f) };
+  // Like a browser: back() lands later, and the page hears popstate then. `others`: what another listener of it heard.
+  const entries = [null], landing = [], others = [];
+  let at = 0, left = false;
+  const history = { pushState(s) { entries.splice(at + 1); entries.push(s); at++; },
+    back() { landing.push(() => {
+      if (!at) { left = true; return; }
+      at--;
+      const e = { state: entries[at], now: false, stopImmediatePropagation() { e.now = true; } };
+      if (!send(winOn, "popstate", e).now) others.push(e.state);
+    }); } };
   Object.assign(doc, { body, documentElement: {}, getElementById: (id) => byId[id] || null,
     querySelector: (s) => ({ ".rail-top": railTop, ".navbar-brain": brain, "#engineBanner": banner, ".rail": node("rail") }[s] || null),
     querySelectorAll: (s) => (s === "[data-user]" ? [row, pic] : []),
     addEventListener: (t, f) => (docOn[t] = docOn[t] || []).push(f) });
   const win = { console, setTimeout, JSON, Object, Array, String, Math, Date: { now: () => clock.now }, document: doc, innerWidth: width, innerHeight: 900,
-    history: { pushState() {}, back() {} }, matchMedia: () => mq, localStorage: { getItem: () => null, setItem() {} },
+    history, matchMedia: () => mq, localStorage: { getItem: () => null, setItem() {} },
     addEventListener: (t, f) => (winOn[t] = winOn[t] || []).push(f),
     removeEventListener: (t, f) => { winOn[t] = (winOn[t] || []).filter((x) => x !== f); },
     t: say, ic: () => "<svg></svg>", Alpine: { effect: (f) => f(), nextTick: (f) => f() },
@@ -106,7 +116,9 @@ function load({ width = 1440, member = false, name = "", avatar = "", member_wai
       send(winOn, "keydown", e); if (!e.stopped) send(docOn, "keydown", e);
       return e;
     },
-    resize(to) { win.innerWidth = to; mq.matches = to <= 860; mqOn.forEach((f) => f({})); send(winOn, "resize", {}); } };
+    depth: () => at, left: () => left, others, settle() { while (landing.length) landing.shift()(); },
+    back() { history.back(); this.settle(); },
+    resize(to, tall) { win.innerWidth = to; if (tall) win.innerHeight = tall; mq.matches = to <= 860; mqOn.forEach((f) => f({})); send(winOn, "resize", {}); } };
 }
 
 (async () => {
@@ -117,7 +129,10 @@ function load({ width = 1440, member = false, name = "", avatar = "", member_wai
   let p = load({ width: 390 });
   const names = (el) => el.kids.map((x) => x.name).join();
   check("... in front of the search button, with the warning beside it", names(p.phoneTop) === "brain,banner,search", names(p.phoneTop));
+  let placed = ""; p.win.JavisBrainPicker = { replace() { placed = p.brain.parentNode.name; } };
   p.resize(1200);
+  check("an open brain list is placed again, after its button has moved", placed === "side"
+    && /api\.replace = function \(\) \{ if \(open\) place\(\); \};/.test(read("dashboard/brain-picker.js")), placed);
   check("... and go back when the window gets wide", names(p.railTop) === "brain,banner,search", names(p.railTop));
 
   // ---- who is signed in ----
@@ -178,6 +193,39 @@ function load({ width = 1440, member = false, name = "", avatar = "", member_wai
   p.resize(1000);
   check("turning the phone closes it", p.box.hidden);
 
+  check("so does a computer's window that gets lower: the menu would hang off the screen",
+    (p = load(), p.S.openUserMenu(p.row), p.resize(1440, 560), p.box.hidden));
+  check("a phone that only gets lower (its address bar, a keyboard) keeps it",
+    (p = load({ width: 390 }), p.S.openUserMenu(p.pic), p.resize(390, 500), !p.box.hidden));
+
+  // ---- Back on a phone closes what is open, and nothing of it stays behind in the history ----
+  const onPhone = () => { const q = load({ width: 390 }); q.pic.focus(); q.tap(q.pic, "[data-user]"); q.clock.now += 500; return q; };
+  p = onPhone(); p.back();
+  check("Back closes the user menu, not the app", p.box.hidden && p.depth() === 0 && !p.left() && p.doc.activeElement === p.pic);
+  p.back();
+  check("... and the next Back leaves as before", p.left());
+  const shutBy = (how) => { const q = onPhone(); const during = q.depth(); how(q); q.settle(); return [during, q.box.hidden, q.depth()].join(); };
+  check("closed by a tap outside: no step stays", shutBy((q) => q.tap(q.body)) === "1,true,0");
+  check("by Esc", shutBy((q) => q.key("Escape")) === "1,true,0");
+  check("by the picture again", shutBy((q) => q.tap(q.pic, "[data-user]")) === "1,true,0");
+  check("by a row that opens a page", shutBy((q) => q.tap(q.account, "#userMenu", "#userMenu button", "[data-account]")) === "1,true,0");
+  check("by turning the phone", shutBy((q) => q.resize(1000)) === "1,true,0");
+  p = onPhone(); p.tap(p.body); p.settle();
+  check("our own step back is not news to other listeners of the history", p.others.length === 0, p.others);
+  p = load(); p.S.openUserMenu(p.row);
+  check("a computer gets no step", p.depth() === 0);
+  p = onPhone();
+  let bellShut = 0, bellOut = p.S.backCloses(() => { bellShut++; bellOut(); });
+  p.tap(p.bell, "#userMenu", "#userMenu button"); p.settle();
+  check("from the menu to the bell: one step for the bell", p.box.hidden && p.depth() === 1 && bellShut === 0, p.depth());
+  p.back();
+  check("... and Back closes the bell", bellShut === 1 && p.depth() === 0);
+  p = load({ width: 390 }); bellOut = p.S.backCloses(() => {}); bellOut(); bellOut(); p.settle();
+  check("a layer closed twice takes its step back once", p.depth() === 0 && !p.left());
+  const NOTI = read("dashboard/notifications.js");
+  check("the bell's panel uses the same step", /JavisShell\.backCloses\(closePanel\)/.test(NOTI) && /if \(stepOut\) \{ stepOut\(\); stepOut = null; \}/.test(NOTI));
+  check("... and the sheet too: one place writes to the history", (read("dashboard/app-shell.js").match(/pushState\(/g) || []).length === 1);
+
   // ---- nothing leaves room for the old bar ----
   check("on a computer the page starts at the top", /--topbar-h: 0px;/.test(CSS));
   check("the phone header's height is one variable", /\.phone-top \{[^}]*height: var\(--topbar-h\)/.test(CSS)
@@ -198,8 +246,7 @@ function load({ width = 1440, member = false, name = "", avatar = "", member_wai
   bg.window = bg; vm.createContext(bg);
   let drew = "";
   try { vm.runInContext(read("dashboard/background-strip.js"), bg); await tick(); await tick(); } catch (err) { drew = String(err); }
-  const stripVisible = () => !!drew || /bgStrip|bg-strip/.test(HTML);
-  check("background work strip is not shown on pages", stripVisible("files") === false, drew);
+  check("no page shows a background work strip: none is in the page, and the file draws nothing", !drew && !/bgStrip|bg-strip/.test(HTML), drew);
   check("the orb and the voice still know what runs", seen.running === 2 && seen.voice === 1, seen);
   check("it is asked every 6 seconds while something runs", polls.includes(6000), polls);
 
@@ -219,7 +266,7 @@ function load({ width = 1440, member = false, name = "", avatar = "", member_wai
     vm.runInContext(read("dashboard/status-line.js"), w);
     const run = async () => { await tick(); await tick(); for (const f of timers.splice(0)) f(); await tick(); };
     await run();
-    return { toasts, opened, store, st, menu, doc, run,
+    return { w, toasts, opened, store, st, menu, doc, run,
       async arrive(...items) { inbox = (inbox || []).concat(items); (on["javis:inbox"] || []).forEach((f) => f({ detail: { items: inbox } })); await run(); },
       async end(why) { const t = toasts[toasts.length - 1]; st.up = false; if (why === "action") t.action.run(); t.onEnd(why); await run(); },
       async back() { doc.hidden = false; (on["d:visibilitychange"] || []).forEach((f) => f()); await run(); } };
@@ -266,6 +313,21 @@ function load({ width = 1440, member = false, name = "", avatar = "", member_wai
   await s.arrive({ id: "o1", title: "Old 1", ts: 1 }, { id: "o2", title: "Old 2", ts: 2 }, { id: "o3", title: "Old 3", ts: 3 });
   check("loaded before the inbox: what was already there is not news, only the newest shows", s.toasts.length === 1 && s.toasts[0].text === "Old 3",
     s.toasts.map((x) => x.text));
+  s = await line();
+  let waits = true, shown = 0;
+  s.w.JavisStatusLine.tell({ id: "stall", text: "2 việc đang chờ", open: () => s.opened.push("tasks"), still: () => waits, shown: () => shown++ });
+  await s.run();
+  check("another file's news goes through the same queue", s.toasts.length === 1 && s.toasts[0].text === "2 việc đang chờ" && shown === 1);
+  await s.end("action");
+  check("... with its own place to open", s.opened.join() === "tasks");
+  s = await line(); shown = 0; s.st.up = true;
+  s.w.JavisStatusLine.tell({ id: "stall", text: "x", open() {}, still: () => waits, shown: () => shown++ });
+  await s.run(); waits = false; s.st.up = false; await s.run();
+  check("... and is dropped when it is no longer true by the time it could show", s.toasts.length === 0 && shown === 0);
+  s = await line();
+  s.w.JavisStatusLine.tell({ id: "stall", text: "x", open() {}, still: () => true, shown() {} });
+  await s.arrive({ id: "a", title: "A", ts: 5 }, { id: "b", title: "B", ts: 6 }, { id: "c", title: "C", ts: 7 });
+  check("a group never swallows it", s.toasts[0].text === "x");
   s = await line({ member: true, inbox: [{ id: "a", title: "A", ts: 5 }] });
   await s.arrive({ id: "b", title: "B", ts: 6 });
   check("a member's page has none, as before: the dot and the bell tell them", s.toasts.length === 0);

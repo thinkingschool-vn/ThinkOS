@@ -82,7 +82,7 @@
   }
 
   // One toast at a time, inside a live region that stays in the page. It leaves by itself after TOAST_MS, counted again
-  // from the start once the pointer or the keyboard has left it. Options:
+  // from the start once neither the pointer nor the keyboard is on it. Options:
   //   undo     a function: an "Undo" button. action: {label, run}, a button with other words.
   //   top      at the top of the screen, clear of what is being typed: for news nobody asked for.
   //   onEnd    told once why it left: "time", "x", "action" or "replaced" (by another toast).
@@ -116,13 +116,21 @@
     box.appendChild(x);
     host.appendChild(box);
     current = { box: box, onEnd: o.onEnd };
-    var hold = function () { clearTimeout(timer); };
-    var count = function () { hold(); if (current && current.box === box) timer = setTimeout(function () { closeToast("time"); }, TOAST_MS); };
-    box.addEventListener("mouseenter", hold);
-    box.addEventListener("focusin", hold);
-    box.addEventListener("mouseleave", count);
-    box.addEventListener("focusout", count);
-    count();
+    var held = { pointer: false, keyboard: false };
+    var hold = function (what, on) {
+      return function () {
+        held[what] = on;
+        if (!current || current.box !== box) return;
+        clearTimeout(timer);
+        if (!held.pointer && !held.keyboard) timer = setTimeout(function () { closeToast("time"); }, TOAST_MS);
+      };
+    };
+    // Pointer events, not mouse ones: a tap on a touch screen sends both of them, so it holds only while it lasts.
+    box.addEventListener("pointerenter", hold("pointer", true));
+    box.addEventListener("pointerleave", hold("pointer", false));
+    box.addEventListener("focusin", hold("keyboard", true));
+    box.addEventListener("focusout", hold("keyboard", false));
+    hold("pointer", false)();
   }
   function toastOpen() { return !!current; }
 

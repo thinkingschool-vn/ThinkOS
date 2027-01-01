@@ -50,7 +50,7 @@ function load({ phone = true } = {}) {
   const entries = [null];
   let at = 0;
   const pending = [];
-  const fire = (state) => (winOn.popstate || []).forEach((f) => f({ state }));
+  const fire = (state) => (winOn.popstate || []).forEach((f) => f({ state, stopImmediatePropagation() {} }));
   const history = {
     get state() { return entries[at]; },
     pushState(s) { entries.splice(at + 1); entries.push(s); at++; },

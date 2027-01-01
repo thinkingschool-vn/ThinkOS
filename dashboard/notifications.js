@@ -510,10 +510,12 @@
       // News failed to load: the inbox still shows; the next opening asks again.
     } finally { state.loading = false; }
   }
+  var stepOut = null;   // on a phone Back closes the panel (app-shell.js backCloses)
   function openPanel() {
     var panel = byId("notificationPanel"), shade = byId("notificationShade"), trigger = byId("notificationTrigger");
     if (!panel || !trigger) return;
     if (window.JavisShell) window.JavisShell.closeMore();   // opened from a toast: a phone's sheet would cover it
+    if (window.JavisShell && !stepOut) stepOut = window.JavisShell.backCloses(closePanel);
     panel.hidden = false; panel.setAttribute("aria-hidden", "false");
     if (shade) shade.hidden = false;
     trigger.setAttribute("aria-expanded", "true");
@@ -529,6 +531,7 @@
     if (panel) { panel.hidden = true; panel.setAttribute("aria-hidden", "true"); }
     if (shade) shade.hidden = true;
     if (trigger) trigger.setAttribute("aria-expanded", "false");
+    if (stepOut) { stepOut(); stepOut = null; }
     if (back) window.JavisShell.focusUser();
   }
   // ---------- Công tắc thông báo đẩy ----------

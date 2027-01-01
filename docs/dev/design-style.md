@@ -367,28 +367,24 @@ Chủ thử trên iPhone, iPad và app thêm vào màn hình chính, thường g
   23/11/2026). Dòng 1 là kết quả kèm con số, dòng 2 là việc chủ cần làm, không có thì để trống; câu trả lời chat
   lấy tên cuộc chat làm dòng 1, không dùng chữ "Javis". Chỉ rung khi chủ phải làm gì, việc đó gấp và chủ chưa biết;
   tin đáng xem mà không gấp vào bản tin gộp; có trần số lần rung mỗi ngày (`server/push_policy.py`).
-- **Dòng trạng thái trên cùng, kiểu điện thoại** (chủ chốt 29/11/2026: khoảng trống của thanh trên
-  cùng hiện thông báo gần nhất, như thanh trạng thái điện thoại, tối giản). Khoảng giữa thanh trên cùng
-  (`#statusLine`, `dashboard/status-line.js`) có ba lớp:
-  - **việc chạy ngầm** dài hết dòng, nền xám nhạt, chỉ chấm xanh là có màu, thời gian chạy ở mép phải; việc kẹt nền
-    vàng với tam giác cảnh báo thay chấm, không gắn nhãn "chưa chạy". Bấm thì danh sách thả xuống, rộng bằng viên (tối
-    đa 760px), mỗi việc một dòng;
-  - **tin mới** trượt xuống phủ kín dòng, chỉ có chữ (không nhãn loại, không nút Mở), 8 giây (điện thoại 6 giây và phủ
-    cả nút menu, chuông), rê chuột thì đứng yên. Chỉ tin cần chủ; kết quả của hội thoại đang mở thì không; từ 3 tin gộp
-    một dòng;
-  - **lịch hẹn sắp tới** đếm ngược từ lúc nhắc tới lúc bắt đầu, việc ngầm lùi thành chip bên phải.
-  **Dòng này không để mất tin mới** (chủ chốt 30/11/2026: người dùng phải biết đâu là tin
-  mới nhất): đếm ngược chỉ chạy khi chủ đang xem (tab đang mở, cửa sổ ở trước); tin đến lúc chủ ở tab
-  khác thì chờ, quay lại mới đếm rồi ẩn. "Chưa đọc" ở đây là CHƯA THẤY (chủ chốt cùng ngày): tin đã nằm đủ thời gian
-  trên màn lúc chủ đang xem, hoặc chủ bấm X, bấm vào tin, mở chuông, là đã thấy, không bao giờ hiện lại. Mở app thì tin
-  mới nhất chưa thấy được ghim trên dòng (không thanh chạy) tới khi đọc, mở, hoặc bấm X. Trên điện thoại tin ghim chỉ
-  nằm giữa nút menu và chuông, không che hai nút đó.
+- **Tin mới và lịch sắp tới là thông báo nổi, tự ẩn** (thiết kế 2027-01-01, mục 4; thay dòng trạng thái trên thanh trên
+  cùng, thanh đó không còn). `dashboard/status-line.js` quyết định tin nào, `JavisUiKit.toast` vẽ:
+  - nằm ở mép trên màn hình để không che khung nhập, một câu và nút Mở, tự ẩn sau 6 giây; con trỏ hay bàn phím đang ở
+    trên thì đứng yên;
+  - chỉ tin cần chủ; kết quả của hội thoại đang mở thì không; từ 3 tin gộp thành một, bấm thì mở chuông;
+  - lịch hẹn báo một lần khi tới giờ nhắc, kèm số phút còn lại; thông báo nhắc của chính lịch đó không hiện thêm lần nữa;
+  - chờ khi một thông báo nổi khác (có thể là Hoàn tác), menu người dùng hay tấm "Thêm" đang mở.
+  **Không để mất tin mới:** chủ ở tab hay cửa sổ khác thì tin chờ, quay lại mới hiện. "Chưa đọc" ở đây là CHƯA THẤY: tin
+  đã nằm đủ thời gian lúc chủ đang xem, hoặc chủ bấm X, bấm Mở, mở chuông, là đã thấy và không hiện lại. Mở app thì tin
+  mới nhất chưa thấy hiện một lần; không ghim lại. Chấm đỏ ở ảnh người dùng giữ phần còn lại.
+- **Việc chạy ngầm không phủ lên các trang** (thiết kế 2027-01-01, mục 4). Trang Công việc liệt kê việc đang chạy và có
+  dòng "đang chờ vì AI tự vận hành đang tắt" kèm nút Bật; khung chat có dải việc của riêng nó. Tới khi có trang Hôm nay,
+  việc nằm chờ vì tự vận hành tắt được báo thêm bằng MỘT thông báo nổi cho mỗi đợt (`dashboard/background-strip.js`).
 - **Tab cột phải trang Cộng sự chỉ là icon ở mọi độ rộng** (chủ chốt 30/11/2026, máy tính giống điện
   thoại): tab đang chọn hiện thêm tên, tên các tab khác nằm trong tooltip. Tab Công việc không có nút "Giao việc":
   giao việc trong khung chat.
-  Màu chỉ dùng khi cần chủ (vàng kẹt, cam tin mới và lịch hẹn), trạng thái bình thường thì trầm.
-- **Chuông chỉ là biểu tượng ở mọi độ rộng** (chủ chốt
-  29/11/2026), số chưa đọc nổi ở góc trên.
+- **Chuông là một dòng trong menu người dùng, có chữ và số chưa đọc** (thiết kế 2027-01-01, mục 4; thay biểu tượng chuông
+  trên thanh trên cùng). Ảnh người dùng, ở đáy menu trái và đầu trang điện thoại, có chấm đỏ khi còn tin chưa đọc.
 - **Chuông: một danh sách, một nút lọc** (chủ chốt 29/11/2026: một danh sách có nút lọc, đẹp,
   đơn giản, trên điện thoại hiện được nhiều chữ hơn; thay luật hai tab và "Đọc tất cả theo tab" cùng ngày). Tin chia theo
   Hôm nay, Hôm qua, Trước đó. Bốn loại, mỗi loại một chấm màu nhỏ: đỏ cần bạn, xanh lá kết quả, xanh dương nhắc hẹn, tím

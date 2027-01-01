@@ -664,6 +664,8 @@
     if (!isPhone()) btn.focus();
   }
   btn.addEventListener("click", function () { if (open) close(); else show(); });
+  // app-shell.js has moved the button between the side menu and the phone's header: an open list follows it.
+  api.replace = function () { if (open) place(); };
 
   function pick(value) {
     close();

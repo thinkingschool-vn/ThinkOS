@@ -10,7 +10,7 @@
  * the app shows the latest one not seen yet. "Seen" means it stayed its time on screen while they were here, or they
  * closed it, opened it, or opened the bell; up to which one is kept in localStorage, so a seen notice never comes back.
  * An appointment is told once, when its reminder is due, with the minutes left: its own notice in the bell is the same
- * news and is not shown a second time.
+ * news and is not shown a second time. Jobs that wait because self-driving is off come from background-strip.js (tell).
  */
 (function () {
   "use strict";
@@ -141,25 +141,26 @@
     // read them since, an appointment may have started.
     var vs = viewingSid(), have = inboxItems();
     queue = queue.filter(function (x) {
-      if (x.appt) return x.appt.start_ts * 1000 > Date.now();
+      if (x.still) return x.still();
       var now = have.filter(function (y) { return String(y.id) === String(x.id); })[0];
       return !(now && now.read) && !wasSeen(x) && !(vs && x.session_id && String(x.session_id) === String(vs));
     });
-    var p = plan(queue);
+    // News with its own place to open never goes into a group, which opens the bell.
+    var own = queue.filter(function (x) { return x.still; })[0], p = own ? { kind: "one", items: [own] } : plan(queue);
+    if (own) queue = queue.filter(function (x) { return x !== own; });
     if (p) show(p);
   }
 
   function lines(x) {
-    if (x.appt) {
-      var left = minutesLeft(x.appt.start_ts, Date.now());
-      return { title: x.appt.title, sub: x.appt.time + " \u00b7 " + (left > 0 ? t("sl.left_min", { n: left }) : t("sl.left_now")) };
-    }
     return inbox().lines ? inbox().lines(x) : { title: String(x.title || ""), sub: String(x.summary || "") };
   }
   function textOf(p) {
     var s;
     if (p.kind === "group") {
       s = t("sl.more", { count: p.items.length }) + " " + p.items.map(function (x) { return lines(x).title; }).join(", ");
+    } else if (p.items[0].still) {
+      var own = p.items[0].text;
+      s = typeof own === "function" ? own() : own;
     } else {
       var l = lines(p.items[0]);
       s = l.title + (l.sub ? ": " + l.sub : "");
@@ -167,6 +168,7 @@
     return s.length > MAX_CHARS ? s.slice(0, MAX_CHARS - 3) + "..." : s;
   }
   function show(p) {
+    if (p.items[0].shown) p.items[0].shown();
     window.JavisUiKit.toast(textOf(p), { top: true, action: { label: t("sl.open"), run: function () { openIt(p); } },
       onEnd: function (why) {
         // Its time ran out with nobody here, or another toast took its place: it waits for its turn again.
@@ -178,18 +180,31 @@
   function openIt(p) {
     var box = inbox(), x = p.items[0];
     if (p.kind === "group") { if (box.open) box.open(); }
-    else if (x.appt) { if (box.openTask) box.openTask(x.appt.id, x.appt.brain_ui || ""); }
+    else if (x.open) x.open();
     else if (box.openItem) box.openItem(x.id);
   }
+
+  // News that is not in the inbox: {id, text (or a function), open(), still(): is it true at the moment it would show,
+  // shown(): called when it does}. It waits for its turn like the rest.
+  function tell(x) { queue.push(x); pumpIn(GATHER_MS); }
 
   // Appointments inside their reminder window.
   function pollAppt() {
     fetch("/my-tasks/next", { cache: "no-store", credentials: "same-origin" })
       .then(function (r) { return r.json(); })
       .then(function (d) {
-        add(pickNew(upcoming(d && d.ok && d.items, Date.now()).map(function (a) {
-          return { id: "appt:" + a.id + ":" + a.start_ts, appt: a };
-        }), seen));
+        upcoming(d && d.ok && d.items, Date.now()).forEach(function (a) {
+          var id = "appt:" + a.id + ":" + a.start_ts;
+          if (seen.has(id)) return;
+          seen.add(id);
+          tell({ id: id,
+            text: function () {
+              var left = minutesLeft(a.start_ts, Date.now());
+              return a.title + ": " + a.time + " \u00b7 " + (left > 0 ? t("sl.left_min", { n: left }) : t("sl.left_now"));
+            },
+            open: function () { if (inbox().openTask) inbox().openTask(a.id, a.brain_ui || ""); },
+            still: function () { return a.start_ts * 1000 > Date.now(); } });
+        });
       })
       .catch(function () {});
   }
@@ -211,7 +226,7 @@
     setInterval(function () { if (!document.hidden) pollAppt(); }, APPT_POLL_MS);
   }
 
-  window.JavisStatusLine = { sync: sync };
+  window.JavisStatusLine = { sync: sync, tell: tell };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();
 })();

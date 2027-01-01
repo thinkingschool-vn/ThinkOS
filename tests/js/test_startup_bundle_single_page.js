@@ -215,9 +215,10 @@ check("the partners group is first in the background load", /UU_TIEN = \["congvi
 //    listened for from the start; the box itself is the lazy group "goto" (go-to.js).
 //    2904 (2027-01-02, merged, +1.0 KB): the Plugins page asks before turning off or removing the plugin that holds the other
 //    accounts. The page's toggle and remove live in console.js, so the question has to be there too.
-//    2892 (2027-01-02, -12 KB): the old top bar is gone. Its background-work strip (background-strip.js keeps only the
-//    count the orb and the voice need) and the phone's moving of its buttons (mobile-chat.js) left; the user menu came.
-const CEILING = 2892 * 1024;
+//    2895 (2027-01-02, -9 KB): the old top bar is gone. Its background-work strip (background-strip.js keeps only the
+//    count the orb and the voice need) and the phone's moving of its buttons (mobile-chat.js) left; the user menu came, and with
+//    it a phone's Back for that menu and the bell, and the one notice when jobs wait because self-driving is off.
+const CEILING = 2895 * 1024;
 const size = eager.reduce((sum, f) => sum + fs.statSync(path.join(ROOT, "dashboard", f)).size, 0);
 check("start-up JS stays under " + Math.round(CEILING / 1024) + " KB (3,572 KB before 2026-11-23, 3,208 KB after)", size <= CEILING,
   Math.round(size / 1024) + " KB in " + eager.length + " files");

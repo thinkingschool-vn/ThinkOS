@@ -233,7 +233,11 @@ check("vẫn hỏi /background kèm brain + chat_id", '"/background?brain="' in 
 check("dùng tiền tố web: đúng như _notify_owner mong đợi", '"web:" + s' in STRIP)
 check("trang Nhiệm vụ có việc đang chạy", 'it.st === "run"' in TASKS and bool(_VI.get("nv.st.run")))
 check("trang Nhiệm vụ bật được tự vận hành, nói rõ khi nó đang tắt",
-      '"/kanban/orchestration"' in TASKS and "nv.orch.on_ok" in TASKS and "nv.orch.off_ok" in TASKS)
+      '"/kanban/orchestration"' in TASKS and "nv.orch.on_ok" in TASKS and "nv.orch.off_ok" in TASKS
+      and re.search(r'if \(S\.ai\.orch === "off" && S\.ai\.waiting\) \{\s*h \+=[^\n]*"nv\.orch\.waiting"[^\n]*data-act="orch" data-v="auto"', TASKS)
+      is not None and "AI tự vận hành đang tắt" in _VI.get("nv.orch.waiting", ""))
+check("trang khác báo một lần khi việc đã giao nằm chờ (tests/js/test_dai_viec_nen.js chạy thật)",
+      "stalled_count" in STRIP and "nv.orch.waiting" in STRIP)
 check("app.js hỏi lại khi lượt xong và khi việc nền báo về",
       APPJS.count("window.JavisBackground.refresh()") >= 2)
 check("app.js hỏi lại khi đổi/mở hội thoại khác",

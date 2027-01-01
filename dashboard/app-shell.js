@@ -182,8 +182,30 @@
   // Open above the sheet: brain picker, reorder box, dialog, (i) note, star card, install guide.
   var ABOVE_SHEET = ".bp-pop.open, .mp-overlay.open, .modal-overlay.open, .info-pop, .sn-wrap, .inud-wrap, .goto-scrim";
   var phone = window.matchMedia ? window.matchMedia("(max-width: 860px)") : null;
-  // step: our history entry is in place; skip: popstate events our own history.back() is about to cause.
-  var more = { open: false, at: 0, step: false, skip: 0, from: null };
+  var more = { open: false, at: 0, from: null, stepOut: null };
+
+  // On a phone Back closes the sheet, the user menu or the bell's panel instead of leaving the app. Each calls
+  // backCloses(its close function) when it opens, which adds a history entry, and what that returns when it closes,
+  // which takes the entry out again unless Back already did.
+  var backs = [];     // what Back closes, newest last
+  var skipPops = 0;   // popstate events our own history.back() is about to cause
+  function backCloses(close) {
+    if (!phone || !phone.matches) return function () {};
+    try { window.history.pushState({ jvm: 1 }, ""); } catch (e) { return function () {}; }   // no history: Back leaves as before
+    backs.push(close);
+    return function () {
+      var i = backs.indexOf(close);
+      if (i < 0) return;
+      backs.splice(i, 1);
+      skipPops++;
+      try { window.history.back(); } catch (e) { skipPops--; }
+    };
+  }
+  window.addEventListener("popstate", function (e) {
+    // Our own step back is not news: a page that has just opened may have a layer of its own on top by now.
+    if (skipPops) { skipPops--; e.stopImmediatePropagation(); return; }
+    if (backs.length && !(e.state && e.state.jvm)) backs.pop()();
+  });
 
   function phoneItems(list) {
     var all = list.length <= PHONE_BAR.length;
@@ -213,19 +235,14 @@
     more.from = document.activeElement;
     more.at = Date.now();
     var rail = showMore(true);
-    // Android's Back closes the sheet instead of leaving the app.
-    try { window.history.pushState({ jvm: 1 }, ""); more.step = true; } catch (e) { /* no history: Back leaves as before */ }
+    more.stepOut = backCloses(closeMore);
     var first = drawnControls(rail)[0];   // the bar's own rows are hidden here
     if (first) first.focus({ preventScroll: true });
   }
-  function closeMore(byBack) {
+  function closeMore() {
     if (!more.open) return;
     var at = document.activeElement, rail = showMore(false);
-    if (more.step && !byBack) {
-      more.skip++;
-      try { window.history.back(); } catch (e) { more.skip--; }
-    }
-    more.step = false;
+    more.stepOut();
     // Back to the button, unless the page that just opened already put the cursor somewhere of its own.
     if (more.from && more.from.isConnected && (!at || at === document.body || rail.contains(at))) {
       more.from.focus({ preventScroll: true });
@@ -233,10 +250,6 @@
   }
   function tapClose() { if (Date.now() - more.at >= GHOST_MS) closeMore(); }
 
-  window.addEventListener("popstate", function (e) {
-    if (more.skip) { more.skip--; return; }
-    if (more.open && !(e.state && e.state.jvm)) closeMore(true);
-  });
   // Esc closes the top layer only: read in capture, before that layer closes itself.
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape" && more.open && !document.querySelector(ABOVE_SHEET)) closeMore();
@@ -254,7 +267,7 @@
   // The buttons in it keep the ids and the handlers they had on the old top bar. These three leave it open, so the
   // change is seen; anything else pressed in it closes it.
   var STAYS = "#themeToggle, #soundToggle, #railLangWrap";
-  var me = { from: null, at: 0, width: 0, unread: 0 };   // from: the button that opened it, null while it is shut
+  var me = { from: null, at: 0, width: 0, height: 0, unread: 0, stepOut: null };   // from: the button that opened it, null while it is shut
 
   function userMenu() { return document.getElementById("userMenu"); }
   function drawUser() {
@@ -282,6 +295,8 @@
     me.from = anchor;
     me.at = Date.now();
     me.width = window.innerWidth;
+    me.height = window.innerHeight;
+    me.stepOut = backCloses(closeUserMenu);
     box.hidden = false;
     anchor.setAttribute("aria-expanded", "true");
     var r = anchor.getBoundingClientRect(), below = r.bottom + 4;
@@ -298,6 +313,7 @@
     box.hidden = true;
     from.setAttribute("aria-expanded", "false");
     window.removeEventListener("keydown", userKey, true);
+    me.stepOut();
     if (back) from.focus({ preventScroll: true });
   }
   // The user menu is the top layer while it is open: Esc is read on window, before anything under it.
@@ -322,8 +338,11 @@
       if (near("[data-account]")) openTab("account");
     }
   });
-  // A phone also reports a new height when its address bar slides away: only a new width moves the button.
-  window.addEventListener("resize", function () { if (window.innerWidth !== me.width) closeUserMenu(); });
+  // The button it hangs on has moved. A phone also reports a new height when its address bar slides away or a keyboard
+  // opens; its button is at the top and stays.
+  window.addEventListener("resize", function () {
+    if (window.innerWidth !== me.width || (window.innerHeight !== me.height && !(phone && phone.matches))) closeUserMenu();
+  });
   // status-line.js: a notice waits while one of the menus is open, at the top of a phone it would cover them.
   function menuOpen() { return more.open || !!me.from; }
   // notifications.js: the bell's panel closed, the keyboard goes back to the button that leads to it.
@@ -341,6 +360,7 @@
       var el = document.querySelector(sel);
       if (el && el.parentNode !== to) to.insertBefore(el, to.querySelector("[data-goto]"));
     });
+    if (window.JavisBrainPicker && window.JavisBrainPicker.replace) window.JavisBrainPicker.replace();   // its open list
   }
   if (phone && phone.addEventListener) phone.addEventListener("change", placeTop);
   placeTop();
@@ -355,6 +375,6 @@
   window.JavisShell = { connect: connect, sections: sections, menu: menu, word: word, lit: lit, landing: landing, savedKind: savedKind,
     tabUnread: tabUnread, openTab: openTab, openSection: openSection, setAction: setAction, mainButton: mainButton,
     canOpen: function (id) { return !!host && host.env().canOpen(id); },
-    relocate: relocate, renderAdvanced: renderAdvanced, phoneItems: phoneItems, closeMore: closeMore,
+    relocate: relocate, renderAdvanced: renderAdvanced, phoneItems: phoneItems, closeMore: closeMore, backCloses: backCloses,
     openUserMenu: openUserMenu, closeUserMenu: closeUserMenu, setUnread: setUnread, focusUser: focusUser, menuOpen: menuOpen };
 })();
