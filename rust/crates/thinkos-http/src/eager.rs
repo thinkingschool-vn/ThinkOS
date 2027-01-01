@@ -6,7 +6,7 @@
 use std::io::{self, Read, Write};
 use std::net::{Shutdown, TcpStream};
 use std::pin::Pin;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::task::{Context, Poll, ready};
 use std::thread;
 
@@ -38,14 +38,27 @@ pub fn eager(stream: tokio::net::TcpStream, health: Health) -> io::Result<Eager>
     let (to_send, arrived) = split(far);
     let failure = Failure::default();
     let (runtime, why) = (Handle::current(), Arc::clone(&failure));
-    thread::Builder::new().name("http-write".into()).spawn({
+    let (ready, reading) = mpsc::channel();
+    thread::Builder::new().name("http-read".into()).spawn({
         let runtime = runtime.clone();
-        move || write_all(&runtime, to_send, &for_writing, &health)
+        move || {
+            // An error means that the other thread did not start.
+            let _ = ready.send(());
+            read_all(&runtime, &for_reading, arrived, &why);
+        }
     })?;
-    // Should this one not start, `near` is dropped and the other thread ends.
-    thread::Builder::new()
-        .name("http-read".into())
-        .spawn(move || read_all(&runtime, &for_reading, arrived, &why))?;
+    // Should this one not start, the socket is shut down and the other thread ends.
+    let started = thread::Builder::new()
+        .name("http-write".into())
+        .spawn(move || {
+            // Nothing goes out before the other thread is about to read: the answer may be there at once.
+            let _ = reading.recv();
+            write_all(&runtime, to_send, &for_writing, &health);
+        });
+    if let Err(error) = started {
+        let _ = socket.shutdown(Shutdown::Both);
+        return Err(error);
+    }
     Ok(Eager {
         near,
         socket,

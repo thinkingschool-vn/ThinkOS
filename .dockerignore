@@ -51,6 +51,7 @@ server/settings.json.bad-*
 server/.settings.json.*.tmp
 server/..auth_stamp.json.*.tmp
 server/.sessions.json
+server/server.lock
 server/.secret_key
 server/.hub_token
 server/.api_tokens.json
@@ -74,6 +75,8 @@ server/mcp_servers.json
 server/mcp_servers.v1.bak.json
 server/mcp_audit.jsonl*
 server/loop_config.json
+server/accepted_brains.json*
+server/accepted_brains.made
 server/learn_config.json
 server/metrics_cache.json
 server/plugins.json

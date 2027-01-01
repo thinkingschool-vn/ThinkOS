@@ -1,6 +1,7 @@
-//! `THINKOS_RUST_ENGINE`: which parts of a chat turn this server does. See `docs/dev/rust/dot-4-dac-ta.md`, section 7.
+//! `THINKOS_RUST_ENGINE`: which parts of the work of Python this server does. See `docs/dev/rust/dot-4-dac-ta.md`,
+//! section 7, and for `jobs` `dot-5-dac-ta.md`, section 6.
 
-/// The parts of a chat turn that Python may hand over. Off, Python does them as before.
+/// The parts that Python may hand over. Off, Python does them as before.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RustEngine {
     /// The turns of the API providers.
@@ -9,6 +10,8 @@ pub struct RustEngine {
     pub mcp: bool,
     /// The processes of `claude` and `codex`.
     pub process: bool,
+    /// The clock of reminders and loops.
+    pub jobs: bool,
 }
 
 impl RustEngine {
@@ -16,6 +19,7 @@ impl RustEngine {
         api: false,
         mcp: false,
         process: false,
+        jobs: false,
     };
 
     /// Reads a list such as `api,mcp`. `None` when a part is unknown: a typing error must not switch anything silently.
@@ -42,6 +46,10 @@ impl RustEngine {
                     process: true,
                     ..chosen
                 }),
+                "jobs" => Some(Self {
+                    jobs: true,
+                    ..chosen
+                }),
                 _ => None,
             })
     }
@@ -54,6 +62,7 @@ impl Default for RustEngine {
             api: true,
             mcp: true,
             process: false,
+            jobs: true,
         }
     }
 }
@@ -64,15 +73,24 @@ mod tests {
 
     #[test]
     fn a_list_names_the_parts() {
-        let of = |api, mcp, process| Some(RustEngine { api, mcp, process });
+        let of = |api, mcp, process, jobs| {
+            Some(RustEngine {
+                api,
+                mcp,
+                process,
+                jobs,
+            })
+        };
         for (list, expected) in [
-            ("", of(true, true, false)),
-            ("1", of(true, true, false)),
-            ("0", of(false, false, false)),
-            (" Off ", of(false, false, false)),
-            ("api", of(true, false, false)),
-            (" mcp , API ", of(true, true, false)),
-            ("api,mcp,process", of(true, true, true)),
+            ("", of(true, true, false, true)),
+            ("1", of(true, true, false, true)),
+            ("0", of(false, false, false, false)),
+            (" Off ", of(false, false, false, false)),
+            ("api", of(true, false, false, false)),
+            (" mcp , API ", of(true, true, false, false)),
+            ("jobs", of(false, false, false, true)),
+            ("api,mcp,jobs", of(true, true, false, true)),
+            ("api,mcp,process", of(true, true, true, false)),
             ("api,mpc", None),
         ] {
             assert_eq!(RustEngine::parse(list), expected, "{list:?}");

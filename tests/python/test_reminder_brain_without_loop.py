@@ -9,6 +9,7 @@ Covers:
 - a due reminder in a BRAINS_DIR brain with no loop fires on the next tick;
 - a due reminder in a brain folder OUTSIDE BRAINS_DIR fires too, and that folder stays
   known to the scheduler (registered on create, so a restart does not lose it);
+- none of them fires before its owner has accepted the brain on this server;
 - the default brain, reachable both as "brain" and by its path, is ticked once.
 
 Run:
@@ -80,6 +81,11 @@ outside = Path(tempfile.mkdtemp(prefix="javis-rem-noloop-outside-"))
 rid_in = make_due(str(no_loop), "call the supplier")
 rid_out = make_due(str(outside), "pay the rent")
 rid_def = make_due("brain", "drink water")
+asyncio.run(feature.tick())
+asyncio.run(feature.cho_viec_nen())
+check("nothing fires in brains that their owner has not accepted here (accepted_brains.py)", not sent)
+for folder in (no_loop, outside, main._brain_root("brain")):
+    main.ACCEPTED_BRAINS.accept(folder)
 
 asyncio.run(feature.tick())
 asyncio.run(feature.cho_viec_nen())

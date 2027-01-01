@@ -70,6 +70,7 @@ from pathlib import Path
 from typing import Callable, Optional
 
 import brain_label
+import accepted_brains
 import sub_brain
 
 KEY = "account"
@@ -597,6 +598,9 @@ def create(user_id, parent, name="", brains_dir=None) -> dict:
             since = float(rec.get("created") or 0)
             _write_key(root, {"id": uid, "since": since})
             _set_record(root, {"id": uid, "since": since, "ino": _ino(root)})
+        except BaseException:
+            accepted_brains.forget(folder)
+            raise
         finally:
             changed = _hooks.get("changed")
             if changed is not None:

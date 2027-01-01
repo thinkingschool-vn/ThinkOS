@@ -25,6 +25,8 @@ pub enum OnLoss {
     /// It hears that nobody is there any more and has this long to put things in order. The socket closes after that:
     /// Python waits for it, and then knows that no process is left.
     Close(Duration),
+    /// As [`Self::Close`], after it has heard everything that Python sent before.
+    HearOut(Duration),
 }
 
 /// Runs `work` until it ends or the connection does.
@@ -42,19 +44,34 @@ pub async fn relay<In, Out, Work>(
     let (arriving, from_python) = mpsc::channel(CHANNEL);
     let mut work = pin!(work(to_python, from_python).fuse());
     let all_said = {
-        let mut listening = pin!(listen(frames, arriving));
+        let hear_out = matches!(on_loss, OnLoss::HearOut(_));
+        let mut listening = pin!(listen(frames, arriving, hear_out).fuse());
         let all_said = tokio::select! {
             () = &mut listening => false,
             all_said = work_and_speak(work.as_mut(), leaving, &mut writer) => all_said,
         };
         if all_said && writer.shutdown().await.is_ok() {
             // Nothing is left that could be late.
-            let _ = timeout(GOODBYE, listening).await;
+            let _ = timeout(GOODBYE, &mut listening).await;
+        }
+        if let OnLoss::HearOut(limit) = on_loss
+            && !all_said
+            && !listening.is_terminated()
+            && !work.is_terminated()
+        {
+            // The line broke while the work spoke. Both ends move: what waits may be more than the channel holds.
+            let heard = async {
+                tokio::select! {
+                    () = &mut listening => {}
+                    () = &mut work => {}
+                }
+            };
+            let _ = timeout(limit, heard).await;
         }
         all_said
     };
     // Both ends of its channels are gone here.
-    if let OnLoss::Close(limit) = on_loss
+    if let OnLoss::Close(limit) | OnLoss::HearOut(limit) = on_loss
         && !all_said
         && !work.is_terminated()
         && timeout(limit, work).await.is_err()
@@ -109,6 +126,7 @@ pub async fn send(
 async fn listen<In: FromLine>(
     mut frames: Frames<impl AsyncRead + Unpin>,
     arriving: mpsc::Sender<In>,
+    hear_out: bool,
 ) {
     let mut waiting: VecDeque<(In, usize)> = VecDeque::new();
     let mut held = 0;
@@ -126,15 +144,60 @@ async fn listen<In: FromLine>(
                 }
             },
             line = frames.next(), if held < MAX_LINE_BYTES => {
-                let Ok(Some(line)) = line else { return };
+                let Ok(Some(line)) = line else { break };
                 let Some(frame) = In::from_line(&line) else {
                     // Without the error: it can quote what was sent.
                     tracing::warn!("Python sent a frame that is not valid, closing its line");
-                    return;
+                    break;
                 };
                 held += line.len();
                 waiting.push_back((frame, line.len()));
             }
+        }
+    }
+    if hear_out {
+        for (frame, _) in waiting {
+            if arriving.send(frame).await.is_err() {
+                return;
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+
+    use super::*;
+    use thinkos_types::line::{FromClock, ToClock};
+
+    #[tokio::test]
+    async fn a_work_that_hears_out_gets_every_frame_of_a_python_that_is_gone() {
+        const FRAMES: usize = 200;
+        for speaks_first in [false, true] {
+            let (mut python, rust) = tokio::io::duplex(1024 * 1024);
+            for key in 0..FRAMES {
+                let line = format!("{{\"type\":\"settled\",\"key\":\"{key}\"}}\n");
+                python.write_all(line.as_bytes()).await.unwrap();
+            }
+            drop(python);
+            let (reader, writer) = tokio::io::split(rust);
+            let heard = Cell::new(0);
+            let work = |to: mpsc::Sender<FromClock>, mut from: mpsc::Receiver<ToClock>| {
+                let heard = &heard;
+                async move {
+                    if speaks_first {
+                        let _ = to.send(FromClock::AskDue { id: 1 }).await;
+                        to.closed().await;
+                    }
+                    while from.recv().await.is_some() {
+                        heard.set(heard.get() + 1);
+                    }
+                }
+            };
+            let limit = OnLoss::HearOut(Duration::from_secs(10));
+            relay(Frames::new(reader), writer, limit, work).await;
+            assert_eq!(heard.get(), FRAMES, "{speaks_first}");
         }
     }
 }

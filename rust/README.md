@@ -27,7 +27,7 @@ Dừng bằng Ctrl+C. Máy chủ ngừng nhận, báo Python tắt êm, chờ t�
 | `THINKOS_APP_ROOT` | | tìm `server/thinkos_bridge.py` từ thư mục hiện tại, rồi từ chỗ tệp chạy, đi ngược lên |
 | `THINKOS_PYTHON` | | Python trong `.venv` của `THINKOS_APP_ROOT` |
 | `THINKOS_RUST_READS` | | bật. `0` (hoặc `false`, `no`, `off`) để Python tự làm mọi việc đọc |
-| `THINKOS_RUST_ENGINE` | | `api,mcp`. Danh sách phần của lượt chat mà Rust làm, chọn trong `api`, `mcp`, `process`; `0` để Python tự làm hết |
+| `THINKOS_RUST_ENGINE` | | `api,mcp,jobs`. Danh sách phần mà Rust làm, chọn trong `api`, `mcp`, `process` (ba phần của lượt chat), `jobs` (đồng hồ của nhắc hẹn và vòng lặp); `0` để Python tự làm hết |
 | `RUST_LOG` | | `info` |
 
 Bốn biến đầu có cờ tương ứng: `--host`, `--port`, `--app-root`, `--python` (xem `--help`). Cờ thắng biến.
@@ -55,6 +55,7 @@ cargo test --workspace --locked
 | `thinkos-brain` | Phần đọc brain của Đợt 3: `files_search` và `GraphCache` (đồ thị note), trả đúng từng byte như Python; gặp thứ không chắc thì báo lỗi để Python làm. So với Python: `cargo build --release -p thinkos-brain --example brain_probe`, rồi `python crates/thinkos-brain/parity/compare.py --probe target/release/examples/brain_probe`. |
 | `thinkos-engine` | Vòng gọi công cụ của các nhà cung cấp dùng API key (dạng OpenAI và Anthropic): gửi yêu cầu, đọc chữ chạy về, phanh, thử lại. Công cụ và dữ liệu vẫn do Python giữ. So với Python: `tests/contract/engine_parity.py`. |
 | `thinkos-process` | Chạy một chương trình thay cho Python và giữ cả cây tiến trình của nó: Job Object trên Windows, tiến trình canh trên Unix (`guard::run`, phải gọi `set_guard` trước). |
+| `thinkos-jobs` | Đồng hồ của nhắc hẹn và vòng lặp, và sổ ghi từng lần chạy (`firings.sqlite3`, chỉ Rust ghi). Python nói việc nào tới hạn và chạy việc đó. Đặc tả: [dot-5-dac-ta.md](../docs/dev/rust/dot-5-dac-ta.md). |
 | `thinkos-http` | Client HTTP với proxy và chứng chỉ do Python gửi sang; đồng hồ chờ, giải nén và cách đọc câu trả lời sớm như httpx. Dùng chung cho `thinkos-engine` và `thinkos-hub`. |
 | `thinkos-hub` | Phiên MCP (stdio, HTTP) và lần xét quyền cuối trước khi gửi, giống `mcp_catalog.py` hoặc chặt hơn. Sửa `classify`, `allowed` hay catalog bên Python thì chạy lại `python crates/thinkos-hub/tests/permission_fixtures.py`. |
 

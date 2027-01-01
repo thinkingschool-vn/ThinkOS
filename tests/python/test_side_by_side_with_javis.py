@@ -223,6 +223,7 @@ if os.name != "nt" and subprocess.run(["sh", "-c", "command -v lsof"], capture_o
     (base / "ThinkOS" / "bin").mkdir()
     script = base / "ThinkOS" / "bin" / "javis-stop.sh"
     script.write_text(read("bin/javis-stop.sh"), encoding="utf-8")
+    (script.parent / "stop-lib.sh").write_text(read("bin/stop-lib.sh"), encoding="utf-8")
     env = {**os.environ, "JAVIS_PORT": str(port), "FAKE_PORT": str(port)}
 
     def run_from(name):

@@ -83,7 +83,7 @@ async def notify(chat_id, text, brain="", dedup="", source="habit", ngan=""):
 
 
 feat = my_tasks.MyTasks(my_tasks.MyTasksDeps(brain_root=lambda b: str(brain), atomic_write_text=atomic_write,
-                                             scheduler_brains=lambda: [], notify=notify, tz=lambda: timezone.utc))
+                                             scheduler_brains=lambda: ["brain"], notify=notify, tz=lambda: timezone.utc))
 now = datetime.now(timezone.utc)
 today = now.date().isoformat()
 early = "00:00"

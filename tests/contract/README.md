@@ -90,6 +90,14 @@ chạy lại nhiều lần trong 15 phút trên cùng một máy chủ có thể
 | `test_cli_process.py`, `cli_player.py` | Tiến trình `claude`, `codex` do Rust giữ: so với Python, việc nền, dừng, máy chủ chết |
 | `test_cli_turn.py` | Lượt chat qua `/ws` với `claude` giả. Đặt `THINKOS_RUST_ENGINE=api,mcp,process` để Rust giữ tiến trình |
 | `fake_cli.py`, `fake_claude.py`, `fake_codex.py` | `claude` và `codex` giả |
+| `test_background_work.py`, `background_plays.py`, `background_pairs.py` | Việc nền: nhắc hẹn, script, vòng lặp chạy thật; giết máy chủ giữa chừng, hai máy chủ cùng lúc, tệp hỏng, đúng giờ |
+| `background_world.py`, `background_jobs.py`, `background_evidence.py` | Máy chủ với các việc tới hạn trong vài giây; bộ việc; đếm báo cáo, lượt AI, lời gọi công cụ, và so hai máy chủ |
+| `background_crash.py` | Bộ giết máy chủ, chạy được từ dòng lệnh |
+| `test_background_kanban.py`, `background_kanban.py`, `background_kanban_job.py` | Việc Kanban trong Cổng 5: cắt ở từng bước, hai máy chủ cùng lúc, và vài lần cắt ngẫu nhiên trong mỗi lần chạy |
+| `background_turns.py`, `gentle_stop.py` | Chuyện xảy ra giữa chừng: kết nối đóng, tệp viết tay hoặc ghi dở, tạm dừng rồi chạy tiếp, làm lại vòng lặp cũ, máy chủ được yêu cầu tắt |
+| `background_switch.py` | Công tắc `WAVE_5_MERGED`: hành vi mới của Đợt 5 là tuỳ chọn hay bắt buộc |
+| `server_hooks/` | Chạy bên trong tiến trình Python của máy chủ: nhịp nhanh, đứng yên ở một thời điểm, các lỗi cố ý |
+| `test_background_tools.py` | Test của chính các công cụ trên |
 | `bench_reads.py` | Đo tốc độ các route đọc, không phải test |
 
 ### Người gọi không phải máy này
@@ -154,6 +162,30 @@ THINKOS_CONTRACT_SERVER_CMD="..." python tests/contract/engine_parity.py --with 
   của thư viện HTTP.
 - Trên Windows, lượt chạy dài tự chậm lại vì hệ điều hành giữ cổng của kết nối đã đóng trong hai phút.
 
+### Việc nền
+
+`test_background_work.py` tạo việc qua đúng các route của dashboard, rồi nhìn từ ngoài: chuông, khung chat, yêu cầu tới AI giả,
+lời gọi MCP giả, `reminders.json`, `loop-state.json`. Các máy chủ chạy song song, cả tệp mất khoảng hai phút trên máy 32 luồng.
+
+```
+python -m pytest tests/contract/test_background_work.py
+python tests/contract/background_crash.py --runs 50 --seed 7                     # giết ở thời điểm ngẫu nhiên
+python tests/contract/background_kanban.py --runs 50 --seed 7                    # như trên, với việc Kanban
+THINKOS_CRASH_RUNS=200 THINKOS_CRASH_SEED=7 python -m pytest tests/contract/test_background_work.py -k random
+```
+
+- **Công tắc.** `WAVE_5_MERGED = False`: test của hành vi mới vẫn chạy nhưng được phép trượt (xfail), test cần kết nối `clock`
+  được bỏ qua nếu máy chủ chưa có. Người gộp phần cuối của Đợt 5 đổi thành `True`; từ đó thiếu gì cũng là đỏ. Thử trước bằng
+  `THINKOS_WAVE_5=1`.
+- **Nhịp nhanh.** `server_hooks/sitecustomize.py` được Python tự nạp nhờ `PYTHONPATH`, cả khi Rust mở Python. Nó đổi nhịp 30 giây
+  của `_scheduler_loop` thành 0,3 giây. Nhịp 5 giây của Rust giữ nguyên. Test đúng giờ dùng nhịp thật.
+- **Thời điểm.** Máy chủ đứng yên trước hoặc sau khi ghi một tệp, hoặc ở một khung của kết nối `clock`, rồi mới bị giết: cả
+  hai, chỉ Python, hoặc chỉ Rust.
+- **Lỗi cố ý.** `broken_server.py` có 15 lỗi, mỗi lỗi chỉ đụng một brain. Test phải nhận ra cả 15.
+- **Windows.** Khi chương trình khác (test, phần mềm diệt virus) đang đọc một tệp, lần ghi tệp đó bị từ chối. Máy chủ tự thử
+  lại khoảng một giây (`server/replace_file.py`). `inside_server.py` không thử hộ máy chủ, chỉ thử lại với bản sao của chính
+  nó, và test đọc bản sao đó.
+
 ### Dữ liệu mẫu
 
 `golden/` do `golden/generate.py` sinh ra, mọi khoá và mật khẩu trong đó đều là giả:
@@ -179,12 +211,13 @@ Ba điều bản Rust dễ làm khác mà dữ liệu này bắt được:
 
 - Terminal, giọng nói, trình duyệt: chỉ kiểm việc mở kết nối.
 - Lượt chat: chỉ với nhà cung cấp tương thích OpenAI, MCP qua HTTP và stdio. Chưa kiểm ảnh trong câu hỏi, hết hạn mức giữa lượt,
-  đổi bộ não, `claude`, `codex`, bot của khách, Telegram và việc nền.
+  đổi bộ não, `claude`, `codex`, bot của khách và Telegram.
 - Tài khoản phụ và quyền của họ (gồm trần tải lên cần `Content-Length`), API token hợp lệ, tắt mật khẩu, thu hồi từng
   thiết bị, 2 lớp khi mất `.secret_key`.
 - Người gọi qua IPv6 (`::1`), và địa chỉ thật ngoài máy này.
 - Mọi POST ngoài những cái test gọi đích danh. Danh sách route không cho biết POST nào mở công khai.
-- Webhook và OAuth của các kênh, link chia sẻ, plugin, cửa hàng, việc nền, nhắc hẹn, Kanban, nhóm chat, sao lưu.
+- Webhook và OAuth của các kênh, link chia sẻ, plugin, cửa hàng, Kanban, nhóm chat, sao lưu.
+- Việc nền: lượt kiểm chứng của vòng lặp bị ném lỗi, giờ mùa hè, nhắc hẹn của tài khoản phụ, tin thoại, báo ra Telegram hay Zalo.
 - Danh sách công cụ của `/hub/mcp`: chỉ kiểm token và lời chào.
 - Các kho SQLite khác ngoài `conversations.db`.
 - Chạy sau reverse proxy thật (chỉ giả header của nó), HTTPS, cookie `Secure`, máy chủ nghe ở `0.0.0.0`.

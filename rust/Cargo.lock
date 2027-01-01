@@ -2147,6 +2147,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "thinkos-jobs"
+version = "0.1.0"
+dependencies = [
+ "rusqlite",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "thinkos-types",
+ "thiserror 2.0.28",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "thinkos-process"
 version = "0.1.0"
 dependencies = [
@@ -2187,6 +2201,7 @@ dependencies = [
  "thinkos-config",
  "thinkos-engine",
  "thinkos-hub",
+ "thinkos-jobs",
  "thinkos-process",
  "thinkos-store",
  "thinkos-types",

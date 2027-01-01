@@ -27,6 +27,7 @@ thinkos-brain.workspace = true
 thinkos-config.workspace = true
 thinkos-engine.workspace = true
 thinkos-hub.workspace = true
+thinkos-jobs.workspace = true
 thinkos-process.workspace = true
 thinkos-store.workspace = true
 thinkos-types.workspace = true

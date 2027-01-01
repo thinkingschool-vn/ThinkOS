@@ -1,6 +1,7 @@
-//! The line to Python: a second port, on loopback only, where Python hands over engine turns, MCP sessions and child
-//! processes. One connection each. See `docs/dev/rust/dot-4-dac-ta.md`, section 3.
+//! The line to Python: a second port, on loopback only, where Python hands over engine turns, MCP sessions, child
+//! processes and the clock. One connection each. See `docs/dev/rust/dot-4-dac-ta.md`, section 3.
 
+mod door;
 mod frames;
 mod relay;
 
@@ -8,20 +9,27 @@ use std::{
     collections::VecDeque,
     io,
     net::Ipv4Addr,
-    pin::Pin,
-    sync::{Arc, Mutex, PoisonError},
+    pin::{Pin, pin},
+    sync::{
+        Arc, Mutex, PoisonError,
+        atomic::{AtomicBool, Ordering},
+    },
     time::{Duration, Instant},
 };
 
 use serde::Deserialize;
 use subtle::ConstantTimeEq;
 use thinkos_config::RustEngine;
+use thinkos_jobs::{Ledger, Seat};
 use thinkos_types::line::{
-    EngineJob, FromEngine, FromProcess, LINE_VERSION, McpAnswer, McpFrame, McpJob, Open, Opening,
-    OpeningAnswer, ProcessJob, ToEngine, ToProcess,
+    ClockJob, EngineJob, FromClock, FromEngine, FromProcess, LINE_VERSION, McpAnswer, McpFrame,
+    McpJob, Open, Opening, OpeningAnswer, ProcessJob, ToClock, ToEngine, ToProcess,
 };
 use tokio::{
-    net::{TcpListener, TcpStream, tcp::OwnedReadHalf},
+    net::{
+        TcpListener, TcpStream,
+        tcp::{OwnedReadHalf, OwnedWriteHalf},
+    },
     sync::{
         Semaphore,
         mpsc::{Receiver, Sender},
@@ -32,6 +40,8 @@ use tokio::{
 };
 
 use crate::{python::stopped, serve::listen};
+pub use door::Door;
+use door::Run;
 use frames::Frames;
 use relay::{OnLoss, relay, send};
 
@@ -42,6 +52,8 @@ const MAX_STRANGERS: usize = 64;
 const COMPLAIN_EVERY: Duration = Duration::from_secs(60);
 /// Longer than thinkos-process takes to end a tree.
 const CLOSE_LIMIT: Duration = Duration::from_secs(14);
+/// For what a Python that is gone told its clock last.
+const LAST_WORDS: Duration = Duration::from_secs(2);
 /// The key has to come within so many bytes. Nobody without it can make this server hold more.
 const KEY_WITHIN: usize = 1024;
 const ACCEPT_PAUSE: Duration = Duration::from_millis(500);
@@ -57,6 +69,13 @@ pub trait Work: Send + Sync + 'static {
         job: ProcessJob,
         from: Receiver<ToProcess>,
         to: Sender<FromProcess>,
+    ) -> Running;
+    fn clock(
+        &self,
+        job: ClockJob,
+        ledger: Ledger,
+        from: Receiver<ToClock>,
+        to: Sender<FromClock>,
     ) -> Running;
 }
 
@@ -80,24 +99,15 @@ impl Work for Crates {
     ) -> Running {
         Box::pin(thinkos_process::serve(job, from, to))
     }
-}
 
-/// What the keeper of the Python process needs: the port to tell, and where to put the key of each run.
-#[derive(Debug, Clone)]
-pub struct Door {
-    pub port: u16,
-    key: watch::Sender<Option<Arc<str>>>,
-}
-
-impl Door {
-    /// From now on this key opens the line.
-    pub fn open(&self, key: &str) {
-        self.key.send_replace(Some(key.into()));
-    }
-
-    /// No key does, and every connection made with the last one ends.
-    pub fn close(&self) {
-        self.key.send_replace(None);
+    fn clock(
+        &self,
+        job: ClockJob,
+        ledger: Ledger,
+        from: Receiver<ToClock>,
+        to: Sender<FromClock>,
+    ) -> Running {
+        Box::pin(thinkos_jobs::serve(job, ledger, from, to))
     }
 }
 
@@ -113,10 +123,9 @@ impl Line {
         // No other program may share the port: it would be sent the key.
         let listener = listen((Ipv4Addr::LOCALHOST, 0).into())?;
         let port = listener.local_addr()?.port();
-        let key = watch::Sender::new(None);
         Ok(Self {
             listener,
-            door: Door { port, key },
+            door: Door::new(port),
             wanted,
             work: Arc::new(work),
         })
@@ -136,6 +145,7 @@ impl Line {
             work: self.work,
             places: Arc::new(Semaphore::new(MAX_LINES)),
             crowd: Arc::clone(&crowd),
+            seat: Seat::default(),
         };
         loop {
             tokio::select! {
@@ -147,8 +157,8 @@ impl Line {
                         }
                         let (send_off, sent_off) = oneshot::channel();
                         strangers.push_back(send_off);
-                        let key = self.door.key.subscribe();
-                        connections.spawn(connection(stream, key, hall.clone(), sent_off));
+                        let run = self.door.current();
+                        connections.spawn(connection(stream, run, hall.clone(), sent_off));
                     }
                     Err(error) => {
                         tracing::warn!(%error, "cannot accept a line from Python");
@@ -193,27 +203,40 @@ struct Hall {
     work: Arc<dyn Work>,
     places: Arc<Semaphore>,
     crowd: Arc<Crowd>,
+    seat: Seat,
 }
 
 /// `sent_off` ends when the place is needed. It only counts until the key has been shown.
 async fn connection(
     stream: TcpStream,
-    mut current: watch::Receiver<Option<Arc<str>>>,
+    mut current: watch::Receiver<Option<Arc<Run>>>,
     hall: Hall,
     sent_off: oneshot::Receiver<()>,
 ) {
-    let Some(key) = current.borrow_and_update().clone() else {
+    let Some(run) = current.borrow_and_update().clone() else {
         return;
     };
-    let talk = talk(stream, &key, hall, sent_off);
+    let is_clock = AtomicBool::new(false);
+    let mut talk = pin!(talk(stream, &run, hall, sent_off, &is_clock));
+    let is_over = |now: &Option<Arc<Run>>| now.as_ref().is_none_or(|now| !Arc::ptr_eq(now, &run));
     tokio::select! {
         // An error means that nobody can open this door any more.
-        _ = current.wait_for(|now| now.as_deref() != Some(&*key)) => {}
-        () = talk => {}
+        _ = current.wait_for(is_over) => {}
+        () = &mut talk => return,
+    }
+    if is_clock.load(Ordering::Relaxed) {
+        let _ = timeout(LAST_WORDS, talk).await;
     }
 }
 
-async fn talk(stream: TcpStream, key: &str, hall: Hall, sent_off: oneshot::Receiver<()>) {
+async fn talk(
+    stream: TcpStream,
+    run: &Run,
+    hall: Hall,
+    sent_off: oneshot::Receiver<()>,
+    is_clock: &AtomicBool,
+) {
+    let key = &run.key;
     if let Err(error) = stream.set_nodelay(true) {
         tracing::debug!(%error, "cannot turn off send delays");
     }
@@ -237,31 +260,48 @@ async fn talk(stream: TcpStream, key: &str, hall: Hall, sent_off: oneshot::Recei
         true => Ok(open),
         false => Err(OFF),
     });
-    let answer = match &open {
+    let work = &hall.work;
+    if let Ok(Open::Clock(job)) = open {
+        let taken = answer(&mut writer, run.take_clock(&hall.seat).await).await;
+        let Some((ledger, _place)) = taken else {
+            return;
+        };
+        is_clock.store(true, Ordering::Relaxed);
+        let heard = OnLoss::HearOut(CLOSE_LIMIT);
+        return relay(frames, writer, heard, |to, from| {
+            work.clock(job, ledger, from, to)
+        })
+        .await;
+    }
+    let Some(open) = answer(&mut writer, open).await else {
+        return;
+    };
+    let close = OnLoss::Close(CLOSE_LIMIT);
+    match open {
+        Open::Engine(job) => {
+            let run = |to, from| work.engine(*job, to, from);
+            relay(frames, writer, OnLoss::Drop, run).await
+        }
+        Open::Mcp(job) => relay(frames, writer, close, |to, from| work.mcp(*job, from, to)).await,
+        Open::Process(job) => {
+            let run = |to, from| work.process(*job, from, to);
+            relay(frames, writer, close, run).await
+        }
+        // Above.
+        Open::Clock(_) => {}
+    }
+}
+
+/// Tells Python whether its job is taken, and gives back what is.
+async fn answer<T>(writer: &mut OwnedWriteHalf, job: Result<T, &'static str>) -> Option<T> {
+    let answer = match &job {
         Ok(_) => OpeningAnswer::Ready,
         Err(why) => OpeningAnswer::Refused {
             why: (*why).to_owned(),
         },
     };
-    if send(&mut writer, &answer).await.is_err() {
-        return;
-    }
-    let work = hall.work;
-    let close = OnLoss::Close(CLOSE_LIMIT);
-    match open {
-        Ok(Open::Engine(job)) => {
-            let run = |to, from| work.engine(*job, to, from);
-            relay(frames, writer, OnLoss::Drop, run).await
-        }
-        Ok(Open::Mcp(job)) => {
-            relay(frames, writer, close, |to, from| work.mcp(*job, from, to)).await
-        }
-        Ok(Open::Process(job)) => {
-            let run = |to, from| work.process(*job, from, to);
-            relay(frames, writer, close, run).await
-        }
-        Err(_) => {}
-    }
+    send(writer, &answer).await.ok()?;
+    job.ok()
 }
 
 /// `thinkos_line.py` knows this word: it does not ask again for a kind that is off.
@@ -272,6 +312,7 @@ fn allowed(open: &Open, wanted: RustEngine) -> bool {
         Open::Engine(_) => wanted.api,
         Open::Mcp(_) => wanted.mcp,
         Open::Process(_) => wanted.process,
+        Open::Clock(_) => wanted.jobs,
     }
 }
 

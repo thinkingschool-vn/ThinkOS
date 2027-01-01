@@ -92,7 +92,7 @@ check("second import in the same process is skipped",
       pg.claim_port(["uvicorn", "main:app", "--port", str(busy)], env) == "skipped")
 check("JAVIS_PORT_GUARD=0 turns it off", pg.claim_port(argv, {"JAVIS_PORT_GUARD": "0"}) == "skipped")
 check("main.py calls the guard before its first other import",
-      (ROOT / "server" / "main.py").read_text(encoding="utf-8").split("import brain_seed_i18n")[0]
+      (ROOT / "server" / "main.py").read_text(encoding="utf-8").split("import server_lock")[0]
       .rstrip().endswith("port_guard.claim_port()"))
 
 # --- updater: our plist on disk means launchd mode ---
