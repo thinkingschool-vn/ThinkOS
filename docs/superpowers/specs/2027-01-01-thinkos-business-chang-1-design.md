@@ -4,7 +4,7 @@ Ngày: 2027-01-01. Trạng thái: **đã duyệt 2027-01-01**. Nền: `origin/ma
 
 ## 1. Mục đích
 
-Một chủ cài ThinkOS, mời cả đội vào dùng chung. Mỗi người có tài khoản riêng và chỉ thấy, chỉ dùng được những gì được cấp. Đội Thinking School dùng trước. Chạy ổn rồi mới phát hành cho cộng đồng.
+Một chủ cài ThinkOS, mời cả đội vào dùng chung. Mỗi người có tài khoản riêng và chỉ thấy, chỉ dùng được những gì được cấp.
 
 ThinkOS Business gồm bốn chặng, mỗi chặng có đặc tả riêng:
 
@@ -76,7 +76,7 @@ Làm trên bản Python. Gói Javis Business của dự án gốc là sản ph�
 - Quản lý chỉ khóa được Thành viên khi **mọi** team của người đó đều do mình phụ trách. Ngược lại phải nhờ Chủ.
 - Quản lý lấy lại link mời được cho người **chưa từng** đặt mật khẩu, kể cả sau khi link hết hạn hay sau khi khóa rồi mở.
 - Người đã từng vào thì chỉ Chủ đặt lại mật khẩu, vì cầm link đó là vào được chat riêng. Quản lý thấy dòng "Nhờ chủ máy". Plugin ghi dấu `joined` ngay khi thấy tài khoản có mật khẩu, không bao giờ gỡ dấu đó, và chưa rõ thì coi là đã vào. Lõi không tự phân biệt được hai trường hợp này.
-- Cộng tác viên là Thành viên, không có vai trò riêng.
+- Người làm bán thời gian hay làm ngoài cũng là Thành viên, không có vai trò riêng.
 
 ## 6. Cấp quyền
 
