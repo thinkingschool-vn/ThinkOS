@@ -124,6 +124,7 @@ def done(world: BackgroundWorld, jobs: list, wait: float = CALM_AT_MOST_S) -> bo
 _MOMENT = re.compile(r"\b1[789]\d{8}(\.\d+)?\b")
 _CLOCK = re.compile(r"\b\d{1,2}:\d{2}(:\d{2}(\.\d+)?)?\b")
 _CITED = re.compile(r"javis-cite:inbox:[0-9a-f]{12}")
+_LOOPS_BY_NOW = re.compile(r"Loops: [^\n\\]*")      # of the whole brain, as the list of what there is stood then
 _BORN = re.compile(r"(?<=\d@)[0-9a-f]{16}\b")       # of a loop: chance
 _FILE_TIME = re.compile(r"@\d{19}\b")
 _USED_TODAY = re.compile(r"\n# === MỨC DÙNG HÔM NAY[^\n]*\n[^\n]*")    # grows with every other job
@@ -138,8 +139,8 @@ def _plain(world: BackgroundWorld, job: Job, text: str) -> str:
     for own, same in ((job.id, "<id>"), (job.mark, "<mark>"), ("-" + job.name.rpartition("-")[2], ""),
                       (Path(brain).name, "<brain name>"), (world.server.netloc, "<server>")):
         text = text.replace(own, same) if own else text
-    for pattern, same in ((_USED_TODAY, ""), (_CITED, "<cited>"), (_BORN, "<born>"), (_FILE_TIME, "<file time>"),
-                          (_MOMENT, "<moment>"), (_CLOCK, "<clock>"), (_DAY, "<day>")):
+    for pattern, same in ((_USED_TODAY, ""), (_LOOPS_BY_NOW, "Loops: <some>"), (_CITED, "<cited>"), (_BORN, "<born>"),
+                          (_FILE_TIME, "<file time>"), (_MOMENT, "<moment>"), (_CLOCK, "<clock>"), (_DAY, "<day>")):
         text = pattern.sub(same, text)
     return text
 
