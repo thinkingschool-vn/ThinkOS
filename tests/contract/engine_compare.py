@@ -148,9 +148,10 @@ def wrong_pauses(ours, theirs, scale: float) -> list:
 
 def unexpected_end(ours, known: str = "") -> str | None:
     """For a case in KNOWN: the other side must do better than Python, not merely differ."""
+    if known == "early answer":
+        if len(ours.requests) != 1:
+            return f"an early answer must be read the first time, not after {len(ours.requests)} requests"
+        told = any(event["type"] == "limit_exceeded" for event in ours.events)
+        return None if told else "an early answer must say which limit it was"
     bad = [event for event in ours.events if event["type"] in ("raised", "error")]
-    if bad:
-        return f"a known difference must end well: {_show(bad[0])}"
-    if known == "early answer" and len(ours.requests) != 1:
-        return f"an early answer must be read the first time, not after {len(ours.requests)} requests"
-    return None
+    return f"a known difference must end well: {_show(bad[0])}" if bad else None
