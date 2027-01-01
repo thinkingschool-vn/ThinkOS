@@ -40,9 +40,9 @@ Windows, mã cuối:
 | Giết máy chủ ngẫu nhiên trên mã cuối | 50 lượt, 0 hỏng. Các bản ghép trước: 180 lượt, 0 hỏng |
 | Lỗi cố ý | Bộ test bắt được cả 15 |
 
-GitHub Actions, bộ kiểm đầy đủ, hai lượt cuối:
+GitHub Actions, bộ kiểm đầy đủ:
 
-| Nhóm | [53123128782](https://github.com/thinkingschool-vn/ThinkOS/actions/runs/53123128782) | [53125258523](https://github.com/thinkingschool-vn/ThinkOS/actions/runs/53125258523) (mã cuối) |
+| Nhóm | [53123128782](https://github.com/thinkingschool-vn/ThinkOS/actions/runs/53123128782) | [53125258523](https://github.com/thinkingschool-vn/ThinkOS/actions/runs/53125258523) (trước vòng kiểm 3) |
 |---|---|---|
 | Rust, gồm bộ hợp đồng trên Linux | Đạt | Đạt |
 | Python đầy đủ, 8 nhóm | Đạt | Đạt |
@@ -52,7 +52,7 @@ GitHub Actions, bộ kiểm đầy đủ, hai lượt cuối:
 
 - Bài hỏng ở "Python nhanh" so hai lời nhắc gửi AI, trong đó có danh sách vòng lặp thay đổi theo thời điểm.
 - Bài hỏng ở Windows thuộc client HTTP của Đợt 4, không phải mã của đợt này: luồng gửi chạy trước luồng đọc nên mất câu trả lời đến tức thì. Đã tìm ra nguyên nhân và sửa ở PR 45.
-- Chưa có lượt nào xanh trọn vẹn một lần với mọi bản sửa. Nên chạy lại bộ kiểm đầy đủ trên `main` sau khi gộp.
+- **Lượt cuối, với mã được đề nghị gộp: [53139808110](https://github.com/thinkingschool-vn/ThinkOS/actions/runs/53139808110), mọi nhóm đều xanh.** Lượt này chưa gồm PR 45, nên vẫn nên chạy lại bộ kiểm đầy đủ trên `main` sau khi gộp.
 
 ## Kiểm độc lập
 
