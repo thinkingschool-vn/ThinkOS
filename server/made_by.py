@@ -288,6 +288,8 @@ def brain_deleted(folder_name, root="", *, tell=True) -> bool:
                              and (mark(r) if KEY in r else r.pop("brains") is not None))]
     steps += list(ON_CHANGE)
     if tell:
+        import access
+        access.provider_active()      # loads the plugins: one that is on but not loaded yet has no listener here
         with _guard:
             steps += [functools.partial(fn, folder_name) for fn in _LISTENERS.values()]
     for step in steps:

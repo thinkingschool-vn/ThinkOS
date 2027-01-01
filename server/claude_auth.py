@@ -292,10 +292,9 @@ def backup_state_reset(model: dict, since: float = 0) -> None:
 def runs_on(settings: dict = None) -> str:
     """What account 1's turns run on right now: "login", "token" or "api_key"."""
     s = settings if settings is not None else cfgmod.read_settings()
-    env = env_cho_cli(s)
-    if "ANTHROPIC_API_KEY" in env:
+    if paid_by_key(s, "main"):
         return "api_key"
-    return "token" if TOKEN_ENV in env else "login"
+    return "token" if TOKEN_ENV in env_cho_cli(s) else "login"
 
 
 def env_cho_cli(settings: dict = None) -> dict:
@@ -323,7 +322,31 @@ def env_cho_cli(settings: dict = None) -> dict:
 def on_plan(settings: dict = None) -> bool:
     """Whether Claude Code runs on the owner's plan (its login or a long-lived token) rather than an API key that
     bills per token. An API key mode with no key saved falls back to the login, so it counts as the plan."""
-    return "ANTHROPIC_API_KEY" not in env_cho_cli(settings)
+    return not paid_by_key(settings, "main")
+
+
+# What `claude` bills before any login or long-lived token, when it finds one in its environment.
+KEY_ENV = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
+
+
+def paid_by_key(settings: dict = None, account: str = None) -> bool:
+    """Who pays for a Claude Code turn: True for an API key, False for a plan. The one place that answers this.
+
+    - A key or token in the server's own environment pays for every account of the card: each `claude` starts with that
+      environment (child_env keeps provider keys for the engines, and plan_accounts only replaces the login).
+    - The API key mode of the Models page, with a key saved, pays for account 1. Every turn runs as account 1 then
+      (plan_accounts.in_use); a turn still out on another account when the owner switched is on that account's plan.
+    `account`: the account of the turn, by default the one the current turn was pointed at (ai_accounts), else account 1.
+    Reads the environment and the settings, never a login file, so it can be asked for every turn."""
+    if any(str(os.environ.get(name) or "").strip() for name in KEY_ENV):
+        return True
+    if account is None:
+        import ai_accounts
+        account = ai_accounts.current_key().rpartition("|")[2]
+    if account not in ("", "main"):
+        return False
+    s = settings if settings is not None else cfgmod.read_settings()
+    return che_do(s) == API_KEY and bool(api_key(s))
 
 
 def canh_bao_neu_can(settings: dict = None) -> str:

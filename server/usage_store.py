@@ -11,7 +11,8 @@ Lưu STATE_DIR/usage.json: { "days": { "YYYY-MM-DD": { "<provider>|<model>": {in
 - cost: the provider's own figure when it sends one (Claude Code CLI total_cost_usd). Otherwise a
   per-token API provider (usage_parsers.PER_TOKEN_PROVIDERS) is priced from usage_pricing.json;
   a model missing from that table is written as cost null in usage-events.jsonl (unknown, not
-  free). Plan-based engines stay 0.
+  free). Plan-based engines stay 0; Claude Code on the owner's API key is priced like an API provider
+  and its line carries "paid": "api_key".
 """
 from __future__ import annotations
 
@@ -123,15 +124,26 @@ def _prices() -> dict:
     return _PRICE_CACHE["prices"]
 
 
-def _cost_for(provider: str, model: str, tin: int, tout: int, cost: float):
+def _on_api_key(provider: str) -> bool:
+    """Whether a turn of this provider, recorded now, is Claude Code paid by an API key (claude_auth.paid_by_key)."""
+    if str(provider or "").lower() not in usage_parsers.CLAUDE_CODE:
+        return False
+    import claude_auth
+    return claude_auth.paid_by_key()
+
+
+def _cost_for(provider: str, model: str, tin: int, tout: int, cost: float, by_key: bool = False):
     """Cost of one turn: the provider's own figure when it sent one, else the price table for a
-    per-token API provider (None when the model is not in the table), else 0.0 (plan-based).
+    per-token API provider and for Claude Code on an API key (`by_key`; None when the model is not in the table),
+    else 0.0 (plan-based).
 
     Until 2026-10-22 every API turn was written with cost 0.0: no engine reports a bill, so DeepSeek
     background work looked free in usage-events.jsonl and in usage.json."""
     if cost > 0:
         return cost
-    if str(provider or "").lower() not in usage_parsers.PER_TOKEN_PROVIDERS:
+    if by_key:
+        model = usage_parsers.claude_price_name(model)
+    elif str(provider or "").lower() not in usage_parsers.PER_TOKEN_PROVIDERS:
         return 0.0
     try:
         return usage_parsers.cost_or_none(model, tin, tout, _prices())
@@ -371,19 +383,21 @@ def record(provider: str, model: str, tin=0, tout=0, cost=None, *, execution=Non
     cost = float(reported or 0.0)
     if tin <= 0 and tout <= 0 and cost <= 0 and not ex:
         return
-    cost_ev = _cost_for(provider, model, tin, tout, cost)
+    by_key = _on_api_key(provider)
+    cost_ev = _cost_for(provider, model, tin, tout, cost, by_key)
     cost = float(cost_ev or 0.0)
-    metadata = {}
+    metadata = {"paid": usage_parsers.PAID_BY_KEY} if by_key else {}
     if ex:
         estimate = None
         if tokens_known:
             prices = _prices()
-            estimate = usage_parsers.cost_or_none(model, tin, tout, prices)
+            priced = usage_parsers.claude_price_name(model) if by_key else model
+            estimate = usage_parsers.cost_or_none(priced, tin, tout, prices)
             if estimate is not None and (cache_read or cache_create):
-                estimate = usage_parsers.estimate_cost({"model": model,
+                estimate = usage_parsers.estimate_cost({"model": priced,
                     "input": max(0, tin - int(cache_read or 0) - int(cache_create or 0)), "output": tout,
                     "cache_read": cache_read or 0, "cache_create": cache_create or 0}, prices)
-        mode = billing_mode or ("api" if provider in usage_parsers.PER_TOKEN_PROVIDERS else
+        mode = billing_mode or ("api" if by_key or provider in usage_parsers.PER_TOKEN_PROVIDERS else
                                 "local" if provider == "ollama-local" else "subscription")
         if mode == "api":
             amount = reported if reported is not None else estimate
@@ -393,7 +407,7 @@ def record(provider: str, model: str, tin=0, tout=0, cost=None, *, execution=Non
         else:
             amount = reported if reported is not None else estimate
             provenance = "subscription_equivalent" if amount is not None else "subscription"
-        metadata = {"schema": 1, "event_id": str(event_id or request_id or uuid.uuid4().hex),
+        metadata = {**metadata, "schema": 1, "event_id": str(event_id or request_id or uuid.uuid4().hex),
                     "request_id": str(request_id) if request_id else None,
                     "source_id": str(source_id or provider), "event_kind": event_kind, "status": status,
                     "execution": ex, "tokens_known": tokens_known,

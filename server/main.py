@@ -4579,6 +4579,13 @@ def _member_account_refusal(mcfg, prov) -> str:
     return ai_accounts.refusal()
 
 
+def _unmeasured_for_person(prov) -> bool:
+    """Whether the person behind the code running now has a daily limit that this card cannot be held to
+    (account_spend.unmeasured). Never for the owner and shared work."""
+    who = ai_accounts.acting() if prov == "anthropic-cli" else ""
+    return who not in ("", ai_accounts.OWNER) and account_spend.unmeasured(who, prov)
+
+
 def _route_ready(mcfg, prov) -> bool:
     """Whether a card can take a chat turn right now: an API card needs a key that is not resting, a plan card must
     not be known to be out of quota or signed out (`_SIGNED_OUT`, 2026-11-12). Unknown means yes: the turn itself
@@ -4587,7 +4594,7 @@ def _route_ready(mcfg, prov) -> bool:
     d = _provider_def(prov)
     if not d:
         return False
-    if not _ai_card_open(mcfg, prov):
+    if not _ai_card_open(mcfg, prov) or _unmeasured_for_person(prov):
         return False
     if d.get("kind") == "api":
         if prov == muse.PROVIDER:
@@ -5877,7 +5884,9 @@ async def _claude_sub_doc(cli, prompt, model):
             ti = int(ev.get("tokens_in") or 0)
             to = int(ev.get("tokens_out") or 0)
             if ti or to:
-                yield {"type": "usage", "input": ti, "output": to}
+                # On an API key Claude Code's own figure is what the turn costs: it knows the cached part.
+                paid = {"cost": ev.get("cost_usd")} if claude_auth.paid_by_key() else {}
+                yield {"type": "usage", "input": ti, "output": to, **paid}
         elif et == "error":
             yield {"type": "error", "content": str(ev.get("content") or localefmt.chu("lỗi không rõ", "unknown error"))}
 
@@ -5944,6 +5953,8 @@ def _claude_sub_stream(model, messages, reasoning="off", *, brain=None, tag="cha
     if ai_accounts.member_turn():
         # Issue #2763: a look at the picture of a person's message runs on a Claude account that person may use, like
         # their turn itself; with none it raises NoAccount and another brain is asked. Shared work stays on account 1.
+        if _unmeasured_for_person("anthropic-cli"):
+            raise ai_accounts.NoAccount("anthropic-cli")
         _plan_account_apply(cli, "anthropic-cli")
     # 0.345.0: no tool may run here (CLAUDE_SUB_KHONG_TOOL), yet Claude Code still sent every tool
     # schema and the skill list: measured 27,665 input tokens for "chào em" on the fast path. "*"
@@ -27224,8 +27235,9 @@ def _member_engine(user_id, settings, *, background=False, tag="account") -> tup
             elif not _member_runs_granted(user_id, mcfg, prov, api_model):
                 why = _member_model_not_granted()
             # No held card is ready, and the one that leads has nothing of its own to say: its engine's error would
-            # only reach the log (member_chat.failed).
-            elif not why and not _route_ready(mcfg, prov):
+            # only reach the log (member_chat.failed). One that cannot be held to a limit has: account_spend.refusal,
+            # which the callers ask next.
+            elif not why and not _unmeasured_for_person(prov) and not _route_ready(mcfg, prov):
                 why = _member_models_out()
     return mcfg, prov, kind, api_key, api_model, why
 
@@ -27419,7 +27431,7 @@ async def _account_background_stream(user_id, root, prompt, *, mode="suggest", t
                 actual_model = ev.get("model") or actual_model
             elif et == "usage":
                 usage_store.record(prov, _billed_model(prov, actual_model or api_model), ev.get("input", 0),
-                                   ev.get("output", 0))
+                                   ev.get("output", 0), ev.get("cost"))
             elif et == "spend_stop":
                 if engine is not None:
                     engine.spend_stopped = engine.spend_began = True
@@ -27563,7 +27575,7 @@ async def _member_answer(principal, conv_sid, text, root, user_mid, tag, prov, a
                 actual_model = ev.get("model") or actual_model
             elif et == "usage":
                 usage_store.record(prov, _billed_model(prov, actual_model or api_model), ev.get("input", 0),
-                                   ev.get("output", 0))
+                                   ev.get("output", 0), ev.get("cost"))
             elif et == "spend_stop":
                 # The daily limit, reached between two rounds: what was written stays and the reason follows it.
                 why = str(ev.get("content") or "")
@@ -29853,8 +29865,7 @@ async def _chat_socket(ws):
                                 elif ev["type"] == "usage":
                                     _ctx_in += int(ev.get("input", 0) or 0)
                                     usage_store.record(
-                                        prov, actual_model, ev.get("input", 0), ev.get("output", 0)
-                                    )
+                                        prov, actual_model, ev.get("input", 0), ev.get("output", 0), ev.get("cost"))
                                     _CONTEXT_RUNTIME.record_usage(
                                         runtime_trace, ev.get("input", 0), ev.get("output", 0)
                                     )
@@ -36043,7 +36054,7 @@ async def _bot_doc_stream(stream, *, progress, runtime_trace, prov, api_model):
                 turn.step()
                 await progress(f"⚙ Đang dùng công cụ: {ev.get('name', '')}")
             elif t == "usage":
-                usage_store.record(prov, actual_model, ev.get("input", 0), ev.get("output", 0))
+                usage_store.record(prov, actual_model, ev.get("input", 0), ev.get("output", 0), ev.get("cost"))
                 _CONTEXT_RUNTIME.record_usage(runtime_trace, ev.get("input", 0), ev.get("output", 0))
             elif t == "error":
                 loi.append(str(ev.get("content") or "lỗi không rõ"))
@@ -36138,7 +36149,7 @@ async def _mat_muon_stream(prov, model, messages):
         if t == "meta":
             actual = ev.get("model") or actual
         elif t == "usage":
-            usage_store.record(prov, actual, ev.get("input", 0), ev.get("output", 0))
+            usage_store.record(prov, actual, ev.get("input", 0), ev.get("output", 0), ev.get("cost"))
         elif t == "text":
             parts.append(str(ev.get("content") or ""))
         elif t == "error":
@@ -37265,7 +37276,7 @@ async def _tg_answer_engine(text, meta, progress, *, chat_id, sess, brain, mcfg,
                 elif ev["type"] == "usage":
                     # Thiếu dòng này tới 0.9.244: mọi lượt Telegram không đi qua Codex đều không
                     # được tính vào bảng Mức dùng.
-                    usage_store.record(prov, actual_model, ev.get("input", 0), ev.get("output", 0))
+                    usage_store.record(prov, actual_model, ev.get("input", 0), ev.get("output", 0), ev.get("cost"))
                     _CONTEXT_RUNTIME.record_usage(
                         runtime_trace, ev.get("input", 0), ev.get("output", 0))
                 elif ev["type"] == "tool_call":
