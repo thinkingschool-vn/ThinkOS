@@ -366,6 +366,7 @@ def _move_reminders(uid, dest):
                 else:
                     r.pop("user_id", None)
                     r.pop("user_since", None)
+                rf.leave_behind(r)
                 r["status"] = "paused"
                 r["paused_reason"] = REASON
                 for key in ("chat_id", "origin_chat"):

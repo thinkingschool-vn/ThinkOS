@@ -13,6 +13,8 @@ All of it is a wish. `card()` asks the permission provider on every turn whether
 the card the install runs first is always theirs with the install's own model, granted or not: that is what they run on
 when nothing else is theirs. Pure functions on plain dicts, `allowed(card, model)` handed in, so main.py keeps the
 wiring and tests need no server.
+
+A provider may also hold a person to their granted models (access.model_limited): `limited` then has the last word.
 """
 import model_routing
 
@@ -98,6 +100,38 @@ def settings_for(m, prefs, card_of, can_lead, top="") -> dict:
     out["profiles"] = {**(m.get("profiles") or {}), **{p: model_routing.profile(m, p) for p in line},
                        **{p: {"model": c["model"], "reasoning": c["reasoning"]} for p, c in got.items()}}
     out["order"] = line
+    model_routing.sync_main(out)
+    return out
+
+
+def limited(m, allowed, first_of, line=None, name_of=lambda _p, model: model):
+    """The `model` section `m` held to granted models: a copy whose usage order is the cards of `line` (default: the
+    order of `m`) that have one, each on a model within the list; None when no card has. `m` is not changed.
+
+    A card keeps its model when `allowed(card, name)` says yes to the name it really sends (`name_of(card, model)`,
+    "" when only the engine knows it), else it takes `first_of(card)`. A card left on the engine's default keeps it
+    when the whole card is granted (`allowed(card, "")`); granted by name only, the name is written down."""
+    line = model_routing.order(m) if line is None else list(line)
+    kept = {}
+    for p in line:
+        now = model_routing.profile(m, p)
+        has, real = now["model"], name_of(p, now["model"])
+        if not (has and real) and allowed(p, ""):
+            model = has
+        elif real and allowed(p, real):
+            model = real
+        else:
+            model = first_of(p)
+            if not model:
+                continue
+        kept[p] = {"model": model, "reasoning": now["reasoning"]}
+    if not kept:
+        return None
+    out = dict(m)
+    # Written down before the order changes, as in `settings_for`.
+    out["profiles"] = {**(m.get("profiles") or {}),
+                       **{p: model_routing.profile(m, p) for p in [*model_routing.order(m), *line]}, **kept}
+    out["order"] = list(kept)
     model_routing.sync_main(out)
     return out
 

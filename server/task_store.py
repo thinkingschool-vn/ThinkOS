@@ -42,6 +42,10 @@ ACCEPTANCE_AUTO_FIXES = 1
 # A job handed over from an account that was locked or left (handover.py, 2026-12-22): it waits for its receiver to
 # read it before it runs, whatever it was doing before (kept in `metadata.handover`).
 HANDOVER = "handover"
+# A queued job whose model the daily limit of its account refuses (`wait_again`): the reason stays on the card.
+SPEND = "spend"
+# What the daily limit leaves in the metadata of a job it stopped mid-way: how often, and what the runs had written.
+LIMIT_STOPS, HALF_DONE = "limit_stops", "half_done"
 ACTIVE_STATUS = {"triage", "todo", "ready", "running", "review", "blocked"}
 # Trạng thái của làn `team` (nhóm chat). Cố ý KHÔNG nằm trong VALID_STATUS: lệnh kéo thả
 # của bảng Việc (`move`) không thể đặt một việc Kanban vào làn nhóm hay ngược lại.
@@ -643,13 +647,13 @@ class TaskStore:
 
     def user_tasks(self, user_id: str, limit: int = 50) -> list[dict]:
         """C7: the latest jobs of one account (its `user_id`, never the owner's ""), not archived nor team jobs, newest
-        first: id, title, status, brain_root, created_at, block_kind."""
+        first: id, title, status, brain_root, created_at, block_kind, block_reason."""
         uid = identity.creator(user_id)
         if not uid:
             return []
         with self._lock:
             rows = self._db.execute(
-                """SELECT id, title, status, brain_root, created_at, block_kind FROM tasks
+                """SELECT id, title, status, brain_root, created_at, block_kind, block_reason FROM tasks
                    WHERE user_id=? AND lane<>'team' AND status<>'archived' ORDER BY created_at DESC LIMIT ?""",
                 (uid, max(1, min(200, int(limit))))).fetchall()
         return [dict(r) for r in rows]
@@ -679,21 +683,26 @@ class TaskStore:
         the owner) inside the caller's transaction. A job in review keeps its status (the receiver approves it);
         every other one waits as blocked `handover` with what it was before kept in `metadata.handover`, so nothing
         the account wrote runs with the receiver's rights unread. Its report chat is cleared. Returns the new status,
-        "" when the row changed under us."""
+        "" when the row changed under us.
+
+        What the daily limit cut short stays behind: the receiver's run must not read the text unread, and the count was
+        against another limit. What the job already did outside stays known under its id (once_ledger.py)."""
         meta = _loads(row["metadata_json"], {})
         meta = meta if isinstance(meta, dict) else {}
-        status = str(row["status"])
+        status, kind, reason = str(row["status"]), str(row["block_kind"] or ""), str(row["block_reason"] or "")
+        if meta.pop(LIMIT_STOPS, None) and kind == "limit":
+            status, kind, reason = "ready", "", ""
+        meta.pop(HALF_DONE, None)
         marks = ",".join("?" * len(self.HANDOVER_STATUSES))
         if status == "review":
             cur = self._db.execute(
-                f"""UPDATE tasks SET user_id=?, chat_id='', handover_to='', updated_at=?
+                f"""UPDATE tasks SET user_id=?, chat_id='', handover_to='', metadata_json=?, updated_at=?
                     WHERE id=? AND user_id=? AND status IN ({marks})""",
-                (dest, ts, row["id"], row["user_id"], *self.HANDOVER_STATUSES))
+                (dest, _json(meta), ts, row["id"], row["user_id"], *self.HANDOVER_STATUSES))
             new = "review"
         else:
             meta["handover"] = {"from": str(row["user_id"]), "to": dest or identity.OWNER_ID, "at": ts,
-                                "status": status, "block_kind": str(row["block_kind"] or ""),
-                                "block_reason": str(row["block_reason"] or "")[:2000]}
+                                "status": status, "block_kind": kind, "block_reason": reason[:2000]}
             cur = self._db.execute(
                 f"""UPDATE tasks SET user_id=?, chat_id='', handover_to='', status='blocked', block_kind=?,
                     block_reason=?, metadata_json=?, claimed_by='', claim_expires_at=0, updated_at=?
@@ -796,6 +805,29 @@ class TaskStore:
                 self._event(task_id, "handover_read", f"read by {uid or identity.OWNER_ID}", metadata={"by": uid})
                 self._db.commit()
                 return status
+            except Exception:
+                self._db.rollback()
+                raise
+
+    def release_limit(self, task_id: str, user_id: str) -> Optional[str]:
+        """A person lets a job run again that the daily limit stopped for good (`wait_again`): queued, counted anew.
+        "ready", or None when it is no such job of that account any more."""
+        with self._lock:
+            self._tx()
+            try:
+                row = self._db.execute(
+                    """SELECT metadata_json FROM tasks WHERE id=? AND user_id=? AND lane<>'team'
+                       AND status='blocked' AND block_kind='limit'""", (task_id, identity.creator(user_id))).fetchone()
+                if not row:
+                    self._db.rollback()
+                    return None
+                meta = {k: v for k, v in _loads(row["metadata_json"], {}).items() if k != LIMIT_STOPS}
+                self._db.execute(
+                    """UPDATE tasks SET status='ready', block_kind='', block_reason='', not_before=0, metadata_json=?,
+                       report_due=0, updated_at=? WHERE id=?""", (_json(meta), now(), task_id))
+                self._event(task_id, "operator_move", "blocked -> ready: run again")
+                self._db.commit()
+                return "ready"
             except Exception:
                 self._db.rollback()
                 raise
@@ -1638,6 +1670,49 @@ class TaskStore:
                 raise
         return self.get_task(task_id)
 
+    def wait_again(self, task_id: str, worker_id: str, reason: str, not_before: float = 0.0, half: str = "",
+                   ask_after: int = 0, question: str = "") -> Optional[dict]:
+        """A running job that its account's daily limit refused or stopped goes back to `ready`: the attempt is given back,
+        its run is closed as `waiting`, and its plan, result and files stay. With `not_before` the reason is one that does
+        not pass at midnight: the job is not picked before that time, and the reason is kept on it. Else the board says
+        why it waits while the limit is used up (tasks._account_hold_reason).
+
+        `half`: what its runs have written so far, kept for the next one. `ask_after` > 0: the run had begun, so this stop
+        is counted, and the stop of that number leaves the job blocked as `limit` with `question`. The count starts anew
+        when a person lets it run."""
+        ts = now()
+        with self._lock:
+            self._tx()
+            try:
+                row = self._db.execute(
+                    "SELECT current_run_id, metadata_json FROM tasks WHERE id=? AND status='running' AND claimed_by=?",
+                    (task_id, worker_id)).fetchone()
+                if not row:
+                    self._db.rollback()
+                    return None
+                run_id, meta = str(row["current_run_id"] or ""), _loads(row["metadata_json"], {})
+                if ask_after:
+                    meta[LIMIT_STOPS] = int(meta.get(LIMIT_STOPS) or 0) + 1
+                if half:
+                    meta[HALF_DONE] = half
+                asks = bool(ask_after) and meta[LIMIT_STOPS] >= ask_after
+                kind, why = ("limit", question) if asks else (SPEND, reason) if not_before else ("", "")
+                self._db.execute(
+                    """UPDATE tasks SET status=?, attempts=MAX(attempts-1, 0), block_kind=?, block_reason=?, metadata_json=?,
+                       claimed_by='', claim_expires_at=0, not_before=?, current_run_id='', updated_at=?, report_due=?
+                       WHERE id=?""",
+                    ("blocked" if asks else "ready", kind, why[:2000], _json(meta), 0.0 if asks else float(not_before), ts,
+                     int(asks), task_id))
+                self._db.execute("UPDATE task_runs SET status='waiting', finished_at=?, heartbeat_at=?, error=?, result=? "
+                                 "WHERE id=?", (ts, ts, reason[:4000], half, run_id))
+                self._event(task_id, "waiting", reason, run_id)
+                self._settle_handover(task_id)
+                self._db.commit()
+            except Exception:
+                self._db.rollback()
+                raise
+        return self.get_task(task_id)
+
     def unreported(self) -> list[str]:
         """The jobs of Kanban workers that are over and whose report is not out. At a start: the server ended before it was.
         A voice job has no run: it tells the chat of its call by itself, whatever mark its card has."""
@@ -1883,6 +1958,7 @@ class TaskStore:
                 meta.pop("once_pending", None)
                 if meta.get("acceptance_check") in ("unverified", "checking", "failed"):
                     meta.pop("acceptance_check", None)
+                meta.pop(LIMIT_STOPS, None)
                 # A new instruction is a new piece of work: it gets its own automatic fix round.
                 meta.pop("acceptance_fixes", None)
                 meta.pop("acceptance_from", None)
@@ -2112,7 +2188,7 @@ class TaskStore:
             self._tx()
             try:
                 row = self._db.execute(
-                    "SELECT status FROM tasks WHERE id=? AND lane<>'team'", (task_id,)
+                    "SELECT status, metadata_json FROM tasks WHERE id=? AND lane<>'team'", (task_id,)
                 ).fetchone()
                 if not row:
                     self._db.rollback()
@@ -2120,6 +2196,9 @@ class TaskStore:
                 if row["status"] == "running":
                     self._db.rollback()
                     return False
+                meta = _loads(row["metadata_json"], {})
+                if isinstance(meta, dict) and meta.pop(LIMIT_STOPS, None):     # a person lets it run: counted anew
+                    self._db.execute("UPDATE tasks SET metadata_json=? WHERE id=?", (_json(meta), task_id))
                 # Người dùng tự kéo việc: bỏ luôn mốc hoãn (họ muốn chạy NGAY, kể cả khi
                 # Javis đang đợi gói thuê bao mở lại).
                 self._db.execute(

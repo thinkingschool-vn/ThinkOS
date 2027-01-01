@@ -212,7 +212,9 @@ check("the partners group is first in the background load", /UU_TIEN = \["congvi
 //    so this is start-up code by nature.
 //    2903 (2027-01-02, +1.0 KB): Ctrl K and the search buttons (app-shell.js; 10 bytes were left). The key has to be
 //    listened for from the start; the box itself is the lazy group "goto" (go-to.js).
-const CEILING = 2903 * 1024;
+//    2904 (2027-01-02, merged, +1.0 KB): the Plugins page asks before turning off or removing the plugin that holds the other
+//    accounts. The page's toggle and remove live in console.js, so the question has to be there too.
+const CEILING = 2904 * 1024;
 const size = eager.reduce((sum, f) => sum + fs.statSync(path.join(ROOT, "dashboard", f)).size, 0);
 check("start-up JS stays under " + Math.round(CEILING / 1024) + " KB (3,572 KB before 2026-11-23, 3,208 KB after)", size <= CEILING,
   Math.round(size / 1024) + " KB in " + eager.length + " files");

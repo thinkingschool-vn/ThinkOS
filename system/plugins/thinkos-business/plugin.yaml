@@ -1,0 +1,11 @@
+name: ThinkOS Business
+name_en: "ThinkOS Business"
+slug: thinkos-business
+version: 0.1.0
+description: Để nhiều người cùng dùng một ThinkOS, gồm nhân viên, team và quyền của từng người. Đang được xây dựng, chưa có trang để cấp quyền.
+description_en: "For several people to use one ThinkOS: staff, teams and what each may do. Still being built; there is no page to give rights yet."
+author: ThinkOS (bundled)
+enabled: false
+min_mode: readonly
+tools: []
+hooks: []

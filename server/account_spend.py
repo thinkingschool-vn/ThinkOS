@@ -169,6 +169,35 @@ def unpriced(provider: str, model: str) -> bool:
     return usage_parsers.cost_or_none(model, 1, 1, usage_store._prices()) is None
 
 
+class UsedUp(str):
+    """A refusal because the day's money is spent."""
+
+
+class Unpriced(str):
+    """A refusal that does not pass at midnight: what the model spends cannot be counted (`unpriced`) or not in time
+    (`unmeasured`)."""
+
+
+def unmeasured(user_id: str, provider: str) -> bool:
+    """Claude Code paid by an API key, for an account with a limit. It says what a turn cost only when the turn ends, so
+    a turn that is stopped would cost the key and count nothing."""
+    import usage_store               # it imports this module when it logs a call
+    return usage_store._on_api_key(provider) and capped(user_id)
+
+
+def used_up(user_id: str) -> str:
+    """`refusal` about the day's total for a page that is drawn on the event loop: only from memory. "" when the total was
+    not read yet, or another thread is reading it now."""
+    uid = _account(user_id)
+    if not uid or not _lock.acquire(blocking=False):
+        return ""
+    try:
+        known = _day == localefmt.today_str() and uid in _totals
+    finally:
+        _lock.release()
+    return refusal(user_id) if known else ""
+
+
 def refusal(user_id: str, provider: str = "", model: str = "") -> str:
     """Why this account may not run another turn, "" when it may."""
     uid = _account(user_id)
@@ -179,17 +208,23 @@ def refusal(user_id: str, provider: str = "", model: str = "") -> str:
     if spent is None:
         return localefmt.chu("Chưa kiểm được hạn mức.", "The limit could not be checked.")
     if access.spend_verdict(limit, spent) == access.SPEND_STOP:
-        return localefmt.chu(
+        return UsedUp(localefmt.chu(
             "Bạn đã dùng hết hạn mức hôm nay. Hạn mức mở lại lúc 0 giờ, hoặc nhờ chủ máy nâng.",
-            "You have used up today's limit. It opens again at midnight, or ask the owner to raise it.")
+            "You have used up today's limit. It opens again at midnight, or ask the owner to raise it."))
+    if provider and unmeasured(uid, provider):
+        return Unpriced(localefmt.chu(
+            "Claude Code đang chạy bằng API key nên chưa đo được chi phí giữa chừng, không dùng được khi có hạn mức. Nhờ "
+            "chủ máy cấp thẻ Claude API hoặc chọn model khác.",
+            "Claude Code runs on an API key here, so its cost cannot be measured during a turn and it cannot be used with "
+            "a limit. Ask the owner for the Claude API card, or pick another model."))
     if provider:
         import engine                # heavy, and only a limited account gets here
         model = engine.running_model(provider, model)
     if provider and unpriced(provider, model):
-        return localefmt.chu(
+        return Unpriced(localefmt.chu(
             "Model {model} chưa có trong bảng giá nên không tính được hạn mức. Chọn model khác hoặc nhờ chủ máy.",
             "Model {model} is not in the price table, so the limit cannot be counted. Pick another model or ask the "
-            "owner.", model=model or provider)
+            "owner.", model=model or provider))
     return ""
 
 
