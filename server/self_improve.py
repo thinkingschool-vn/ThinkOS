@@ -1302,7 +1302,7 @@ class LoopFeature:
                     summary = "Lỗi: " + error[:200]
         except Exception as _e:
             summary = f"Lỗi: {type(_e).__name__}: {_e}"[:200]
-        stop = await account_background.spend_stop(gcli, error, "" if summary.startswith("Lỗi:") else summary)
+        stop = account_background.spend_stop(gcli, error, "" if summary.startswith("Lỗi:") else summary)
         if stop:
             return self._waiting(finish(stop.said, "", False), str(stop), stop.lasts)
         if as_agent and summary and not summary.startswith("Lỗi:") and self.deps.finish_agent_run:
@@ -1333,7 +1333,7 @@ class LoopFeature:
                     v_out = ""
                     verify_line = localefmt.chu("✗ Không kiểm chứng được: ", "✗ Could not be verified: ") \
                         + f"{type(_e).__name__}: {_e}"[:200]
-                if await account_background.spend_stop(vcli, v_error):
+                if account_background.spend_stop(vcli, v_error):
                     # The work is done and paid for. Only its check had no money left.
                     v_out, verify_line = "", localefmt.chu("Chưa kiểm chứng: ", "Not verified: ") + v_error
                 vm = re.search(r"\{.*\}", v_out, re.DOTALL)
@@ -1380,10 +1380,12 @@ class LoopFeature:
             await asyncio.to_thread(self._file_round, brain, out, patch, out["summary"])
             return {"ok": True, "summary": out["summary"]}
         if out.get("waiting"):
+            said = out["summary"]       # the summary of the last round stays when this one wrote nothing
             patch = {"last_run": out["ended_at"], "last_status": localefmt.chu("Chờ hạn mức", "Waiting for the limit"),
-                     "last_summary": "\n\n".join(t for t in (out["summary"][:600], out["waiting"]) if t),
-                     "waiting": out["waiting"] if out["waiting_lasts"] else ""}
-            await asyncio.to_thread(self._file_round, brain, out, patch, out["summary"])
+                     "waiting": out["waiting"], "waiting_lasts": out["waiting_lasts"],
+                     **({"last_summary": said[:1000]} if said else {})}
+            await asyncio.to_thread(self._file_round, brain, out, patch, said and said + localefmt.chu(
+                "\n\n(Vòng này dừng giữa chừng vì hết hạn mức.)", "\n\n(This round stopped mid-way: the daily limit ran out.)"))
             return {"ok": False, "error": out["waiting"], "summary": out["summary"]}
         patch = self._next_state(st, out)
         paused_now = "auto_paused_reason" in patch
@@ -1407,7 +1409,7 @@ class LoopFeature:
             "runs_today": runs, "day": out["day"], "fail_streak": streak,
         }
         if st.get("waiting"):
-            patch["waiting"] = ""
+            patch.update(waiting="", waiting_lasts=False)
         if streak >= 3 and not st.get("auto_paused_reason"):
             patch["auto_paused_reason"] = (f"Tự tạm dừng {_now_vn().strftime('%d/%m %H:%M')}: "
                                            "3 lần lỗi/kiểm chứng không đạt liên tiếp")

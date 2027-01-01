@@ -31,8 +31,9 @@
                  repeat: x.cron_human || "", when: x.due_human || "", why: x.paused_reason || x.waiting || "" });
     });
     (data.tasks || []).forEach(function (x) {
-      // A job handed over from someone who left waits off until read: its switch lets it run (2026-12-22).
-      out.push({ kind: "task", id: x.id, brain: x.brain, title: x.title, sw: !!x.handover, on: false, status: x.status || "",
+      // A job handed over from someone who left waits off until read: its switch lets it run (2026-12-22). So does one
+      // that the daily limit stopped for good.
+      out.push({ kind: "task", id: x.id, brain: x.brain, title: x.title, sw: !!(x.handover || x.stopped), on: false, status: x.status || "",
                  handover: !!x.handover, why: x.waiting || "" });
     });
     return out;

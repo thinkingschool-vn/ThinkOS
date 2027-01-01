@@ -27325,7 +27325,7 @@ async def _account_background_stream(user_id, root, prompt, *, mode="suggest", t
     why = await asyncio.to_thread(account_spend.refusal, uid, prov, api_model)
     if why:
         if engine is not None:
-            engine.spend_stopped = True
+            engine.spend_stopped, engine.spend_lasts = True, isinstance(why, account_spend.Unpriced)
         yield {"type": "error", "content": why}
         return
     base = turn_context.current()
@@ -27381,7 +27381,8 @@ async def _account_background_stream(user_id, root, prompt, *, mode="suggest", t
                                    ev.get("output", 0))
             elif et == "spend_stop":
                 if engine is not None:
-                    engine.spend_stopped = True
+                    engine.spend_stopped = engine.spend_began = True
+                    engine.spend_lasts = isinstance(ev.get("content"), account_spend.Unpriced)
                 yield {"type": "error", "content": str(ev.get("content") or "")}
             elif et in ("error", "limit_exceeded"):
                 print(f"[account background] {uid} {prov}: {str(ev.get('content') or ev.get('message') or et)[:300]}",

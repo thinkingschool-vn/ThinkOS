@@ -7,10 +7,12 @@ Contract (docs: account_background.spend_wait):
    it goes back to `ready`: no attempt, no failure, no report; an outside action it did is not repeated.
 2. A loop skips the round and stays on. Stopped mid-way is no failure either, and the day's count does not move.
 3. A repeating reminder moves to its next regular time. A one-off AI reminder keeps its time and fires once when there
-   is money. A reminder that only sends text is sent.
+   is money, never repeating what it sent, whoever starts it. A reminder that only sends text is sent.
 4. "Run now" says the reason and changes nothing. A locked account is paused as before.
 5. The same with the clock of the Rust server: a skipped time is settled, a waiting one-off is never offered.
 6. A model without a price does not pass at midnight: tried again after a rest, with the reason shown.
+8. A job or a one-off that the limit stopped mid-way three times asks its own person once and stops; letting it run again
+   counts anew. The next run reads what the stopped ones wrote. None of it is a failure for the health scan.
 7. Waiting costs no model run, no notice, no log line and no file write on a tick. The owner's work is never asked about.
 """
 from _paths import ROOT, SERVER  # noqa: E402,F401
@@ -19,6 +21,7 @@ import contextlib
 import io
 import os
 import tempfile
+import threading
 import time
 import types
 from pathlib import Path
@@ -42,7 +45,9 @@ import once_ledger          # noqa: E402
 import own_sub_brain        # noqa: E402
 import reminders            # noqa: E402
 import schedule_clock       # noqa: E402
+import sentinel             # noqa: E402
 import self_improve         # noqa: E402
+import task_stats           # noqa: E402
 import task_store           # noqa: E402
 import tasks                # noqa: E402
 import thinkos_line         # noqa: E402
@@ -61,16 +66,20 @@ def check(name, cond, detail=""):
 
 USED_UP_EN = "You have used up today's limit. It opens again at midnight, or ask the owner to raise it."
 USED_UP = "Bạn đã dùng hết hạn mức hôm nay. Hạn mức mở lại lúc 0 giờ, hoặc nhờ chủ máy nâng."
+TOO_BIG = ("Việc này đã dừng 3 lần vì hết hạn mức trong ngày. Chia nhỏ việc hoặc nhờ chủ máy nâng hạn mức, rồi chạy "
+           "lại.")
+TOO_BIG_EN = ("This job stopped 3 times because the day's limit ran out. Split it up or ask the owner to raise the limit, "
+              "then run it again.")
 HOUR, DAY = 3600.0, 86400.0
 
 cfg = c.read_settings()
 cfg["auth"] = {"username": "admin", **dict(zip(("password_hash", "salt"), c.hash_password("matkhau-chu-1")))}
 c.write_settings(cfg)
-for uid in ("job", "loop", "rem", "rust", "price"):
+for uid in ("job", "loop", "rem", "rust", "price", "big", "once", "odd"):
     accounts.create(uid, uid.title())
 access.clear_provider()
 access.set_loader(None)
-ROOTS = {uid: str(own_sub_brain.create(uid, "Shop")["path"]) for uid in ("job", "loop", "rem", "rust", "price")}
+ROOTS = {uid: str(own_sub_brain.create(uid, "Shop")["path"]) for uid in ("job", "loop", "rem", "rust", "price", "big", "once", "odd")}
 SHOP = str((_BRAINS / "Shop").resolve())
 LIMIT = {}
 
@@ -96,13 +105,14 @@ localefmt.today_str = lambda: time.strftime("%Y-%m-%d", time.gmtime(NOW["t"]))
 account_spend._read = lambda uid: 0.0        # a fake day has no usage lines; `account_spend.add` counts
 
 # ---- the model: answers, or spends the rest of the limit and is stopped between two rounds ----
-RUNS = []
+RUNS, PROMPTS = [], []
 PLAN = {}                                    # account -> "stop" (next runs stop mid-way) or an async function to run
 
 
 def fake_stream(prov, api_key, api_model, messages, reasoning, tools, route, root, tag, engine_grant=None, mode="full"):
     uid = (turn_context.current() or {}).get("user_id")
     RUNS.append((uid, tag))
+    PROMPTS.append(messages[-1]["content"])
 
     async def gen():
         act = PLAN.get(uid)
@@ -124,11 +134,22 @@ PRICED = {"yes": True}
 account_spend.unpriced = lambda provider, model: not PRICED["yes"]
 
 rf, lf, tf = main.reminders_feature, main.loop_feature, main.tasks_feature
-SENT, REPORTS, TOLD = [], [], []
+SENT, REPORTS, TOLD, TOLD_WHO, JOB_REPORTS = [], [], [], [], []
 
 
 async def rec_send(chat_id, text, **kw):
     SENT.append(text)
+    TOLD_WHO.append((kw.get("user_id"), chat_id))
+    return True, ""
+
+
+async def rec_send_as(chat_id, text, user_id=None, viec=None, web="", brain="", dedup="", notice=None):
+    return await rec_send(chat_id, text, user_id=user_id)
+
+
+async def rec_job_report(chat_id, text, *, user_id=None, brain="", dedup="", quiet=False, ngan="", viec=None, web="",
+                         level=""):
+    JOB_REPORTS.append((user_id, chat_id, text))
     return True, ""
 
 
@@ -140,7 +161,9 @@ async def rec_report(chat, text, **kw):
 async def rec_task(task):
     TOLD.append(task["id"])
 
-rf.deps.send_telegram, lf.deps.report, tf._report = rec_send, rec_report, rec_task
+real_job_report = tf._report
+rf.deps.send_telegram, lf.deps.report, tf._report = rec_send_as, rec_report, rec_task
+tf.deps.report = rec_job_report
 
 
 def runs_of(uid):
@@ -282,7 +305,7 @@ async def the_loops():
     state = {"auto_paused_reason": "", **loop_state("loop", "doc-tin")}
     check("loop skips the round and stays on", state["auto_paused_reason"] == "" and state["fail_streak"] == 2, state)
     check("2. ... says it waits, and counts no round", state["last_status"] == "Chờ hạn mức"
-          and USED_UP in state["last_summary"] and state["last_run"] == NOW["t"] and not state.get("runs_today"), state)
+          and not state.get("last_summary") and state["last_run"] == NOW["t"] and not state.get("runs_today"), state)
     check("2. ... without a run, a report or a log line", runs_of("loop") == 0 and REPORTS == [] and log.getvalue() == ""
           and lf._read_log_entries(root, "doc-tin") == [], (RUNS, REPORTS, log.getvalue()))
     check("2. its person sees why", account_background.own_items("loop")["loops"][0].get("waiting") == USED_UP)
@@ -308,7 +331,7 @@ async def the_loops():
     state_2 = loop_state("loop", "doc-tin")
     check("loop stopped mid-run is not a failure", state_2["fail_streak"] == 2 and not state_2.get("auto_paused_reason")
           and state_2["last_status"] == "Chờ hạn mức" and state_2["runs_today"] == 1, state_2)
-    check("2. ... what it wrote is kept, and nothing is reported", state_2["last_summary"].startswith("Nửa đầu.")
+    check("2. ... what it wrote is kept, and nothing is reported", state_2["last_summary"] == "Nửa đầu."
           and len(REPORTS) == 1, (state_2, REPORTS))
     accounts.set_status("loop", accounts.LOCKED)
     NOW["t"] += HOUR
@@ -367,7 +390,8 @@ async def the_reminders():
     rem, rem_2 = rem_of("rem", each), rem_of("rem", once)
     sent = [t.replace("⏰ Nhắc bạn: ", "") for t in SENT]
     check("repeating reminder moves to its next time, still pending", rem["status"] == "pending" and rem["due_at"] > now, rem)
-    check("3. ... without a failure or a retry, and with the reason", not rem.get("retry_of") and rem["error"] == USED_UP, rem)
+    check("3. ... without a failure or a retry, and with the reason", not rem.get("retry_of") and rem["error"] == "" and not rem["fired_at"]
+          and rf._view(rem)["error"] == USED_UP and sentinel.reminder_failures([ROOTS["rem"]], 0) == [], rem)
     check("text-only reminder is still sent", sent == ["Họp lúc 9 giờ"] and rem_of("rem", plain)["status"] == "done", sent)
     check("3. the one-off keeps its time", rem_2["status"] == "pending" and rem_2["due_at"] == due, rem_2)
     check("3. no run and no log line", runs_of("rem") == 0 and log.getvalue() == "", (RUNS, log.getvalue()))
@@ -409,10 +433,11 @@ async def the_reminders():
     await reminder_tick("rem")
     rem = rem_of("rem", each)
     check("3. a repeating one stopped mid-way moves on and keeps what it wrote", rem["status"] == "pending"
-          and rem["due_at"] > NOW["t"] and rem["result"] == "Nửa đầu." and len(SENT) == 2, rem)
+          and rem["due_at"] > NOW["t"] and rf._view(rem)["result"] == "Nửa đầu." and len(SENT) == 2
+          and sentinel.reminder_failures([ROOTS["rem"]], 0) == [], rem)
     NOW["t"] += HOUR
     await reminder_tick("rem")
-    check("3. a skipped time leaves the last result", rem_of("rem", each)["result"] == "Nửa đầu."
+    check("3. a skipped time leaves the last result", rf._view(rem_of("rem", each))["result"] == "Nửa đầu."
           and rem_of("rem", each)["due_at"] > NOW["t"], rem_of("rem", each))
     PLAN.clear()
     third = await add_reminder("rem", "Cua nguoi bi khoa")
@@ -542,6 +567,208 @@ async def the_unpriced_model():
     account_spend.unpriced = real
 
 
+# ---- what the first review found ----
+def send_to(sends):
+    async def act():
+        async def call(args):
+            sends.append(args)
+            return "sent"
+        await once_ledger.run("send_message", {"to": "a", "text": "b"}, call)
+    return act
+
+
+async def what_was_sent_is_not_sent_again():
+    root, sends = ROOTS["once"], []
+    for path in ("by hand first", "on time first"):
+        sends.clear()
+        rid = await add_reminder("once", "Gui " + path, due_at=NOW["t"] + 2 * DAY)
+        due = rem_of("once", rid)["due_at"]
+        PLAN["once"] = send_to(sends)
+        if path == "on time first":
+            NOW["t"] = due + 1
+            await reminder_tick("once")
+        else:
+            await rf.run_now(root, rid)
+            await rf.cho_viec_nen()
+        rem = rem_of("once", rid)
+        check(f"1. {path}: it waits at its own time and says why", rem["status"] == "pending" and rem["due_at"] == due
+              and rf._view(rem)["error"] == USED_UP and rf._view(rem)["result"] == "Nửa đầu.", rf._view(rem))
+        NOW["t"] = max(due, NOW["t"]) + DAY
+        check(f"1. {path}: the next day the old reason is gone", rf._view(rem_of("once", rid))["error"] == "")
+        rf._resting.clear()           # as after a restart: only the file is left
+        if path == "on time first":
+            await rf.run_now(root, rid)
+            await rf.cho_viec_nen()
+        else:
+            await reminder_tick("once")
+        check(f"1. {path}: one send", len(sends) == 1, sends)
+        NOW["t"] += DAY
+        PLAN.clear()
+        await reminder_tick("once")
+        check(f"1. {path}: done", rem_of("once", rid)["status"] == "done" and "half" not in rem_of("once", rid), rem_of("once", rid))
+        check(f"7. {path}: the last run read what the others wrote", "UNFINISHED EARLIER RUN" in PROMPTS[-1]
+              and "Nửa đầu." in PROMPTS[-1], PROMPTS[-1][-400:])
+
+
+async def work_larger_than_a_day():
+    root = ROOTS["big"]
+    tf._ensure(root)
+    tf._report = real_job_report
+    learned = []
+
+    async def learn(*a, **k):
+        learned.append(k)
+    old_hook, tf.deps.learn_hook = tf.deps.learn_hook, learn
+    PLAN["big"] = "stop"
+    tid = add_job("big", "Viec lon")
+    account_spend.add("big", 5)
+    await board_pass()
+    check("8. a refusal before the start is not a stop", runs_of("big") == 0
+          and not tf.store.get_task(tid)["metadata"].get("limit_stops"))
+    for _ in range(10):
+        NOW["t"] += DAY
+        await board_pass()
+    job = tf.store.get_task(tid)
+    check("8. the job stops after three days, blocked as limit", runs_of("big") == 3 and job["status"] == "blocked"
+          and job["block_kind"] == "limit" and job["block_reason"] in (TOO_BIG, TOO_BIG_EN), (runs_of("big"), job))
+    check("8. its account is told once, nobody else", [(u, ch) for u, ch, _t in JOB_REPORTS] == [("big", "web:x")]
+          and job["block_reason"] in JOB_REPORTS[0][2], JOB_REPORTS)
+    check("8. ... and nothing counts it as a failure", sentinel.kanban_failures(_STATE, 0) == [] and learned == []
+          and [e for e in task_stats.kanban_events(tf.store, root, 0, NOW["t"] + DAY) if e["status"] != "ok"] == [],
+          (sentinel.kanban_failures(_STATE, 0), learned))
+    mine = account_background.own_items("big")["tasks"][0]
+    check("8. its own page says so and lets it run again", mine["stopped"] and mine["waiting"] == job["block_reason"], mine)
+    res = await account_background.release_task("big", Path(root).name, tid)
+    check("8. run again: back in the queue, counted anew", res == {"ok": True, "status": "ready"}
+          and "limit_stops" not in tf.store.get_task(tid)["metadata"], res)
+    NOW["t"] += DAY
+    await board_pass()
+    check("8. ... one more stop does not ask again", tf.store.get_task(tid)["status"] == "ready" and len(JOB_REPORTS) == 1)
+    PLAN.clear()
+    NOW["t"] += DAY
+    await board_pass()
+    job = tf.store.get_task(tid)
+    check("7. the job's next run read what was done, and it is over when done", "Nửa đầu." in PROMPTS[-1]
+          and job["status"] == "done" and not {"limit_stops", "half_done"} & set(job["metadata"]), (PROMPTS[-1][-300:], job))
+    check("7. ... its history keeps the partial text", any("Nửa đầu." in r["result"] for r in tf.store.list_runs(tid)))
+    tf._report, tf.deps.learn_hook = rec_task, old_hook
+
+    NOW["t"] += DAY
+    PLAN["big"] = "stop"
+    SENT.clear(), TOLD_WHO.clear()
+    before, rid = runs_of("big"), await add_reminder("big", "Bao cao lon")
+    for _ in range(10):
+        NOW["t"] += DAY
+        await reminder_tick("big")
+    rem = rem_of("big", rid)
+    check("8. a one-off is paused after three stops", runs_of("big") == before + 3 and rem["status"] == "paused"
+          and rem["paused_reason"] == TOO_BIG, rem)
+    check("8. ... its account is told once", TOLD_WHO == [("big", "web:x")] and TOO_BIG in SENT[0], (TOLD_WHO, SENT))
+    check("8. ... no failure", sentinel.reminder_failures([root], 0) == [])
+    res = await account_background.switch_reminder("big", Path(root).name, rid, True)
+    await reminder_tick("big")
+    rem = rem_of("big", rid)
+    check("8. switched on again it runs, counted anew", res["ok"] and runs_of("big") == before + 4
+          and rem["status"] == "pending" and rem["half"]["stops"] == 1 and len(SENT) == 1, rem)
+    rf.cancel(root, rid)
+    each = await add_reminder("big", "Moi ngay", repeat_min=1440)
+    for _ in range(5):
+        NOW["t"] += DAY
+        await reminder_tick("big")
+    check("8. a repeating one is never paused for it", rem_of("big", each)["status"] == "pending")
+    rf.cancel(root, each)
+
+
+async def cancelled_while_it_goes_back():
+    root = ROOTS["odd"]
+    tf._ensure(root)
+    PLAN["odd"] = "stop"
+    real, loop = tf.store.wait_again, asyncio.get_running_loop()
+    for when in ("before the write", "after it"):
+        tid, answers = add_job("odd", "Huy " + when), []
+
+        def slow(*a, **k):
+            out = real(*a, **k) if when == "after it" else None
+            answers.append(asyncio.run_coroutine_threadsafe(tf.cancel(tid, by="test"), loop).result(10))
+            return out or real(*a, **k)
+        tf.store.wait_again = slow
+        await board_pass()
+        tf.store.wait_again = real
+        check(f"5. cancelled {when}: it is cancelled", answers and answers[0]["ok"]
+              and tf.store.get_task(tid)["status"] == "cancelled", (answers, tf.store.get_task(tid)))
+        NOW["t"] += DAY
+
+
+async def midnight_in_between():
+    PLAN["odd"] = None
+    rid = await add_reminder("odd", "Gan nua dem")
+    NOW["t"] += 120
+    real = main._member_engine
+
+    def spend_then_refuse(uid, *a, **k):
+        if uid == "odd" and not turned:
+            account_spend.add(uid, 5)
+        return real(uid, *a, **k)
+    turned, refusal = [], account_spend.refusal
+
+    def and_the_day_turns(uid, *a, **k):
+        why = refusal(uid, *a, **k)
+        if why and a and uid == "odd":
+            turned.append(1)
+            NOW["t"] += DAY
+        return why
+    main._member_engine, account_spend.refusal = spend_then_refuse, and_the_day_turns
+    await reminder_tick("odd")
+    main._member_engine, account_spend.refusal = real, refusal
+    rem = rem_of("odd", rid)
+    check("10. refused just before midnight: no reason that stays, no rest", turned and rem["status"] == "pending"
+          and not rem["wait"]["lasts"] and rf._view(rem)["error"] == "" and not rf._resting.get(rid), rem)
+    await reminder_tick("odd")
+    check("10. ... it runs at once the next day", rem_of("odd", rid)["status"] == "done")
+
+
+async def odd_records_and_slow_reads():
+    root = ROOTS["odd"]
+    bad, good = await add_reminder("odd", "Hong"), await add_reminder("odd", "Lanh")
+    data = rf._load(root)
+    rf._find(data, bad)["repeat_min"] = "abc"
+    rf._save(root, data)
+    NOW["t"] += 120
+    with quiet_ticks():
+        await reminder_tick("odd")
+    check("4. a malformed record does not stop the others", rem_of("odd", good)["status"] == "done")
+    rf.delete(root, bad)
+
+    NOW["t"] += DAY
+    rid = await add_reminder("odd", "Ve trang")
+    NOW["t"] += 120
+    reads, here = [], threading.get_ident()
+    real = account_spend._read
+    account_spend._read = lambda uid: reads.append((threading.get_ident() == here, tf.store._lock._is_owned())) or real(uid)
+    rf._view(rem_of("odd", rid))
+    check("8b. drawing a reminder never reads the usage log", reads == [], reads)
+    add_job("odd", "Viec moi ngay")
+    await board_pass()
+    check("9. the first read of the day is not under the store's lock", reads and not any(held for _loop, held in reads), reads)
+    account_spend._read = real
+    await reminder_tick("odd")
+
+
+async def a_loop_is_not_fed_the_limit():
+    root = ROOTS["odd"]
+    account_spend.add("odd", 5)
+    add_loop("odd", "moi")
+    await loop_tick(root)
+    block = lf._previous_rounds_block(root, "moi")
+    check("6. a skipped first round leaves nothing for the next prompt", "hạn mức" not in block and "chưa có vòng nào" in block,
+          block)
+    lf._update_state(root, "moi", last_summary="Viec da lam", last_run=NOW["t"] - 2 * HOUR)
+    await loop_tick(root)
+    check("6. a skip keeps the last summary", loop_state("odd", "moi")["last_summary"] == "Viec da lam")
+    check("2. a loop that waits is no failure", sentinel.loop_failures([root]) == [])
+    lf.delete_loop(root, "moi")
+
+
 # ---- the owner, and an install without limits ----
 async def nobody_else_is_touched():
     asked = []
@@ -578,7 +805,9 @@ def main_client(method, url, form):
 
 
 async def run():
-    for part in (the_board, the_loops, the_reminders, the_rust_clock, the_unpriced_model, nobody_else_is_touched):
+    for part in (the_board, the_loops, the_reminders, the_rust_clock, the_unpriced_model,
+                 what_was_sent_is_not_sent_again, work_larger_than_a_day, cancelled_while_it_goes_back,
+                 midnight_in_between, odd_records_and_slow_reads, a_loop_is_not_fed_the_limit, nobody_else_is_touched):
         try:
             await part()
         except Exception as e:  # noqa: BLE001 - the other parts still say what they find

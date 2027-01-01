@@ -56,6 +56,10 @@ check("an item that waits for the daily limit stays on and says why; a pause goe
   assert.deepEqual(rows.map((r) => r.why), ["Limit", "Limit", "Locked", "Limit"]);
   assert.deepEqual([rows[0].on, rows[1].on], [true, true]);
 });
+check("a job that the daily limit stopped has a switch to run it again, and says why", () => {
+  const row = B.rowsOf({ tasks: [{ id: "t", status: "blocked", stopped: true, waiting: "Three times" }] })[0];
+  assert.deepEqual([row.sw, row.on, row.why], [true, false, "Three times"]);
+});
 check("a job handed over from someone who left has a switch, off, and says so (2026-12-22)", () => {
   const rows = B.rowsOf({ tasks: [{ id: "t_9", brain: "Shop", title: "Gom", status: "blocked", handover: true }] });
   assert.equal(rows[0].sw, true);

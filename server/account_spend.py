@@ -169,6 +169,23 @@ def unpriced(provider: str, model: str) -> bool:
     return usage_parsers.cost_or_none(model, 1, 1, usage_store._prices()) is None
 
 
+class Unpriced(str):
+    """A refusal that does not pass at midnight: the model has no price."""
+
+
+def used_up(user_id: str) -> str:
+    """`refusal` about the day's total for a page that is drawn on the event loop: only from memory. "" when the total was
+    not read yet, or another thread is reading it now."""
+    uid = _account(user_id)
+    if not uid or not _lock.acquire(blocking=False):
+        return ""
+    try:
+        known = _day == localefmt.today_str() and uid in _totals
+    finally:
+        _lock.release()
+    return refusal(user_id) if known else ""
+
+
 def refusal(user_id: str, provider: str = "", model: str = "") -> str:
     """Why this account may not run another turn, "" when it may."""
     uid = _account(user_id)
@@ -186,10 +203,10 @@ def refusal(user_id: str, provider: str = "", model: str = "") -> str:
         import engine                # heavy, and only a limited account gets here
         model = engine.running_model(provider, model)
     if provider and unpriced(provider, model):
-        return localefmt.chu(
+        return Unpriced(localefmt.chu(
             "Model {model} chưa có trong bảng giá nên không tính được hạn mức. Chọn model khác hoặc nhờ chủ máy.",
             "Model {model} is not in the price table, so the limit cannot be counted. Pick another model or ask the "
-            "owner.", model=model or provider)
+            "owner.", model=model or provider))
     return ""
 
 
