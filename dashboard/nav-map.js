@@ -27,6 +27,13 @@
     return root ? root.JavisRailLayout : require("./rail-layout.js");
   };
   var ordered = function (ids, order) { return rail().applyOrder([{ id: "", ids: ids }], order)[0].ids; };
+  // A saved order is made of page ids, so it never names the workflow mode: that tab follows Partners.
+  function teamOrder(ids, order) {
+    if (!Array.isArray(order) || !order.length || ids.indexOf("workspace:workflow") < 0) return ordered(ids, order);
+    var out = ordered(ids.filter(function (id) { return id !== "workspace:workflow"; }), order);
+    out.splice(out.indexOf("workspace") + 1, 0, "workspace:workflow");
+    return out;
+  }
 
   function pluginTab(p) {
     var tab = { id: p.id, label: p.label };
@@ -62,7 +69,9 @@
     SECTIONS.forEach(function (s) {
       var ids = s.tabs.filter(open);
       if (s.id === "settings") ids.splice.apply(ids, [ids[0] === "settings" ? 1 : 0, 0].concat(afterGeneral));
-      ids = ordered(ids.concat(last[s.id] || []), opts.order);
+      var tail = last[s.id] || [];
+      // In Team the plugins stay last, whatever the saved order says.
+      ids = s.id === "team" ? teamOrder(ids, opts.order).concat(ordered(tail, opts.order)) : ordered(ids.concat(tail), opts.order);
       if (ids.length) {
         out.push({ id: s.id, icon: s.icon, labelKey: "nav.section." + s.id,
           tabs: ids.map(function (id) { return extra[id] || { id: id, labelKey: TAB_KEY[id] || "page." + id + ".label" }; }) });

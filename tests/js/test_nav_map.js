@@ -84,7 +84,32 @@ check("the seven sections keep their places", ids(ordered).join() === ids(owner)
 const two = plugin("viec", "a").concat(plugin("viec", "b"));
 const moved = ids(N.build({ ...o, plugins: two, order: ["ext:b", "ext:a"] }));
 check("saved order applies to the plugin sections", moved.join() === "today,chat,work,customers,ext:b,ext:a,team,knowledge,settings", moved);
-check("build leaves its inputs alone", N.SECTIONS.find(s => s.id === "settings").tabs.join() === WANT.settings);
+const odd = N.build({ ...o, order: ["gone", "share", "ext:old", "share", "constructor", "files", "share", "files"] });
+check("unknown and repeated ids in the saved order change nothing else", ids(tabs("knowledge", odd)).join() === "share,files,home,learn"
+  && ids(odd).join() === ids(owner).join(), ids(tabs("knowledge", odd)));
+const inputs = { ...o, plugins: two.concat(plugin("he_thong", "c", { unlocks: "staff", after: "account" }), plugin("nang_luc", "d")),
+  locked: L.lockedItems([{ id: "lock:other", group: "he_thong", after: "account" }], []), order: ["share", "ext:b", "files", "models"] };
+const before = JSON.stringify([inputs.plugins, inputs.locked, inputs.order, N.SECTIONS]);
+N.build(inputs);
+check("build leaves its inputs alone", JSON.stringify([inputs.plugins, inputs.locked, inputs.order, N.SECTIONS]) === before
+  && N.SECTIONS.find(s => s.id === "settings").tabs.join() === WANT.settings);
+
+// A member with a saved order. The order never names the workflow tab: it follows Partners, and plugins close Team.
+L.setMemberExtra(["workspace", "tasks", "models"]);
+const memberTeam = (order) => ids(tabs("team", N.build({ ...o, member: true, canOpen: L.memberPage, order,
+  plugins: plugin("nang_luc").concat(plugin("nang_luc", "y")) }))).join();
+check("member: no saved order", memberTeam(null) === "workspace,workspace:workflow,ext:x,ext:y", memberTeam(null));
+check("member: a saved order keeps Workflow next to Partners and plugins last",
+  memberTeam(["tasks", "workspace", "ext:y", "ext:x", "models"]) === "workspace,workspace:workflow,ext:y,ext:x",
+  memberTeam(["tasks", "workspace", "ext:y", "ext:x", "models"]));
+check("member: a plugin the order names before Partners still closes Team",
+  memberTeam(["ext:x", "workspace"]) === "workspace,workspace:workflow,ext:x,ext:y", memberTeam(["ext:x", "workspace"]));
+check("member: an order that does not name Partners keeps the pair",
+  memberTeam(["models"]) === "workspace,workspace:workflow,ext:x,ext:y", memberTeam(["models"]));
+L.setMemberExtra([]);
+const ownerTeam = ids(tabs("team", N.build({ ...o, order: ["skills", "workspace"] }))).join();
+check("with Team, Skills and Tools around it Workflow still follows Partners",
+  ownerTeam === "skills,workspace,workspace:workflow,teams,plugins", ownerTeam);
 
 // Every label is a word both dictionaries have, every icon one the dashboard ships.
 const words = ["vi", "en"].map(l => JSON.parse(read("i18n/" + l + ".json")));
