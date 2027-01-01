@@ -3,7 +3,7 @@
 use serde::Deserialize;
 use serde_json::Error;
 
-use crate::line::{McpAnswer, McpOutcome, McpRequest, ToEngine, ToProcess};
+use crate::line::{McpAnswer, McpOutcome, McpRequest, ToClock, ToEngine, ToProcess};
 
 /// What Python sends on an MCP session.
 #[derive(Clone)]
@@ -29,6 +29,12 @@ impl FromLine for ToEngine {
 }
 
 impl FromLine for ToProcess {
+    fn from_line(line: &[u8]) -> Option<Self> {
+        serde_json::from_slice(line).ok()
+    }
+}
+
+impl FromLine for ToClock {
     fn from_line(line: &[u8]) -> Option<Self> {
         serde_json::from_slice(line).ok()
     }

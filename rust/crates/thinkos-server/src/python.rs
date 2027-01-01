@@ -24,6 +24,9 @@ use crate::{line::Door, upstream::Upstream};
 
 /// A longer line is passed on in pieces.
 const MAX_LINE: u64 = 64 * 1024;
+/// The exit code of a Python that may not run here, because another server uses the data folder (server_lock.py). It waited
+/// for its turn and said why, so it is not started again. This server ends with the same code.
+pub const NOT_ITS_TURN: u8 = 75;
 /// How long the last output of a finished process may take. A process it left behind can hold the pipe open for ever.
 const LAST_OUTPUT: Duration = Duration::from_millis(500);
 
@@ -117,6 +120,8 @@ pub enum PythonError {
     Random(getrandom::Error),
     #[error("the Python side ended {0} times in a short while, giving up")]
     GaveUp(usize),
+    #[error("the Python side may not use the data folder, see its line above")]
+    NotItsTurn,
 }
 
 /// Runs the Python side until `stop` turns true. `current` always tells where it can be reached.
@@ -133,6 +138,7 @@ pub async fn supervise(
         retire(current);
         match run {
             Ok(Ended::Stopped) => return Ok(()),
+            Ok(Ended::NotItsTurn) => return Err(PythonError::NotItsTurn),
             Ok(Ended::Crashed(reason)) => {
                 tracing::error!(reason, "the Python side ended by itself");
             }
@@ -165,6 +171,7 @@ fn retire(current: &watch::Sender<Option<Arc<Upstream>>>) {
 
 enum Ended {
     Stopped,
+    NotItsTurn,
     Crashed(String),
 }
 
@@ -199,7 +206,7 @@ async fn run_once(
     let ready_by = tokio::time::Instant::now() + policy.ready_timeout;
     let ended = loop {
         tokio::select! {
-            status = child.wait() => break Ended::Crashed(describe(status)),
+            status = child.wait() => break ended_by_itself(status),
             () = tokio::time::sleep_until(ready_by), if current.borrow().is_none() => {
                 kill(&mut child).await;
                 break Ended::Crashed("it did not get ready in time".into());
@@ -211,15 +218,21 @@ async fn run_once(
                 stop_child(&mut child, policy.stop_timeout).await;
                 break Ended::Stopped;
             }
-            Some(announcement) = announced.recv() => match run.hear(announcement) {
-                Ok(None) => {}
-                Ok(Some(upstream)) => {
-                    current.send_replace(Some(Arc::new(upstream)));
-                    tracing::info!("the Python side is ready");
-                }
-                Err(reason) => {
-                    kill(&mut child).await;
-                    break Ended::Crashed(reason.into());
+            Some(announcement) = announced.recv() => {
+                let state_dir = announcement.state_dir.clone();
+                match run.hear(announcement) {
+                    Ok(None) => {}
+                    Ok(Some(upstream)) => {
+                        if let (Some(line), Some(state_dir)) = (&python.line, state_dir) {
+                            line.ready(state_dir.as_ref());
+                        }
+                        current.send_replace(Some(Arc::new(upstream)));
+                        tracing::info!("the Python side is ready");
+                    }
+                    Err(reason) => {
+                        kill(&mut child).await;
+                        break Ended::Crashed(reason.into());
+                    }
                 }
             }
         }
@@ -311,8 +324,12 @@ async fn kill(child: &mut Child) {
     }
 }
 
-fn describe(status: io::Result<ExitStatus>) -> String {
-    status.map_or_else(|error| error.to_string(), |status| status.to_string())
+fn ended_by_itself(status: io::Result<ExitStatus>) -> Ended {
+    match status {
+        Ok(status) if status.code() == Some(NOT_ITS_TURN.into()) => Ended::NotItsTurn,
+        Ok(status) => Ended::Crashed(status.to_string()),
+        Err(error) => Ended::Crashed(error.to_string()),
+    }
 }
 
 /// Copies `from` to `to`, except for the announcements up to the one that says ready. Later ones could come from any code

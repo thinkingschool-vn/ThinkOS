@@ -1,7 +1,9 @@
 use std::{env, error::Error, process::ExitCode};
 
 use thinkos_config::{Config, Launch, USAGE};
-use thinkos_server::{PythonSide, bind, run, shutdown_signal};
+use thinkos_server::{
+    NOT_ITS_TURN, PythonError, PythonSide, ServeError, bind, run, shutdown_signal,
+};
 use tracing_subscriber::EnvFilter;
 
 fn main() -> ExitCode {
@@ -27,7 +29,10 @@ fn main() -> ExitCode {
         Err(error) => {
             // Not through tracing: RUST_LOG must not be able to hide why the server did not start.
             eprintln!("thinkos-server: {error}");
-            ExitCode::FAILURE
+            match error.downcast_ref() {
+                Some(ServeError::Python(PythonError::NotItsTurn)) => ExitCode::from(NOT_ITS_TURN),
+                _ => ExitCode::FAILURE,
+            }
         }
     }
 }
