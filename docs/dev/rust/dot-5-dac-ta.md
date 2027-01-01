@@ -26,30 +26,62 @@ Kanban, Telegram và `/ws` không chuyển vì phần chạy thật (soạn lư�
 |---|---|
 | Lấy được | Chạy bình thường |
 | Tiến trình khác đang giữ | Chờ tối đa 60 giây (bản cũ có thể đang tắt), rồi thoát với một dòng nói rõ |
-| Hệ tệp không hỗ trợ khoá | Cảnh báo, chạy tiếp như hiện nay |
+| Hệ tệp trả lời là không hỗ trợ khoá | Cảnh báo, chạy tiếp như hiện nay |
+| Thư mục không thể chứa tệp khoá: chỉ đọc mà chưa có tệp, hoặc một thư mục mang tên đó | Như trên. Không ai giữ được khoá ở đó |
+| Không mở được tệp khoá vì lý do khác: lỗi đĩa, hết số tệp được mở, ổ mạng chưa tới | Thử lại trong 60 giây đó, rồi thoát với một dòng nói rõ |
 | Import `main` từ test hay công cụ | Không khoá |
 
-Khoá thứ hai, `BRAINS_DIR/.thinkos-background.lock`, dành cho hai bản có thư mục dữ liệu khác nhau nhưng chung brain. Không lấy được thì bản này vẫn chạy, nhưng `schedules_run_here()` trả sai và Kanban không tự chạy; thử lấy lại mỗi 30 giây.
+Thoát vì khoá dùng mã 75. Máy chủ Rust thấy mã đó thì không mở Python lại: nó thoát theo với cùng mã và một dòng.
+
+Khoá thứ hai, `BRAINS_DIR/.thinkos-background.lock`, dành cho hai bản có thư mục dữ liệu khác nhau nhưng chung brain. Nó chỉ bảo vệ những gì nằm trong brain: nhắc hẹn, vòng lặp, và lời nhắc của mục "Của tôi" (thói quen, lịch hẹn, danh sách buổi sáng).
+
+| Tình huống | Hành vi |
+|---|---|
+| Lịch đang bật trên máy này | Lấy khoá. Không được thì `schedules_run_here()` trả sai, trang Việc nói lý do, thử lại mỗi 30 giây |
+| Chủ tắt lịch trên máy này | Nhả khoá khi việc đang chạy đã xong, chậm nhất 30 giây sau đó, để máy kia chạy. Bật lại thì lấy lại |
+| Không mở được tệp khoá | Chờ và thử lại. Chỉ câu trả lời "không hỗ trợ" của hệ điều hành mới cho chạy không khoá |
+| Đã từng thấy bản khác giữ khoá | Lỗi nào sau đó cũng là "chờ", không bao giờ thành "không hỗ trợ" |
+
+**Hai thư mục dữ liệu là hai sổ riêng.** Máy chủ này tắt giữa một lần chạy thì máy chủ kia chạy lại lần đó từ đầu, kể cả các lời gọi công cụ đã gọi: sổ ghi và sổ "làm đúng một lần" của máy chủ cũ không theo sang. Khi máy chủ cũ trở lại, nó không kết lần chạy ấy nữa nếu bên kia đã làm xong. Cần tránh hẳn điều này thì chỉ dùng một máy chủ.
+
+Nhắc hẹn được tìm trong mọi thư mục của `BRAINS_DIR`. Vòng lặp chỉ chạy ở những brain mà chủ đã từng tạo hoặc bật vòng lặp, như trước. Danh sách đó được ghi thêm vào `BRAINS_DIR/.thinkos-loops.json`, cạnh các brain chứ không nằm trong brain nào, để máy chủ vừa nhận khoá biết các vòng lặp của máy kia. Một thư mục brain mới chép vào không tự khởi động vòng lặp của nó.
+
+Nút bật tắt trên trang Việc luôn hiện, ở cả hai máy. Tắt lịch cũng tắt lời nhắc của mục "Của tôi" trên máy đó.
+
+Việc Kanban và việc nhóm nằm trong thư mục dữ liệu của từng máy chủ, đã có `server.lock`, nên không chờ khoá này. Mỗi máy chủ chạy bảng việc của mình.
 
 Tệp khoá không chứa gì ngoài số tiến trình. Nó không được xoá khi thoát.
 
+`update.sh` và `bin/javis-stop.sh` dừng máy chủ cũ bằng `bin/stop-lib.sh`: báo dừng, chờ tối đa 15 giây, rồi ép dừng. Máy chủ cũ còn được tìm bằng số trong `server.lock`, vì nó đóng cổng trước khi dừng hẳn. Chỉ tiến trình chạy từ đúng thư mục này mới bị dừng.
+
+Lần cập nhật đầu tiên lên bản có khoá vẫn chạy bằng kịch bản cũ, và máy chủ cũ không giữ khoá. Ai tự bật ThinkOS bằng tay nên dừng nó trước lần cập nhật đó.
+
 ## 3. Kết nối `clock`
 
-Dùng đường nối của Đợt 4, loại mới `"open":"clock"`, một kết nối cho mỗi lần chạy Python. Python mở nó sau khi có khoá và app đã khởi động xong. Khi kết nối đang mở, nhịp 30 giây của Python **không** tự chạy nhắc hẹn và vòng lặp nữa. Mất kết nối nghĩa là máy chủ Rust đã chết: Python không tự chạy tiếp mà chờ tắt.
+Dùng đường nối của Đợt 4, loại mới `"open":"clock"`, mỗi lúc một kết nối. Python mở nó sau khi có khoá và app đã khởi động xong. Khi kết nối đang mở, nhịp 30 giây của Python **không** tự chạy nhắc hẹn và vòng lặp nữa.
+
+**Khi kết nối đóng mà Python còn sống**, Python mở lại sau 5 giây. Việc đang chạy vẫn chạy tiếp, lời báo của nó chờ kết nối mới. Lời mở đầu kể các `key` Python còn đang làm: `{"running":[...]}`. Rust coi những việc đó là đang chạy, chỉ các dòng `running` còn lại mới là bị cắt ngang. Kết nối mới thay kết nối đã đóng; hai kết nối cùng lúc thì cái sau bị từ chối.
+
+Python tự giữ nhịp trở lại khi Rust trả lời `off`, hoặc sau 12 lần thử không có kết nối nào sống quá một phút. Lần mở đầu tiên bị từ chối thì Python giữ nhịp ngay. Khi Python đang tắt thì không mở lại và không tự giữ nhịp.
 
 | Chiều | Khung | Nghĩa |
 |---|---|---|
 | Rust → Python | `ask_due {id}` | Mỗi 5 giây, không gửi khi câu trước chưa được trả lời |
 | Python → Rust | `due {id, items}` | Các lần chạy tới hạn: `{kind, brain, item, slot, lane}` |
 | Rust → Python | `fire {key, kind, brain, item, slot, attempt}` | Chạy. Chỉ gửi sau khi đã ghi sổ |
-| Python → Rust | `refused {key, why}` | Không chạy: đã huỷ, đã tạm dừng, đã sửa, đang chạy tay |
+| Python → Rust | `refused {key, why}` | Không chạy: đã huỷ, đã tạm dừng, đã sửa, đang chạy tay. Sau `kept`, `finish` hoặc `give_up`: chưa ghi được, hoặc lịch đang không chạy ở máy chủ này, sổ giữ nguyên kết quả. Cả hai trường hợp: 30 giây sau mới báo tới hạn lại |
 | Python → Rust | `outcome {key, outcome}` | Đã chạy xong, **trước** khi báo cáo và ghi tệp. Tối đa 256 KiB |
 | Rust → Python | `kept {key}` | Đã ghi kết quả vào sổ. Lúc này Python mới báo cáo và ghi tệp |
 | Python → Rust | `settled {key}` | Đã báo cáo và ghi tệp |
-| Rust → Python | `finish {key, ..., outcome}` | Sau khi khởi động lại: có kết quả nhưng chưa `settled`. Python báo cáo và ghi tệp, không chạy lại |
+| Rust → Python | `finish {key, ..., outcome}` | Sau khi khởi động lại: có kết quả nhưng chưa `settled`. Python báo cáo và ghi tệp, không chạy lại. Python bỏ qua kết quả này khi việc đã bị xoá, hoặc tệp đã có kết quả của một lần chạy sau và lịch đã sang lần khác. `outcome` là `null` khi sổ đã bỏ nội dung: Python không báo gì, chỉ chuyển sang lần kế |
 | Rust → Python | `give_up {key, ..., attempts}` | Bị cắt quá số lần. Python báo chủ và chuyển sang lần kế |
 
-`kind`: `reminder`, `loop`. `brain` là đường dẫn gốc đã chuẩn hoá. `slot` là chữ: nhắc hẹn dùng `retry_of` hoặc `due_at`, cộng số lần thử lại; vòng lặp dùng `last_run`. `key` = băm của bốn trường.
+`kind`: `reminder`, `loop`. `brain` là đường dẫn gốc đã chuẩn hoá. `slot` là chữ. `key` = băm của bốn trường.
+
+- Nhắc hẹn: `retry_of` hoặc `due_at`, cộng số lần thử lại, cộng `renewed` nếu có. `renewed` là số đếm nhỏ trong bản ghi, chỉ tăng khi chủ cho chạy tiếp sau tạm dừng, hoặc sửa giờ hay nội dung. Nhờ nó lần chạy sau luôn là lần mới, kể cả khi giờ hẹn trùng một lần đã chạy.
+- Vòng lặp: `last_run`, cộng `born`. `born` là mã ngẫu nhiên ghi vào `loop-state.json` khi vòng lặp chưa có trạng thái mà tới hạn. Xoá vòng lặp là xoá trạng thái, nên vòng lặp làm lại dưới tên cũ bắt đầu từ đầu. Khoá chống trùng của báo cáo và `job` của `once_ledger` cũng dùng `slot` này.
+
+Mỗi bản ghi được đọc riêng: mã số thành chữ, thiếu giờ thì coi là đã tới hạn. Bản ghi không đọc được thì bỏ qua với một dòng nhật ký, các bản ghi khác vẫn chạy.
 
 `lane`: `notify` chạy song song tối đa 6; `task`, `script`, `loop` mỗi loại một việc một lúc, như hiện nay.
 
@@ -65,7 +97,8 @@ Dùng đường nối của Đợt 4, loại mới `"open":"clock"`, một kết
 
 - Ghi `running` và tăng `attempts` **trước** khi gửi `fire`.
 - Dòng `running` của lần chạy Python trước là lần bị cắt ngang. Còn tới hạn thì chạy lại, tối đa **3** lần cho một `slot`, sau đó `give_up`.
-- Dòng `settled` mà Python vẫn báo tới hạn: gửi `finish` một lần nữa, không chạy lại.
+- Dòng `settled` mà Python vẫn báo tới hạn: trở về `finished` và gửi `finish` một lần nữa, không chạy lại.
+- Dòng `settled` không còn được báo tới hạn: bỏ nội dung kết quả, vì có thể là chuyện riêng. Chỉ giữ việc nó đã chạy. Xoá nhắc hẹn hay vòng lặp không cần làm gì thêm với sổ.
 - Giữ 30 ngày.
 - Không đọc được sổ: máy chủ vẫn chạy, kết nối `clock` bị từ chối, Python tự giữ nhịp như khi không có Rust.
 
@@ -73,15 +106,28 @@ Dùng đường nối của Đợt 4, loại mới `"open":"clock"`, một kết
 
 - `due`, `fire`, `finish`, `give_up` là bốn hàm của nhắc hẹn và của vòng lặp. `_fire` tách thành **chạy** (trả `outcome`, JSON) và **kết** (báo cáo, ghi tệp). Kết chạy hai lần cho cùng `outcome` thì cho cùng kết quả: báo cáo dùng khoá chống trùng sẵn có, và tệp chỉ đổi khi `slot` còn đúng.
 - `fire` đọc lại bản ghi ngay trước khi chạy và sau khi chờ khoá.
+- Đọc và ghi tệp của các bước này ở luồng phụ, để chat không đứng. Chỉ một lớp thử lại khi Windows đang giữ tệp (`replace_file.py`).
+- Không ghi được tệp là lỗi: lần chạy chưa `settled`, nghỉ 30 giây rồi làm lại phần kết.
+- Khi máy chủ đang tắt, kết quả hỏng hoặc dở dang không được tính. Lần chạy đó làm lại sau khi bật. "Đang tắt" tính từ lúc tín hiệu dừng tới, có hay không có Rust, vì tín hiệu đó có thể tắt luôn AI. Áp dụng cho nhắc hẹn, vòng lặp và Kanban. Lần "Chạy ngay" bị cắt như vậy thì không tự chạy lại, lịch của việc giữ nguyên. Việc do chủ bấm dừng vẫn là đã dừng.
+- Kết quả cũ không ghi đè kết quả của lần chạy sau.
 - Lượt của vòng lặp mang `job` cho `once_ledger` như nhắc hẹn, để lần chạy lại không gửi lại thứ đã gửi.
+- Việc đang chạy thì không dời sang brain khác được, cả nhắc hẹn lẫn vòng lặp. Xoá hay dời vòng lặp không thành thì trạng thái của nó giữ nguyên và chủ nhận được lý do.
+- Tệp nhắc hẹn chưa đọc hay ghi được thì mọi đường `/reminders` trả `{"ok": false, "error": ...}`, trang Việc hiện dòng đó.
 - "Chạy ngay" vẫn đi đường cũ và giữ chỗ trong cùng danh sách đang chạy.
 - Chạy không có Rust (`python main.py`, hoặc tắt `jobs`): nhịp cũ, dùng chung hai nửa chạy và kết.
+
+Kanban vẫn ở Python, với hai luật thêm:
+
+- Việc đã xong mang dấu "chưa báo" tới khi báo xong. Chỉ việc do một lần chạy Kanban làm mới có dấu này: việc nền của cuộc gọi tự báo vào khung chat của nó. Máy chủ tắt ở giữa thì lần chạy sau báo lại, khoá chống trùng giữ cho chuông không kêu hai lần. Riêng tin gộp cho các việc kẹt không có khoá đó: máy tắt đúng lúc vừa gửi thì tin có thể tới hai lần.
+- Máy chủ đang tắt, hoặc máy chủ Rust chết, làm lượt AI lỗi: việc về hàng đợi, không tính lượt thử, không thành "bị chặn".
+
+Công cụ đang được gọi lúc máy chủ chết thì không ai biết lời gọi đã tới chưa. Việc Kanban đó dừng lại hỏi chủ, không tự gọi lại.
 
 Sửa cùng lúc, vì chúng làm mất hoặc lặp việc:
 
 | Lỗi | Sau khi sửa |
 |---|---|
-| `reminders.json` hỏng được đọc thành rỗng rồi bị ghi đè | Cất bản hỏng cạnh đó, không ghi đè, báo chủ một lần |
+| `reminders.json` hỏng được đọc thành rỗng rồi bị ghi đè | Cất bản hỏng cạnh đó, không ghi đè, báo chủ một lần. Chỉ tính là hỏng khi sau hai giây tệp không đổi và vẫn hỏng, vì có thể đang được ghi dở; trước đó brain ấy chưa có gì tới hạn |
 | `loop-state.json` hỏng làm mọi vòng lặp tới hạn cùng lúc | Như trên, và các vòng lặp của brain đó chờ một chu kỳ |
 | Bước kiểm chứng của vòng lặp lỗi thì trạng thái không được ghi, nên chạy lại liên tục | Tính là một lần hỏng |
 | Nhắc hẹn huỷ trong lúc xếp hàng vẫn chạy | Không chạy |
@@ -91,7 +137,7 @@ Sửa cùng lúc, vì chúng làm mất hoặc lặp việc:
 
 `THINKOS_RUST_ENGINE` thêm phần `jobs`. Mặc định `api,mcp,jobs`.
 
-Quay lui: đặt `THINKOS_RUST_ENGINE=api,mcp` hoặc chạy Python một mình. `reminders.json` và `loop-state.json` không đổi dạng. Bỏ sổ thì chỉ mất thông tin về lần đang dở.
+Quay lui: đặt `THINKOS_RUST_ENGINE=api,mcp` hoặc chạy Python một mình. `reminders.json` và `loop-state.json` chỉ thêm `renewed` và `born`, bản cũ bỏ qua hai trường này. Bỏ sổ thì chỉ mất thông tin về lần đang dở.
 
 ## 7. Không đổi
 
@@ -101,9 +147,12 @@ Việc bị cắt ngang được chạy lại. Việc quá hạn khi máy tắt 
 
 | Kiểm | Cách |
 |---|---|
-| Khoá | Hai máy chủ thật chung thư mục dữ liệu; chung brain khác thư mục dữ liệu; bản cũ bị giết rồi bản mới lên |
+| Khoá | Hai máy chủ thật chung thư mục dữ liệu; chung brain khác thư mục dữ liệu, cả vòng lặp mà máy chủ thứ hai chưa biết và một lần chạy đã có kết quả nhưng chưa báo; bản cũ bị giết rồi bản mới lên |
 | Không chạy hai lần | Giết cứng Python, rồi Rust, ở từng bước của mục 3, nhiều lượt. Đếm số lượt AI giả, số báo cáo, số lời gọi công cụ giả |
+| Việc Kanban | Một việc có lời gọi công cụ: cắt ở từng bước (chuẩn bị, bắt đầu, công cụ, trả lời, kiểm, báo cáo), giết cả hai hoặc một bên; hai máy chủ cùng lúc |
+| Cắt ngẫu nhiên | Mỗi lần chạy test có 8 lần cắt ở thời điểm ngẫu nhiên, hạt giống cố định. Chạy dài bằng dòng lệnh |
 | Không mất việc | Cùng kịch bản: mọi việc tới hạn đều có kết quả hoặc một báo cáo `give_up` |
+| Kết nối đóng, tệp viết tay, tệp ghi dở, tạm dừng giữa chừng, tắt nhẹ nhàng, AI hỏng đúng lúc máy chủ đang tắt, vòng lặp làm lại tên cũ | `tests/contract/background_turns.py`, chạy có và không có Rust |
 | Giống Python | Cùng bộ nhắc hẹn và vòng lặp, cùng đồng hồ giả, chạy có và không có Rust: cùng báo cáo, cùng nội dung tệp |
 | Đúng giờ | Độ trễ từ lúc tới hạn tới lúc chạy, khi máy rảnh và khi một bước khác của nhịp cũ đang bận |
 
