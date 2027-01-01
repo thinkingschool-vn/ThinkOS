@@ -12,6 +12,7 @@ import identity
 import invites
 import localefmt
 import security_log
+import user_prefs
 
 from . import checks, rules
 from .errors import Refused, lock_hint
@@ -46,6 +47,15 @@ def _with_person(doc: Mapping, account: Mapping, record: Optional[Mapping], chan
         row = {**plain(record), **changes}
     runs = set(row.get("teams") or ()) if record is not None and row.get("role") == MANAGER else set()
     return {**doc, "teams": _stripped(doc, account["id"], keep=runs), "people": {**doc["people"], account["id"]: row}}
+
+
+def _start_in_this_language(user_id: str) -> None:
+    """A new account opens in English unless told otherwise (accounts.default_language). Somebody invited here opens in
+    the language of the page they were invited from, and changes it in the menu."""
+    try:
+        user_prefs.update(user_id, {"ui_lang": localefmt.ngon_ngu_giao_dien()})
+    except (OSError, ValueError) as e:      # only a language: the invite stands
+        print(f"[thinkos-business] language of {user_id}: {type(e).__name__}: {e}", file=sys.stderr)
 
 
 def _marked(doc: Mapping, news: Mapping) -> dict:
@@ -197,6 +207,7 @@ class Actions:
         except BaseException:
             _take_back(user_id, undo)
             raise
+        _start_in_this_language(user_id)
         self._log(who, f"invite person:{user_id} role={role} teams={','.join(teams)}")
         if not who.owner:
             self._tell_owner(view, who, name, user_id, teams)

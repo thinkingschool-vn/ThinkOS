@@ -53,7 +53,7 @@ row = next((p for p in plugins_host.describe() if p["slug"] == SLUG), {})
 check("the plugin ships with the app", row.get("source") == "bundled", row)
 check("it is off until turned on", row.get("enabled") is False and row.get("loaded") is False)
 check("no tools, hooks or page", row.get("tools") == [] and row.get("hooks") == [] and row.get("page") == "")
-check("read-only level", row.get("min_mode") == "readonly" and row.get("version") == "0.1.0")
+check("full level: it really makes and removes accounts", row.get("min_mode") == "full" and row.get("version") == "0.2.0")
 
 module = plugins_host._import_entry(SLUG, "bundled", PDIR / "plugin.py")
 store = importlib.import_module(module.__name__ + ".store")

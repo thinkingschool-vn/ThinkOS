@@ -101,8 +101,16 @@ class Offboard:
         record = self._store.read()["people"].get(self._id)
         locked = self._account["status"] == self._accounts.LOCKED
         if not (locked and record is not None and LEAVING in record):       # else: done by an earlier press
-            self._accounts.set_status(self._id, self._accounts.LOCKED)
+            try:
+                self._accounts.set_status(self._id, self._accounts.LOCKED)
+            except Exception:
+                if locked:      # a manager's lock may still hold: the mark alone keeps that manager from opening it
+                    self._mark(record)
+                raise
         self._told["links_ended"] = self._end_links()
+        self._mark(record)
+
+    def _mark(self, record: Optional[Mapping]) -> None:
         if record is not None and LEAVING not in record:
             self._store.change(lambda doc: {**doc, "people": {
                 **doc["people"], self._id: {**doc["people"][self._id], LEAVING: True}}})

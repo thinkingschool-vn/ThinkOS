@@ -2288,6 +2288,9 @@ async def auth_status(request: Request):
             # The account of this browser: "owner", the id of another account (accounts.py), or "" when not signed
             # in. A local install with no sign-in is the owner's.
             "user": _status_user(request, authed),
+            # 2027-01-02: signed in, but the account may do nothing now (the app that manages people is off). Its page
+            # says so instead of taking the refused socket for a lost connection.
+            "paused": bool(authed and not access.account_open(_status_user(request, authed))),
             "username": _status_username(request, cfg, authed),
             # 2026-12-20: this browser's account signed in with a temporary password and must set its own first.
             "must_change_password": bool(authed and accounts.must_change_password(_status_user(request, authed)))}
@@ -2492,8 +2495,8 @@ async def auth_login(request: Request, username: str = Form(...), password: str 
             # off or gone. It opens again by itself when the plugin is back.
             _sec(request, "login_fail", user=username, detail="account paused: no permission provider")
             return JSONResponse({"ok": False, "paused": True, "error": localefmt.chu(
-                "Tài khoản này đang tạm dừng. Hãy báo chủ máy ThinkOS bật lại phần quản lý người dùng.",
-                "This account is paused. Ask the owner of this ThinkOS to turn user management back on.")},
+                "Tài khoản này đang tạm dừng. Hãy báo chủ máy ThinkOS bật lại trang Nhân viên.",
+                "This account is paused. Ask the owner of this ThinkOS to turn the Staff page back on.")},
                 status_code=403)
         keep = str(remember or "").strip().lower() not in ("0", "false", "no", "off")
         # A temporary password (2026-12-20): the session is made, held to setting the account's own password
@@ -2915,9 +2918,9 @@ async def invite_redeem(request: Request):
         # D12: the password is set, but nothing can say what this account may do while user management is off. The
         # person signs in once it is back on.
         return JSONResponse({"ok": False, "paused": True, "error": localefmt.chu(
-            "Đã lưu mật khẩu. Tài khoản đang tạm dừng: hãy báo chủ máy ThinkOS bật lại phần quản lý người dùng, rồi "
+            "Đã lưu mật khẩu. Tài khoản đang tạm dừng: hãy báo chủ máy ThinkOS bật lại trang Nhân viên, rồi "
             "đăng nhập.",
-            "Your password is saved. The account is paused: ask the owner of this ThinkOS to turn user management back "
+            "Your password is saved. The account is paused: ask the owner of this ThinkOS to turn the Staff page back "
             "on, then sign in.")}, status_code=403)
     # `user`: the name this person signs in with next time; the page shows it once (set-password.js).
     return _session_cookie(JSONResponse({"ok": True, "user": user}),
@@ -3268,7 +3271,7 @@ aux_engine.CONNECTED_IDS = lambda cfg: _routing_connected_ids(cfg)
 ai_accounts.API_CARDS = _routing_key_fields()
 ai_accounts.CONNECTED = lambda cfg: _routing_connected_ids(cfg)
 ai_accounts.FIRST_OUT = lambda prov: _first_account_out(prov)
-ai_accounts.MODELS = lambda prov: _card_models(cfgmod.read_settings().get("model"), prov)
+ai_accounts.MODELS = lambda prov: _models_that_run(cfgmod.read_settings().get("model"), prov)
 aux_engine.LINK_EFFORT = lambda eng, prov, level: _link_effort(eng, prov, level)
 
 
@@ -27029,12 +27032,12 @@ def _member_model_refusal(user_id, settings, prov, model="") -> str:
     mcfg = (settings or {}).get("model") or {}
     d = _provider_def(prov)
     if not d:
-        return localefmt.chu("Không có bộ não này.", "There is no such model.")
+        return localefmt.chu("Không có model này.", "There is no such model.")
     why = member_chat.engine_refusal(prov, d.get("kind", "cli"), _provider_key(mcfg, d))
     if why:
         return why
     if prov not in _member_connected_ids(user_id, settings or {}):
-        return localefmt.chu("Bộ não này chưa được kết nối trên máy. Nhờ chủ máy kiểm tra trang Models.",
+        return localefmt.chu("Model này chưa được kết nối trên máy. Nhờ chủ máy kiểm tra trang Models.",
                              "This model is not connected on this install. Ask the owner to check the Models page.")
     if not access.model_allowed(user_id, prov, model):
         return _member_model_not_granted()
@@ -27042,8 +27045,8 @@ def _member_model_refusal(user_id, settings, prov, model="") -> str:
 
 
 def _member_model_not_granted() -> str:
-    return localefmt.chu("Tài khoản này chưa được cấp bộ não này. Nhờ chủ máy cấp quyền ở phần quản lý người dùng.",
-                         "This model is not granted to your account. Ask the owner to grant it in user management.")
+    return localefmt.chu("Bạn chưa được cấp model AI này. Nhờ chủ máy cấp quyền.",
+                         "You may not use this AI model yet. Ask the owner to allow it.")
 
 
 def _plan_cli_found(prov) -> bool:
@@ -27094,6 +27097,12 @@ def _card_models(mcfg, prov) -> list:
     d = _provider_def(prov) or {}
     known = ((mcfg or {}).get("catalog") or {}).get(d.get("catalog_key")) or d.get("default_models") or []
     return [x for x in known if isinstance(x, str) and x]
+
+
+def _models_that_run(mcfg, prov) -> list:
+    """`_card_models` by the names a turn sends, each once: what an owner may grant. A grant of a retired name would
+    refuse every turn, since its successor runs and was not granted."""
+    return list(dict.fromkeys(_model_that_runs(mcfg, prov, x) or x for x in _card_models(mcfg, prov)))
 
 
 def _member_card(user_id, mcfg, prefs, prov, turn=False):

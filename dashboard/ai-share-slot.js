@@ -15,7 +15,8 @@
      hooks through `JBAI.decorateStaff`. A plugin without it draws its own list in place of the core's rows.
 
    With no such plugin (`on` false) nothing is drawn and no script loads. The hooks handed to JBAI sign in through the
-   core's own plan sign-in routes (/plan-accounts/login-*): `link({provider, choice})` starts one and gives its link,
+   core's own plan sign-in routes (/plan-accounts/login-*): `link({choice, account_id})` starts one and gives its link
+   (`account_id`: an own account signed in again), `stop()` leaves one that is not finished,
    `finish(code, choice)` sends Claude's code or waits for ChatGPT and Grok, which finish on their own page (their
    device code is shown under the part). Antigravity is never signed in from here by a member. */
 (function (root) {
@@ -82,7 +83,8 @@
     return {
       link: function (arg) {
         var choice = (arg && arg.choice) || {};
-        return postJson("/plan-accounts/login-start", { provider: provider, label: choice.name || "", choice: choice })
+        return postJson("/plan-accounts/login-start", Object.assign({ provider: provider, label: choice.name || "", choice: choice },
+                        arg && arg.account_id ? { account_id: arg.account_id } : {}))
           .then(function (d) {
             if (!d || d.ok === false) fail(d);
             if (d.connected) { cur = null; showCode(""); if (onDone) onDone(); return { url: "" }; }
@@ -111,6 +113,13 @@
           });
         };
         return poll();
+      },
+      // Leave a sign-in that was started and not finished: the card takes one at a time.
+      stop: function () {
+        var aid = cur && cur.account_id;
+        cur = null;
+        showCode("");
+        return aid ? postJson("/plan-accounts/login-cancel", { account_id: aid }) : Promise.resolve(null);
       }
     };
   }

@@ -69,6 +69,13 @@ check("a cron reminder is a recurring job", m.recurring.some(r => r.id === "r:r1
 check("its next run is an item tomorrow at 08:00", byId("r:r1").date === "2026-10-31" && byId("r:r1").time === "08:00");
 check("a notify reminder is 'remind only'", byId("r:r2").mode === "remind" && byId("r:r2").st === "sched");
 check("a paused reminder is recurring and off, with no item", m.recurring.some(r => r.id === "r:r3" && !r.on) && !byId("r:r3"));
+{ // A one-off is paused when its person left or it used up the daily limit three times: it must have a switch somewhere.
+  const once = { id: "r9", text: "Call the client", mode: "task", status: "paused", due_at: at(31, 9), paused_reason: "handed over" };
+  const held = M.model({ ...src, viec: { brains: [{ name: "Main", path: "/b/main", is_default: true, reminders: [once], loops: [] }] } }, now);
+  const row = held.recurring.find(r => r.id === "r:r9");
+  check("a paused one-off reminder is listed, off, with its time", !!row && row.on === false && /9:00/.test(row.sc), JSON.stringify(row));
+  check("... and is not work that is coming", !held.items.some(i => i.id === "r:r9"));
+}
 check("a pending reminder whose time passed is overdue", byId("r:r4").over === true);
 check("an old queued job is overdue", byId("k:t7").over === true);
 check("other brains are left out", !byId("r:rx"));

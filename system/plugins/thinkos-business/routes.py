@@ -13,8 +13,9 @@ import accounts
 import identity
 import security_log
 
-from . import live
+from . import live, pages
 from .errors import Refused
+from .own_ai import OwnAi
 from .people import Actions
 from .store import Unreadable
 from .views import Views
@@ -30,9 +31,12 @@ ACCOUNT_ERRORS = {"bad_id": "bad_id", "taken": "taken", "unknown": "unknown_pers
 
 
 def register(ctx) -> None:
+    pages.register(ctx)
     for path, view in GETS.items():
         ctx.register_http(path, _get(view))
     ctx.register_http("api/owned", _owned)
+    ctx.register_http("api/ai", _ai)
+    ctx.register_http("api/ai-remove", _ai_remove, methods=("POST",))
     for path, action in POSTS.items():
         ctx.register_http(path, _post(action), methods=("POST",))
 
@@ -51,6 +55,19 @@ def _get(view: str):
 def _owned(request, ctx):
     views = Views(_actions(request, ctx), ctx)
     return _answer(lambda: views.owned(request.query_params.get("id") or ""))
+
+
+def _own_ai(request, ctx) -> OwnAi:
+    return OwnAi(_actions(request, ctx), live.of(ctx), ctx, identity.of(request), security_log.request_meta(request))
+
+
+def _ai(request, ctx):
+    return _answer(lambda: _own_ai(request, ctx).page())
+
+
+async def _ai_remove(request, ctx):
+    body = await _body(request)
+    return await asyncio.to_thread(_answer, lambda: _own_ai(request, ctx).remove(body))
 
 
 def _post(action: str):

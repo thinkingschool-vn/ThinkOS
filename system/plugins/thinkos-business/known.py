@@ -1,9 +1,11 @@
 """What this install has now that can be given to somebody. Made for one request; each list is read when first asked
 for."""
 import os
+from collections import Counter
 from functools import cached_property
 from pathlib import Path
 
+import account_spend
 import ai_accounts
 import brain_label
 import made_by
@@ -21,11 +23,14 @@ class Known:
 
     @cached_property
     def brains(self) -> dict:
-        """{folder name: its label} of the main brains of the brain list that are nobody's own. {} when the folder of
-        the brains cannot be read."""
+        """{folder name: what it is called} of the main brains of the brain list that are nobody's own. {} when the
+        folder of the brains cannot be read. Two that are called the same get their folder behind the name."""
         own = self._ctx.own_sub_brains()
-        return {path.name: brain_label.display(path) for path in _folders()
-                if sub_brain.parent_root(path) is None and not own.claimed_by_name(path.name)}
+        names = {path.name: brain_label.display(path) for path in _folders()
+                 if sub_brain.parent_root(path) is None and not own.claimed_by_name(path.name)}
+        often = Counter(label.casefold() for label in names.values())
+        return {folder: f"{label} ({folder})" if often[label.casefold()] > 1 else label
+                for folder, label in names.items()}
 
     def private_brains_elsewhere(self, company: str) -> int:
         """How many people have a brain of their own that is not under `company`."""
@@ -60,6 +65,13 @@ class Known:
     def models(self) -> dict:
         """{provider: the model names known for it} of the cards with an account that can be shared."""
         return {provider: ai_accounts.models(provider) for provider in sorted({key[0] for key in self.ai_accounts})}
+
+    @cached_property
+    def unpriced(self) -> dict:
+        """{provider: its models without a price}: refused to people with a limit. Only cards paid by key have any."""
+        found = {provider: [name for name in names if account_spend.unpriced(provider, name)]
+                 for provider, names in self.models.items()}
+        return {provider: names for provider, names in found.items() if names}
 
 
 def _folders() -> list:

@@ -281,8 +281,31 @@ check("options: AI accounts, never Antigravity", sorted((a["provider"], a["accou
       == [("anthropic-cli", "main", "plan"), ("openrouter", "acc_aaaa", "api"), ("openrouter", "acc_bbbb", "api")], o["ai_accounts"])
 check("options: the models of their cards", set(o["models"]) == {"anthropic-cli", "openrouter"}
       and o["models"]["anthropic-cli"], o["models"])
+import account_spend         # noqa: E402
+
+real_models = ai_accounts.MODELS
+ai_accounts.MODELS = lambda p: {"openrouter": ["openai/gpt-4o-mini", "acme/no-price-1"], "anthropic-cli": ["opus", "acme-x"]}.get(p, [])
+o2 = call("", "api/options").json()
+ai_accounts.MODELS = real_models
+check("options: which models have no price, by the check a turn goes through", o2.get("unpriced") == {"openrouter": ["acme/no-price-1"]}
+      and account_spend.unpriced("openrouter", "acme/no-price-1"), o2.get("unpriced"))
 check("options: an account goes back as it came", call("", "api/person", {"id": "nd1", "grants": {"ai_accounts": [
     {k: a[k] for k in ("provider", "account", "added_at")} for a in o["ai_accounts"] if a["kind"] == "api"]}}).status_code == 200)
+
+# ---- brains by their names ----
+import brain_label          # noqa: E402
+
+brain_label.write(env.brains / "Shop", "Cửa hàng")
+s, o = state(), call("", "api/options").json()
+names = {b["name"]: b["label"] for b in o["brains"]}
+check("a brain is shown by its name, its folder stays the id", names["Shop"] == "Cửa hàng" and "Cửa hàng" not in names
+      and s["teams"][KD]["grants"]["brains"]["Shop"]["label"] == "Cửa hàng", names)
+brain_label.write(env.brains / "Kho", "cửa HÀNG")
+names = {b["name"]: b["label"] for b in call("", "api/options").json()["brains"]}
+check("two with the same name: the folder says which", names["Shop"] == "Cửa hàng (Shop)" and names["Kho"] == "cửa HÀNG (Kho)", names)
+brain_label.write(env.brains / "Cong-ty", "Công ty Mây")
+check("the company brain too", state()["company_brain"]["label"] == "Công ty Mây", state()["company_brain"])
+check("a name is never taken for a brain", code(call("", "api/setup", {"company_brain": "Công ty Mây"})) == (400, "unknown_brain"))
 
 # ---- 7. at the core ----
 check("the core sees it at once", access.brain_allowed("tv", "Shop") and not access.brain_writable("tv", "Shop")

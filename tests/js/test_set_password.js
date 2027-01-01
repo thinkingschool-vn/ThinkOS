@@ -134,6 +134,17 @@ acheck("a link opened while the one before is being saved keeps its place", asyn
   await sending;
   assert.equal(W.url, "/invite#" + NEW, "still to be used");
 });
+acheck("an invited person is told that the owner can look, before the button", async () => {
+  const words = JSON.parse(read("i18n/vi.json"));
+  const W = openPage("#" + TOKEN, [], words), kids = W.host.querySelector(".sp-card").kids;
+  const at = kids.findIndex((k) => (k.attrs.class || "").includes("sp-owner"));
+  assert.ok(at > 0 && at < kids.findIndex((k) => (k.attrs.class || "") === "sp-btn"), "above the button");
+  assert.equal(kids[at].textContent, "Chủ máy có thể xem các cuộc chat và bộ não riêng của bạn. Khi chủ xem chat, bạn được báo, tối đa một lần mỗi giờ.");
+  assert.equal(kids[at].attrs["data-i18n"], "pw1.owner_sees", "a late dictionary fills it in");
+  assert.ok(/once an hour/.test(JSON.parse(read("i18n/en.json"))["pw1.owner_sees"]));
+  const src = read("set-password.js");
+  assert.ok(/mode === "invite" \? el\("p", \{ class: "sp-lead sp-owner"/.test(src), "only an invite: not a change, not a first sign-in");
+});
 acheck("a link cut short: the fields are off, nothing is sent, the words follow a late dictionary", async () => {
   const W = openPage("#" + TOKEN.slice(0, 30), []);
   assert.ok(W.inputs().every((x) => x.disabled) && W.host.querySelector(".sp-btn").disabled);
