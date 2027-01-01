@@ -52,6 +52,7 @@ cargo test --workspace --locked
 | `thinkos-server` | Máy chủ HTTP (hyper): trông tiến trình Python, chuyển HTTP và WebSocket, kiểm mật khẩu lúc đăng nhập, làm các việc đọc Python giao, `GET /healthz`. |
 | `thinkos-store` | Đọc `conversations.db` (không bao giờ ghi) và dựng thân JSON của `GET /sessions`, `/sessions/search`, `/sessions/{id}` giống Python từng byte. |
 | `thinkos-brain` | Phần đọc brain của Đợt 3: `files_search` và `GraphCache` (đồ thị note), trả đúng từng byte như Python; gặp thứ không chắc thì báo lỗi để Python làm. So với Python: `cargo build --release -p thinkos-brain --example brain_probe`, rồi `python crates/thinkos-brain/parity/compare.py --probe target/release/examples/brain_probe`. |
+| `thinkos-http` | Client HTTP với proxy và chứng chỉ do Python gửi sang; đồng hồ chờ, giải nén và cách đọc câu trả lời sớm như httpx. Dùng chung cho `thinkos-engine` và `thinkos-hub`. |
 
 Trong `thinkos-server`, mỗi tệp một việc: `python.rs` (tiến trình Python), `serve.rs` (nhận kết nối), `proxy.rs` (đường đi của một yêu cầu), `headers.rs` (header nào được đi tiếp, đọc kỹ trước khi sửa), `upstream.rs` (kết nối sang Python), `tunnel.rs` (WebSocket), `sign_in.rs`, `static_files/` (Rust tự trả lời không hỏi Python) và `reads/` (việc đọc Python giao bằng phiếu sau khi đã kiểm quyền, xem [dot-3-dac-ta.md](../docs/dev/rust/dot-3-dac-ta.md), mục 3). Việc trong `reads/` mà lỗi thì yêu cầu được gửi lại cho Python làm.
 

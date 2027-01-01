@@ -1,0 +1,34 @@
+[package]
+name = "thinkos-http"
+description = "HTTP clients with the network settings that Python sends"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+base64.workspace = true
+brotli-decompressor.workspace = true
+bytes.workspace = true
+flate2.workspace = true
+http-body-util.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
+percent-encoding.workspace = true
+reqwest.workspace = true
+rustls.workspace = true
+rustls-webpki.workspace = true
+thinkos-types.workspace = true
+tokio.workspace = true
+tokio-rustls.workspace = true
+tower-service.workspace = true
+tracing.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+socket2.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true
