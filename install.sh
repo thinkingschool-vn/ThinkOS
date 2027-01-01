@@ -495,6 +495,7 @@ Environment="PATH=$APP_DIR/.venv/bin:/usr/local/bin:/usr/bin:/bin"
 ExecStart=$PY -m uvicorn main:app --host 127.0.0.1 --port $PORT
 Restart=always
 RestartSec=5
+KillMode=mixed
 KillSignal=SIGTERM
 StandardOutput=journal
 StandardError=journal
