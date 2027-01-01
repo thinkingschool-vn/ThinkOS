@@ -325,19 +325,20 @@
   }
 
   // ---------- loading ----------
-  // Every source a task page reads, by name: its URL for an already encoded brain path.
+  // Every source a task page reads, by name: its URL, with {brain} for the encoded brain path. The names are data keys
+  // (model(src) reads the same ones), so this is a table of strings.
   var SOURCES = {
-    kanban: function (b) { return "/kanban?brain=" + b + "&history=40"; },
-    viec: function () { return "/viec/all"; },
-    rems: function (b) { return "/reminders?brain=" + b; },
-    watch: function (b) { return "/watch?brain=" + b; },
-    incidents: function () { return "/incidents?limit=50"; },
-    loopLog: function (b) { return "/loops/log?brain=" + b + "&limit=60"; },
-    agents: function (b) { return "/agents?brain=" + b + "&prompt=0&system=1"; },
-    my: function (b) { return "/my-tasks?brain=" + b; },
-    bots: function (b) { return "/tasks/bots?brain=" + b; },
-    machine: function () { return "/schedules/this-machine"; },
-    calendar: function (b) { return "/my-tasks/calendar?brain=" + b + "&days=14"; }
+    kanban: "/kanban?brain={brain}&history=40",
+    viec: "/viec/all",
+    rems: "/reminders?brain={brain}",
+    watch: "/watch?brain={brain}",
+    incidents: "/incidents?limit=50",
+    loopLog: "/loops/log?brain={brain}&limit=60",
+    agents: "/agents?brain={brain}&prompt=0&system=1",
+    my: "/my-tasks?brain={brain}",
+    bots: "/tasks/bots?brain={brain}",
+    machine: "/schedules/this-machine",
+    calendar: "/my-tasks/calendar?brain={brain}&days=14"
   };
   // A non-2xx answer comes back as {ok: false, error}; a network failure or a broken body throws.
   async function fetchSource(url) {
@@ -358,7 +359,7 @@
     var get = fetchJson || fetchSource, enc = encodeURIComponent(brain), data = {}, errors = {};
     await Promise.all(want.map(async function (name) {
       try {
-        var j = await get(SOURCES[name](enc), name), why = failureOf(name, j);
+        var j = await get(SOURCES[name].replace("{brain}", enc), name), why = failureOf(name, j);
         data[name] = why ? null : j;
         if (why) errors[name] = why;
       } catch (e) {

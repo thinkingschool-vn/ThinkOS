@@ -265,7 +265,9 @@ def test_route_and_dashboard_are_wired():
     src = (SERVER / "tasks.py").read_text(encoding="utf-8")
     assert '"/kanban/task/acceptance"' in src
     js = (ROOT / "dashboard" / "tasks.js").read_text(encoding="utf-8")
-    assert 'k === "acceptance_failed"' in js and "/kanban/task/acceptance" in js
+    # Which blocked cards wait for the owner is decided in the shared task model; the page calls the route.
+    model = (ROOT / "dashboard" / "task-model.js").read_text(encoding="utf-8")
+    assert 'k === "acceptance_failed"' in model and "/kanban/task/acceptance" in js
     assert 'data-act="accfix"' in js and 'data-act="accok"' in js
     for lang in ("vi", "en"):
         d = json.loads((ROOT / "dashboard" / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
