@@ -9346,6 +9346,7 @@
   "pw1.title": "Set your password",
   "pw1.lead_first": "The temporary password only works until you set your own. Set it now.",
   "pw1.lead_invite": "Choose a password to get into ThinkOS. Only you will know it.",
+  "pw1.owner_sees": "The owner can see your chats and your private brain. When they look at a chat you are told, at most once an hour.",
   "pw1.current": "Temporary password",
   "pw1.new": "New password",
   "pw1.again": "New password again",

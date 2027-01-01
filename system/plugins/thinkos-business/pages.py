@@ -1,6 +1,6 @@
 """The Staff page and its files, from a fixed list of names: nothing else in this folder is ever served.
 
-Who may open them is the core's question (provider.py, MANAGER_PATHS): the owner and managers."""
+Who may open them is the core's question (provider.py): the owner and managers, and ai.js everybody with a record."""
 from pathlib import Path
 
 from starlette.responses import FileResponse, HTMLResponse
@@ -11,6 +11,7 @@ JS, CSS = "text/javascript", "text/css"
 FILES = {"page.css": CSS, **{name: JS for name in (
     "page.js", "page-theme.js", "page-words.js", "page-ui.js", "page-people.js", "page-invite.js", "page-rights.js",
     "page-teams.js", "page-setup.js", "page-leave.js", "page-app.js")}}
+EVERYONE_FILE = "ai.js"     # drawn on the Models page of the dashboard (dashboard/ai-share-slot.js), for everybody with a record
 # Scripts and styles from this server only. The dashboard shows the page in a frame of its own site, nobody else may.
 POLICY = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; "
           "base-uri 'none'; form-action 'none'; frame-ancestors 'self'")
@@ -18,8 +19,8 @@ POLICY = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'sel
 
 def register(ctx) -> None:
     ctx.register_http("", _page)
-    for name in FILES:
-        ctx.register_http(name, _file(name))
+    for name, kind in {**FILES, EVERYONE_FILE: JS}.items():
+        ctx.register_http(name, _file(name, kind))
 
 
 def _page(_request, _ctx) -> HTMLResponse:
@@ -35,8 +36,8 @@ def _app_version() -> str:
         return "0"
 
 
-def _file(name: str):
+def _file(name: str, kind: str):
     def handler(_request, _ctx) -> FileResponse:
-        return FileResponse(HERE / name, media_type=FILES[name],
+        return FileResponse(HERE / name, media_type=kind,
                             headers={"Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff"})
     return handler

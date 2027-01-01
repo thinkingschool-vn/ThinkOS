@@ -9346,6 +9346,7 @@
   "pw1.title": "Đặt mật khẩu của bạn",
   "pw1.lead_first": "Mật khẩu tạm chỉ dùng được tới khi bạn đặt mật khẩu riêng. Hãy đặt ngay bây giờ.",
   "pw1.lead_invite": "Chọn mật khẩu để vào ThinkOS. Chỉ bạn biết mật khẩu này.",
+  "pw1.owner_sees": "Chủ máy có thể xem các cuộc chat và bộ não riêng của bạn. Khi chủ xem chat, bạn được báo, tối đa một lần mỗi giờ.",
   "pw1.current": "Mật khẩu tạm",
   "pw1.new": "Mật khẩu mới",
   "pw1.again": "Nhập lại mật khẩu mới",

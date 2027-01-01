@@ -18,7 +18,7 @@ KINDS = ["background", "spend", "agent", "ai_account", "model_limit"]
 
 # The plugin's own pages and routes, under this address, and who may open them.
 ROOT = "/ext/thinkos-business"
-EVERYONE_PATHS = frozenset({"ai.js", "api/ai"})
+EVERYONE_PATHS = frozenset({pages.EVERYONE_FILE, "api/ai", "api/ai-remove"})
 MANAGER_PATHS = frozenset({"", *pages.FILES, "api/state", "api/invite", "api/invite-again", "api/lock", "api/unlock"})
 
 
