@@ -1,7 +1,9 @@
 """Which AI cards a person signed in to with a plan of their own.
 
 The register does not know this, the core does (`ctx.ai_accounts()`), and its list reads the settings and each sign-in
-from disk. So the list is read once and kept until the core says an account was signed in or removed (`forget`)."""
+from disk. So the list is read once and kept until the core says an account was signed in or removed (`forget`).
+Whether a login still works is not looked at: the core says nothing when one lapses or is renewed, and checks it itself
+before every turn."""
 import time
 from typing import Callable, Optional
 
@@ -33,9 +35,8 @@ class SignIns:
         changes, rows = self._changes, self._listing()
         newest: dict = {}
         for row in rows:
-            if row["signed_in"]:
-                key = row["holder"], row["provider"]
-                newest[key] = max(newest.get(key, 0), row["added_at"])
+            key = row["holder"], row["provider"]
+            newest[key] = max(newest.get(key, 0), row["added_at"])
         if changes == self._changes:
             self._kept = newest, None if rows else time.monotonic() + EMPTY_FOR_S
         return newest

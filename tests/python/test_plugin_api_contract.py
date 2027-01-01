@@ -300,7 +300,9 @@ plugins_host._load_all(str(_brain))
 said = heard()
 check("loaded again, once per brain too, it is called once and by its new code", said == "again:Shop;", said)
 plugins_host.unload("team-real")
-check("unloaded, it hears nothing", heard() == "")
+check("on but not loaded right now, as after a start: it is loaded and hears", heard() == "again:Shop;")
+plugins_host.set_removed("team-real", True)
+check("turned off, it hears nothing", heard() == "")
 
 if _fails:
     raise SystemExit(f"FAILED: {_fails}")

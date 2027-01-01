@@ -9,6 +9,7 @@ Only the server writes it (secret_guard keeps the engines away, copies and stage
 - Every write bumps `rev`, keeps the five previous files (.1 newest, .5 oldest) and replaces the file atomically.
 - hold(edit) is for what must be true at once although it may not be possible to write it: read() shows it from then on
   and the next change that succeeds writes it. It is kept in memory only.
+- Nobody who reads waits for a write: until it is done, read() answers from the document before it.
 - One server process writes it. A change made on disk by hand is noticed by the next read.
 """
 import json
@@ -147,8 +148,11 @@ class Store:
         self.path = Path(path)
         self._key = os.path.normcase(os.path.abspath(self.path))
         self._lock = _lock_for(self._key)
+        # The fields below are read and set under _view_lock, which is never held during a write (_lock is).
+        self._view_lock = threading.Lock()
         self._cached = None    # (signature of the file, its view or None, why there is no view)
         self._held: tuple = ()    # the edits of hold() not written yet, oldest first
+        self._writing = False     # the file is being replaced: _cached is the answer and the file is left alone
 
     def _signature(self):
         """None when there is no file. The inode (the file id on Windows) tells a swapped file of the same size and
@@ -174,10 +178,11 @@ class Store:
     def read(self) -> Mapping:
         """The document as a read-only view, the same object until the file changes. Costs one stat meanwhile, for a
         broken file too. A file that could not be opened is tried again on the next call."""
-        with self._lock:
-            signature = self._signature()
-            if self._cached is None or self._cached[0] != signature:
-                self._cached = self._view(signature)
+        with self._view_lock:
+            if not self._writing:
+                signature = self._signature()
+                if self._cached is None or self._cached[0] != signature:
+                    self._cached = self._view(signature)
             _, view, broken = self._cached
             if broken:
                 raise Unreadable(broken)
@@ -193,17 +198,17 @@ class Store:
                 raise    # not about the contents: nothing to remember
             return signature, None, str(e)
 
-    def _with_held(self, data: dict) -> dict:
+    def _with_held(self, data: Mapping) -> Mapping:
         for edit in self._held:
             data = edit(data)
         return data
 
-    def hold(self, edit: Callable[[dict], dict]) -> None:
+    def hold(self, edit: Callable[[Mapping], dict]) -> None:
         """Make `edit` true for every read() from now on; the next change() that succeeds writes it, before its own
-        edit. `edit` must do nothing when there is nothing left to do, and never raise."""
-        with self._lock:
+        edit. `edit` must change nothing in place, do nothing when there is nothing left to do, and never raise."""
+        with self._view_lock:
             self._held = (*self._held, edit)
-            self._cached = None
+            self._cached = (None, _freeze(edit(self._cached[1])), "") if self._writing else None
 
     def healthy(self) -> bool:
         try:
@@ -232,12 +237,23 @@ class Store:
         if rev is not None and rev != current["rev"]:
             raise Conflict(f"the file is at rev {current['rev']}, not {rev}")
         next_rev = current["rev"] + 1
-        edited = edit(self._with_held(current))
+        before = _freeze(current)               # a copy: `edit` may do what it likes with `current`
+        with self._view_lock:
+            taken, current = len(self._held), self._with_held(current)
+        edited = edit(current)
         if isinstance(edited, dict):
             edited = {**edited, "rev": next_rev}    # the rev belongs to the store
         body = json.dumps(_complete(edited), ensure_ascii=False, indent=1, allow_nan=False).encode("utf-8")
-        self._write(body, raw)
-        self._held = ()
+        with self._view_lock:
+            self._cached, self._writing = (None, _freeze(self._with_held(before)), ""), True
+        written = 0
+        try:
+            self._write(body, raw)
+            written = taken
+        finally:
+            with self._view_lock:
+                self._held = self._held[written:]
+                self._cached, self._writing = None, False    # the next read looks at the file
         return json.loads(body)
 
     def _write(self, body: bytes, previous: Optional[bytes]) -> None:
@@ -247,7 +263,6 @@ class Store:
             if previous is not None:
                 self._keep_copy(previous)
             _replace_held(tmp, self.path)
-        self._cached = None
 
     def _copy_path(self, number: int) -> Path:
         return self.path.with_name(f"{self.path.name}.{number}")

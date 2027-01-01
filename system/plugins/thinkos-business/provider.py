@@ -2,7 +2,9 @@
 
 Only an exact True (or, for the daily limit, a number) opens something. Everything not listed here, every person
 without a record and every question while the register cannot be read is a no. An answer costs a look at the register's
-view in memory and at the core's account record; nothing here writes or goes to the network."""
+view in memory and at the core's account record, and nothing goes to the network. One question may cost more, now and
+then: the first one about a person's own sign-in after a change reads the core's list of AI accounts, which stamps
+accounts that have no stamp yet in settings.json (sign_ins.py keeps what it read)."""
 import sys
 import threading
 from typing import Callable, Mapping, Optional

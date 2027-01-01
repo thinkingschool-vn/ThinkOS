@@ -3,11 +3,13 @@
     python tests/run.py business_store
 """
 from _paths import ROOT, SERVER  # noqa: E402,F401  - puts server/ on sys.path
+import contextlib
 import importlib
 import os
 import stat
 import sys
 import tempfile
+import threading
 import time
 import json
 from pathlib import Path
@@ -383,6 +385,71 @@ check("and leaves no temporary file", no_tmp(s5))
 
 # 9. Two Store objects on one path share one lock
 check("one lock per path", Store(s2.path)._lock is s2._lock and Store(folder / "other.json")._lock is not s2._lock)
+
+# 9b. Nobody who reads waits for a write
+slow = fresh(3)
+entered, go_on = threading.Event(), threading.Event()
+real_staged, before_write = store.staged_bytes, slow.read()
+
+
+@contextlib.contextmanager
+def slow_disk(*args, **kw):
+    with real_staged(*args, **kw) as tmp:
+        entered.set()
+        go_on.wait(10)
+        yield tmp
+
+
+def ask_now(fn):
+    """What fn gives, and the seconds it took; None when it had to wait for the write."""
+    got = []
+    t = threading.Thread(target=lambda: got.append(fn()), daemon=True)
+    started = time.monotonic()
+    t.start()
+    t.join(2)
+    return (got[0] if got else None), time.monotonic() - started
+
+
+store.staged_bytes = slow_disk
+writer = threading.Thread(target=lambda: slow.change(set_brain("new")))
+writer.start()
+entered.wait(10)
+seen, took = ask_now(slow.read)
+check("a read during a write answers at once, from the old document", seen == before_write and took < 1, took)
+ask_now(lambda: slow.hold(lambda doc: {**doc, "default_spend_usd": 0.25}))
+seen, took = ask_now(slow.read)
+check("an edit held during a write is seen at once", seen is not None and seen["default_spend_usd"] == 0.25
+      and seen["company_brain"] == before_write["company_brain"] and took < 1, seen)
+go_on.set()
+writer.join(20)
+store.staged_bytes = real_staged
+after_write = slow.read()
+check("after it: the new document, and the held edit still", after_write["company_brain"] == "new"
+      and after_write["default_spend_usd"] == 0.25 and after_write["rev"] == before_write["rev"] + 1, after_write)
+check("which the write did not take", json.loads(slow.path.read_bytes())["default_spend_usd"] == 1.0)
+slow.change(set_brain("next"))
+check("the next one does", json.loads(slow.path.read_bytes())["default_spend_usd"] == 0.25)
+mixed, stop = [], threading.Event()
+
+
+def look():
+    while not stop.is_set():
+        doc = slow.read()
+        if doc["company_brain"] not in ("next", f"n{doc['rev']}"):
+            mixed.append(dict(doc))
+
+
+readers = [threading.Thread(target=look) for _ in range(4)]
+for t in readers:
+    t.start()
+try:
+    for _ in range(15):
+        slow.change(lambda doc: {**doc, "company_brain": f"n{doc['rev'] + 1}"})
+finally:
+    stop.set()
+    for t in readers:
+        t.join()
+check("readers see whole documents only", not mixed, mixed[:1])
 
 # 10. The engines are kept away from the file, its copies and its staged files
 for name in ("cat plugin-data/thinkos-business/.business_people.json",

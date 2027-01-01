@@ -29,6 +29,7 @@ import identity             # noqa: E402
 import made_by              # noqa: E402
 import model_routing        # noqa: E402
 import own_sub_brain        # noqa: E402
+import plan_accounts        # noqa: E402
 import plugins_host         # noqa: E402
 
 main._routing_connected_ids = lambda cfg: ["openrouter", "groq", "anthropic-cli"]    # no vendor CLI in a test
@@ -95,6 +96,14 @@ store.change(register)
 accounts.set_status("bi-khoa", accounts.LOCKED)
 
 # ---- 1. a cold start, off and on ----
+store.change(lambda doc: {**doc, "teams": {**doc["teams"], "old": {"grants": {"brains": {"Da-xoa": "view"}}}}})
+check("no start-up hook ran and nothing was asked", access.provider_name() == "")
+made_by.brain_deleted("Da-xoa")
+check("a brain deleted before the plugin is loaded is heard of", store.read()["teams"]["old"]["grants"]["brains"] == {})
+store.change(register)
+plugins_host.unload(_business.SLUG)
+access.clear_provider()
+plugins_host.invalidate()
 ME = "/me/brains"
 check("nothing has asked yet: the plugin is not loaded", access.provider_name() == "")
 browser = env.client()
@@ -302,18 +311,39 @@ before = store.read()["rev"]
 check("a new sign-in of the owner shares nothing and writes nothing",
       ai_accounts.call_added("owner", "groq", "acc_new", {}, 5.0) is None and store.read()["rev"] == before)
 
+# Signing in again to the same account, after its login lapsed and the list was read meanwhile
+AGAIN_ID = "acc_dddd"
+login_file = plan_accounts.home("anthropic-cli", AGAIN_ID) / ".credentials.json"
+
+
+def sign_in(uid):
+    login_file.write_text("{}", encoding="utf-8")
+    entry = main._PLAN_LOGIN[AGAIN_ID] = {"provider": "anthropic-cli", "holder": uid, "label": "tv"}
+    return main._plan_login_ok("anthropic-cli", AGAIN_ID, entry)
+
+
+check("a person signs in to a plan", sign_in("tv").get("ok") and claude_models() == ["opus", "haiku", ""])
+stamp = added_at(AGAIN_ID, "anthropic-cli")
+login_file.unlink()
+ai_accounts.call_removed("groq", "acc_other", 1.0)        # anything that makes the list be read again
+claude_models()
+check("... and in again after the login lapsed", sign_in("tv").get("ok") and claude_models() == ["opus", "haiku", ""]
+      and added_at(AGAIN_ID, "anthropic-cli") == stamp, claude_models())
+ai_accounts.remove("anthropic-cli", AGAIN_ID)
+check("... gone once it is removed", claude_models() == [])
+
 # The list of own sign-ins is read once, until the core says something changed
 rows, reads = [], []
 mine = _business.part("sign_ins").SignIns(lambda: reads.append(1) or list(rows))
 
 
-def signed(provider, added, on=True, holder="tv"):
-    return {"provider": provider, "account": "acc_1", "holder": holder, "signed_in": on, "added_at": added}
+def signed(provider, added, holder="tv"):
+    return {"provider": provider, "account": "acc_1", "holder": holder, "signed_in": False, "added_at": added}
 
 
-rows[:] = [signed("anthropic-cli", 100.0), signed("grok-cli", 100.0, on=False), signed("openrouter", 100.0),
+rows[:] = [signed("anthropic-cli", 100.0), signed("grok-cli", 100.0, holder="quan-ly"), signed("openrouter", 100.0),
            signed("antigravity-cli", 100.0), signed("openai-oauth", 100.0, holder="owner")]
-check("only a live sign-in of their own on a plan card counts",
+check("only a sign-in of their own on a plan card counts, live or not: the core checks that before a turn",
       [c for c in ("anthropic-cli", "grok-cli", "openrouter", "antigravity-cli", "openai-oauth") if mine.holds("tv", c, 50.0)]
       == ["anthropic-cli"])
 check("... made since their account was", not mine.holds("tv", "anthropic-cli", 100.5)
@@ -322,6 +352,8 @@ check("the list was read once", len(reads) == 1, len(reads))
 rows.clear()
 mine.forget()
 check("... and again after a change", not mine.holds("tv", "anthropic-cli", 50.0) and len(reads) == 2)
+check("an empty list is not read at every question", not any(mine.holds("tv", "anthropic-cli", 50.0) for _ in range(50))
+      and len(reads) == 2, len(reads))
 
 
 # ---- 4. changes count at the next question ----
