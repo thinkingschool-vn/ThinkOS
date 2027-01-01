@@ -76,6 +76,13 @@ def lines():
 
 
 # ---- 2. setup first ----
+import user_prefs           # noqa: E402
+
+
+def starts_in(uid):
+    return user_prefs.get(uid).get("ui_lang")
+
+
 check("nobody is invited before there is a company brain",
       code(call("", "api/invite", {"id": "moi", "name": "Mới"})) == (409, "no_company_brain")
       and accounts.get("moi") is None)
@@ -84,6 +91,14 @@ check("setup", r.status_code == 200 and r.json()["ok"] and store.read()["company
 for tid, name in (("kd", "Kinh doanh"), ("nd", "Nội dung")):
     store.change(lambda doc, tid=tid, name=name: {**doc, "teams": {**doc["teams"], tid: {
         "name": name, "managers": [], "grants": {}, "spend_usd": None}}})
+
+for lang in ("vi", "en"):
+    call("", "api/invite", {"id": f"tieng-{lang}", "name": "Tiếng"}, cookies={"javis_lang": lang})
+    check(f"somebody invited from a page in {lang} starts in it, not in the core's English",
+          starts_in(f"tieng-{lang}") == lang, user_prefs.get(f"tieng-{lang}"))
+    store.change(lambda doc: {**doc, "people": {k: v for k, v in doc["people"].items() if k != f"tieng-{lang}"}})
+    accounts.remove(f"tieng-{lang}")
+    check("... and leaves no choice behind", not starts_in(f"tieng-{lang}"))
 
 before = folders()
 r = call("", "api/invite", {"id": "moi", "name": "Người Mới", "role": "member", "teams": ["kd"]})
