@@ -46,10 +46,11 @@ def _state_dir() -> Path:
 
 
 def _lines_backwards(path: Path) -> Iterator[bytes]:
-    """The lines of a file, last first, read in blocks from the end. A missing file gives nothing."""
+    """The lines of a file, last first, read in blocks from the end. A missing file gives nothing; a file that is
+    there but cannot be read raises OSError, so a reader never takes it for an empty log."""
     try:
         fh = open(path, "rb")
-    except OSError:
+    except FileNotFoundError:
         return
     with fh:
         fh.seek(0, os.SEEK_END)
@@ -78,6 +79,15 @@ def _records_backwards(paths: Iterable[Path]) -> Iterator[dict]:
                 continue
             if isinstance(rec, dict):
                 yield rec
+
+
+def _audit_records() -> Iterator[dict]:
+    """The audit lines, newest first. A file that cannot be read does not hide what the other one holds."""
+    for path in _audit_paths():
+        try:
+            yield from _records_backwards([path])
+        except OSError as e:
+            print(f"[account activity] audit: {type(e).__name__}: {e}", file=__import__("sys").stderr)
 
 
 def _wanted(user_ids) -> Optional[set]:
@@ -134,7 +144,7 @@ def connection_audit(user_ids=None, since=None, limit: int = 200) -> list:
     only calls at or after it. `limit`: at most this many, clamped to 1..1000 (0 gives 1). `ts` is epoch
     seconds. `level` is the access level the call ran at (readonly, safe, full, or a team gate), `kind` what the call
     was classed as (read, write...), `ok` whether it was allowed and did not fail. No arguments, error text or result.
-    Never raises: a log that cannot be read gives an empty list."""
+    Never raises: a log file that cannot be read gives nothing, the other one's entries stay."""
     try:
         want = _wanted(user_ids)
         if want is not None and not want:
@@ -142,7 +152,7 @@ def connection_audit(user_ids=None, since=None, limit: int = 200) -> list:
         limit = max(1, min(int(200 if limit is None else limit), MAX_AUDIT_LIMIT))
         start = _epoch(since)
         out = []
-        for rec in _records_backwards(_audit_paths()):
+        for rec in _audit_records():
             ts = _epoch(rec.get("ts"))
             if ts is None:
                 continue
@@ -234,7 +244,7 @@ def _last_chat(user_id: str) -> Optional[float]:
         return None
 
 
-def usage_for(user_ids=None, days: int = 7) -> dict:
+def usage_for(user_ids=None, days: int = 7, *, last_used: bool = True) -> dict:
     """Usage of the given accounts over the last `days` days (today included, clamped to 1..90), from usage-events.jsonl.
 
     {"from": "YYYY-MM-DD", "to": "YYYY-MM-DD", "accounts": {user_id: {"days": {day: {...}}, "total": {...},
@@ -247,7 +257,8 @@ def usage_for(user_ids=None, days: int = 7) -> dict:
     made. `last_used` is the newest of the account's last usage
     line in the window and its newest chat. Every
     account asked for has an entry, even with no use. `user_ids` None gives every account seen in the window. Days
-    follow the configured time zone. Never raises."""
+    follow the configured time zone. `last_used=False` leaves the chats unasked, for a caller that only wants the
+    numbers. Never raises: a log that cannot be read gives {"from": "", "to": "", "accounts": {}}."""
     try:
         import localefmt
         days = max(1, min(int(7 if days is None else days), MAX_USAGE_DAYS))
@@ -299,7 +310,7 @@ def usage_for(user_ids=None, days: int = 7) -> dict:
                 if entry["last_used"] is None or ts > entry["last_used"]:
                     entry["last_used"] = ts
         for uid, entry in accounts.items():
-            chat = _last_chat(uid)
+            chat = _last_chat(uid) if last_used else None
             if chat is not None and (entry["last_used"] is None or chat > entry["last_used"]):
                 entry["last_used"] = chat
             if entry["last_used"] is not None:

@@ -63,7 +63,7 @@ SHARE_WHATS = ("link", "export")
 #   inbox       ""     no customer chat (accounts had no inbox access)
 #   background  ""     no reminder or loop (accounts had no tool that creates one)
 #   share       False  no link, no export (those routes were owner-only)
-#   spend       None   no daily limit (no spend was counted, so nothing stopped a chat)
+#   spend       None   no daily limit (so nothing stops a turn)
 #   agent            False  no agent or workflow of a shared brain (accounts had none, 2026-12-22)
 #   channel_account  False  no bot of a channel account to edit (accounts edited no bot, 2026-12-22)
 #   ai_account       False  no account of anyone else (2026-12-22, ai_accounts.py): an account may still use the
@@ -728,8 +728,9 @@ def _spend_answer(value) -> Optional[float]:
 
 
 def spend_limit(who, /, **about) -> Optional[float]:
-    """How many USD a day an account's turns may spend of the owner's keys, or None for no limit. Only the protocol:
-    the spend is counted elsewhere (v4 task C3), which then compares it with spend_state.
+    """How many USD a day an account's turns may spend of the owner's keys, or None for no limit. This only asks:
+    account_spend.py counts what the account spent today and compares the two (spend_verdict) before each turn and
+    after each model round.
 
     The owner: None. Another open account: when the provider declared "spend", its answer to
     {"need": "member", "kind": "spend"} (a number: that limit; True: none; anything else: 0.0, see _spend_answer);

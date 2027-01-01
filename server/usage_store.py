@@ -18,6 +18,7 @@ from __future__ import annotations
 import localefmt   # múi giờ theo cấu hình, thay UTC+7 nhúng cứng
 import json
 import os
+import sys
 import threading
 import uuid
 import math
@@ -26,6 +27,7 @@ import time
 from datetime import datetime, timezone, timedelta
 
 from collections import OrderedDict
+from contextlib import nullcontext
 
 import quota_scheduler          # sổ cái TPM dùng chung (không phụ thuộc ngược, xem module đó)
 import usage_parsers            # price table (pure module, no config/DB)
@@ -207,27 +209,47 @@ def who() -> dict:
         return {}
 
 
-def _append_event(provider: str, model: str, tin: int, tout: int, cost, **metadata) -> None:
+def _append_event(provider: str, model: str, tin: int, tout: int, cost, **metadata):
     """Ghi them 1 dong vao usage-events.jsonl (append-only) cho indexer dashboard token doc.
     Best-effort: loi thi bo qua, KHONG duoc lam hong luong chat. Nhanh API (openrouter/openai/
     anthropic) khong co log tho nen day la nguon DUY NHAT cho chung; claude/codex indexer lay
-    tu log tho nen dong claude/codex o day chi bi indexer bo qua (tranh dem trung)."""
+    tu log tho nen dong claude/codex o day chi bi indexer bo qua (tranh dem trung).
+
+    Returns (line, written): the line as a dict (None when it could not be made) and whether the file took it."""
+    rec = None
     try:
         if "who" not in metadata:
-            stamp = who()
-            if stamp:
-                metadata["who"] = stamp
+            metadata["who"] = who()
+        if not metadata["who"]:
+            del metadata["who"]
         now = datetime.now(timezone.utc)
-        line = json.dumps({"ts": int(now.timestamp()), "day": _today(),
-                           "provider": provider or "?", "model": model or "?",
-                           "in": int(tin or 0), "out": int(tout or 0),
-                           # null = per-token API model missing from usage_pricing.json
-                           "cost": None if cost is None else round(float(cost), 8), **metadata},
-                          ensure_ascii=False)
+        rec = {"ts": int(now.timestamp()), "day": _today(),
+               "provider": provider or "?", "model": model or "?",
+               "in": int(tin or 0), "out": int(tout or 0),
+               # null = per-token API model missing from usage_pricing.json
+               "cost": None if cost is None else round(float(cost), 8), **metadata}
         with open(_EVENTS_PATH, "a", encoding="utf-8") as fh:
-            fh.write(line + "\n")
+            fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+        return rec, True
     except Exception:
         note_telemetry_error(metadata.get("execution"))
+        return rec, False
+
+
+def _log_call(provider: str, model: str, tin: int, tout: int, cost, **metadata) -> None:
+    """Append the usage line and add it to the account's day (account_spend) as one step, so a total read from the
+    file in between never counts the call twice. Whose call it is is read first: naming the brain may walk the disk,
+    and every account's question waits for that step."""
+    if "who" not in metadata:
+        metadata["who"] = who()
+    try:
+        import account_spend
+        guard = account_spend.writing()
+    except Exception as e:  # noqa: BLE001 - the line matters more than the total
+        print(f"[usage] spend not counted: {type(e).__name__}: {e}", file=sys.stderr)
+        guard = nullcontext(lambda rec: None)
+    with guard as count:
+        count(_append_event(provider, model, tin, tout, cost, **metadata))
 
 
 def _drop_team_leftovers(d: dict) -> int:
@@ -387,7 +409,7 @@ def record(provider: str, model: str, tin=0, tout=0, cost=None, *, execution=Non
     key = f"{provider or '?'}|{model or '?'}"
     if ex and ex.get("experiment_id") and provider in {"anthropic-cli", "cli", "claude"}:
         try:
-            _append_event(provider, model, tin, tout, cost_ev, **metadata)
+            _log_call(provider, model, tin, tout, cost_ev, **metadata)
         except Exception:
             note_telemetry_error(ex)
         try:
@@ -397,7 +419,7 @@ def record(provider: str, model: str, tin=0, tout=0, cost=None, *, execution=Non
         return
     if ex and (not tokens_known or event_kind == "cli_detail"):
         try:
-            _append_event(provider, model, tin, tout, cost_ev, **metadata)
+            _log_call(provider, model, tin, tout, cost_ev, **metadata)
         except Exception:
             note_telemetry_error(ex)
         return
@@ -444,7 +466,7 @@ def record(provider: str, model: str, tin=0, tout=0, cost=None, *, execution=Non
             d["days"].pop(old, None)
         _save(d)
     try:
-        _append_event(provider, model, tin, tout, cost_ev, **metadata)
+        _log_call(provider, model, tin, tout, cost_ev, **metadata)
     except Exception:
         note_telemetry_error(ex)
     # Sổ cái TPM dùng chung. Đây là điểm móc PHỔ QUÁT: mọi đường gọi model (chat, loop,

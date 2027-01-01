@@ -38,7 +38,7 @@ VARIANTS = {
         "_cc_tool_loop", "tool_result_reuse.RepeatResults()", "tool_result_reuse.RepeatResults(False)",
         "repeated result becomes"),
     "counts the tokens of the last round only": Variant(
-        "_cc_tool_loop", 'usage_in += u.get("prompt_tokens"', 'usage_in = u.get("prompt_tokens"', "usage adds up"),
+        "_count_round", "return usage_in + tin,", "return tin,", "usage adds up"),
     "announces a call after it ran": Variant(
         "_cc_tool_loop",
         'yield {"type": "tool_call", "name": fn, "input": args}\n                    result = await _call_tool_for_model(mcp_route, fn, args)',
