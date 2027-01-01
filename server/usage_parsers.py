@@ -125,6 +125,24 @@ PER_TOKEN_PROVIDERS = frozenset({"openrouter", "openai", "anthropic", "anthropic
                                  "groq", "deepseek", "openai-compat", "anthropic-compat"})
 
 
+# The names usage lines give Claude Code. It runs on a plan, or on the owner's API key (claude_auth.pays_per_token): a
+# line of a turn the key paid for says so, "paid": PAID_BY_KEY. Without that mark it ran on a plan.
+CLAUDE_CODE = frozenset({"anthropic-cli", "cli", "claude"})
+PAID_BY_KEY = "api_key"
+
+
+def paid_by_key(rec: dict) -> bool:
+    """Whether a usage line is a Claude Code turn that the owner's API key paid for."""
+    return rec.get("paid") == PAID_BY_KEY and str(rec.get("provider") or "").lower() in CLAUDE_CODE
+
+
+def claude_price_name(model: str) -> str:
+    """The name to look a Claude Code model up by: "opus" means the newest of its family, which has the family's own
+    price in the table, never below that of the newest."""
+    name = str(model or "")
+    return name if not name or "-" in name else "claude-" + name
+
+
 def cost_or_none(model: str, tin: int, tout: int, prices: dict):
     """USD for one API turn from the price table, or None when the model is not in the table.
 

@@ -5877,7 +5877,9 @@ async def _claude_sub_doc(cli, prompt, model):
             ti = int(ev.get("tokens_in") or 0)
             to = int(ev.get("tokens_out") or 0)
             if ti or to:
-                yield {"type": "usage", "input": ti, "output": to}
+                # On the owner's API key Claude Code's own figure is what the turn costs: it knows the cached part.
+                paid = {"cost": ev.get("cost_usd")} if claude_auth.pays_per_token() else {}
+                yield {"type": "usage", "input": ti, "output": to, **paid}
         elif et == "error":
             yield {"type": "error", "content": str(ev.get("content") or localefmt.chu("lỗi không rõ", "unknown error"))}
 
@@ -27419,7 +27421,7 @@ async def _account_background_stream(user_id, root, prompt, *, mode="suggest", t
                 actual_model = ev.get("model") or actual_model
             elif et == "usage":
                 usage_store.record(prov, _billed_model(prov, actual_model or api_model), ev.get("input", 0),
-                                   ev.get("output", 0))
+                                   ev.get("output", 0), ev.get("cost"))
             elif et == "spend_stop":
                 if engine is not None:
                     engine.spend_stopped = engine.spend_began = True
@@ -27563,7 +27565,7 @@ async def _member_answer(principal, conv_sid, text, root, user_mid, tag, prov, a
                 actual_model = ev.get("model") or actual_model
             elif et == "usage":
                 usage_store.record(prov, _billed_model(prov, actual_model or api_model), ev.get("input", 0),
-                                   ev.get("output", 0))
+                                   ev.get("output", 0), ev.get("cost"))
             elif et == "spend_stop":
                 # The daily limit, reached between two rounds: what was written stays and the reason follows it.
                 why = str(ev.get("content") or "")
@@ -29853,8 +29855,7 @@ async def _chat_socket(ws):
                                 elif ev["type"] == "usage":
                                     _ctx_in += int(ev.get("input", 0) or 0)
                                     usage_store.record(
-                                        prov, actual_model, ev.get("input", 0), ev.get("output", 0)
-                                    )
+                                        prov, actual_model, ev.get("input", 0), ev.get("output", 0), ev.get("cost"))
                                     _CONTEXT_RUNTIME.record_usage(
                                         runtime_trace, ev.get("input", 0), ev.get("output", 0)
                                     )
@@ -36043,7 +36044,7 @@ async def _bot_doc_stream(stream, *, progress, runtime_trace, prov, api_model):
                 turn.step()
                 await progress(f"⚙ Đang dùng công cụ: {ev.get('name', '')}")
             elif t == "usage":
-                usage_store.record(prov, actual_model, ev.get("input", 0), ev.get("output", 0))
+                usage_store.record(prov, actual_model, ev.get("input", 0), ev.get("output", 0), ev.get("cost"))
                 _CONTEXT_RUNTIME.record_usage(runtime_trace, ev.get("input", 0), ev.get("output", 0))
             elif t == "error":
                 loi.append(str(ev.get("content") or "lỗi không rõ"))
@@ -36138,7 +36139,7 @@ async def _mat_muon_stream(prov, model, messages):
         if t == "meta":
             actual = ev.get("model") or actual
         elif t == "usage":
-            usage_store.record(prov, actual, ev.get("input", 0), ev.get("output", 0))
+            usage_store.record(prov, actual, ev.get("input", 0), ev.get("output", 0), ev.get("cost"))
         elif t == "text":
             parts.append(str(ev.get("content") or ""))
         elif t == "error":
@@ -37265,7 +37266,7 @@ async def _tg_answer_engine(text, meta, progress, *, chat_id, sess, brain, mcfg,
                 elif ev["type"] == "usage":
                     # Thiếu dòng này tới 0.9.244: mọi lượt Telegram không đi qua Codex đều không
                     # được tính vào bảng Mức dùng.
-                    usage_store.record(prov, actual_model, ev.get("input", 0), ev.get("output", 0))
+                    usage_store.record(prov, actual_model, ev.get("input", 0), ev.get("output", 0), ev.get("cost"))
                     _CONTEXT_RUNTIME.record_usage(
                         runtime_trace, ev.get("input", 0), ev.get("output", 0))
                 elif ev["type"] == "tool_call":

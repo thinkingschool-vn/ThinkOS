@@ -162,10 +162,13 @@ def capped(user_id: str) -> bool:
 
 
 def unpriced(provider: str, model: str) -> bool:
-    """A per-token API model missing from the price table: what it spends cannot be counted."""
-    if str(provider or "").lower() not in usage_parsers.PER_TOKEN_PROVIDERS:
-        return False
+    """A model paid per token (an API card, or Claude Code on the owner's API key) missing from the price table: what it
+    spends cannot be counted."""
     import usage_store               # it imports this module when it logs a call
+    if usage_store._on_api_key(provider):
+        model = usage_parsers.claude_price_name(model)
+    elif str(provider or "").lower() not in usage_parsers.PER_TOKEN_PROVIDERS:
+        return False
     return usage_parsers.cost_or_none(model, 1, 1, usage_store._prices()) is None
 
 

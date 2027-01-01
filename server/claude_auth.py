@@ -326,6 +326,14 @@ def on_plan(settings: dict = None) -> bool:
     return "ANTHROPIC_API_KEY" not in env_cho_cli(settings)
 
 
+def pays_per_token(settings: dict = None) -> bool:
+    """Whether Claude Code bills the owner's Anthropic API key now. It holds for the whole card: in this mode every turn
+    runs as account 1 on the key and no other account of the card is used (plan_accounts.in_use). Reads only the
+    settings, never the login file, so it can be asked for every turn."""
+    s = settings if settings is not None else cfgmod.read_settings()
+    return che_do(s) == API_KEY and bool(api_key(s))
+
+
 def canh_bao_neu_can(settings: dict = None) -> str:
     """Câu cảnh báo nếu máy đang để gói subscription gánh việc nền. "" = không cần cảnh báo."""
     s = settings if settings is not None else cfgmod.read_settings()
