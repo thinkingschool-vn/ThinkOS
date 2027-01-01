@@ -1074,6 +1074,8 @@
     bindOrderCards(el, { order, connList, offList, prof, accts, bgCfg, effName, limited: limitedAt, fast: m.fast === true,
                          again: () => renderModelsCloudTab(el) });
     MP.restore(el);
+    // The AI warning follows what was just saved or signed in here, without waiting for its next poll.
+    if (window.JavisAiHealth) window.JavisAiHealth.check();
     // AI accounts for staff (2026-12-22): a plugin that runs it says who may use each account on the rows of the popup
     // (ai-share-slot.js). Nothing is drawn without one.
     if (window.JavisAiSlot) window.JavisAiSlot.mountCards(el, () => renderModelsCloudTab(el));

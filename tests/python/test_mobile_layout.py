@@ -81,8 +81,9 @@ check("iOS status bar is solid (default), so iOS 26/27 has no page under it to b
       'name="apple-mobile-web-app-status-bar-style" content="default"' in INDEX
       and "black-translucent" not in re.sub(r"<!--[\s\S]*?-->", "", INDEX))
 check("trang quản lý không cộng chồng hai lề đáy dưới ô nhập", ".cview .hud-voice { margin-bottom: var(--cp-under-h, 0px); }" in CSS)
-check("the phone keeps the safe area plus the room of the row under the card",
-      "margin: 5px 8px calc(max(7px, env(safe-area-inset-bottom, 0px)) + var(--cp-under-h, 0px));" in CSS)
+# 2027-01-02: the bottom bar holds the safe area, so the box above it must not add it a second time.
+check("the phone keeps the room of the row under the card, and the bar holds the safe area",
+      "margin: 5px 8px calc(7px + var(--cp-under-h, 0px));" in CSS and "padding-bottom: var(--bar-h, 0px);" in CSS)
 check("Android co trang theo bàn phím", "interactive-widget=resizes-content" in INDEX)
 _cd = re.search(r"\.cd-menu \{[^}]*\}", CSS)
 check("menu chip Coding có nền đặc, không dùng lớp phủ trong suốt",

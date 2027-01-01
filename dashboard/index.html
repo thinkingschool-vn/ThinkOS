@@ -90,10 +90,11 @@
   <!-- Biến --ic-* cho icon dùng trong content: của CSS. Phải đứng TRƯỚC style.css
        vì style.css tham chiếu các biến này. -->
   <link rel="stylesheet" href="/static/vendor/lucide-icons.css?v=1">
-  <link rel="stylesheet" href="/static/style.css?v=202">
-  <link rel="stylesheet" href="/static/ui-kit.css?v=1">
+  <link rel="stylesheet" href="/static/style.css?v=205">
+  <link rel="stylesheet" href="/static/ui-kit.css?v=3">
   <link rel="stylesheet" href="/static/pin-bar.css?v=1">
-  <link rel="stylesheet" href="/static/console.css?v=159">
+  <link rel="stylesheet" href="/static/console.css?v=164">
+  <link rel="stylesheet" href="/static/app-shell.css?v=7">
   <!-- Áp tông đã lưu TRƯỚC khi vẽ để không nháy tối rồi mới đổi sang sáng.
        Giá trị cũ "dim" (tông tối-nhạt, gỡ ở 0.9.250) quy về tối; theme.js sẽ ghi đè lại.
        Chưa chọn gì thì SÁNG (2026-11-05; trước đó là "auto"). Chế độ "auto" (0.74.0) tính theo khung giờ "HH:MM-HH:MM", cùng quy tắc với lightAt() trong
@@ -111,121 +112,12 @@
   </div>
   <div class="hud">
 
-    <!-- ===== TOP BAR ===== -->
-    <header class="hud-top">
-      <!-- Mobile-only: mở ngăn kéo điều hướng -->
-      <button class="hud-icon-btn nav-toggle-btn" id="navToggle" title="Menu" aria-label="Mở menu" data-i18n-title="top.menu" data-i18n-aria="top.menu_open">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/>
-        </svg>
-      </button>
-      <!-- NHÓM TRÁI: thương hiệu + chọn brain + số liệu (bám trái) -->
-      <div class="hud-top-left">
-        <div class="brand"><span class="brand-icon"><img src="/brand-logo" alt="" style="width:22px;height:22px;border-radius:5px;vertical-align:middle;object-fit:cover"></span> <span class="brand-text">ThinkOS</span></div>
-        <!-- Select Brain: dời từ góc graph lên navbar -->
-        <div class="orb-graph-ctl navbar-brain">
-          <i data-ic="brain" class="brain-select-ico" data-ic-title="Bộ não đang chọn" data-i18n-title="top.brain_current"></i>
-          <select id="graphSource" class="graph-select">
-            <option value="brain">Brain Default</option>
-          </select>
-          <!-- New, rename, delete and "outside folder" live inside the brain picker panel now (brain-picker.js, 2026-11-09).
-               This hidden button stays only because app.js opens the outside-folder browser from its click. -->
-          <button class="graph-folder-btn" id="pickFolderBtn" hidden tabindex="-1" aria-hidden="true"><i data-ic="folder-open"></i></button>
-        </div>
-      </div>
-      <!-- NHÓM GIỮA: thanh trạng thái đang quá tải nên bỏ tên workspace lẫn ngày tháng theo
-           yêu cầu chủ (0.9.195) - tên vẫn hiện trong Cài đặt; chỗ này giờ dành cho đèn báo não
-           khi bộ não mất đăng nhập. Chuông Thông báo đã dời về góc phải cho khớp với panel
-           (panel ghim right:18px, để nút ở giữa thì bấm một nơi hộp bung nơi khác). -->
-      <div class="hud-center-title">
-        <span class="engine-banner" id="engineBanner" hidden></span>
-        <!-- 2026-11-29 (owner): the empty middle of the header is a status line, like a phone's. Running background work
-             (the background-work pill fills #bgStrip, hidden when nothing runs) spans the whole line; a new notice slides
-             over it for a few seconds and an appointment about to start counts down on it. -->
-        <div class="status-line" id="statusLine">
-          <button type="button" class="status-appt" id="statusAppt" hidden></button>
-          <div class="bg-strip" id="bgStrip" hidden></div>
-          <div class="status-notice" id="statusNotice" role="status" aria-live="polite" hidden></div>
-        </div>
-      </div>
-      <!-- NHÓM PHẢI: chuông Thông báo + nút đổi tông (LUÔN hiện) + cụm nút cockpit (ẩn ở trang quản lý) -->
-      <div class="hud-top-right">
-        <button class="notification-trigger" id="notificationTrigger" type="button"
-                aria-haspopup="dialog" aria-expanded="false" title="Mở hộp thư Thông báo" data-i18n-title="top.notifications"
-                aria-label="Mở hộp thư Thông báo" data-i18n-aria="top.notifications">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"></path>
-            <path d="M10 21h4"></path>
-          </svg>
-          <span class="notification-trigger-label" data-i18n="noti.label">Thông báo</span>
-          <span class="notification-badge" id="notificationBadge" hidden>0</span>
-        </button>
-        <!-- Cài Javis như app riêng (PWA). Ẩn mặc định: app.js chỉ hiện khi trình duyệt
-             bắn beforeinstallprompt (Chrome/Edge desktop + Android) và chưa chạy standalone.
-             Safari/iOS không có event này - bên đó vẫn là Share → Thêm vào MH chính. -->
-        <button class="install-app-btn" id="installAppBtn" type="button" hidden
-                title="Cài ThinkOS thành app riêng - mở từ Desktop/Dock, không lẫn giữa các tab" data-i18n-title="top.install_title"
-                aria-label="Cài ThinkOS thành app riêng" data-i18n-aria="top.install">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <rect x="2" y="3" width="20" height="14" rx="2"/>
-            <path d="M8 21h8M12 17v4"/>
-            <path d="M12 6v6M9.5 9.5 12 12l2.5-2.5"/>
-          </svg>
-          <span class="install-app-label" data-i18n="top.install_label">Mở như app</span>
-        </button>
-        <!-- Bật/tắt âm thanh hiệu ứng (06/11/2026), cạnh nút sáng/tối: chỉ bật hoặc tắt, không chỉnh âm lượng.
-             Loa có sóng khi đang bật, loa gạch chéo khi đang tắt; ui-sound.js đặt aria-pressed và tooltip. -->
-        <button class="hud-icon-btn sound-toggle" id="soundToggle" type="button" aria-pressed="true"
-                title="Sound effects are on - click to turn them off"
-                aria-label="Sound effects are on - click to turn them off">
-          <svg class="ic-son" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-               stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M11 5 6 9H3v6h3l5 4V5Z"/>
-            <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>
-          </svg>
-          <svg class="ic-soff" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-               stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M11 5 6 9H3v6h3l5 4V5Z"/>
-            <path d="m16 9 6 6M22 9l-6 6"/>
-          </svg>
-        </button>
-        <button class="hud-icon-btn theme-toggle" id="themeToggle" type="button" aria-pressed="false"
-                title="Đang dùng tông tối - bấm để chuyển sang tông sáng"
-                aria-label="Đang dùng tông tối - bấm để chuyển sang tông sáng">
-          <!-- Trăng hiện ở tông tối, mặt trời hiện ở tông sáng (đổi qua CSS theo data-theme) -->
-          <svg class="ic-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-               stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z"/>
-          </svg>
-          <svg class="ic-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-               stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="4.1"/>
-            <path d="M12 2.6v2.1M12 19.3v2.1M4.35 4.35l1.5 1.5M18.15 18.15l1.5 1.5M2.6 12h2.1M19.3 12h2.1M4.35 19.65l1.5-1.5M18.15 5.85l1.5-1.5"/>
-          </svg>
-        </button>
-        <div class="hud-actions">
-          <button class="studio-open-btn" id="studioOpenBtn" title="Studio - Agents, Skills, Workflows" data-i18n-title="top.studio_title">▦ Studio</button>
-          <button class="hud-icon-btn" id="settingsBtn" title="Cài đặt" data-i18n-title="page.settings.label">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/>
-              <line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/>
-              <line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/>
-              <line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>
-            </svg>
-          </button>
-          <!-- Nút loa ở đây đã BỎ (0.48.3): cùng một công tắc mà có tới ba chỗ bấm (header,
-               thanh nhập chat, công tắc trong Cài đặt nhanh). Giữ lại đúng nút trên THANH NHẬP
-               (#ttsToggleBar) - nó nằm ngay cạnh chỗ người ta gõ, thấy được ở cả màn Javis lẫn
-               trang Trò chuyện, và có ở màn hẹp. Chỗ trống này để dành cho hòm thư. -->
-          <button class="hud-icon-btn" id="resetBtn" title="Reset hội thoại" data-i18n-title="top.reset">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M3 12a9 9 0 1 0 9-9 9 9 0 0 0-6.7 3M3 4v5h5"/>
-            </svg>
-          </button>
-          <!-- The phone-only + (#newChatBtn) is gone (owner 2026-11-28): few people found it, and a new conversation is
-               one tap away in the conversation drawer of the Chat and Assistants pages. The bell takes its right corner. -->
-        </div>
-      </div>
+    <!-- Phones only: the page's top row. The brain picker comes in before the search button (app-shell.js placeTop);
+         on a computer it is at the top of the side menu. -->
+    <header class="phone-top" id="phoneTop">
+      <div class="brand"><span class="brand-icon"><img src="/brand-logo" alt="ThinkOS" style="width:28px;height:28px;border-radius:8px;object-fit:cover"></span></div>
+      <button class="goto-phone" type="button" data-goto title="Tìm hoặc đi tới" aria-label="Tìm hoặc đi tới" data-i18n-title="goto.open" data-i18n-aria="goto.open"><i data-ic="search"></i></button>
+      <button class="user-pic" type="button" data-user aria-haspopup="dialog" aria-expanded="false" aria-controls="userMenu"><span class="user-av"></span></button>
     </header>
 
     <!-- Hộp thư chung: bản cập nhật + thông báo cộng đồng/marketing -->
@@ -267,6 +159,8 @@
 
     <!-- ===== BODY: 3 columns ===== -->
     <div class="hud-body">
+      <!-- The same header, for the graph page: it has no page area of its own (app-shell.js). -->
+      <header class="sec-head" id="homeHead"></header>
 
       <!-- LEFT: Vault explorer (cây thư mục kiểu Obsidian + tìm note). Thay cho panel số liệu KD cũ. -->
       <aside class="hud-left">
@@ -767,73 +661,155 @@
     </div><!-- /hudVoice -->
   </div>
 
-  <!-- Mobile-only: nền mờ khi mở ngăn kéo -->
-  <div class="nav-backdrop" id="navBackdrop" hidden></div>
+  <!-- Phones: the dim area behind the "More" sheet (app-shell.js). -->
+  <div class="more-backdrop" id="moreBackdrop"></div>
 
   <!-- ===== Console layer: rail điều hướng + trang quản lý (Alpine-driven) ===== -->
-  <nav class="rail" x-data x-cloak :class="{ collapsed: $store.nav.collapsed }"
+  <nav class="rail" aria-label="Menu chính" data-i18n-aria="shell.menu" x-data x-cloak :class="{ collapsed: $store.nav.collapsed }"
        x-effect="document.body.classList.toggle('rail-collapsed', $store.nav.collapsed)">
     <!-- ĐỈNH cố định -->
     <div class="rail-top">
       <!-- Dấu ấn và CHỮ tách làm hai ô: pet.js thay ruột của .brand-mark bằng khuôn mặt linh
            vật (xem veDauAn), nên chữ phải nằm ngoài ô đó, không thì mỗi lần đổi hình dáng hay
-           bảng màu là chữ bị xoá theo. .brand .brand-icon trên thanh trên cũng cùng vai trò. -->
-      <div class="rail-brand"><span class="brand-mark"><img src="/brand-logo" alt="ThinkOS" style="width:30px;height:30px;border-radius:8px;display:block;object-fit:cover"></span><span class="rail-brand-text">Think<i>OS</i></span></div>
+           bảng màu là chữ bị xoá theo. .brand .brand-icon ở đầu trang điện thoại cũng cùng vai trò. -->
+      <div class="rail-brand"><span class="brand-mark"><img src="/brand-logo" alt="ThinkOS" style="width:30px;height:30px;border-radius:8px;display:block;object-fit:cover"></span><span class="rail-brand-text">Think<i>OS</i></span>
+        <button type="button" class="rail-collapse-btn" @click="$store.nav.toggleCollapsed()"
+                :title="($store.nav.i18nTick, $store.nav.collapsed ? t('rail.expand') : t('rail.collapse'))"
+                :aria-label="($store.nav.i18nTick, $store.nav.collapsed ? t('rail.expand') : t('rail.collapse'))"
+                x-html="$store.nav.collapseIcon"></button>
+      </div>
+      <div class="navbar-brain">
+        <i data-ic="brain" class="brain-select-ico" aria-hidden="true"></i>
+        <select id="graphSource" class="graph-select">
+          <option value="brain">Brain Default</option>
+        </select>
+        <!-- New, rename, delete and "outside folder" live inside the brain picker panel now (brain-picker.js, 2026-11-09).
+             This hidden button stays only because app.js opens the outside-folder browser from its click. -->
+        <button class="graph-folder-btn" id="pickFolderBtn" hidden tabindex="-1" aria-hidden="true"><i data-ic="folder-open"></i></button>
+      </div>
+      <!-- "Go to page" (Ctrl K, go-to.js). Not on a phone: its header has its own button. -->
+      <button type="button" class="rail-search" data-goto title="Tìm hoặc đi tới" aria-label="Tìm hoặc đi tới" data-i18n-title="goto.open" data-i18n-aria="goto.open"><i data-ic="search"></i><span data-i18n="goto.open">Tìm hoặc đi tới</span><kbd id="goToKey">Ctrl K</kbd></button>
     </div>
-    <!-- GIỮA cuộn được - gom theo nhóm; nhóm foot (Hệ thống) tự ghim xuống đáy -->
+    <!-- The menu's sections (app-shell.js, nav-map.js). Settings stays at the foot; the rest scrolls when the window is short.
+         Labels read i18nTick: the dictionary is not reactive, and a row kept by its key would stay on the raw word. -->
     <div class="rail-nav">
-      <template x-for="g in $store.nav.groups" :key="g.label">
-        <div class="rail-group" :class="{ foot: g.foot, solo: g.solo, open: $store.nav.isOpen(g.label), 'has-active': g.items.some(it => it.id === $store.nav.active) }">
-          <button class="rail-grp-lbl" x-show="!g.solo" @click="$store.nav.toggleGroup(g.label)" :title="g.label">
-            <span class="rail-grp-ico" x-html="g.icon"></span>
-            <span class="grp-name" x-text="g.label"></span>
-            <span class="rail-dot" x-show="!$store.nav.isOpen(g.label) && $store.nav.groupUnread(g)" aria-hidden="true"></span>
-          </button>
-          <div class="rail-grp-items">
-            <!-- Nhãn mục đọc qua getter gọi t(), mà từ điển KHÔNG phải dữ liệu phản ứng của Alpine. Nhóm thường
-                 được dựng lại vì khoá :key="g.label" đổi khi từ điển về; khối "solo:chat" (Trò chuyện trên đầu,
-                 0.480.0) có khoá cố định nên giữ nguyên chữ vẽ lúc từ điển chưa về: rail hiện `page.chat.label`
-                 sau khi cập nhật (khách báo 05/11/2026). Đọc i18nTick ở đây để mọi mục tự vẽ lại khi đổi chữ. -->
-            <!-- 2026-12-21: a locked item (server/locked_slots.py) is dimmer and carries a lock at its right edge. -->
-            <template x-for="it in g.items" :key="it.id">
-              <button class="rail-item" :class="{ active: $store.nav.active === it.id, locked: !!it.locked }"
-                      @click="$store.nav.go(it.id)" :title="($store.nav.i18nTick, it.label)" :data-page="it.id">
-                <span class="rail-ico" x-html="($store.nav.i18nTick, it.icon)"></span>
-                <span class="rail-lbl" x-text="($store.nav.i18nTick, it.label)"></span>
-                <span class="rail-lock" x-show="it.locked" aria-hidden="true" x-html="it.locked ? $store.nav.lockIcon : ''"></span>
-                <span class="rail-dot" x-show="$store.nav.unread[it.id]" role="img"
-                      :aria-label="($store.nav.i18nTick, t('nav.unread'))" :title="($store.nav.i18nTick, t('nav.unread'))"></span>
-              </button>
-            </template>
-          </div>
-        </div>
+      <template x-for="s in $store.nav.sections.filter(s => s.id !== 'settings')" :key="s.id">
+        <button class="rail-item" :class="{ 'in-bar': $store.nav.inBar(s) }" :aria-current="$store.nav.section === s.id ? 'page' : null" @click="$store.nav.openSection(s.id)"
+                :title="($store.nav.i18nTick, s.label)" :aria-label="($store.nav.i18nTick, $store.nav.spoken(s))" :data-page="$store.nav.landing(s)">
+          <span class="rail-ico" x-html="s.svg"></span>
+          <span class="rail-lbl" x-text="($store.nav.i18nTick, s.label)"></span>
+          <span class="rail-dot" x-show="$store.nav.sectionUnread(s)" aria-hidden="true" :title="($store.nav.i18nTick, t('nav.unread'))"></span>
+        </button>
       </template>
-    </div>
-    <!-- Ô đổi ngôn ngữ GIAO DIỆN ngay trên hàng version: console.js đổ danh sách từ /settings
-         (lang_list - sổ đăng ký phía server, cùng nguồn với trang Cài đặt). Đổi là
-         JavisI18n.setLang áp NGAY trên máy này rồi mới lưu ui_lang lên server. Ẩn cho tới khi
-         có danh sách để không hiện một ô select trống. -->
-    <div class="rail-lang" id="railLangWrap" hidden>
-      <i data-ic="globe"></i>
-      <select id="railLang" class="rail-lang-sel" aria-label="Ngôn ngữ giao diện" data-i18n-aria="settings.ui_lang.title"></select>
-    </div>
-    <!-- ĐÁY cố định: nút thu/mở + version + tác giả -->
-    <div class="rail-foot">
-      <button class="rail-collapse-btn" @click="$store.nav.toggleCollapsed()"
-              :title="($store.nav.i18nTick, $store.nav.collapsed ? t('rail.expand') : t('rail.collapse'))"
-              x-html="$store.nav.collapseIcon"></button>
-      <div class="rf-meta">
-        <div class="rf-ver" id="railVersion">v0.0.0</div>
-        <a class="rf-author" href="https://thinkingschool.vn" target="_blank" rel="noopener">by Thinking School</a>
+      <div class="rail-end">
+        <template x-for="s in $store.nav.sections.filter(s => s.id === 'settings')" :key="s.id">
+          <button class="rail-item" :class="{ 'in-bar': $store.nav.inBar(s) }" :aria-current="$store.nav.section === s.id ? 'page' : null" @click="$store.nav.openSection(s.id)"
+                  :title="($store.nav.i18nTick, s.label)" :aria-label="($store.nav.i18nTick, $store.nav.spoken(s))" :data-page="$store.nav.landing(s)">
+            <span class="rail-ico" x-html="s.svg"></span>
+            <span class="rail-lbl" x-text="($store.nav.i18nTick, s.label)"></span>
+            <span class="rail-dot" x-show="$store.nav.sectionUnread(s)" aria-hidden="true" :title="($store.nav.i18nTick, t('nav.unread'))"></span>
+          </button>
+        </template>
       </div>
     </div>
+    <!-- Who is signed in; opens the user menu below (app-shell.js writes the name and the picture). -->
+    <button type="button" class="rail-user" data-user aria-haspopup="dialog" aria-expanded="false" aria-controls="userMenu">
+      <span class="user-av"></span><span class="user-name"></span>
+    </button>
   </nav>
 
+  <!-- Phones: the bottom bar. The sections that do not fit are in the "More" sheet, which is the menu above. -->
+  <nav class="phone-bar" aria-label="Menu chính" data-i18n-aria="shell.menu" x-data x-cloak>
+    <template x-for="s in $store.nav.phone.bar" :key="s.id">
+      <button type="button" class="bar-item" :aria-current="$store.nav.section === s.id ? 'page' : null" @click="$store.nav.openSection(s.id)"
+              :title="($store.nav.i18nTick, s.label)" :aria-label="($store.nav.i18nTick, $store.nav.spoken(s))" :data-page="$store.nav.landing(s)">
+        <span class="rail-ico" x-html="s.svg"></span>
+        <span class="bar-lbl" x-text="($store.nav.i18nTick, s.label)"></span>
+        <span class="rail-dot" x-show="$store.nav.sectionUnread(s)" aria-hidden="true"></span>
+      </button>
+    </template>
+    <button type="button" class="bar-item" id="moreBtn" aria-haspopup="dialog" aria-expanded="false" x-show="$store.nav.phone.more.length"
+            :aria-current="$store.nav.phone.more.some(s => s.id === $store.nav.section) ? 'true' : null"
+            :aria-label="($store.nav.i18nTick, $store.nav.spoken({ label: t('nav.more'), tabs: $store.nav.phone.more.flatMap(s => s.tabs) }))">
+      <span class="rail-ico"><i data-ic="ellipsis"></i></span>
+      <span class="bar-lbl" data-i18n="nav.more">Thêm</span>
+      <span class="rail-dot" x-show="$store.nav.phone.more.some(s => $store.nav.sectionUnread(s))" aria-hidden="true"></span>
+    </button>
+  </nav>
+
+  <!-- The user menu (app-shell.js): opened from the user row of the side menu or the picture in the phone's header. -->
+  <div class="user-menu" id="userMenu" role="dialog" aria-label="Menu người dùng" data-i18n-aria="um.title" hidden>
+    <button class="um-row" id="notificationTrigger" type="button" aria-haspopup="dialog" aria-expanded="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"></path>
+        <path d="M10 21h4"></path>
+      </svg>
+      <span data-i18n="noti.label">Thông báo</span>
+      <span class="notification-badge" id="notificationBadge" hidden>0</span>
+    </button>
+    <!-- ui-sound.js and theme.js write the title and the spoken name of these two, by what is true now. -->
+    <button class="um-row sound-toggle" id="soundToggle" type="button" aria-pressed="true">
+      <svg class="ic-son" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M11 5 6 9H3v6h3l5 4V5Z"/>
+        <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>
+      </svg>
+      <svg class="ic-soff" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M11 5 6 9H3v6h3l5 4V5Z"/>
+        <path d="m16 9 6 6M22 9l-6 6"/>
+      </svg>
+      <span data-i18n="um.sound">Âm thanh hiệu ứng</span>
+      <span class="um-val if-on" data-i18n="um.on">Bật</span><span class="um-val if-off" data-i18n="um.off">Tắt</span>
+    </button>
+    <button class="um-row theme-toggle" id="themeToggle" type="button" aria-pressed="false">
+      <!-- Trăng hiện ở tông tối, mặt trời hiện ở tông sáng (đổi qua CSS theo data-theme) -->
+      <svg class="ic-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z"/>
+      </svg>
+      <svg class="ic-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="4.1"/>
+        <path d="M12 2.6v2.1M12 19.3v2.1M4.35 4.35l1.5 1.5M18.15 18.15l1.5 1.5M2.6 12h2.1M19.3 12h2.1M4.35 19.65l1.5-1.5M18.15 5.85l1.5-1.5"/>
+      </svg>
+      <span data-i18n="um.theme">Giao diện</span>
+      <span class="um-val if-dark" data-i18n="settings.theme.dark">Tối</span><span class="um-val if-light" data-i18n="settings.theme.light">Sáng</span>
+    </button>
+    <!-- The interface language: console.js fills the list from /settings (lang_list) and unhides the row. A change shows
+         at once on this device (JavisI18n.setLang), then the server keeps it. -->
+    <label class="um-row" id="railLangWrap" hidden>
+      <i data-ic="globe"></i><span data-i18n="um.lang">Ngôn ngữ</span>
+      <select id="railLang" class="um-lang"></select>
+    </label>
+    <!-- Install as an app (PWA): app.js unhides it when the browser says it can (Chrome and Edge). On a phone
+         install-nudge.js adds its own row with a guide, which also covers Safari, and this one steps aside. -->
+    <button class="um-row install-app-btn" id="installAppBtn" type="button" hidden
+            title="Cài ThinkOS thành app riêng - mở từ Desktop/Dock, không lẫn giữa các tab" data-i18n-title="top.install_title">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <rect x="2" y="3" width="20" height="14" rx="2"/>
+        <path d="M8 21h8M12 17v4"/>
+        <path d="M12 6v6M9.5 9.5 12 12l2.5-2.5"/>
+      </svg>
+      <span data-i18n="top.install_label">Mở như app</span>
+    </button>
+    <button class="um-row" type="button" data-account><i data-ic="circle-user"></i><span data-i18n="page.account.label">Tài khoản</span></button>
+    <!-- The version: shown here for an account with no Settings; the owner has it in Settings, Updates, where
+         console-settings.js moves this very element. -->
+    <div class="ver-meta" id="verMeta">
+      <span class="gcard-tag" id="railVersion">v0.0.0</span>
+      <a class="rf-author" href="https://thinkingschool.vn" target="_blank" rel="noopener">by Thinking School</a>
+    </div>
+  </div>
+
   <section class="cview" id="cview" x-data x-cloak x-show="$store.nav.active !== 'home'" x-transition.opacity.duration.200ms>
-    <!-- 2026-12-14 (owner): no page heading. The title and its one-line description took a row on every page and said
-         nothing the menu had not already said; a page opens straight on its content. -->
+    <!-- The section's name, the page's main button and the tabs (app-shell.js). The page itself draws no title. -->
+    <header class="sec-head" id="sectionHead"></header>
     <div class="cview-body" id="cviewBody"></div>
   </section>
+
+  <!-- The chat's AI lost its connection (console.js drawEngineBanner): one strip over the content of every page. -->
+  <div class="ai-banner" id="aiBanner" role="alert"></div>
 
   <!-- Studio tách thành các trang sidebar riêng (console.js render vào #cviewBody).
        Editor + run-drawer giờ là overlay TOP-LEVEL (dùng từ trang Workflows/Agents). -->
@@ -1140,7 +1116,7 @@
   <script src="/static/fetch-gop.js?v=2"></script>
   <!-- Who is signed in, the owner or another account (account-mode.js, E2). Right after fetch-gop.js and before every
        file that calls the server: a member's page never sends an owner route (2026-12-17). -->
-  <script src="/static/account-mode.js?v=6"></script>
+  <script src="/static/account-mode.js?v=7"></script>
   <!-- Recently opened chats kept in this browser for an instant first paint (chat-cache.js, 2026-11-08). Before app.js. -->
   <script src="/static/chat-cache.js?v=1"></script>
   <!-- Code của từng trang nạp khi cần (nap-cham.js, 0.417.0): các file LỚN chỉ một trang dùng không còn chặn lúc mở app.
@@ -1154,6 +1130,9 @@
  ],
  "share": [
   "/static/share-page.js?v=1"
+ ],
+ "goto": [
+  "/static/go-to.js?v=3"
  ],
  "locked": [
   "/static/locked-page.css?v=1",
@@ -1191,7 +1170,7 @@
   "/static/file-editor.js?v=20"
  ],
  "statusline": [
-  "/static/status-line.js?v=2"
+  "/static/status-line.js?v=6"
  ],
  "congviec": [
   "/static/improvement-candidates.css?v=3",
@@ -1203,7 +1182,7 @@
   "/static/improvement-experiments.js?v=1",
   "/static/improvement-candidates.js?v=3",
   "/static/studio.js?v=49",
-  "/static/workspace.js?v=37"
+  "/static/workspace.js?v=38"
  ],
  "teams": [
   "/static/team-github.js?v=1",
@@ -1219,12 +1198,12 @@
   "/static/packs.js?v=8"
  ],
  "hoithoai": [
-  "/static/inbox-v5.css?v=22",
-  "/static/inbox-compact.css?v=14",
+  "/static/inbox-v5.css?v=24",
+  "/static/inbox-compact.css?v=15",
   "/static/date-range.css?v=1",
   "/static/chatbots-reply-policy.js?v=2",
   "/static/chatbots-try.js?v=1",
-  "/static/chatbots.js?v=26",
+  "/static/chatbots.js?v=27",
   "/static/conversations-filters.js?v=10",
   "/static/date-range.js?v=1",
   "/static/inbox-v5.js?v=4",
@@ -1234,7 +1213,7 @@
   "/static/inbox-agent-chat.js?v=9",
   "/static/ht-media.js?v=6",
   "/static/zalo-style.js?v=1",
-  "/static/conversations.js?v=50"
+  "/static/conversations.js?v=51"
  ],
  "usage": [
   "/static/usage.js?v=4"
@@ -1243,7 +1222,7 @@
   "/static/text-size-box.js?v=1"
  ],
  "webhooks": [
-  "/static/webhooks.css?v=2",
+  "/static/webhooks.css?v=3",
   "/static/webhooks.js?v=9"
  ],
  "resources": [
@@ -1255,20 +1234,20 @@
   "/static/set-password.js?v=2"
  ],
  "memberinbox": [
-  "/static/inbox-v5.css?v=22",
-  "/static/inbox-compact.css?v=14",
+  "/static/inbox-v5.css?v=24",
+  "/static/inbox-compact.css?v=15",
   "/static/member-inbox.css?v=2",
   "/static/zalo-style.js?v=1",
-  "/static/member-inbox.js?v=5"
+  "/static/member-inbox.js?v=6"
  ],
  "account": [
   "/static/member-account.css?v=7",
   "/static/profile-picture.css?v=1",
   "/static/set-password.css?v=2",
-  "/static/profile-picture.js?v=1",
+  "/static/profile-picture.js?v=3",
   "/static/set-password.js?v=2",
   "/static/member-background.js?v=4",
-  "/static/member-agents.js?v=5",
+  "/static/member-agents.js?v=6",
   "/static/member-account.js?v=8"
  ],
  "memberbrain": [
@@ -1293,7 +1272,7 @@
   "/static/models-order.js?v=3",
   "/static/models-panel.css?v=1",
   "/static/models-panel.js?v=2",
-  "/static/console-models.js?v=5"
+  "/static/console-models.js?v=6"
  ],
  "browser": [
   "/static/browser-panel.css?v=2",
@@ -1307,16 +1286,16 @@
  "nhiemvu": [
   "/static/task-model.js?v=1",
   "/static/date-range.css?v=1",
-  "/static/tasks.css?v=10",
+  "/static/tasks.css?v=12",
   "/static/date-range.js?v=1",
   "/static/tasks-stats.js?v=1",
-  "/static/tasks.js?v=15"
+  "/static/tasks.js?v=17"
  ],
  "logins": [
   "/static/login-vault.js?v=3"
  ],
  "terminal": [
-  "/static/code-term.js?v=3"
+  "/static/code-term.js?v=4"
  ],
  "learn": [
   "/static/backup-link.js?v=1"
@@ -1338,7 +1317,7 @@
   "/static/remote-access.js?v=2"
  ],
  "settings": [
-  "/static/console-settings.js?v=3"
+  "/static/console-settings.js?v=5"
  ],
  "apps": [
   "/static/console-apps.js?v=4"
@@ -1348,12 +1327,16 @@
   <script src="/static/auto-domain.js?v=1"></script>
   <script src="/static/i18n/index.js?v=3"></script>
   <!-- E2 (2026-12-17): the plugins' items in the side menu. -->
-  <script src="/static/rail-layout.js?v=8"></script>
+  <script src="/static/rail-layout.js?v=9"></script>
+  <!-- Which menu section and tab each page belongs to. -->
+  <script src="/static/nav-map.js?v=2"></script>
   <!-- Start-up screen logic (2026-11-09): right after the dictionary, before the page modules. -->
   <script src="/static/boot-splash.js?v=1"></script>
   <script src="/static/vendor/lucide-icons.js?v=23"></script>
   <script src="/static/icons.js?v=3"></script>
-  <script src="/static/ui-kit.js?v=1"></script>
+  <script src="/static/ui-kit.js?v=6"></script>
+  <!-- The menu's sections and the header above each page. -->
+  <script src="/static/app-shell.js?v=9"></script>
   <script src="/static/info-tip.js?v=2"></script>
   <!-- Timezone picker shared by the first-run setup and Settings (tz-picker.js, 0.443.0). -->
   <script src="/static/tz-picker.js?v=1"></script>
@@ -1444,36 +1427,36 @@
   <!-- Kéo đổi bề rộng cột ở trang đồ thị và trang Trò chuyện (0.148.0): nạp TRƯỚC app.js và console.js. -->
   <script src="/static/col-resize.js?v=2"></script>
   <script src="/static/ui-context.js?v=1"></script>
-  <script src="/static/ui-actions.js?v=4"></script>
+  <script src="/static/ui-actions.js?v=5"></script>
   <!-- Voice V2: nghe nói thẳng (Live), app.js gọi lười khi bấm mic ở chế độ Live. -->
   <script src="/static/voice-live.js?v=7"></script>
   <script src="/static/screen-awake.js?v=1"></script>
   <script src="/static/incoming-call.js?v=1"></script>
   <script src="/static/call-bar.js?v=1"></script>
-  <script src="/static/app.js?v=183"></script>
+  <script src="/static/app.js?v=184"></script>
   <!-- Pinned answers bar above the main chat, Partners and Chat (chat-pins.js, 2026-11-24). After app.js: it reads
        window.JavisChatPinHost. -->
   <script src="/static/chat-pins.js?v=1"></script>
   <!-- Sau app.js: dải việc nền đọc window.JavisSessions (app.js dựng) để biết phiên + brain. -->
-  <script src="/static/background-strip.js?v=5"></script>
+  <script src="/static/background-strip.js?v=8"></script>
   <!-- Thân bảng chọn model dùng chung: phải đứng TRƯỚC model-picker.js (thanh chat) và
        studio.js (ô Model của trợ lý) vì cả hai gọi window.JavisModelList lúc vẽ. -->
   <script src="/static/model-list.js?v=4"></script>
   <script src="/static/effort-slider.js?v=3"></script>
   <script src="/static/provider-logos.js?v=1"></script>
   <script src="/static/plan-limit.js?v=4"></script>
-  <script src="/static/model-picker.js?v=24"></script>
+  <script src="/static/model-picker.js?v=26"></script>
   <script src="/static/composer-plus.js?v=5"></script>
   <script src="/static/composer-folder.js?v=5"></script>
   <script src="/static/github-connect.js?v=24"></script>
   <!-- backup-link.js (the top of the sync box on the Self-learning page) loads with the lazy group "learn"
        (2026-12-13): only that page draws it. -->
-  <script src="/static/branding.js?v=11"></script>
+  <script src="/static/branding.js?v=12"></script>
   <script src="/static/quick-settings.js?v=11"></script>
   <script src="/static/chat-zoom.js?v=6"></script>
   <script src="/static/brains-ui.js?v=12"></script>
   <!-- Brain picker drawn by Javis over #graphSource (0.431.0): after brains-ui.js and app.js. -->
-  <script src="/static/brain-picker.js?v=4"></script>
+  <script src="/static/brain-picker.js?v=6"></script>
   <!-- One Reorder box (drag or arrows) for projects, pinned chats and tags (0.454.0). Before sessions-ui.js. -->
   <script src="/static/reorder-dialog.js?v=2"></script>
   <!-- One roomy box to write or fix a short text (notes, lessons, document descriptions). Before sessions-ui.js and
@@ -1504,7 +1487,7 @@
   <script src="/static/folder-picker.js?v=2"></script>
   <!-- Trang Coding (nhóm Code): mượn khung chat của app, nên nạp TRƯỚC console.js y như
        workspace.js để renderCoding uỷ quyền được. -->
-  <script src="/static/coding.js?v=13"></script>
+  <script src="/static/coding.js?v=14"></script>
   <!-- Console layer: console.js đăng ký store TRƯỚC khi Alpine khởi động (defer) -->
   <!-- connect-accounts.js (the account rows of the Apps page) loads with the lazy group "packs"
        (2026-12-14): only that page draws them. -->
@@ -1516,21 +1499,21 @@
   <!-- login-vault.js (the Cookies page) loads with the lazy group "logins" (2026-12-13). -->
   <!-- messenger-connect.js loads with the lazy group "packs" (2026-11-23): only the Apps page draws it. -->
   <script src="/static/voice-catalog.js?v=1"></script>
-  <script src="/static/console.js?v=235"></script>
-  <script src="/static/mobile-chat.js?v=17"></script>
+  <script src="/static/console.js?v=240"></script>
+  <script src="/static/mobile-chat.js?v=19"></script>
   <script src="/static/brain-view.js?v=1"></script>
   <script src="/static/push.js?v=6"></script>
-  <script src="/static/install-nudge.js?v=3"></script>
+  <script src="/static/install-nudge.js?v=5"></script>
   <!-- Mời tặng sao GitHub (0.324.0): thẻ hiện ở khoảnh khắc vui, xem server/star_nudge.py. -->
-  <link rel="stylesheet" href="/static/star-nudge.css?v=3">
-  <script src="/static/star-nudge.js?v=3"></script>
-  <script src="/static/notifications.js?v=27"></script>
+  <link rel="stylesheet" href="/static/star-nudge.css?v=6">
+  <script src="/static/star-nudge.js?v=4"></script>
+  <script src="/static/notifications.js?v=29"></script>
   <script src="/static/rail-unread.js?v=1"></script>
   <!-- Linh vật ở mép màn hình. Nạp SAU app.js vì nó chỉ được app.js gọi vào
        (setOrbState -> JavisPet.setState), và sau console.js để trang Cài đặt vẽ được thẻ chọn. -->
   <!-- Mascot menu the owner arranges (Settings > Mascot): load BEFORE pet.js, which builds its menu from it. -->
   <script src="/static/pet-menu.js?v=4"></script>
-  <script src="/static/pet.js?v=4"></script>
+  <script src="/static/pet.js?v=5"></script>
   <script src="/static/agent-avatar.js?v=4"></script>
   <!-- (Nút đổi tông TỐI ↔ SÁNG: theme.js đã nạp ở đầu khối script phía trên) -->
   <!-- Alpine self-host (dashboard/vendor): bản unpkg đo được 2.1s lúc first load + chết khi offline -->

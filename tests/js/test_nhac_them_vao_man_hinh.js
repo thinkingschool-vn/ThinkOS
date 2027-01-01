@@ -97,8 +97,8 @@ check("không bung ngay lúc mở trang: không còn hẹn giờ cố định t�
 check("chỉ nhắc khi đã dùng thật đủ 3 phút, cộng dồn và lưu lại qua các lần mở",
   /CAN_DUNG_MS\s*=\s*3 \* 60 \* 1000/.test(nudge) && nudge.indexOf("javis.install.da_dung_ms") !== -1
   && /if \(daDung\(\) < CAN_DUNG_MS \|\| dangBiChe\(\) \|\| dangGo\(\)\) return;/.test(nudge));
-check("CANARY: màn đăng nhập, bộ cài đặt lần đầu (.modal-overlay.open) hay ngăn kéo menu đang mở thì không đếm, không nhắc",
-  /\.modal-overlay\.open/.test(nudge) && /nav-open/.test(nudge));
+check("CANARY: màn đăng nhập, bộ cài đặt lần đầu (.modal-overlay.open) hay tấm \"Thêm\" đang mở thì không đếm, không nhắc",
+  /\.modal-overlay\.open/.test(nudge) && /more-open/.test(nudge));
 check("chỉ đếm khi trang đang hiện và người dùng vừa chạm hay gõ trong 1 phút",
   /visibilityState !== "hidden"/.test(nudge) && /CON_DUNG_MS/.test(nudge) && /"pointerdown", "keydown", "touchstart"/.test(nudge));
 check("không bung giữa lúc đang gõ", /function dangGo\(\)/.test(nudge) && /TEXTAREA/.test(nudge));
@@ -141,12 +141,12 @@ check("app.js đã bump ?v= (>= 96)", v("app.js") >= 96, v("app.js"));
 check("style.css đã bump ?v= (>= 72)", v("style.css") >= 72, v("style.css"));
 
 
-// ---- 7. Nút "Cài lên điện thoại" ở chân menu (0.450.0) ----
+// ---- 7. Nút "Cài lên điện thoại" (0.450.0; từ 2027-01-02 là một dòng của menu người dùng) ----
 // Chủ repo 04/11/2026: muốn một nút cố định ở menu điện thoại, bấm là ra hướng dẫn, đã cài
 // thì không hiện. Lời nhắc tự bung mỗi ngày không thay được nút này: ai đã bấm "Đừng nhắc nữa"
 // hay lỡ đóng mất thì không còn đường nào mở lại hướng dẫn.
 const ganNut = (nudge.match(/function ganNutMenu\(\)[\s\S]*?\n  \}/) || [""])[0];
-check("có hàm gắn nút vào chân menu", /\.rail-foot/.test(ganNut) && /rf-install/.test(ganNut));
+check("có hàm gắn nút vào menu người dùng", /getElementById\("userMenu"\)/.test(ganNut) && /rf-install/.test(ganNut));
 check("nút chỉ gắn trên ĐIỆN THOẠI và khi CHƯA chạy dạng app",
   /if \(!laDienThoai\(\) \|\| daLaApp\(\)\) return;/.test(ganNut));
 check("nút KHÔNG đọc cờ Đừng nhắc nữa (cờ đó chỉ tắt lời nhắc tự bung)",
@@ -155,28 +155,21 @@ check("bấm nút mở thẳng hướng dẫn, bỏ qua nhịp một ngày", /b\
 const moHD = (nudge.match(/function moHuongDan\(\)[\s\S]*?\n  \}/) || [""])[0];
 check("moHuongDan vẽ popup ở chế độ tự mở (không có nút Đừng nhắc nữa)",
   /ve\(true\)/.test(moHD) && /tuMenu \? ""/.test(nudge));
-check("moHuongDan đóng ngăn kéo menu trước khi mở", /nav-open/.test(moHD));
+check("moHuongDan đóng menu người dùng trước khi mở", /JavisShell\.closeUserMenu\(\)/.test(moHD));
 check("cài xong (appinstalled) thì gỡ nút",
   /addEventListener\("appinstalled", function \(\) \{[^}]*goNutMenu\(\)/.test(nudge));
 check("nút được gắn ngay lúc trang nạp, không đợi đủ thời gian dùng như lời nhắc",
   /function batDau\(\) \{\s*ganNutMenu\(\);/.test(nudge));
 check("nút dùng khoá i18n instl.rail", goiKhoa("instl.rail") && cauLa("instl.rail", "Cài lên điện thoại"));
-check("có style cho nút, ẩn trên máy tính", css.indexOf(".rail-foot .rf-install") !== -1
-  && /@media \(min-width: 861px\) and \(pointer: fine\) \{ \.rail-foot \.rf-install \{ display: none; \} \}/.test(css));
+check("có style cho nút, ẩn trên máy tính", css.indexOf(".user-menu .rf-install") !== -1
+  && /@media \(min-width: 861px\) and \(pointer: fine\) \{\s*\.user-menu \.rf-install \{ display: none; \}/.test(css));
+check("chỉ một lối cài: có nút này thì nút \"Mở như app\" nhường chỗ", css.includes(".user-menu:has(.rf-install) .install-app-btn { display: none; }"));
 check("install-nudge.js đã bump ?v= (>= 2)", v("install-nudge.js") >= 2, v("install-nudge.js"));
 
-// 2026-11-09 (owner: "nút install app bị vỡ"): a touch tablet or laptop gets the button in the 160px computer rail, where
-// "Install on phone" ran past the edge. There it shows a short label in the "Give a star" mould, and only the icon once
-// the rail folds; the phone drawer keeps the long label.
-const wideRail = (css.match(/@media \(min-width: 861px\) \{\n  \.rail-foot \.rf-install \{[\s\S]*?\n\}/) || [""])[0];
-check("computer-width rail: short label, star-sized, icon only when folded",
-  /rf-install-short">' \+ window\.t\("instl\.rail_short"\)/.test(nudge)
-  && goiKhoa("instl.rail_short") && cauLa("instl.rail_short", "Cài app")
-  && css.includes(".rail-foot .rf-install .rf-install-short { display: none; }")
-  && /\.rail-foot \.rf-install \{ min-width: 0; min-height: 32px; gap: 6px; font-size: 13px; \}/.test(wideRail)
-  && /\.rail-foot \.rf-install \.rf-install-chu \{ display: none; \}/.test(wideRail)
-  && /\.rail-foot \.rf-install \.rf-install-short \{ display: inline; \}/.test(wideRail)
-  && /\.rail\.collapsed \.rail-foot \.rf-install \{ flex: 0 0 auto; width: 32px; padding: 0; \}/.test(wideRail));
+// 2026-11-09: on a touch tablet the button ran past the edge of the narrow menu. Since 2027-01-02 it is a row of the
+// 260px user menu, the same at every width, so it needs no short label.
+check("một dòng như các dòng khác của menu, một nhãn cho mọi bề ngang", /b\.className = "um-row rf-install"/.test(nudge)
+  && !/rf-install-short|rail_short/.test(nudge + css));
 
 console.log();
 if (fails.length) {

@@ -216,46 +216,33 @@ check("cảnh báo dặn model đừng hứa việc đang chạy",
       "đừng hứa là việc đang chạy" in PLUGIN)
 
 
-# ─────────── 6. Dashboard: dải trạng thái ───────────
+# ─────────── 6. Dashboard: việc nền tìm ở đâu ───────────
+# 2027-01-02: dải việc nền nằm trên thanh trên cùng cũ và đi theo thanh đó (thiết kế 2027-01-01, mục 4). Trang Nhiệm vụ
+# liệt kê việc đang chạy, việc nằm chờ và công tắc tự vận hành; khung chat có dải riêng (chat-viec.js, không đổi).
+# background-strip.js chỉ còn hỏi số việc cho orb và giọng nói (tests/js/test_dai_viec_nen.js chạy thật).
 HTML = (DASHBOARD / "index.html").read_text(encoding="utf-8")
 STRIP = (DASHBOARD / "background-strip.js").read_text(encoding="utf-8")
 APPJS = (DASHBOARD / "app.js").read_text(encoding="utf-8")
-CONSOLE = (DASHBOARD / "console.js").read_text(encoding="utf-8")
-CSS = (DASHBOARD / "style.css").read_text(encoding="utf-8")
-# Từ 0.55.14 câu tiếng Việt của dải dời vào từ điển i18n, .js chỉ còn gọi khoá.
-# Nên soi CẢ HAI vế: dải gọi đúng khoá, và khoá đó trong vi.json nói đúng câu.
+TASKS = (DASHBOARD / "tasks.js").read_text(encoding="utf-8")
 _VI = json.loads((DASHBOARD / "i18n" / "vi.json").read_text(encoding="utf-8"))
 
-check("index.html có ô dải việc nền, mặc định ẩn",
-      'id="bgStrip"' in HTML and re.search(r'id="bgStrip"[^>]*hidden', HTML) is not None)
+check("không còn dải việc nền phủ lên các trang", "bgStrip" not in HTML and "innerHTML" not in STRIP)
 check("index.html nạp background-strip.js SAU app.js",
       HTML.index("background-strip.js") > HTML.index("app.js?v="))
-# 2026-11-29: the strip lives in the header status line, shown on every page, so the chat page no longer borrows it.
-check("dải nằm ở dòng trạng thái trên cùng, mọi trang đều thấy",
-      re.search(r'id="statusLine"[\s\S]{0,300}id="bgStrip"', HTML) is not None and '"bgStrip"' not in CONSOLE)
-check("dải hỏi /background kèm brain + chat_id", '"/background?brain="' in STRIP
-      and 'chat_id=' in STRIP)
-check("dải dùng tiền tố web: đúng như _notify_owner mong đợi", '"web:" + s' in STRIP)
-check("dải ẩn hẳn khi không có việc nào", "hide();" in STRIP and "e.hidden = true" in STRIP)
-check("dải ẩn luôn khi chỉ còn việc chờ tới giờ (mức idle)",
-      'muc !== "run" && muc !== "stall"' in STRIP)
-check("dải chỉ vẽ đúng việc gây ra mức đó, không đổ cả hàng đợi",
-      'x.status === "running" : !!x.stalled' in STRIP)
-check("dải có trần số chip", "MAX_CHIP" in STRIP)
-check("phần quyết định là hàm thuần, test bằng node được (tests/js/test_dai_viec_nen.js)",
-      "module.exports = { quyetDinh: quyetDinh" in STRIP)
-check("dải nói thẳng khi việc KHÔNG tự chạy",
-      "bgs.dau_stall" in STRIP
-      and "KHÔNG tự chạy" in _VI.get("bgs.dau_stall", "")
-      and "bgs.warn_xep_hang" in STRIP
-      and "AI tự vận hành" in _VI.get("bgs.warn_xep_hang", ""))
-check("dải không vẽ lại DOM khi trạng thái không đổi (đỡ nháy)",
-      "lastKey" in STRIP and "if (key === lastKey) { capNhatTuoi(); return; }" in STRIP)
-check("app.js làm tươi dải khi lượt xong và khi việc nền báo về",
+check("vẫn hỏi /background kèm brain + chat_id", '"/background?brain="' in STRIP and 'chat_id=' in STRIP)
+check("dùng tiền tố web: đúng như _notify_owner mong đợi", '"web:" + s' in STRIP)
+check("trang Nhiệm vụ có việc đang chạy", 'it.st === "run"' in TASKS and bool(_VI.get("nv.st.run")))
+check("trang Nhiệm vụ bật được tự vận hành, nói rõ khi nó đang tắt",
+      '"/kanban/orchestration"' in TASKS and "nv.orch.on_ok" in TASKS and "nv.orch.off_ok" in TASKS
+      and re.search(r'if \(S\.ai\.orch === "off" && S\.ai\.waiting\) \{\s*h \+=[^\n]*"nv\.orch\.waiting"[^\n]*data-act="orch" data-v="auto"', TASKS)
+      is not None and "AI tự vận hành đang tắt" in _VI.get("nv.orch.waiting", ""))
+check("trang khác báo một lần khi việc đã giao nằm chờ (tests/js/test_dai_viec_nen.js chạy thật)",
+      "JavisStatusLine.stall(where, Number(d.stalled_count)" in STRIP
+      and '"nv.orch.waiting"' in (DASHBOARD / "status-line.js").read_text(encoding="utf-8"))
+check("app.js hỏi lại khi lượt xong và khi việc nền báo về",
       APPJS.count("window.JavisBackground.refresh()") >= 2)
-check("app.js dọn dải khi đổi/mở hội thoại khác",
+check("app.js hỏi lại khi đổi/mở hội thoại khác",
       APPJS.count("window.JavisBackground.reset()") >= 2)
-check("CSS có hai tông run/stall", ".bg-run" in CSS and ".bg-stall" in CSS)
 
 
 if fails:

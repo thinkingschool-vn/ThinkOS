@@ -49,10 +49,9 @@ check("Errors and Software-on-this-machine only show when they have something",
 check("the same views draw the phone chips", /chips\.innerHTML = views\.map/.test(page));
 check("the left column shows on desktop, the chips on a phone",
   /@media \(max-width: 860px\)\{[\s\S]*?\.pl-side\{display:none\}[\s\S]*?\.pl-chips\{display:flex/.test(page));
-check("the page hides the shared header, its title sits in the left column",
-  // 2026-12-14 (owner): no page has the shared heading any more, the element left index.html.
-  /cv\.classList\.toggle\("cview-pl", id === "plugins"\)/.test(JS) && !/class="cview-head"/.test(D("index.html"))
-  && /pl-title">\$\{esc\(tt\("page\.plugins\.label"\)\)\}/.test(page));
+check("the page draws no title of its own",
+  // 2027-01-01: the section header above the page names it (app-shell.js), so the left column starts with its filters.
+  !/pl-title/.test(page) && !/class="cview-head"/.test(D("index.html")));
 check("the view survives leaving and coming back", /let _plView = "all";/.test(JS));
 // 2026-12-14: the Apps page moved to console-apps.js; it sets the view through the kit (K.plView), console.js keeps the variable.
 check("the Apps page lands on Software on this machine", /K\.plView = "machine";[^\n]*\n\s*try \{ Alpine\.store\("nav"\)\.go\("plugins"\)/.test(D("console-apps.js"))
@@ -84,11 +83,12 @@ check("layers and the toast are cleaned up when the page is left",
   /_pageLeave = \(\) => \{[\s\S]*?closeLayer\(true\);[\s\S]*?removeEventListener\("keydown", onKey\)/.test(page));
 
 // ---- 6. Ways to add a tool ----
-check("one Add button opens a sheet with store, chat and .zip", /data-add>/.test(page)
+check("one Add button, in the section header, opens a sheet with store, chat and .zip",
+  /JavisShell\.setAction\("plugins", \(\) => JavisShell\.mainButton\("plus", tt\("cs\.pl_add"\)\), openAdd\)/.test(page)
   && /cs\.pl_add_store_t/.test(page) && /cs\.pl_add_chat_t/.test(page) && /class="pl-opt" data-zip>/.test(page));
 check("the .zip button also stands on its own in the header", /<button type="button" class="pl-btn" data-zip>\$\{ic\("file-up"\)\}/.test(page));
 check("the .zip picker opens inside the click (no await before it)", /if \(d\.zip !== undefined\) \{ closeLayer\(true\); pickZip\(\); return; \}/.test(page));
-check("a phone gets a round + in the corner", /class="pl-fab" data-add/.test(page) && /\.pl-fab\{display:grid/.test(page));
+check("no second Add button floats over the list on a phone", !/pl-fab|pl-addbtn|data-add/.test(page));
 check("Ask in chat never overwrites a draft", /if \(!inp\.value\.trim\(\)\) \{ inp\.value = tt\("cs\.pl_chat_prompt"\)/.test(page));
 check("the folder help stays reachable in the Add sheet's (i)", /infoPair\(`\$\{esc\(tt\("cs\.pl_dir_a"\)\)\}/.test(page) && /plzip\.btn_info/.test(page) && /cs\.pl_dir_a/.test(page));
 

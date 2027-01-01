@@ -20,7 +20,6 @@
 .nv-side:hover { scrollbar-width: thin; }
 .nv-side:hover::-webkit-scrollbar { width: 6px; }
 .nv-side:hover::-webkit-scrollbar-thumb { background: var(--surface-3); border-radius: 3px; }
-.nv-title { font-size: 22px; font-weight: 700; margin: 4px 10px 10px; }
 .nv-li { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 0 10px; border: 0; border-radius: var(--radius-sm);
   background: none; color: var(--text); font: inherit; font-size: 16px; text-align: left; cursor: pointer; }
 .nv-lbl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -130,14 +129,6 @@
 .nv-btn.ghost { background: none; }
 .nv-btn.danger { color: var(--red); }
 .nv-btn:disabled { opacity: .45; cursor: default; }
-.nv-fab { position: fixed; right: max(22px, env(safe-area-inset-right, 0px)); bottom: calc(22px + env(safe-area-inset-bottom, 0px)); z-index: 20;
-  width: 56px; height: 56px; border-radius: 50%; border: 0; background: var(--accent); color: var(--on-accent, #1a0d05); cursor: pointer;
-  display: grid; place-items: center; box-shadow: var(--shadow-2); }
-.nv-fab .ic { width: 26px; height: 26px; }
-/* Room under the last row (owner, 2026-11-06): the round + floats over the page, so the list ends higher than it and
-   the last task's buttons are never covered. Desktop: 22px gap + 56px button + 18px air. */
-.nv-main, .nv-pbody { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
-
 /* ---- drawer, sheet, form ---- */
 .nv-scrim, .nv-sheet-scrim { position: fixed; inset: 0; background: var(--scrim, rgba(0,0,0,.45)); z-index: 60; }
 .nv-drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(440px, 100vw); z-index: 61; overflow: auto; background: var(--nv-panel);
@@ -189,7 +180,7 @@
 .nv-opts { gap: 12px; }
 .nv-apr { display: flex; align-items: center; gap: 8px; }
 .nv-lvl.full { font-weight: 700; color: var(--accent); }
-.nv-toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 80;
+.nv-toast { position: fixed; left: 50%; bottom: calc(24px + max(env(safe-area-inset-bottom, 0px), var(--bar-h, 0px))); transform: translateX(-50%); z-index: 80;
   max-width: calc(100vw - 32px); padding: 12px 16px; border-radius: var(--radius-md); background: var(--text); color: var(--bg); font-size: 15px;
   box-shadow: var(--shadow-2); display: flex; align-items: center; gap: 12px; }
 .nv-toast[hidden] { display: none; }
@@ -218,11 +209,7 @@
   .nv-rrow { gap: 10px; padding: 12px; }
   .nv-row2 { grid-template-columns: 1fr; }
   .nv-ppad > .nv-sec2, .nv-ppad > form.nv-sec2 { margin-top: 14px; }
-  /* Owner, 06/11/2026: on a phone the + sat 76px up, over the "Đang bật" switch at the end of a loop's detail. No bar
-     sits under it on the Tasks page, so it goes down to the corner, and the page ends with room for it: the last row
-     always scrolls clear of the button (56px + 18px gap + a little air). */
-  .nv-fab { bottom: calc(18px + env(safe-area-inset-bottom, 0px)); }
-  .nv-pbody { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
+  .nv-pbody { padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
 }
 
 /* ---- tab "Mine" (0.423.0) ---- */
@@ -825,7 +812,7 @@ button.nv-hs-t:active { transform: scale(.97); }
   clip-path: polygon(50% 0, 100% 38%, 62% 100%, 0 62%); animation-duration: .85s; }
 @keyframes nvSpark { from { transform: translate(0, 0) scale(.5); opacity: 1; } to { transform: translate(var(--dx), var(--dy)) scale(1.1); opacity: 0; } }
 .nv-confetti { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 95; pointer-events: none; }
-.nv-pop { position: fixed; z-index: 85; right: calc(22px + env(safe-area-inset-right, 0px)); bottom: calc(88px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: flex-end; gap: 4px;
+.nv-pop { position: fixed; z-index: 85; right: calc(22px + env(safe-area-inset-right, 0px)); bottom: calc(88px + max(env(safe-area-inset-bottom, 0px), var(--bar-h, 0px))); display: flex; align-items: flex-end; gap: 4px;
   flex-direction: row-reverse; max-width: min(340px, calc(100vw - 44px)); pointer-events: none; }
 .nv-pop[hidden] { display: none; }
 .nv-pop .nv-star { width: 56px; height: 56px; }
@@ -877,7 +864,7 @@ button.nv-hs-t:active { transform: scale(.97); }
   .nv-ptabs .nv-tabs button { gap: 7px; min-height: 44px; padding: 0 10px; white-space: nowrap; }
   .nv-ptabs .nv-tabs button > .nv-n { min-width: 0; padding: 0 7px; border-radius: 999px; background: var(--surface-2); font-size: 12.5px; font-weight: 700; line-height: 1.6; }
   .nv-ptabs .nv-tabs button.on > .nv-n { background: var(--accent-wash); color: var(--accent-ink); }
-  .nv-pop { right: calc(14px + env(safe-area-inset-right, 0px)); bottom: calc(146px + env(safe-area-inset-bottom, 0px)); max-width: calc(100vw - 28px); }
+  .nv-pop { right: calc(14px + env(safe-area-inset-right, 0px)); bottom: calc(146px + max(env(safe-area-inset-bottom, 0px), var(--bar-h, 0px))); max-width: calc(100vw - 28px); }
 }
 @media (max-width: 380px) {
   .nv-pus .nv-hs-t { padding: 9px 5px 8px; }

@@ -54,6 +54,16 @@ check("brains-ui exposes setDefault and posts it to the server", () => {
   assert.ok(/window\.JavisBrains = \{[^}]*setDefault/.test(src));
 });
 
+// A phone's Back (app-shell.js backCloses): the browser check opens the real list.
+check("the list takes a history step when it opens and gives it back however it closes", () => {
+  const src = read("brain-picker.js");
+  const show = src.slice(src.indexOf("  function show() {"), src.indexOf("  // The brains whose rows"));
+  const close = src.slice(src.indexOf("  function close() {"), src.indexOf("  btn.addEventListener(\"click\", function () { if (open)"));
+  assert.ok(show.includes("stepOut = root.JavisShell.backCloses(close);"));
+  assert.ok(close.includes("stepOut();"), "every way out goes through close()");
+  assert.equal((src.match(/open = false/g) || []).length, 2, "the first value, and close(): nothing else shuts it");
+});
+
 // Sub brains (F1, 2026-12-16): nested under their main brain.
 const B = (brainName, parent, extra) => Object.assign({ brainName, parent: parent || "", group: "" }, extra || {});
 check("sub brains sit under their main brain, in the order given", () => {

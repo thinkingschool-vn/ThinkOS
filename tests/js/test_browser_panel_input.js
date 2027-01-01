@@ -147,10 +147,11 @@ check("its text is 17px, so a phone does not zoom in", /\.bw-home-box input \{[^
 
 // ---- wiring
 const cs = D("console.js");
-check("the page has no page header: its height goes to the web page",
-  // 2026-12-14 (owner): no page has the shared heading any more, the element left index.html.
-  /cv\.classList\.toggle\("cview-brw", id === "browser"\)/.test(cs) && !/class="cview-head"/.test(D("index.html")));
-check("the page sits under Capabilities, after Coding", /"terminal", "coding", "browser"/.test(cs));
+// 2027-01-01: the section header stands above every page, the browser's too, so its height no longer goes to the web page.
+check("the section header is the only one: the browser panel draws no title of its own",
+  /<header class="sec-head" id="sectionHead"><\/header>/.test(D("index.html")) && !/class="cview-head"/.test(D("index.html"))
+  && !/<h1|page\.browser\.label/.test(D("browser-panel.js")));
+check("the page is listed after Coding", /"terminal", "coding", "browser"/.test(cs));
 check("every page list knows it", /"coding", "browser"/.test(D("ui-actions.js")) && /"coding", "browser"/.test(R("server/ui_targets.py")));
 check("index.html lazy-loads the script and its CSS", /"browser": \[\s*"\/static\/browser-panel\.css\?v=\d+",\s*"\/static\/browser-marks\.js\?v=\d+",\s*"\/static\/browser-exts\.js\?v=\d+",\s*"\/static\/browser-panel\.js\?v=\d+"\s*\]/.test(D("index.html")));
 check("leaving the page closes the connection", /JavisBrowser\.leave\(\)/.test(cs));

@@ -151,8 +151,6 @@
       '<div class="cview-section cb-wrap">' +
         '<div class="cb-bar">' +
           '<input class="cb-search" placeholder="' + esc(window.t("cb.tim_ph")) + '">' +
-          '<button class="s-btn cb-new" type="button">' + ic("plus") + ' ' +
-            esc(window.t("cb.bot_moi")) + '</button>' +
         '</div>' +
         '<div class="cb-loc"></div>' +
         // One short line stays on the page; the rest of the intro folds behind (i) (0.214.0).
@@ -164,7 +162,8 @@
           esc(window.t("cb.intro_7")) + '<br>' + esc(window.t("cb.intro_8"))) +
         '<div class="cb-grid"></div>' +
       '</div>';
-    host.querySelector(".cb-new").onclick = function () { moForm(null); };
+    var shell = window.JavisShell;
+    if (shell) shell.setAction("conversations", function () { return shell.mainButton("plus", window.t("cb.bot_moi")); }, function () { moForm(null); });
     var s = host.querySelector(".cb-search");
     s.oninput = function () { _q = s.value.trim().toLowerCase(); ve(); };
     tai();

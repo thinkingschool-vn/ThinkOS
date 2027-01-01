@@ -80,8 +80,9 @@ check("the Chatbot page opens for a member only after the server says so", () =>
   assert.equal(L.memberPage("conversations"), false);
   L.setMemberExtra(M.hasInbox({ ok: true, accounts: [{ id: "telegram:1" }] }) ? ["conversations"] : []);
   assert.equal(L.memberPage("conversations"), true);
-  assert.deepEqual(L.memberGroups([{ id: "viec", ids: ["tasks", "workspace", "teams", "conversations"] }]),
-    [{ id: "viec", ids: ["conversations"] }]);
+  // The menu is built by nav-map.js since 2027-01-01.
+  const menu = require("../../dashboard/nav-map.js").build({ member: true, canOpen: L.memberPage, plugins: [], locked: [], order: null });
+  assert.ok(menu.find(s => s.id === "customers").tabs.some(x => x.id === "conversations") && menu.every(s => s.tabs.every(x => L.memberPage(x.id.split(":")[0]))));
   L.setMemberExtra(M.hasInbox({ ok: true, accounts: [] }) ? ["conversations"] : []);
   assert.equal(L.memberPage("conversations"), false);
 });

@@ -34,7 +34,8 @@ const CON = D("console.js");
 const HTML = D("index.html");
 const CSS = D("style.css");
 // Bảng bí danh lệnh nói ở server: nhãn đổi thì nói tên mới cũng phải mở được đúng trang.
-const SRV2 = fs.readFileSync(path.join(ROOT, "server", "ui_targets.py"), "utf8");
+// The page alias table: ui_targets.py and the page finder both read this file.
+const ALIASES = JSON.parse(fs.readFileSync(path.join(ROOT, "dashboard", "page-aliases.json"), "utf8"));
 // 0.55.14 đưa chữ tiếng Việt của dashboard vào từ điển i18n: chatbots.js gọi `window.t("khoa")`,
 // câu chữ nằm ở vi.json. Nên mọi khẳng định về LỜI trang nói phải soi ĐỦ HAI VẾ - giao diện gọi
 // đúng khoá, VÀ khoá đó mang đúng câu. Soi một vế thôi là test hở: chỉ kiểm khoá thì đổi nội
@@ -60,12 +61,10 @@ check("module phơi ra đúng một cửa vào", /window\.JavisChatbots\s*=\s*\{
 // là nguồn icon + nhãn, và là bí danh cho lệnh nói / bookmark cũ) nhưng KHÔNG được hiện thành
 // một mục trên thanh bên: trang Chatbot là tab của trang Hội thoại từ 0.61.0.
 check("console vẫn biết id chatbots (nguồn icon, nhãn, bí danh)", /"chatbots"/.test(CON));
-// 0.62.5: `chatbots` nằm trong RAIL_AN nhưng KHÔNG nằm trong `ids` của nhóm nào, nên tới
-// 0.62.4 nó rơi qua nhánh "mục chưa xếp nhóm" và hiện ra ở CUỐI nhóm Hệ thống - cạnh Tài
-// khoản, đúng chỗ chẳng ai ngờ (chủ repo thấy 21/09). Lọc phải áp cho cả nhánh đó.
-check("CANARY: mục chưa xếp nhóm cũng phải đi qua RAIL_AN",
-  /RAIL_ITEMS\.filter\(i => !seen\.has\(i\.id\) && !RAIL_AN\.has\(i\.id\)\)/.test(CON));
-// Hidden items (including chatbots) are checked through railGroups in test_settings_tabs.js.
+// Until 2027-01-01 a page outside every group fell through to the end of the System group, and `chatbots` once showed
+// there. The menu now lists only the tabs nav-map.js names.
+check("CANARY: chatbots không tự hiện thành một tab trên menu",
+  !require("../../dashboard/nav-map.js").SECTIONS.some((s) => s.tabs.includes("chatbots")));
 check("console định tuyến sang trang Chatbot",
   /if \(id === "chatbots"\) return renderChatbots\(el\)/.test(CON));
 check("console uỷ quyền cho module chứ không tự vẽ lại",
@@ -78,7 +77,8 @@ check("CSS của trang đã có", /\.cb-grid/.test(CSS) && /\.cb-card/.test(CSS)
 // ============================================================
 check("có lưới thẻ", /class="cb-grid"/.test(CB));
 check("có ô tìm bot theo tên", /class="cb-search"/.test(CB) && /_q/.test(CB));
-check("có nút tạo bot mới", /class="s-btn cb-new"/.test(CB));
+// 2027-01-01: it is the main button of the section header.
+check("có nút tạo bot mới", /setAction\("conversations",[^\n]*mainButton\("plus", window\.t\("cb\.bot_moi"\)\)[^\n]*moForm\(null\)/.test(CB));
 check("mỗi bot một thẻ, dựng bằng vòng lặp", /ds\.forEach\(function \(b\) \{ box\.appendChild\(the\(b\)\)/.test(CB));
 check("thẻ nào cũng có bật/tắt tại chỗ", /cb-toggle/.test(CB));
 check("thẻ nào cũng có sửa", /cb-edit/.test(CB));
@@ -515,8 +515,8 @@ check("tab đúng tên mới (Chatbot v5: Hội thoại, Bot, Kênh, Thống kê
   VI["ib.tab_inbox"] === "Hội thoại" && VI["ht.tab_bot"] === "Bot" && VI["ib.tab_kenh"] === "Kênh" &&
   VI["ht.tab_kenh"] === undefined && VI["ht.tab_chatbot"] === undefined);
 check("nói tên mới cũng mở đúng trang",
-  SRV2.includes('"hom thu bot": "conversations"') && SRV2.includes('"tai khoan bot": "conversations"') && SRV2.includes('"kenh cua bot": "conversations"') &&
-  SRV2.includes('"tao chatbot": "chatbots"'));
+  ALIASES["hom thu bot"] === "conversations" && ALIASES["tai khoan bot"] === "conversations" && ALIASES["kenh cua bot"] === "conversations" &&
+  ALIASES["tao chatbot"] === "chatbots");
 
 // ============================================================
 // 7. Luật chung của dashboard

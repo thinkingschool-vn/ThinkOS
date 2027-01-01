@@ -15,6 +15,7 @@
     toast, saveSetting, navigateTo, freshSettings, parkQuickSet, recomputeGraph, renderPage, fbrain,
     uiLangChoices, uiLangForServer, _taiLaiKhiSan, _updCause,
   } = K;
+  let _verMeta = null;   // the version and who makes ThinkOS: one element of index.html, moved into the Updates tab
 
   // ============================================
   // Trang Mức dùng (token & chi phí Javis tự đo, có đồ thị 14 ngày)
@@ -307,7 +308,7 @@
     const myGen = K.renderGen();
     el.innerHTML = `<div class="cl-wrap">
       <section class="upd-card" aria-label="${window.t("cs.upd_aria")}">
-        <div class="upd-title"><span class="upd-name">ThinkOS</span><span class="gcard-tag" id="updVerTag">…</span></div>
+        <div class="upd-title"><span class="upd-name">ThinkOS</span><span id="updVerSlot"></span></div>
         <div class="gcard-meta" id="updVerMeta">${window.t("cs.upd_checking")}</div>
         <div class="upd-changes" id="updVerChangelog"></div>
         <div class="js-actions">
@@ -321,6 +322,8 @@
       </section>
       <div id="clTimeline"><div class="cl-note">${window.t("cs.cl_loading")}</div></div>
     </div>`;
+    _verMeta = _verMeta || document.getElementById("verMeta");   // off the page between two visits of this tab
+    el.querySelector("#updVerSlot").replaceWith(_verMeta);
     // Thẻ "Ủng hộ Javis" (star-nudge.js): ai muốn tặng sao lúc nào cũng tìm được ở đây.
     const _snGo = el.querySelector(".sn-ho .sn-go");
     if (_snGo) _snGo.onclick = () => window.JavisStar.open();
@@ -433,7 +436,7 @@
       }).join("");
     };
     const loadVersion = async () => {
-      const tag = q("updVerTag"), meta = q("updVerMeta"), update = q("updVerUpdate"), changes = q("updVerChangelog");
+      const tag = q("railVersion"), meta = q("updVerMeta"), update = q("updVerUpdate"), changes = q("updVerChangelog");
       if (!tag || !meta || !update) return;
       meta.textContent = window.t("cs.upd_checking");
       let j = {}; try { j = await (await fetch("/version", { cache: "no-store" })).json(); }
@@ -1055,6 +1058,7 @@
       <section id="settings-panel" class="settings-tab-content" role="tabpanel"
         aria-labelledby="settings-tab-${tab}" tabindex="0" data-settings-tab="${tab}"></section>
     </div>`;
+    JavisUiKit.revealTab(el);
     const select = (id) => {
       navigateTo("settings", true, id);
       const btn = document.getElementById("settings-tab-" + id);

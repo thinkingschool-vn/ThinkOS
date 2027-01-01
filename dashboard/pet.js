@@ -302,6 +302,10 @@
     } catch (e) { return d || k; }
   }
   function kep(n, a, b) { return Math.max(a, Math.min(b, n)); }
+  // The height the mascot was put at, held above the phone's bottom bar (--bar-h is 0 where there is none).
+  function petTop(pos) {
+    return "min(" + (pos * 100).toFixed(2) + "%, calc(100% - var(--bar-h, 0px) - var(--pet-size, 72px) / 2))";
+  }
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
@@ -565,7 +569,7 @@
     el.style.setProperty("--pet-size", cfg.size + "px");
     veMat(dangChop ? "blink" : mood);   // đổi mép thì hai mắt dồn sang phía kia
     liecLuc = 0;                        // và chọn lại hướng liếc ngay
-    el.style.top = (cfg.pos * 100).toFixed(2) + "%";
+    el.style.top = petTop(cfg.pos);
     el.style.left = cfg.side === "left" ? "0px" : "";
     el.style.right = cfg.side === "right" ? "0px" : "";
     el.hidden = !cfg.enabled || dangChanCua();
@@ -930,9 +934,10 @@
     menu.style.marginTop = "";
     var r = menu.getBoundingClientRect();
     if (!r.height) return;
-    var le = 8, dich = 0;
+    var bar = document.querySelector(".phone-bar");   // not a place for a menu row
+    var le = 8, dich = 0, floor = window.innerHeight - le - (bar ? bar.offsetHeight : 0);
     if (r.top < le) dich = le - r.top;
-    else if (r.bottom > window.innerHeight - le) dich = (window.innerHeight - le) - r.bottom;
+    else if (r.bottom > floor) dich = floor - r.bottom;
     if (dich) menu.style.marginTop = Math.round(dich) + "px";
   }
 
@@ -954,7 +959,7 @@
       var y = kep((e.clientY - keo.dy) / Math.max(window.innerHeight, 1), 0.06, 0.94);
       cfg.pos = y;
       cfg.side = e.clientX < window.innerWidth / 2 ? "left" : "right";
-      el.style.top = (y * 100).toFixed(2) + "%";
+      el.style.top = petTop(y);
       // Sang mép khác là đổi luôn hướng liếc; chờ hết nhịp đảo mắt (3,6 đến 6,8 giây) thì
       // vừa thả tay ra con pet còn nhìn trổ ra ngoài màn hình một lúc lâu.
       if (el.dataset.side !== cfg.side) { el.dataset.side = cfg.side; veMat(mood); liecLuc = 0; }

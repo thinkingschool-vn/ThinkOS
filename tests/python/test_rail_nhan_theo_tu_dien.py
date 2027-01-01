@@ -29,12 +29,13 @@ def check(name: str, condition: bool) -> None:
 
 
 _rail = INDEX.split('<div class="rail-nav">', 1)[1].split("</nav>", 1)[0]
-_muc = _rail.split('<template x-for="it in g.items"', 1)[1].split("</template>", 1)[0]
+# 2027-01-01: the menu draws the sections twice, Settings on its own at the foot; both must follow the dictionary.
+_rows = [x.split("</template>", 1)[0] for x in _rail.split('<template x-for="s in $store.nav.sections')[1:]]
 
-check("chữ của mục rail đọc i18nTick", 'x-text="($store.nav.i18nTick, it.label)"' in _muc)
-check("tooltip của mục rail đọc i18nTick", ':title="($store.nav.i18nTick, it.label)"' in _muc)
-check("không còn chỗ vẽ it.label trần trong mục rail",
-      'x-text="it.label"' not in _muc and ':title="it.label"' not in _muc)
+check("chữ của mục rail đọc i18nTick", len(_rows) == 2 and all('x-text="($store.nav.i18nTick, s.label)"' in r for r in _rows))
+check("tooltip của mục rail đọc i18nTick", all(':title="($store.nav.i18nTick, s.label)"' in r for r in _rows))
+check("không còn chỗ vẽ nhãn trần trong mục rail",
+      all('x-text="s.label"' not in r and ':title="s.label"' not in r for r in _rows))
 
 
 if fails:

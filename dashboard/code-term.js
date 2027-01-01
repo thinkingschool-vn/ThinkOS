@@ -6,7 +6,7 @@
 //
 // "Code" là một KHU VỰC trên rail chứ không phải một trang: mỗi chức năng là MỘT MỤC trong
 // nhóm đó. Hôm nay có Terminal; thêm chức năng sau (trình sửa code, git, chạy test) = thêm
-// một dòng vào CHUC_NANG bên dưới + khai id ở console.js (RAIL_ITEMS, RAIL_GROUPS, VIEW_META,
+// một dòng vào CHUC_NANG bên dưới + khai id ở console.js (RAIL_ITEMS, nav-map.js, VIEW_META,
 // CODE_PAGES). Không phải dựng lại khung.
 //
 // xterm.js nạp LƯỜI: 285KB không nên nằm trong đường khởi động của dashboard khi phần lớn lượt

@@ -3,8 +3,8 @@
 
        node tests/js/test_member_menu_late.js
 
-   - the group that was open last unfolds once it has its items (boot fell back to the only group with one), never over
-     a group the person opened meanwhile or a page they are on;
+   - the menu is drawn again with the new page in it, and the page on screen stays (2027-01-01: sections do not fold,
+     so there is no group to unfold any more);
    - a link to one of these pages (#p=tasks, #task=...) says "loading" and then opens the page; a page that stays the
      owner's still says so;
    - a right given or taken while its page is open redraws the page. */
@@ -22,45 +22,38 @@ async function check(name, fn) {
   catch (e) { console.error("FAIL " + name + ": " + e.message); failed++; }
 }
 
-// opened: the group boot opened; saved: the group open last; fell: boot fell back; has: the pages the server opens
-function page({ active = "chat", opened = "he_thong", saved = "viec", fell = true, refused = "" }) {
+function page({ active = "chat", refused = "" }) {
   let extra = [];
   const el = { innerHTML: "", querySelector: () => null }, went = [], drawn = [], pages = [];
-  const nav = { active, opened, i18nTick: 0, go(id) { went.push(id); this.active = id; } };
+  const nav = { active, i18nTick: 0, go(id) { went.push(id); this.active = id; } };
   const answers = {};
   const ctx = { console, OWNER_ONLY_PAGE: "owner-only", esc: String, ic: () => "", body: () => el,
-    Alpine: { store: () => nav }, renderPage: (id) => pages.push(id), railOpenSaved: () => saved, _railTick() {},
+    Alpine: { store: () => nav }, renderPage: (id) => pages.push(id), _railTick() { nav.i18nTick++; },
     pageOpen: (id) => id === "chat" || id === "account" || extra.includes(id),
-    railGroupIds: () => [{ id: "viec", ids: ["workspace", "tasks"].filter((x) => extra.includes(x)) }, { id: "he_thong", ids: ["account"] }],
     fetch: async (url) => ({ ok: true, json: async () => (url.includes("background") ? { shown: answers.tasks }
       : url.includes("agents") ? { agents: answers.workspace ? [1] : [] } : { accounts: [] }) }) };
   ctx.window = { t: (k) => k, JavisAccount: { ready: Promise.resolve({ member: true }) }, JavisRailLayout: { setMemberExtra: (x) => { extra = x; } },
     JavisMemberBackground: { refresh: () => drawn.push(1) } };
   vm.createContext(ctx);
   vm.runInContext(cut("  const _memberHas = {};", "  // Its rights can change while it is signed in") + cut("  function renderOwnerOnly(el) {", "  function khoiPhucTrang()")
-    + `\n_railFell = ${JSON.stringify(fell ? opened : "")}; _refusedPage = ${JSON.stringify(refused)};`
+    + `\n_refusedPage = ${JSON.stringify(refused)};`
     + "\nthis.load = loadMemberPages; this.refusedLine = renderOwnerOnly;", ctx);
-  return { nav, el, went, drawn, pages, refusedLine: () => ctx.refusedLine(el), load: (has) => { Object.assign(answers, has); return ctx.load(); } };
+  return { nav, extra: () => extra.join(), el, went, drawn, pages, refusedLine: () => ctx.refusedLine(el), load: (has) => { Object.assign(answers, has); return ctx.load(); } };
 }
 
 (async () => {
-  await check("the group open last unfolds once Tasks is in it", async () => {
-    const p = page({});
-    await p.load({ tasks: true });
-    assert.equal(p.nav.opened, "viec");
-  });
-  await check("... also when the right comes later", async () => {
+  await check("the menu is drawn again with Tasks once the right is known, also when it comes later", async () => {
     const p = page({});
     await p.load({});
-    assert.equal(p.nav.opened, "he_thong", "nothing in it yet");
+    assert.deepEqual([p.extra(), p.nav.i18nTick], ["", 1], "nothing yet");
     await p.load({ tasks: true });
-    assert.equal(p.nav.opened, "viec");
+    assert.deepEqual([p.extra(), p.nav.i18nTick], ["tasks", 2]);
   });
-  await check("... not over a group the person opened or folded, nor away from the page they are on", async () => {
-    for (const how of [{ fell: false }, { opened: "", fell: false }, { active: "account" }, { saved: "" }]) {
-      const p = page(how), was = p.nav.opened;
+  await check("... and the page on screen stays", async () => {
+    for (const active of ["chat", "account"]) {
+      const p = page({ active });
       await p.load({ tasks: true });
-      assert.equal(p.nav.opened, was, JSON.stringify(how));
+      assert.deepEqual([p.nav.active, p.went, p.pages], [active, [], []]);
     }
   });
   await check("a link to Tasks waits for the answer, then opens the page", async () => {
@@ -96,9 +89,6 @@ function page({ active = "chat", opened = "he_thong", saved = "viec", fell = tru
     p.el.innerHTML = "as it was";
     await p.load({});
     assert.equal(p.el.innerHTML, "as it was");
-  });
-  await check("boot remembers the group it fell back to", () => {
-    assert.ok(src.includes("if (nav.opened !== was) _railFell = nav.opened;"));
   });
   if (failed) { console.error(failed + " failed"); process.exit(1); }
   console.log("ALL OK");

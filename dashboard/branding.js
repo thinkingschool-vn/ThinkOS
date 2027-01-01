@@ -302,9 +302,6 @@
 
   function bind() {
     _injectDomCss();
-    var sBtn = $("settingsBtn");
-    if (sBtn) sBtn.addEventListener("click", function () { setTimeout(loadExtras, 50); });
-
     var li = $("brandLogoInput");
     if (li) li.addEventListener("change", function (e) {
       var f = e.target.files && e.target.files[0];
