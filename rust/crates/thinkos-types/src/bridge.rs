@@ -23,6 +23,9 @@ pub struct Hello {
     pub v: u32,
     /// 32 random bytes in hex.
     pub key: String,
+    /// Where [`crate::line`] is spoken, with the same key. Missing when it is off.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub line_port: Option<u16>,
 }
 
 impl fmt::Debug for Hello {
@@ -90,6 +93,7 @@ mod tests {
         let hello = Hello {
             v: PROTOCOL_VERSION,
             key: "not-for-logs".into(),
+            line_port: Some(1),
         };
         assert!(!format!("{hello:?}").contains("not-for-logs"));
     }

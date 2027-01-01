@@ -5,6 +5,8 @@ use std::{
 
 use thiserror::Error;
 
+use crate::RustEngine;
+
 const DEFAULT_HOST: &str = "127.0.0.1";
 const DEFAULT_PORT: u16 = 7787;
 
@@ -25,6 +27,7 @@ Usage: thinkos-server [options]
 
 A value can also be written as --port=8000. A flag wins over its variable.
 THINKOS_RUST_READS=0 leaves every read to Python.
+THINKOS_RUST_ENGINE lists the parts of a chat turn done here: api,mcp,process (default api,mcp). 0 leaves all to Python.
 ";
 
 /// Where the server listens.
@@ -38,6 +41,8 @@ pub struct Config {
     pub app_root: PathBuf,
     /// Whether this server does the reads that Python hands over. Off, Python does them all.
     pub rust_reads: bool,
+    /// Which parts of a chat turn this server does.
+    pub rust_engine: RustEngine,
 }
 
 /// What the command line asked for.
@@ -51,6 +56,8 @@ pub enum Launch {
 pub enum ConfigError {
     #[error("{name}={value:?} is not a port number (0 to 65535)")]
     InvalidPort { name: String, value: String },
+    #[error("THINKOS_RUST_ENGINE={0:?} is not a list of api, mcp and process, or 0")]
+    InvalidRustEngine(String),
     #[error("unknown argument {0:?}, see --help")]
     UnknownArgument(String),
     #[error("{0} needs a value, see --help")]
@@ -187,7 +194,13 @@ fn build(flags: Flags, around: &Surroundings) -> Result<Config, ConfigError> {
         python,
         app_root,
         rust_reads: !is_off((around.env)("THINKOS_RUST_READS")),
+        rust_engine: rust_engine((around.env)("THINKOS_RUST_ENGINE"))?,
     })
+}
+
+fn rust_engine(list: Option<OsString>) -> Result<RustEngine, ConfigError> {
+    let list = list.unwrap_or_default().to_string_lossy().into_owned();
+    RustEngine::parse(&list).ok_or(ConfigError::InvalidRustEngine(list))
 }
 
 fn is_off(switch: Option<OsString>) -> bool {
@@ -366,6 +379,17 @@ mod tests {
             let config = run(&[], &[("THINKOS_RUST_READS", value)]).unwrap();
             assert_eq!(config.rust_reads, expected, "{value:?}");
         }
+    }
+
+    #[test]
+    fn the_parts_of_a_turn_are_chosen_by_name() {
+        let chosen = |env: &[(&str, &str)]| run(&[], env).map(|config| config.rust_engine);
+        assert_eq!(chosen(&[]), Ok(RustEngine::default()));
+        let off = [("THINKOS_RUST_ENGINE", "0")];
+        assert_eq!(chosen(&off), Ok(RustEngine::OFF));
+        let error = chosen(&[("THINKOS_RUST_ENGINE", "apo")]).unwrap_err();
+        assert!(error.to_string().contains("apo"), "{error}");
+        assert!(USAGE.contains("THINKOS_RUST_ENGINE"));
     }
 
     #[test]

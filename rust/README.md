@@ -27,6 +27,7 @@ Dừng bằng Ctrl+C. Máy chủ ngừng nhận, báo Python tắt êm, chờ t�
 | `THINKOS_APP_ROOT` | | tìm `server/thinkos_bridge.py` từ thư mục hiện tại, rồi từ chỗ tệp chạy, đi ngược lên |
 | `THINKOS_PYTHON` | | Python trong `.venv` của `THINKOS_APP_ROOT` |
 | `THINKOS_RUST_READS` | | bật. `0` (hoặc `false`, `no`, `off`) để Python tự làm mọi việc đọc |
+| `THINKOS_RUST_ENGINE` | | `api,mcp`. Danh sách phần của lượt chat mà Rust làm, chọn trong `api`, `mcp`, `process`; `0` để Python tự làm hết |
 | `RUST_LOG` | | `info` |
 
 Bốn biến đầu có cờ tương ứng: `--host`, `--port`, `--app-root`, `--python` (xem `--help`). Cờ thắng biến.
@@ -57,7 +58,7 @@ cargo test --workspace --locked
 | `thinkos-http` | Client HTTP với proxy và chứng chỉ do Python gửi sang; đồng hồ chờ, giải nén và cách đọc câu trả lời sớm như httpx. Dùng chung cho `thinkos-engine` và `thinkos-hub`. |
 | `thinkos-hub` | Phiên MCP (stdio, HTTP) và lần xét quyền cuối trước khi gửi, giống `mcp_catalog.py` hoặc chặt hơn. Sửa `classify`, `allowed` hay catalog bên Python thì chạy lại `python crates/thinkos-hub/tests/permission_fixtures.py`. |
 
-Trong `thinkos-server`, mỗi tệp một việc: `python.rs` (tiến trình Python), `serve.rs` (nhận kết nối), `proxy.rs` (đường đi của một yêu cầu), `headers.rs` (header nào được đi tiếp, đọc kỹ trước khi sửa), `upstream.rs` (kết nối sang Python), `tunnel.rs` (WebSocket), `sign_in.rs`, `static_files/` (Rust tự trả lời không hỏi Python) và `reads/` (việc đọc Python giao bằng phiếu sau khi đã kiểm quyền, xem [dot-3-dac-ta.md](../docs/dev/rust/dot-3-dac-ta.md), mục 3). Việc trong `reads/` mà lỗi thì yêu cầu được gửi lại cho Python làm.
+Trong `thinkos-server`, mỗi tệp một việc: `python.rs` (tiến trình Python), `line/` (cổng nội bộ để Python giao lượt chat, phiên MCP và tiến trình, xem [dot-4-dac-ta.md](../docs/dev/rust/dot-4-dac-ta.md), mục 3), `serve.rs` (nhận kết nối), `proxy.rs` (đường đi của một yêu cầu), `headers.rs` (header nào được đi tiếp, đọc kỹ trước khi sửa), `upstream.rs` (kết nối sang Python), `tunnel.rs` (WebSocket), `sign_in.rs`, `static_files/` (Rust tự trả lời không hỏi Python) và `reads/` (việc đọc Python giao bằng phiếu sau khi đã kiểm quyền, xem [dot-3-dac-ta.md](../docs/dev/rust/dot-3-dac-ta.md), mục 3). Việc trong `reads/` mà lỗi thì yêu cầu được gửi lại cho Python làm.
 
 Test không cần Python: `tests/lifecycle.rs` tự đóng vai tiến trình Python, các tệp test khác dùng socket thô ở cả hai đầu.
 
