@@ -23,7 +23,7 @@ MAX_BODY = 64 * 1024
 # The path of each writing action, and its name in people.Actions.
 POSTS = {"api/setup": "setup", "api/invite": "invite", "api/invite-again": "invite_again",
          "api/reset-password": "reset_password", "api/lock": "lock", "api/unlock": "unlock", "api/person": "person",
-         "api/team": "team", "api/team-delete": "team_delete", "api/settings": "settings"}
+         "api/team": "team", "api/team-delete": "team_delete", "api/settings": "settings", "api/offboard": "offboard"}
 GETS = {"api/state": "state", "api/options": "options"}
 ACCOUNT_ERRORS = {"bad_id": "bad_id", "taken": "taken", "unknown": "unknown_person",
                   "owner_has_no_password": "owner_needs_password"}
@@ -32,6 +32,7 @@ ACCOUNT_ERRORS = {"bad_id": "bad_id", "taken": "taken", "unknown": "unknown_pers
 def register(ctx) -> None:
     for path, view in GETS.items():
         ctx.register_http(path, _get(view))
+    ctx.register_http("api/owned", _owned)
     for path, action in POSTS.items():
         ctx.register_http(path, _post(action), methods=("POST",))
 
@@ -45,6 +46,11 @@ def _get(view: str):
         actions = _actions(request, ctx)
         return _answer(lambda: getattr(Views(actions, ctx), view)())
     return handler
+
+
+def _owned(request, ctx):
+    views = Views(_actions(request, ctx), ctx)
+    return _answer(lambda: views.owned(request.query_params.get("id") or ""))
 
 
 def _post(action: str):

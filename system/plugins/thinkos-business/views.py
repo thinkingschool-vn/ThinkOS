@@ -6,7 +6,7 @@ from typing import Optional
 import account_spend
 import config
 
-from . import grants, rules
+from . import grants, offboard, rules
 from .checks import MAX_LIMIT_USD
 from .errors import Refused
 from .grants import account_key
@@ -128,6 +128,27 @@ class Views:
             "models": {provider: {source: None if names is None else sorted(names) for source, names in by.items()}
                        for provider, by in found["models"].items()},
             "channels": {channel: list(by) for channel, by in found["channels"].items()},
+        }
+
+    # ---- what somebody has who may leave ----
+
+    def owned(self, user_id: str = "") -> dict:
+        view, who = self._actions.caller()
+        if not who.owner:
+            raise Refused("forbidden")
+        account = self._accounts.get(user_id)
+        if account is None or account["id"] != user_id:
+            raise Refused("unknown_person")
+        has = self._ctx.owned_items(user_id)
+        kinds = [kind for kind in has if kind not in ("unsupported", "errors")]
+        return {
+            "ok": True, "rev": view["rev"], "id": user_id, "name": account["name"],
+            "items": {kind: {"count": len(has[kind]), "titles": offboard.titles(has[kind])} for kind in kinds},
+            "running": offboard.titles(task for task in has["tasks"] if task["pending"]),
+            "ai_accounts": [{"provider": row["provider"], "account": row["account"], "label": row["label"]}
+                            for row in offboard.sign_ins(self._ctx, user_id)],
+            "private_brains": offboard.private_brains(self._ctx, user_id),
+            "unsupported": has["unsupported"], "unreadable": sorted(has["errors"]),
         }
 
     # ---- what can be given ----

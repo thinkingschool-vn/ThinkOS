@@ -598,6 +598,19 @@ def remove(provider, account) -> bool:
         return False
 
 
+def forget_holder(user_id) -> None:
+    """Sign out and remove every account this person signed in (accounts.remove): their login must not stay on the
+    machine, nor go to whoever gets the id next. Never the owner's. RuntimeError names what could not be removed."""
+    uid = identity.clean_user_id(user_id)
+    table = (cfgmod.read_settings().get("model") or {}).get(HOLDERS)
+    if not uid or uid == OWNER or not isinstance(table, dict):
+        return
+    theirs = [k.split("|", 1) for k, v in table.items() if (_clean_meta(v) or {}).get("holder") == uid and "|" in k]
+    stay = [key(p, a) for p, a in theirs if not remove(p, a)]
+    if stay:
+        raise RuntimeError("could not remove " + ", ".join(stay))
+
+
 def forget_main(provider) -> None:
     """A plan card's own sign-in (account 1) was signed out (its Disconnect): its entry goes, so the next sign-in is a
     new one, and the plugin is told. Its quota meter goes too. Never raises."""

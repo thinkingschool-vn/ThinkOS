@@ -17,6 +17,7 @@ from . import checks, rules
 from .errors import Refused
 from .grants import MANAGER, MEMBER
 from .known import Known
+from .offboard import Offboard, is_known
 from .store import Conflict, Unreadable, plain
 
 EVENT = "people_changed"
@@ -59,8 +60,23 @@ class Actions:
 
     def run(self, action: str, body) -> dict:
         """The answer of one action. `body`: the request's object, or the Refused it could not be read with."""
+        self._refuse_leaving(action, body)
         with self._live.acting:
             return {"ok": True, **getattr(self, action)(body), "rev": self._store.read()["rev"]}
+
+    def _refuse_leaving(self, action: str, body) -> None:
+        """An action on somebody who is being let go at this moment is refused, not queued behind it."""
+        if not self._live.leaving or not isinstance(body, dict):
+            return
+        named = body.get("managers") if action in ("team", "team_delete") else [body.get("id")]
+        if not isinstance(named, list) or not any(isinstance(u, str) and u in self._live.leaving for u in named):
+            return
+        view, who = self.caller()
+        if not who.owner and action != "invite":
+            if action not in ("lock", "unlock", "invite_again"):
+                raise Refused("forbidden")
+            self._target(view, who, body, rules.in_hand)
+        raise Refused("leaving")
 
     def caller(self) -> tuple:
         """(the register, who asks)."""
@@ -270,6 +286,25 @@ class Actions:
         if name or changes or record is None:
             self._log(who, f"edit person:{user_id} {_what(body, plans)}")
         return {"id": user_id, "links_ended": self._end_links(view)}
+
+    def offboard(self, body) -> dict:
+        view, who = self._begin(body, ("id",))
+        user_id = body.get("id")
+        is_id = isinstance(user_id, str) and identity.clean_user_id(user_id) == user_id and user_id != identity.OWNER_ID
+        account = self._accounts.get(user_id) if is_id else None
+        if not is_id or (account is None and not is_known(view, user_id)):
+            raise Refused("unknown_person")
+        self._live.leaving.add(user_id)
+        try:
+            answer = Offboard(self._ctx, self._store, user_id, account,
+                              end_links=lambda: self._end_links(self._store.read())).run()
+        except Refused as e:
+            self._log(who, f"offboard person:{user_id} stopped at {e.extra['stopped_at']}")
+            raise Refused(e.code, extra={**e.extra, "rev": self._store.read()["rev"]}) from None
+        finally:
+            self._live.leaving.discard(user_id)
+        self._log(who, f"offboard person:{user_id}")
+        return answer
 
     # ---- teams, the setup, the common limit ----
 

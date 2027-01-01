@@ -411,10 +411,10 @@ def _forget_everywhere(clean) -> None:
     """Everything else keyed by a removed account's id (2026-12-17). Ids are sign-in names and can be reused, so
     without this a new account with the same name would inherit the old one's teams, chats, jobs, links, bell, uploads
     and the record of its engine grants. Its team rows turn "removed"; its chats, jobs and links move to a
-    `REMOVED_PREFIX` id (history kept, owned by nobody); its bell items, uploads and grant record are deleted; its own
-    Sub Brains are closed: they stay, private to the owner, until the owner hands them out
-    (own_sub_brain.release_account, 2026-12-20). Each step stands alone: one store
-    that fails never stops the others."""
+    `REMOVED_PREFIX` id (history kept, owned by nobody); its bell items, uploads and grant record are deleted, its own
+    AI sign-ins signed out and removed; its own Sub Brains are closed: they stay, private to the owner, until the
+    owner hands them out (own_sub_brain.release_account, 2026-12-20). Each step stands alone: one store that fails
+    never stops the others."""
     gone = REMOVED_PREFIX + secrets.token_hex(6)
     state = cfgmod.STATE_DIR
 
@@ -469,7 +469,12 @@ def _forget_everywhere(clean) -> None:
         import invites
         invites.revoke(clean, why="account removed")
 
-    for step in (team_rows, chats, jobs, links, bell, uploads, grants, sub_brains, invite_links):
+    def ai_sign_ins():
+        # The AI accounts it signed in itself (2027-01-02). The plugin that shares accounts hears of each.
+        import ai_accounts
+        ai_accounts.forget_holder(clean)
+
+    for step in (team_rows, chats, jobs, links, bell, uploads, grants, sub_brains, invite_links, ai_sign_ins):
         try:
             step()
         except Exception as e:  # noqa: BLE001 - the account is gone either way
