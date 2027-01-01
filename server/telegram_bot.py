@@ -42,6 +42,7 @@ from pathlib import Path
 import httpx
 
 import bot_delivery
+import http_status
 import bot_split
 import stt
 import localefmt
@@ -943,7 +944,7 @@ class TelegramBot(HangLuot):
                 return b"", "Telegram không trả đường dẫn file"
             rr = await client.get(f"https://api.telegram.org/file/bot{self.token}/{fp}",
                                   timeout=httpx.Timeout(180.0))
-            rr.raise_for_status()
+            http_status.check(rr)
             return rr.content, ""
         except Exception as e:
             return b"", f"{type(e).__name__}: {e}"
@@ -1020,7 +1021,7 @@ class TelegramBot(HangLuot):
                 return _with_cap(f"[Người dùng gửi {kind} '{name}' nhưng không lấy được từ Telegram.]")
             rr = await client.get(f"https://api.telegram.org/file/bot{self.token}/{fp}",
                                   timeout=httpx.Timeout(180.0))
-            rr.raise_for_status()
+            http_status.check(rr)
             # download_dir nhận chat_id → file rơi vào inbox của ĐÚNG brain phiên người gửi
             chat = str((msg.get("chat") or {}).get("id", ""))
             ddir = self.download_dir(chat) if callable(self.download_dir) else self.download_dir

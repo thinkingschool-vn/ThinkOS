@@ -2799,7 +2799,10 @@ class TaskStore:
         return int(row[0] or 0) if row else 0
 
     def import_legacy(self, brain_root: str, json_path: Path) -> int:
-        """Import a legacy board once, preserving ids and terminal state."""
+        """Import a legacy board once, preserving ids and terminal state.
+
+        The board arrives switched off, whatever the file says: the file comes with the folder of the brain, and only
+        the owner of this machine decides that its jobs run here."""
         key = "legacy-json:" + str(Path(json_path).resolve())
         with self._lock:
             seen = self._db.execute(
@@ -2815,7 +2818,7 @@ class TaskStore:
                     data = parsed
         except Exception:
             data = {}
-        self.ensure_board(brain_root, str(data.get("orchestration") or "off"))
+        self.ensure_board(brain_root)
         imported = 0
         for old in data.get("tasks", []) if isinstance(data.get("tasks"), list) else []:
             try:
@@ -2867,10 +2870,6 @@ class TaskStore:
             self._db.execute(
                 "INSERT OR REPLACE INTO task_migrations(migration_key, migrated_at) VALUES (?, ?)",
                 (key, now()),
-            )
-            self._db.execute(
-                "UPDATE boards SET orchestration=?, updated_at=? WHERE brain_root=?",
-                (str(data.get("orchestration") or "off"), now(), brain_root),
             )
             self._db.commit()
         return imported

@@ -40,6 +40,7 @@ import httpx
 import localefmt
 import stt
 import bot_delivery
+import http_status
 from bot_gateway import HangLuot, dong_vet, parse_chat_ids, ten_tool, trace_wanted
 
 DOMAINS = {"feishu": "https://open.feishu.cn", "lark": "https://open.larksuite.com"}
@@ -425,7 +426,7 @@ class LarkBot(HangLuot):
         r = await client.get(self.base + f"/open-apis/im/v1/messages/{message_id}/resources/{key}",
                              params={"type": kind}, headers={"Authorization": f"Bearer {tok}"},
                              timeout=httpx.Timeout(180.0))
-        r.raise_for_status()
+        http_status.check(r)
         if len(r.content) > MAX_DOWNLOAD_MB * 1024 * 1024:
             raise ValueError(f"> {MAX_DOWNLOAD_MB}MB")
         return r.content

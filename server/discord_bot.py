@@ -39,6 +39,7 @@ import httpx
 import localefmt
 import stt
 import bot_delivery
+import http_status
 from bot_gateway import HangLuot, dong_vet, parse_chat_ids, ten_tool, trace_wanted
 
 API = "https://discord.com/api/v10"
@@ -310,7 +311,7 @@ class DiscordBot(HangLuot):
                 continue
             try:
                 r = await client.get(url, timeout=httpx.Timeout(180.0), follow_redirects=True)
-                r.raise_for_status()
+                http_status.check(r)
                 data = r.content
             except Exception as e:
                 notes.append(f"[{name}: download failed, {type(e).__name__}]")

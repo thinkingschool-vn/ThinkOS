@@ -73,8 +73,10 @@ def test_legacy_json_migrates_once_and_keeps_snapshot(tmp_path):
     )
     feature = _feature(tmp_path, [brain])
     root = feature._ensure(str(brain))
-    assert feature.store.board_mode(root) == "auto"
+    # The jobs are there, and wait until the owner switches the board on here.
+    assert feature.store.board_mode(root) == "off"
     assert feature.store.get_task("t_old")["intent"] == "Keep this task"
+    assert feature.store.get_task("t_old")["status"] == "ready"
 
     feature._snapshot(root)
     mirrored = json.loads(legacy.read_text(encoding="utf-8"))
