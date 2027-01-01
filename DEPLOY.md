@@ -219,6 +219,11 @@ nên chỉ đụng đúng bản đó. Bản đầu tiên đang chạy `docker-co
 project) thì chuyển nó sang `docker-compose.multi.yml` trước khi dựng bản thứ hai, không thì hai
 Caddy tranh cổng 443.
 
+**Hai bản khác kiểu máy chủ.** Mọi bản trên một máy dùng chung tên ảnh `thinkos:local`, và tên đó trỏ tới ảnh dựng sau
+cùng. Container đang chạy vẫn giữ ảnh của nó. Khi các bản khác nhau về `THINKOS_SERVER` hoặc phiên bản, luôn tạo lại bằng
+`docker compose $CF up -d --build` trong thư mục của bản đó, đừng chạy `up -d` trơn: lệnh trơn lấy ảnh của bản vừa dựng
+sau cùng. `./update.sh` và nút Redeploy của Hostinger luôn dựng lại nên không phải để ý.
+
 ### Cài native (không Docker)
 
 Clone vào thư mục khác rồi đặt hai biến trước khi chạy:
@@ -294,6 +299,26 @@ Dừng bằng `stop-javis.bat`. Mở http://localhost:7787
 | `OBSIDIAN_VAULT_PATH` | Vault Second Brain chính | `vault/` trong repo (Docker: `/data/vault`) |
 | `BRAIN_PATH` | Thư mục brain | `brain/` trong repo (Docker: `/data/brain`) |
 | `CLAUDE_CWD` | Thư mục dự phòng của Claude CLI (chat chạy trong thư mục brain) | repo root |
+| `THINKOS_SERVER` | `rust` = máy chủ Rust đứng trước Python | trống (chỉ Python) |
+
+### Thử máy chủ Rust trên VPS (tuỳ chọn)
+
+Mặc định ThinkOS chạy bằng Python và không biên dịch gì thêm. Muốn thử Rust, đặt `THINKOS_SERVER=rust` rồi:
+
+- **Docker**: thêm dòng đó vào `.env` cạnh tệp compose, chạy `docker compose up -d --build`.
+- **Hostinger**: trước hết **dán lại nội dung mới** của `docker-compose.hostinger.yml` vào hPanel, vì nội dung dán từ
+  bản cũ không biết biến này và vẫn chạy Python. Rồi điền biến vào ô Environment và Redeploy.
+- **Tệp compose tự viết**: truyền `THINKOS_SERVER` vào cả `build.args` lẫn `environment`, bỏ dòng `command` gọi `uvicorn`
+  (hoặc đổi thành `python server/launch.py --host 0.0.0.0 --port 7787`), và thêm `stop_grace_period: 30s`. Còn gọi
+  `uvicorn` thì ThinkOS vẫn chạy Python và log của container nói rõ lý do.
+- **Native**: `THINKOS_SERVER=rust ./install.sh`. Bản cài cũ cũng phải chạy lại `install.sh` một lần vì tệp dịch vụ nằm
+  ngoài thư mục mã.
+
+Lần đầu có thể biên dịch lâu trên VPS nhỏ. Cần ít nhất **1000 MB bộ nhớ còn trống** (tính cả swap) **và 2000 MB ổ đĩa**;
+thiếu thì việc biên dịch dừng ngay và nói rõ, để không làm ảnh hưởng ThinkOS đang chạy. VPS 1 GB nên thêm 2 GB swap trước.
+`./update.sh` biên dịch bản mới xong rồi mới thay mã, nên ThinkOS vẫn chạy bản cũ trong lúc chờ. Bản native không dựng được thì ThinkOS vẫn chạy bằng Python. Docker không
+dựng được thì bản đang chạy giữ nguyên. Quay lại Python: xoá dòng đó rồi chạy lại `docker compose up -d` (Docker) hoặc
+khởi động lại dịch vụ (native).
 
 ---
 

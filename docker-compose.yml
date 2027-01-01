@@ -26,17 +26,24 @@ services:
       context: .
       args:
         CLAUDE_CLI_VERSION: ${CLAUDE_CLI_VERSION:-latest}
+        THINKOS_SERVER: ${THINKOS_SERVER:-}      # rust = biên dịch thêm máy chủ Rust (lâu hơn nhiều)
     image: thinkos:local          # tên image dựng trên máy này, không nằm ở kho nào
     # Tên container LẤY TỪ BIẾN, không đóng cứng: hai bản Javis trên cùng một VPS mà cùng tên
     # container là con thứ hai chết ngay lúc `up` ("name is already in use"), kể cả khi đã chạy ở
     # thư mục khác - Docker đặt tên container theo phạm vi TOÀN MÁY chứ không theo project.
     container_name: ${JAVIS_NAME:-javis}
     restart: unless-stopped
+    stop_grace_period: 30s        # dừng cho gọn: máy chủ có tới 30 giây để ghi nốt việc đang làm
     pull_policy: never            # không bao giờ kéo image cho Javis: thiếu thì dựng từ mã nguồn
     environment:
       # Các mặc định cổng/state/brain đã nằm trong Docker image.
       # Kênh cập nhật (chủ/kho trên GitHub). Trống = không kiểm tra, không cập nhật gì.
       THINKOS_UPDATE_REPO: ${THINKOS_UPDATE_REPO:-}
+      # THINKOS_SERVER=rust: máy chủ Rust đứng trước Python. Trống = Python. Đổi xong phải dựng lại image:
+      # docker compose up -d --build. Hai dòng dưới chỉ có tác dụng với máy chủ Rust, bỏ trống là mặc định.
+      THINKOS_SERVER: ${THINKOS_SERVER:-}
+      THINKOS_RUST_ENGINE: ${THINKOS_RUST_ENGINE:-}
+      THINKOS_RUST_READS: ${THINKOS_RUST_READS:-}
       # Tài khoản quản trị đặt SẴN lúc deploy. Điền hai dòng này vào file `.env` nằm cạnh
       # compose là xong: server boot lên đã có admin, không còn khoảng trống nào.
       # Bỏ trống thì mở link Javis và tạo tài khoản NGAY sau khi cài, không cần mã: ai mở link trước
