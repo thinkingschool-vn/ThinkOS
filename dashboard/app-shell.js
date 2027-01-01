@@ -138,7 +138,7 @@
     }).join("") + "</div>";
   }
 
-  // ---- "go to page": Ctrl K (Cmd K on a Mac) or a search button. go-to.js is fetched on first use. ----
+  // ---- "go to page": Ctrl K (Mac: Cmd K) or a search button; go-to.js loads on first use. ----
   function isMac() { return /Mac|iP(hone|ad)/.test((window.navigator || {}).platform); }
   function goTo(how) {
     if (!window.JavisNapCham) return;
@@ -149,7 +149,7 @@
   }
   document.addEventListener("keydown", function (e) {
     if (!(isMac() ? e.metaKey : e.ctrlKey) || e.shiftKey || e.altKey || String(e.key).toLowerCase() !== "k") return;
-    // The editor (its link command), the terminal and the remote browser keep this key.
+    // The editor (link), terminal and remote browser keep this key.
     if (e.target.closest && e.target.closest(".ne-body, .term-host, .bw-frame")) return;
     e.preventDefault();
     if (!e.repeat) goTo("toggle");
@@ -180,7 +180,7 @@
   // One touch on an iPhone can arrive as two clicks, and the second must not close what the first opened.
   var GHOST_MS = 400;
   // Open above the sheet: brain picker, reorder box, dialog, (i) note, star card, install guide.
-  var ABOVE_SHEET = ".bp-pop.open, .mp-overlay.open, .modal-overlay.open, .info-pop, .sn-wrap, .inud-wrap";
+  var ABOVE_SHEET = ".bp-pop.open, .mp-overlay.open, .modal-overlay.open, .info-pop, .sn-wrap, .inud-wrap, .goto-scrim";
   var phone = window.matchMedia ? window.matchMedia("(max-width: 860px)") : null;
   // step: our history entry is in place; skip: popstate events our own history.back() is about to cause.
   var more = { open: false, at: 0, step: false, skip: 0, from: null };

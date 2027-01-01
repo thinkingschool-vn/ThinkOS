@@ -129,7 +129,7 @@
 .pal-row:hover, .pal-row.on { background: var(--accent-wash-2); }
 .pal-row span { margin-left: auto; font-size: 14px; color: var(--text3); text-align: right; }
 .pal-none { padding: 16px; font-size: 14px; color: var(--text2); }
-.pal-none[hidden] { display: none; }
+.pal-none:empty { padding: 0; }
 
 @media (min-width: 861px) {
   .rail.collapsed .rail-search { justify-content: center; padding: 0; }

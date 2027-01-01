@@ -120,7 +120,7 @@
   }
   // What nav-map.js builds the menu from.
   const shellEnv = () => ({ member: isMember(), canOpen: pageOpen, plugins: _railPlugins, locked: _railLocked, order: _menuOrder });
-  function _railTick() { try { const s = Alpine.store("nav"); s.i18nTick++; } catch (e) {} }
+  function _railTick() { try { Alpine.store("nav").i18nTick++; window.JavisGoTo.refresh(); } catch (e) {} }
   async function loadMenuOrder() {
     const who = window.JavisAccount ? await window.JavisAccount.ready : null;
     if (!who || !who.member) return;

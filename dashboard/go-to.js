@@ -113,44 +113,71 @@
       return '<button type="button" class="pal-row" role="option" tabindex="-1" id="pal-' + i + '" data-id="' + esc(p.id) +
         '">' + esc(p.label) + (p.section ? "<span>" + esc(p.section) + "</span>" : "") + "</button>";
     }).join("");
-    box.none.hidden = box.shown.length > 0;
-    box.none.textContent = box.none.hidden ? "" : window.t("goto.none");
+    // Always on the page and only its words change, so a screen reader announces them.
+    box.none.textContent = box.shown.length ? "" : window.t("goto.none");
     select(0);
   }
+  // What the account may open has changed (a member's answer arrived): console.js calls this.
+  function refresh() { if (box) draw(); }
 
   function focusOn(el) { if (el && el.isConnected && el.focus) el.focus({ preventScroll: true }); }
-  function close() {
-    if (!box) return;
+  function shut() {
     var from = box.from;
+    window.removeEventListener("keydown", onEsc, true);
     box.scrim.remove();
     box = null;
-    focusOn(from);
+    return from;
   }
+  // Closing without a choice gives the cursor back. A choice does not: the field belongs to the page that was left, and
+  // on a phone it would bring the keyboard up.
+  function close() { if (box) focusOn(shut()); }
   function go(id) {
-    var from = box.from;
-    close();
+    shut();
     window.JavisShell.openTab(id);
-    // A page that takes the cursor keeps it; otherwise it goes back where it was.
-    if (!document.activeElement || document.activeElement === document.body) focusOn(from);
   }
 
+  function composing(e) { return e.isComposing || e.keyCode === 229; }
+  // The box is the top layer, so it takes Esc before anything else: on window, in capture, ahead of the file editors'
+  // own capture listeners. Only while the box is open.
+  function onEsc(e) {
+    if (e.key !== "Escape") return;
+    e.stopImmediatePropagation();   // nothing under the box closes, also when the Esc only cancels typed letters
+    if (composing(e)) return;
+    e.preventDefault();
+    close();
+  }
   function onKey(e) {
+    if (composing(e)) return;
     var step = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
     if (step) select(box.at + step);
-    else if (e.key === "Enter" && !e.isComposing) {
+    else if (e.key === "Enter") {
       if (document.activeElement === box.x) close();
       else if (box.shown[box.at]) go(box.shown[box.at].id);
-    } else if (e.key === "Escape") {
-      e.stopPropagation();   // the box is the top layer: Esc shuts it and nothing under it
-      close();
     } else if (e.key === "Tab") {
       focusOn(document.activeElement === box.input ? box.x : box.input);
     } else return;
     e.preventDefault();
   }
 
+  // A layer that holds the screen: a <dialog>, or anything fixed over all of it (setup, the forced new password, a long
+  // paste, a dimmed sheet). Found by what is at the corners and the middle, so a new dialog needs no entry anywhere.
+  function blocked() {
+    if (document.querySelector("dialog[open]")) return true;
+    var w = window.innerWidth, h = window.innerHeight;
+    var holds = function (el) {
+      var r = el.getBoundingClientRect();
+      return r.left <= 0 && r.top <= 0 && r.right >= w && r.bottom >= h && window.getComputedStyle(el).position === "fixed";
+    };
+    return [[1, 1], [w - 2, 1], [1, h - 2], [w - 2, h - 2], [w / 2, h / 2]].some(function (point) {
+      for (var el = document.elementFromPoint(point[0], point[1]); el && el !== document.body; el = el.parentElement) {
+        if (holds(el)) return true;
+      }
+      return false;
+    });
+  }
+
   function open() {
-    if (box) return;
+    if (box || blocked()) return;
     var scrim = document.createElement("div"), title = esc(window.t("goto.open")), from = document.activeElement;
     scrim.className = "goto-scrim";
     scrim.innerHTML = '<div class="pal" role="dialog" aria-modal="true" aria-label="' + title + '">' +
@@ -159,11 +186,14 @@
       esc(window.t("goto.input")) + '" placeholder="' + esc(window.t("goto.ph")) + '">' +
       '<button type="button" class="pal-x" aria-label="' + esc(window.t("common.close")) + '">' + window.ic("x") +
       '</button></div><div class="pal-list" id="palList" role="listbox" aria-label="' + title + '"></div>' +
-      '<p class="pal-none" role="status" hidden></p></div>';
+      '<p class="pal-none" role="status"></p></div>';
     document.body.appendChild(scrim);
     box = { scrim: scrim, from: from, shown: [], at: 0, input: scrim.querySelector(".pal-in"),
       x: scrim.querySelector(".pal-x"), list: scrim.querySelector(".pal-list"), none: scrim.querySelector(".pal-none") };
+    window.addEventListener("keydown", onEsc, true);
     scrim.addEventListener("keydown", onKey);
+    // A press on something that cannot take the cursor (an icon, the list's edge, the note) leaves it where it is.
+    scrim.addEventListener("mousedown", function (e) { if (e.target !== box.input) e.preventDefault(); });
     scrim.addEventListener("click", function (e) {
       var row = e.target.closest && e.target.closest(".pal-row");
       if (row) go(row.dataset.id);
@@ -176,5 +206,5 @@
   }
   function toggle() { if (box) close(); else open(); }
 
-  window.JavisGoTo = { open: open, close: close, toggle: toggle, match: match, pages: pages };
+  window.JavisGoTo = { open: open, close: close, toggle: toggle, refresh: refresh, match: match, pages: pages };
 })();
