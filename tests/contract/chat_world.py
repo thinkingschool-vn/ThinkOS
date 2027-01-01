@@ -158,7 +158,7 @@ class World:
         remove_root(self.root)
 
     def start(self, prepare=None) -> None:
-        self._process = ServerProcess(prepare=prepare, root=self.root, extra=self.extra)
+        self._process = self._new_process(prepare)
         self.server = self._process.start()
         # Windows may pick a port that a connection of a moment ago still holds: then try another.
         self.owner = self.server.client(transport=httpx.HTTPTransport(retries=5))
@@ -166,6 +166,9 @@ class World:
         answer = self.owner.post(f"/auth/{step}", data=OWNER)
         assert answer.status_code == 200, answer.text
         self.cookie = {"Cookie": f"{SESSION_COOKIE}={self.owner.cookies[SESSION_COOKIE]}"}
+
+    def _new_process(self, prepare) -> ServerProcess:
+        return ServerProcess(prepare=prepare, root=self.root, extra=self.extra)
 
     def kill(self) -> None:
         """The server ends without a chance to put anything in order."""
