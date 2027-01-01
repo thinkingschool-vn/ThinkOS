@@ -59,6 +59,7 @@ import image_vision
 import localefmt
 import stt
 import bot_delivery
+import http_status
 from bot_gateway import HangLuot, parse_chat_ids, ten_tool, with_trace
 from messenger_bot import _chunks, md_to_plain
 
@@ -726,7 +727,7 @@ class ZaloOABot(HangLuot):
                 for headers in (None, BROWSER_HEADERS):
                     try:
                         r = await client.get(u, headers=headers, timeout=httpx.Timeout(180.0), follow_redirects=True)
-                        r.raise_for_status()
+                        http_status.check(r)
                     except Exception as e:  # noqa: BLE001 - try the next way, report the last failure
                         last = e
                         continue

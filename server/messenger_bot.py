@@ -71,6 +71,7 @@ import httpx
 
 import bot_images
 import bot_delivery
+import http_status
 import bot_split
 import chat_files
 import localefmt
@@ -1350,7 +1351,7 @@ class MessengerBot(HangLuot):
 
     async def _download(self, client, url) -> tuple:
         r = await client.get(url, timeout=httpx.Timeout(180.0), follow_redirects=True)
-        r.raise_for_status()
+        http_status.check(r)
         if len(r.content) > MAX_DOWNLOAD_MB * 1024 * 1024:
             raise RuntimeError(f"larger than {MAX_DOWNLOAD_MB}MB")
         return r.content, str(r.headers.get("content-type") or "").split(";")[0].strip()

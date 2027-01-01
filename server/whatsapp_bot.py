@@ -54,6 +54,7 @@ import httpx
 import localefmt
 import stt
 import bot_delivery
+import http_status
 from bot_gateway import HangLuot, parse_chat_ids, ten_tool, with_trace
 
 # Graph API versions are retired about two years after release. Pin a recent one and let an
@@ -432,7 +433,7 @@ class WhatsAppBot(HangLuot):
         if int(info.get("file_size") or 0) > MAX_DOWNLOAD_MB * 1024 * 1024:
             raise RuntimeError(f"larger than {MAX_DOWNLOAD_MB}MB")
         r = await client.get(url, headers=self._headers(), timeout=httpx.Timeout(180.0))
-        r.raise_for_status()
+        http_status.check(r)
         return r.content, str(info.get("mime_type") or "")
 
     async def _message_text(self, client, msg, chat) -> str:

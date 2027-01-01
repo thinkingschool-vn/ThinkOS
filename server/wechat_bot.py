@@ -71,6 +71,7 @@ import httpx
 import localefmt
 import stt
 import bot_delivery
+import http_status
 from bot_gateway import HangLuot, parse_chat_ids, ten_tool, with_trace
 from messenger_bot import md_to_plain
 
@@ -641,7 +642,7 @@ class WeChatBot(HangLuot):
             raise RuntimeError(err)
         r = await client.get(f"{API}/cgi-bin/media/get", params={"access_token": tok, "media_id": str(media_id)},
                              timeout=httpx.Timeout(180.0), follow_redirects=True)
-        r.raise_for_status()
+        http_status.check(r)
         mime = str(r.headers.get("content-type") or "").split(";")[0].strip()
         if mime in ("application/json", "text/plain"):
             try:
