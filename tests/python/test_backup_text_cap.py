@@ -24,6 +24,7 @@ import tempfile
 from pathlib import Path
 
 import git_brain as gb  # noqa: E402
+import sync_step  # noqa: E402
 
 _fails = []
 
@@ -141,6 +142,11 @@ def sync(b, m, url):
     return gb.sync_brains(str(b), str(m), url, "x", "main", trash_dir=str(m.parent / "trash"), protected_names=set())
 
 
+def from_old_version(m):
+    """A version without the cap had no sync_step.py either, so its mirror lacks that file."""
+    (m / ".git" / sync_step.NAME).unlink()
+
+
 # (a) the cap keeps a dump off the remote in the first place
 REM, URL = make_remote("a.git")
 A = TMP / "a"
@@ -160,6 +166,7 @@ mgit(m, "commit", "-m", "old version committed a dump")
 (m / "Shop" / "exports" / "old.sql").unlink()
 mgit(m, "add", "-A")
 mgit(m, "commit", "-m", "and deleted it")
+from_old_version(m)
 w(b / "Shop" / "wiki" / "today.md", "today")
 pushed_head = remote_show(REM, "Shop/wiki/note.md")
 r = sync(b, m, URL)
@@ -174,6 +181,7 @@ check("(setup) small csv pushed", sync(b, m, URL).get("ok") and remote_show(REM,
 w(m / "Shop" / "data" / "rows.csv", BIG)
 mgit(m, "add", "-A")
 mgit(m, "commit", "-m", "old version committed the grown csv")
+from_old_version(m)
 w(b / "Shop" / "data" / "rows.csv", BIG)
 r = sync(b, m, URL)
 check("a big newest version recovers too", r.get("ok") is True and "Shop/data/rows.csv" in (r.get("oversized_dropped") or []), r)

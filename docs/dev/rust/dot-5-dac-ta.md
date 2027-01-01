@@ -49,15 +49,15 @@ Khoá thứ hai, `BRAINS_DIR/.thinkos-background.lock`, dành cho hai bản có 
 Mỗi máy chủ giữ một danh sách riêng trong thư mục dữ liệu của nó: `STATE_DIR/accepted_brains.json`. Việc tự khởi động (nhắc hẹn mọi kiểu, vòng lặp, việc Kanban, lời nhắc của mục "Của tôi", dọn tệp cũ) chỉ chạy ở các bộ não có trong danh sách. Một chỗ duy nhất quyết định: `server/accepted_brains.py`.
 
 ```
-{"version": 1, "seeded": true, "brains": ["Shop"], "outside": ["/duong/dan"], "told": []}
+{"version": 1, "seeded": true, "brains": ["Shop"], "outside": ["/duong/dan"], "told": [], "synced": ["Shop"]}
 ```
 
-`brains` là tên thư mục trong `BRAINS_DIR`, nên dời `BRAINS_DIR` không mất gì. `outside` là bộ não nằm nơi khác, ghi bằng đường dẫn. `told` là các bộ não đang chờ mà chuông đã báo.
+`brains` là tên thư mục trong `BRAINS_DIR`, nên dời `BRAINS_DIR` không mất gì. `outside` là bộ não nằm nơi khác, ghi bằng đường dẫn. `told` là các bộ não đang chờ mà chuông đã báo. `synced` là các bộ não mà đồng bộ GitHub đã từng mang việc tự chạy vào. `seeded` luôn là `true`, chỉ để bản cũ đọc được.
 
 | Vào danh sách | Ra khỏi danh sách |
 |---|---|
-| Lần đầu chạy bản này trên thư mục dữ liệu đã từng dùng (cập nhật): mọi bộ não đang có, trừ trường hợp vòng lặp nói dưới đây | Xoá bộ não trong app, trên máy này hoặc qua đồng bộ GitHub |
-| App tạo bộ não (kể cả bộ não mặc định, bộ não riêng của tài khoản) hoặc nhập từ tệp .zip. Không thành thì tên được gỡ ra | Lần đồng bộ GitHub đầu tiên của bộ não đó trên máy này mang việc tự chạy từ nơi khác vào, mà trước đó nó chưa có việc nào |
+| Lần đầu chạy bản này trên thư mục dữ liệu đã từng dùng (cập nhật): mọi bộ não đang có, trừ các trường hợp nói dưới đây | Xoá bộ não trong app, trên máy này hoặc qua đồng bộ GitHub |
+| App tạo bộ não (kể cả bộ não mặc định, bộ não riêng của tài khoản) hoặc nhập từ tệp .zip. Không thành thì danh sách giữ như trước đó | Lần đầu tiên đồng bộ GitHub mang việc tự chạy từ máy khác vào bộ não đó |
 | Chủ bấm **Cho phép tự chạy** trên trang Việc: `POST /brains/allow-background` | |
 
 Không có gì khác thêm vào được: mở trang, xem danh sách, tạo việc, bật, tắt, chạy ngay, đặt làm mặc định, tệp nằm trong bộ não hay trong `BRAINS_DIR`. Đổi tên trong app chỉ đổi tên hiển thị, nên danh sách giữ nguyên.
@@ -66,10 +66,14 @@ Không có gì khác thêm vào được: mở trang, xem danh sách, tạo vi�
 - Cài mới thì danh sách bắt đầu trống, kể cả khi `BRAINS_DIR` đã có sẵn bộ não chép từ nơi khác. Dấu hiệu "đã từng dùng" là một trong ba tệp `kanban.sqlite3`, `conversations.db`, `loop_config.json`.
 - Hai máy chủ chung bộ não: mỗi máy chỉ chạy những gì được cho phép trên chính nó, cả khi vừa nhận khoá của máy kia.
 - Cập nhật và vòng lặp: bản trước chỉ chạy vòng lặp ở bộ não đã ghi trong `loop_config.json`. Bộ não chưa được ghi ở đó, có vòng lặp đang bật và không có việc nào khác từng tự chạy thì nằm chờ. Nếu nó còn việc khác từng tự chạy thì cả bộ não được nhận, và chuông báo một lần tên các vòng lặp từ nay bắt đầu chạy.
-- Cập nhật khi `BRAINS_DIR` còn trống (ổ đĩa chưa kịp gắn): `seeded` là `false`, lần khởi động sau nhận lại. Bộ não do app vừa tạo không tính là đã có.
-- Đồng bộ GitHub: "lần đầu" nghĩa là bộ não không có trong bản chung gần nhất của máy này và kho. Tên được gỡ trước khi tệp được chép vào. Không ghi được danh sách thì lần đồng bộ đó dừng lại. Các lần sau không đụng tới danh sách.
-- Danh sách mất mà thư mục dữ liệu này từng có nó (tệp dấu `accepted_brains.made`): coi như trống, chuông báo một lần, không nhận lại tự động.
-- Danh sách hỏng: coi như trống, bản hỏng được cất cạnh đó, chuông báo một lần. Chưa đọc được: coi như trống, thử lại mỗi 30 giây, không ghi đè. Không ghi được: một dòng nhật ký, và nút bấm trả lời lỗi.
+- Cập nhật khi `BRAINS_DIR` còn trống (ổ đĩa chưa kịp gắn): danh sách nhận ngay tên các bộ não mà thư mục dữ liệu đã biết, tức là có ghi trong `loop_config.json`, có bảng việc, hoặc có trong bản sao của đồng bộ GitHub. Khi ổ đĩa gắn vào thì chúng chạy tiếp. Không có lần nhận thứ hai: bộ não nào khác xuất hiện sau đó, do chép tay hay do đồng bộ, đều chờ chủ bấm nút. Bộ não chỉ có nhắc hẹn hoặc việc của mục "Của tôi" mà thư mục dữ liệu chưa biết cũng chờ.
+- Đồng bộ GitHub: lần đầu tiên một lần đồng bộ mang vào bộ não đang được phép một việc tự chạy chưa có ở đây (vòng lặp đang bật, nhắc hẹn đang chờ, việc còn mở trên bảng hoặc trong mục "Của tôi"), bộ não đó chờ chủ cho phép lại, dù nó đang có việc gì khác. Chuông báo ngay, trang Việc có dòng kèm nút. Sau đó tên nằm trong `synced` và các lần đồng bộ sau không đụng tới nữa.
+- So với lúc đồng bộ bắt đầu, theo nội dung của việc. Tải việc của chính máy này lên không tính. Giờ hẹn thay đổi không tính. Vòng lặp được sửa ở máy khác thì tính.
+- Bộ não đang chờ mà đồng bộ mang việc vào cũng được ghi vào `synced`, nên chủ chỉ phải cho phép một lần. App tạo hoặc nhập bộ não mới cùng tên, hoặc xoá bộ não, thì tên ra khỏi `synced`.
+- Tên được gỡ trước khi tệp được chép vào. Không ghi được danh sách thì lần đồng bộ đó dừng lại và lần sau xét lại từ đầu.
+- Máy đã đồng bộ từ trước khi cập nhật: các bộ não được nhận mà có trong bản sao của đồng bộ GitHub (`brains-backup`) được ghi vào `synced` ngay, nên việc đang chạy không bị dừng. Danh sách của bản chưa có `synced` cũng được bổ sung như vậy ở lần khởi động đầu, các bộ não trong đó giữ nguyên. Nếu nó có `seeded` là `false` thì lần nhận đang chờ được coi là đã xong.
+- Danh sách mất mà thư mục dữ liệu này từng có nó (tệp dấu `accepted_brains.made`): coi như trống, chuông báo một lần, không nhận lại tự động. Mất cả hai tệp thì không phân biệt được với một lần cập nhật bị ngắt giữa chừng, nên được coi là cập nhật.
+- Danh sách hỏng: coi như trống, bản hỏng được cất cạnh đó, chuông báo một lần. Chưa đọc được: coi như trống, thử lại mỗi 30 giây, không ghi đè. Không ghi được: một dòng nhật ký, nút bấm trả lời lỗi, bộ não mới tạo thì chờ. Việc xoá bộ não, lần nhận khi cập nhật và dấu "đã báo" có hiệu lực ngay trong lần chạy này và được ghi lại mỗi 30 giây cho tới khi thành.
 - Danh sách nhận bộ não theo tên thư mục, không theo nội dung. Chữ hoa chữ thường (trên Windows) và cách ghép dấu không làm thành tên khác. Ai xoá một thư mục bằng tay rồi chép thư mục khác vào đúng tên đó thì bộ não mới vẫn được coi là bộ não cũ.
 
 Nút bật tắt trên trang Việc luôn hiện, ở cả hai máy. Tắt lịch cũng tắt lời nhắc của mục "Của tôi" trên máy đó.

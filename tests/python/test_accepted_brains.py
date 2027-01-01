@@ -75,7 +75,8 @@ def test_an_update_accepts_what_is_there_and_nothing_later(place, tmp_path, left
     assert one.needs_seed and not one.accepts(shop)
     one.seed([shop, str(outside), str(tmp_path / "gone")])
     assert one.folders() == [shop, str(outside)]
-    assert stored(place) == {"version": 1, "seeded": True, "brains": ["Shop"], "outside": [str(outside)], "told": []}
+    assert stored(place) == {"version": 1, "seeded": True, "brains": ["Shop"], "outside": [str(outside)], "told": [],
+                             "synced": []}
     later, again = brain(place, "Later"), opened(place)
     again.seed([shop, later])
     assert again.accepts(shop) and not again.accepts(later)
@@ -215,18 +216,70 @@ def test_a_list_that_is_gone_is_not_made_from_what_is_there(place, monkeypatch, 
     assert len(damaged_store._untold) == 1
 
 
-def test_an_update_waits_for_a_folder_of_brains_that_is_not_there_yet(place):
-    """A disk that comes up late. What the app makes meanwhile does not count as the brains of the owner."""
+def test_an_update_while_the_folder_of_brains_is_not_there_yet(place, tmp_path):
+    """A disk that comes up late. The brains that the state folder names go on when it is there, and nothing else does."""
     (place[0] / "kanban.sqlite3").write_text("x")
-    for _start in range(2):
-        one = opened(place)
-        (place[1] / "Brain Default").mkdir(exist_ok=True)
-        one.seed([str(place[1] / "Brain Default")])
-        one.made_here(brain(place, "Brain Default"))
-        assert one.accepts(place[1] / "Brain Default")
-    shop, one = brain(place, "Shop"), opened(place)
-    one.seed([str(place[1] / "Brain Default"), shop])
-    assert one.accepts(shop) and stored(place)["seeded"] and not opened(place).needs_seed
+    one, default = opened(place), place[1] / "Brain Default"
+    default.mkdir()
+    one.seed([str(default)], known=[str(place[1] / "Shop"), str(tmp_path / "outside")])
+    one.made_here(brain(place, "Brain Default"))
+    shop, copied, after = brain(place, "Shop"), brain(place, "Copied"), opened(place)
+    after.seed([str(default), shop, copied])
+    assert not after.needs_seed and after.folders() == [str(default), shop] and stored(place)["outside"] == []
+
+
+def test_what_the_state_folder_names_is_not_taken_when_the_brains_are_there(place):
+    (place[0] / "kanban.sqlite3").write_text("x")
+    one = opened(place)
+    one.seed([brain(place, "Shop")], known=[str(place[1] / "Deleted long ago")])
+    assert stored(place)["brains"] == ["Shop"]
+
+
+def test_a_list_from_before_the_memory_of_the_sync(place):
+    """Its brains stay, those that the sync knows have been through it, and a seed that waited is over."""
+    (place[0] / accepted_brains.NAME).write_text(json.dumps(
+        {"version": 1, "seeded": False, "brains": ["Shop", "Alone"], "outside": [], "told": ["Sent"]}), "utf-8")
+    shop, sent, one = brain(place, "Shop"), brain(place, "Sent"), opened(place)
+    assert one.needs_synced and not one.needs_seed
+    one.remember_synced(["Shop", "Sent"])
+    one.seed([shop, sent])
+    assert stored(place) == {"version": 1, "seeded": True, "brains": ["Shop", "Alone"], "outside": [], "told": ["Sent"],
+                             "synced": ["Shop"]}
+    again = opened(place)
+    assert not again.needs_synced and again.accepts(shop) and not again.accepts(sent)
+
+
+def test_a_deleted_brain_is_written_down_later(place, monkeypatch):
+    shop, one, replace = brain(place, "Shop"), opened(place), replace_file.replace
+    one.accept(shop)
+
+    def refuse(*_args):
+        raise PermissionError("in use")
+    monkeypatch.setattr(replace_file, "replace", refuse)
+    one.forget("Shop")
+    assert not one.accepts(shop) and stored(place)["brains"] == ["Shop"]
+    with pytest.raises(OSError):
+        one.work_arrives(["Shop"])              # no sync goes on while the file still has the name
+    monkeypatch.setattr(replace_file, "replace", replace)
+    one.accepts(shop)
+    assert stored(place)["brains"] == ["Shop"]  # not at every look
+    monkeypatch.setattr(accepted_brains, "READ_AGAIN_S", 0)
+    assert not one.accepts(shop) and stored(place)["brains"] == [] and not opened(place).accepts(shop)
+
+
+def test_a_brain_deleted_while_the_list_cannot_be_read(place, monkeypatch):
+    shop, read = brain(place, "Shop"), damaged_store.read
+    opened(place).accept(shop)
+    monkeypatch.setattr(damaged_store, "_untold", [])
+    monkeypatch.setattr(accepted_brains, "READ_AGAIN_S", 0)
+
+    def refuse(*_args):
+        raise PermissionError("in use")
+    monkeypatch.setattr(damaged_store, "read", refuse)
+    one = opened(place)
+    one.forget("Shop")
+    monkeypatch.setattr(damaged_store, "read", read)
+    assert not one.accepts(shop) and stored(place)["brains"] == []
 
 
 # ---- the app
@@ -353,8 +406,11 @@ def two_machines(tmp_path, monkeypatch):
     monkeypatch.setattr(accepted_brains, "current", one)
 
     def sync(place):
-        return git_brain.sync_brains(str(place[1]), str(place[0] / "mirror"), remote.as_uri(), "x", "main",
-                                     trash_dir=str(place[0] / "trash"))
+        with monkeypatch.context() as machine:
+            if place is there:                                  # it has a list of its own
+                machine.setattr(accepted_brains, "current", None)
+            return git_brain.sync_brains(str(place[1]), str(place[0] / "mirror"), remote.as_uri(), "x", "main",
+                                         trash_dir=str(place[0] / "trash"))
     return here, there, sync, one
 
 
@@ -387,15 +443,79 @@ def test_work_that_the_first_sync_brings_waits(two_machines, file):
 
 
 @pytest.mark.skipif(not git_brain.has_git(), reason="needs git")
-def test_work_of_a_later_sync_or_beside_own_work_runs(two_machines):
+@pytest.mark.parametrize("before", ["other first", "this machine first", "after quiet syncs", "beside own work", "over own work"])
+def test_the_first_work_from_another_machine_waits_and_later_work_runs(two_machines, before):
     here, there, sync, one = two_machines
-    notes(there, "Main"), brain(there, "Busy"), one.accept(notes(here, "Main")), one.accept(brain(here, "Busy"))
-    (there[1] / "Busy/Javis/loops/other.md").write_text(LOOP, "utf-8")
-    assert sync(there)["ok"] and sync(here)["ok"] and sync(there)["ok"]
+    main_here = here[1] / "Main"
+    one.accept(notes(here, "Main"))
+    if before == "beside own work":
+        (main_here / "Javis").mkdir()
+        (main_here / "Javis/my-tasks.json").write_text('{"tasks": [{"id": "a", "title": "milk", "status": "open"}]}', "utf-8")
+    if before == "over own work":
+        (main_here / "Javis/loops").mkdir(parents=True)
+        (main_here / "Javis/loops/l.md").write_text(LOOP + "mine\n", "utf-8")
+        os.utime(main_here / "Javis/loops/l.md", (1_700_000_000,) * 2)      # so the other machine's, the later one, comes in
+    if before == "this machine first":
+        assert sync(here)["ok"]
+    if before == "after quiet syncs":
+        notes(there, "Main")
+        assert all(sync(place)["ok"] for place in (there, here, there, here))
+    assert one.accepts(main_here)
     brain(there, "Main")
     assert sync(there)["ok"] and sync(here)["ok"]
-    assert (here[1] / "Main/Javis/loops/l.md").exists() and (here[1] / "Busy/Javis/loops/other.md").exists()
-    assert one.accepts(here[1] / "Main") and one.accepts(here[1] / "Busy")
+    assert (main_here / "Javis/loops/l.md").exists() and not one.accepts(main_here) and one.waits_since_sync(main_here)
+    assert not opened(here).accepts(main_here)
+    one.accept(main_here)
+    (there[1] / "Main/Javis/loops/other.md").write_text(LOOP, "utf-8")
+    assert sync(there)["ok"] and sync(here)["ok"]
+    assert (main_here / "Javis/loops/other.md").exists() and one.accepts(main_here) and opened(here).accepts(main_here)
+
+
+@pytest.mark.skipif(not git_brain.has_git(), reason="needs git")
+def test_own_work_does_not_count(two_machines, monkeypatch):
+    """Sent to the remote, changed there without more of it, and finished here while the sync runs."""
+    here, there, sync, one = two_machines
+    one.accept(brain(here, "Main"))
+    reminders = here[1] / "Main/Javis/reminders.json"
+    reminders.write_text('{"reminders": [{"id": "a", "text": "x", "status": "pending", "due_at": 1}]}', "utf-8")
+    assert sync(here)["ok"] and sync(there)["ok"]
+    (there[1] / "Main/note.md").write_text("from there", "utf-8")
+    (there[1] / "Main/Javis/reminders.json").write_text(
+        '{"reminders": [{"id": "a", "text": "x", "status": "pending", "due_at": 2}]}', "utf-8")
+    assert sync(there)["ok"]
+    integrate = git_brain._merge_remote
+
+    def finished_meanwhile(*args):
+        reminders.write_text('{"reminders": []}', "utf-8")
+        return integrate(*args)
+    monkeypatch.setattr(git_brain, "_merge_remote", finished_meanwhile)
+    assert sync(here)["ok"]
+    assert (here[1] / "Main/note.md").exists() and one.accepts(here[1] / "Main") and stored(here)["synced"] == []
+
+
+@pytest.mark.skipif(not git_brain.has_git(), reason="needs git")
+def test_machines_that_synced_before_the_update_go_on(two_machines, monkeypatch):
+    here, there, sync, _one = two_machines
+    monkeypatch.setattr(accepted_brains, "current", None)
+    notes(here, "Main"), brain(there, "Main")
+    assert sync(there)["ok"] and sync(here)["ok"]
+    for file in here[0].glob("accepted_brains*"):
+        file.unlink()
+    (here[0] / "kanban.sqlite3").write_text("x")
+    one = opened(here)
+    monkeypatch.setattr(accepted_brains, "current", one)
+    one.seed([str(here[1] / "Main")], synced=git_brain.brains_in(here[0] / "mirror"))
+    (there[1] / "Main/Javis/loops/other.md").write_text(LOOP, "utf-8")
+    assert sync(there)["ok"] and sync(here)["ok"]
+    assert (here[1] / "Main/Javis/loops/other.md").exists() and one.accepts(here[1] / "Main")
+
+
+def test_a_new_brain_of_the_same_name_has_not_been_through_the_sync(place):
+    one, shop = opened(place), brain(place, "Shop")
+    one.accept(shop), one.work_arrives(["Shop"]), one.accept(shop)
+    assert stored(place)["synced"] == ["Shop"]
+    one.made_here(shop)
+    assert stored(place)["synced"] == [] and one.accepts(shop)
 
 
 @pytest.mark.skipif(not git_brain.has_git(), reason="needs git")
@@ -408,7 +528,8 @@ def test_nothing_is_taken_over_while_the_list_cannot_be_written(two_machines, mo
     def refuse(_data):
         raise OSError("read-only")
     monkeypatch.setattr(one, "_save", refuse)
-    assert not sync(here)["ok"] and not (here[1] / "Main/Javis").exists()
+    for _ in range(2):
+        assert not sync(here)["ok"] and not (here[1] / "Main/Javis").exists() and one.accepts(here[1] / "Main")
     monkeypatch.setattr(one, "_save", save)
     one.accept(here[1] / "Main")
     assert sync(here)["ok"] and not one.accepts(here[1] / "Main")        # still the first time
@@ -423,6 +544,14 @@ def test_a_brain_that_could_not_be_made_or_imported_is_not_on_the_list(monkeypat
     with pytest.raises(OSError):
         main._after_brain_import({"name": "Half", "path": str(BRAINS / "Half")})
     assert not accepts("Half")
+    for name in ("Broken", "Half"):                 # allowed before, and its folder was gone
+        main.ACCEPTED_BRAINS.accept(BRAINS / name)
+        shutil.rmtree(BRAINS / name, ignore_errors=True)
+    assert asyncio.run(main.new_brain(name="Broken", parent="")).status_code == 500 and accepts("Broken")
+    put("Half")
+    with pytest.raises(OSError):
+        main._after_brain_import({"name": "Half", "path": str(BRAINS / "Half")})
+    assert accepts("Half")
 
 
 def test_the_update_seeds_what_ran_before(monkeypatch, tmp_path):
@@ -449,6 +578,77 @@ def test_the_update_seeds_what_ran_before(monkeypatch, tmp_path):
     assert not one.needs_seed
     main._seed_accepted_brains()
     assert len(damaged_store._untold) == 1
+
+
+@pytest.mark.parametrize("was_allowed", [False, True])
+def test_an_own_brain_that_could_not_be_made_leaves_the_list_as_it_was(monkeypatch, was_allowed):
+    name = f"Own {was_allowed}"
+    (BRAINS / "Whole").mkdir(exist_ok=True)
+    if was_allowed:
+        main.ACCEPTED_BRAINS.accept(BRAINS / name)
+
+    def refuse(*_args):
+        raise OSError("disk full")
+    import accounts
+    monkeypatch.setattr(accounts, "get", lambda _uid: {"id": "someone", "name": name})
+    monkeypatch.setattr(main.own_sub_brain, "_write_key", refuse)
+    with pytest.raises(OSError, match="disk full"):
+        main.own_sub_brain.create("someone", "Whole")
+    assert accepts(name) is was_allowed and not (BRAINS / name).exists()
+
+
+@pytest.mark.parametrize("was_allowed", [False, True])
+def test_an_own_brain_that_is_taken_back_leaves_the_list_as_it_was(monkeypatch, was_allowed):
+    """The next step of an invitation failed. What the owner allowed before is not lost with the folder."""
+    name = f"Back {was_allowed}"
+    (BRAINS / "Whole").mkdir(exist_ok=True)
+    if was_allowed:
+        main.ACCEPTED_BRAINS.accept(BRAINS / name)
+    import accounts
+    monkeypatch.setattr(accounts, "get", lambda _uid: {"id": "someone", "name": name})
+    made = main.own_sub_brain.create("someone", "Whole")
+    assert made["created"] and made["folder"] == name and accepts(name)
+    assert main.own_sub_brain.take_back(name)
+    assert accepts(name) is was_allowed and not (BRAINS / name).exists()
+
+
+def test_the_start_reads_what_the_sync_and_the_state_folder_know(monkeypatch, tmp_path):
+    """An older list learns which brains took part in the sync. An update without brains takes those that are known."""
+    for name in ("Shared", "Board only"):
+        (STATE / "brains-backup" / name).mkdir(parents=True, exist_ok=True)
+    for file, text in ((accepted_brains.NAME, '{"version": 1, "seeded": true, "brains": ["Shared", "Alone"]}'),
+                       ("kanban.sqlite3", "x")):
+        place = tmp_path / file, tmp_path / file / "brains"
+        place[1].mkdir(parents=True)
+        (place[0] / file).write_text(text, "utf-8")
+        monkeypatch.setattr(main, "BRAINS_DIR", str(place[1]))
+        monkeypatch.setattr(main, "ACCEPTED_BRAINS", opened(place))
+        main._seed_accepted_brains()
+        got = stored(place)
+        if file == accepted_brains.NAME:
+            assert (got["brains"], got["synced"]) == (["Shared", "Alone"], ["Shared"])
+        else:
+            assert {"Shared", "Board only"} <= set(got["brains"]) and set(got["synced"]) == {"Shared", "Board only"}
+    shutil.rmtree(STATE / "brains-backup")
+
+
+def test_the_owner_hears_of_work_from_another_machine(monkeypatch):
+    """At once, not when it is due, and the Tasks page has the button also for a board that is switched off here."""
+    folder, told = put("From there"), []
+    main.ACCEPTED_BRAINS.accept(folder)
+    shutil.rmtree(folder / "Javis/loops")
+    (folder / "Javis/kanban.json").write_text('{"tasks": [{"id": "a", "title": "Count", "status": "ready"}]}', "utf-8")
+    main.ACCEPTED_BRAINS.work_arrives(["From there"])
+
+    async def notify(text, **_more):
+        told.append(text)
+    monkeypatch.setattr(main, "_loop_notify", notify)
+    for _ in range(2):
+        asyncio.run(main._tell_of_waiting_brains())
+    assert len([text for text in told if "From there" in text and "GitHub" in text]) == 1
+    assert [one["count"] for one in main._waiting_brains() if one["label"] == "From there"] == [1]
+    main.ACCEPTED_BRAINS.accept(folder)
+    assert not [one for one in main._waiting_brains() if one["label"] == "From there"]
 
 
 def test_one_brain_that_cannot_be_read_does_not_silence_the_others(monkeypatch):
