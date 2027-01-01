@@ -2127,6 +2127,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "thinkos-hub"
+version = "0.1.0"
+dependencies = [
+ "bytes",
+ "encoding_rs",
+ "libtest-mimic",
+ "regex",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sysinfo",
+ "tempfile",
+ "thinkos-http",
+ "thinkos-process",
+ "thinkos-types",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "thinkos-process"
 version = "0.1.0"
 dependencies = [

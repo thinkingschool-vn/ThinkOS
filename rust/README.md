@@ -55,6 +55,7 @@ cargo test --workspace --locked
 | `thinkos-engine` | Vòng gọi công cụ của các nhà cung cấp dùng API key (dạng OpenAI và Anthropic): gửi yêu cầu, đọc chữ chạy về, phanh, thử lại. Công cụ và dữ liệu vẫn do Python giữ. So với Python: `tests/contract/engine_parity.py`. |
 | `thinkos-process` | Chạy một chương trình thay cho Python và giữ cả cây tiến trình của nó: Job Object trên Windows, tiến trình canh trên Unix (`guard::run`, phải gọi `set_guard` trước). |
 | `thinkos-http` | Client HTTP với proxy và chứng chỉ do Python gửi sang; đồng hồ chờ, giải nén và cách đọc câu trả lời sớm như httpx. Dùng chung cho `thinkos-engine` và `thinkos-hub`. |
+| `thinkos-hub` | Phiên MCP (stdio, HTTP) và lần xét quyền cuối trước khi gửi, giống `mcp_catalog.py` hoặc chặt hơn. Sửa `classify`, `allowed` hay catalog bên Python thì chạy lại `python crates/thinkos-hub/tests/permission_fixtures.py`. |
 
 Trong `thinkos-server`, mỗi tệp một việc: `python.rs` (tiến trình Python), `serve.rs` (nhận kết nối), `proxy.rs` (đường đi của một yêu cầu), `headers.rs` (header nào được đi tiếp, đọc kỹ trước khi sửa), `upstream.rs` (kết nối sang Python), `tunnel.rs` (WebSocket), `sign_in.rs`, `static_files/` (Rust tự trả lời không hỏi Python) và `reads/` (việc đọc Python giao bằng phiếu sau khi đã kiểm quyền, xem [dot-3-dac-ta.md](../docs/dev/rust/dot-3-dac-ta.md), mục 3). Việc trong `reads/` mà lỗi thì yêu cầu được gửi lại cho Python làm.
 
