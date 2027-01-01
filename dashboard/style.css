@@ -10,6 +10,7 @@
    person picked dark or automatic. The bare :root holds the dark values, which "dark" uses by removing the attribute.
    ========================================================================== */
 :root {
+  --bar-h: 0px;   /* the phone's bottom bar (app-shell.css); 0 where there is none */
   color-scheme: dark;   /* scrollbars, caret, date boxes and select popups are drawn by the browser */
   --bg: #0b0d14;
   --bg2: #141826;
@@ -229,13 +230,9 @@ button, input, select, textarea { font-family: inherit; }
 /* ===== HUD shell ===== */
 .hud {
   display: grid;
-  /* 4 hàng: top · thân (giãn hết) · thanh đính kèm (auto, 0 khi trống) · ô chat.
-     Trước đây chỉ khai báo 3 hàng nên attach-bar chiếm mất hàng 70px → chừa 1 dải trống
-     full-width phía trên khung chat. Để 'auto' cho attach-bar là nó tự co về 0 khi rỗng.
-     0.9.229: hàng cuối 70px cứng thực ra rơi vào model-bar (5 con trong flow mà chỉ khai 4 hàng),
-     ô chat rớt xuống hàng ngầm dán sát mép dưới. Khai đủ 5 hàng auto, khoảng thở giao cho
-     margin/padding của từng tầng. */
-  grid-template-rows: 52px 1fr auto auto auto;
+  /* Body (takes the rest), attachments (0 when empty), model bar, chat box. One row per child in the flow: a missing
+     one used to leave an empty band above the chat box or press the box against the bottom edge. */
+  grid-template-rows: 1fr auto auto auto;
   height: 100vh;
   min-width: 0;
   max-width: 100%;
@@ -243,61 +240,8 @@ button, input, select, textarea { font-family: inherit; }
 }
 .hud > * { min-width: 0; }
 
-/* TOP */
-.hud-top {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;   /* trái + phải theo nội dung, giữa co giãn → cụm trái đủ chỗ, không ép xuống dòng */
-  align-items: center;
-  padding: 0 20px;
-  border-bottom: 1px solid var(--border);
-  background: var(--bg2);
-}
-/* 3 nhóm header bám 3 cột: trái (brand + chọn brain), giữa (tên + ngày), phải (nút theme + cụm nút).
-   Con bị ẩn (.brand, .hud-actions khi in-console) chỉ tự co, nhóm vẫn giữ cột → cân ở mọi chế độ. */
-.hud-top-left { display: flex; align-items: center; gap: 14px; justify-self: start; }
-.hud-top-right { display: flex; align-items: center; gap: 8px; justify-self: end; }
 .brand { display: flex; align-items: center; gap: 8px; }
 .brand-icon { color: var(--accent); font-size: 18px; }
-.brand-text { font-family: var(--font); font-size: 17px; font-weight: 800; letter-spacing: -.3px; }
-.hud-center-title {
-  min-width: 0; display: flex; align-items: center; justify-content: center; gap: 10px;
-  white-space: nowrap; overflow: visible;
-}
-.ws-name { font-weight: 600; font-size: 16px; }
-.ws-date { margin-left: 10px; font-size: 13px; color: var(--text2); font-family: var(--font); }
-.notification-trigger {
-  position: relative; min-width: 38px; height: 34px; padding: 0 11px;
-  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-  border: 1px solid var(--accent-line); border-radius: var(--radius-md);
-  color: var(--text2); background: var(--bg3);
-  font-family: var(--font); font-size: 12px; font-weight: 600;
-  cursor: pointer; transition: border-color .2s, background .2s, color .2s, box-shadow .2s, transform .2s;
-}
-.notification-trigger:hover,
-.notification-trigger[aria-expanded="true"] {
-  color: var(--text-hi); border-color: var(--accent); background: var(--accent-wash-2);
-  box-shadow: 0 0 0 3px var(--accent-wash), var(--shadow-1);
-}
-.notification-trigger:active { transform: scale(.96); }
-.notification-trigger svg {
-  width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8;
-  stroke-linecap: round; stroke-linejoin: round;
-}
-.notification-trigger.has-unread {
-  color: var(--text-hi); border-color: var(--accent);
-  background: var(--accent-wash-2);
-  box-shadow: var(--accent-ring);
-}
-.notification-trigger.has-unread::before {
-  content: ""; position: absolute; inset: -2px; border: 1px solid var(--accent-line);
-  border-radius: var(--radius-md); pointer-events: none;
-  animation: notiPulse 2.2s ease-out infinite;
-}
-@keyframes notiPulse {
-  0%, 45% { opacity: 0; transform: scale(1); }
-  65% { opacity: .7; }
-  100% { opacity: 0; transform: scale(1.10); }
-}
 .notification-badge {
   min-width: 18px; height: 18px; padding: 0 5px; border-radius: var(--radius-sm);
   display: inline-flex; align-items: center; justify-content: center;
@@ -308,8 +252,9 @@ button, input, select, textarea { font-family: inherit; }
 .notification-shade { position: fixed; inset: 0; z-index: 169; background: transparent; }
 .notification-shade[hidden], .notification-panel[hidden] { display: none; }
 .notification-panel {
-  position: fixed; top: 60px; right: 18px; z-index: 170;
-  width: min(440px, calc(100vw - 28px)); max-height: min(620px, calc(100dvh - 90px));
+  /* Beside the user row that leads to it. On a phone: under the header (console.css). */
+  position: fixed; left: calc(var(--rail-w) + 8px); bottom: 12px; z-index: 170;
+  width: min(440px, calc(100vw - 28px)); max-height: min(620px, calc(100dvh - 24px));
   display: flex; flex-direction: column; overflow: hidden;
   color: var(--text); background: var(--bg2);
   border: 1px solid var(--accent-line); border-radius: var(--radius-md);
@@ -318,8 +263,8 @@ button, input, select, textarea { font-family: inherit; }
   animation: notiIn .18s ease-out;
 }
 /* While the filter menu is open the panel takes its full height, so the menu has room and scrolls (bell-panel fitMenu). */
-.notification-panel.menu-open { min-height: min(560px, calc(100dvh - 90px)); }
-@keyframes notiIn { from { opacity: 0; transform: translateY(-8px) scale(.98); } }
+.notification-panel.menu-open { min-height: min(560px, calc(100dvh - 24px)); }
+@keyframes notiIn { from { opacity: 0; transform: translateY(8px) scale(.98); } }
 /* 2026-11-29 (owner): one list with a filter button instead of three tabs. "Fancy, beautiful, simple, easy to
    understand"; on a phone "more text": one column per notice, its kind is a small coloured dot, the title and the line
    under it run the whole width. Kinds: --cat is red (needs you), green (results), blue (reminders), purple (news). */
@@ -502,40 +447,6 @@ button, input, select, textarea { font-family: inherit; }
 .noti-fg .noti-text-btn { flex: none; white-space: nowrap; }
 .noti-push-test-note.loi { color: var(--warn-ink); }
 @media (prefers-reduced-motion: reduce) { .noti-switch, .noti-switch::after { transition: none; } }
-@media (min-width: 861px) and (max-width: 1180px) {
-  .ws-date { display: none; }
-}
-/* 2026-11-29 (owner): "bỏ chữ thông báo đi, chỉ cần hiện icon quả chuông". The bell is an icon at every width, the
-   count floats on its top corner (as on a phone and a tablet before), leaving the status line more room. */
-@media (min-width: 861px) {
-  .notification-trigger-label { display: none; }
-  .notification-trigger { width: 36px; min-width: 36px; height: 36px; padding: 0; }
-  .notification-badge {
-    position: absolute; top: -4px; right: -5px; min-width: 16px; height: 16px; padding: 0 4px;
-  }
-}
-.hud-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
-.hud-icon-btn {
-  background: var(--bg3); border: 1px solid var(--border); color: var(--text2);
-  width: 34px; height: 34px; border-radius: var(--radius-sm); cursor: pointer;
-  display: flex; align-items: center; justify-content: center; transition: all 0.2s;
-}
-.hud-icon-btn:hover { color: var(--accent); border-color: var(--accent); }
-.hud-icon-btn.muted { opacity: 0.4; }
-/* Nút "Mở như app" (cài PWA): chỉ hiện khi trình duyệt báo cài được (app.js gỡ hidden).
-   Trên desktop có chữ cho dễ hiểu; màn hẹp rút về viên icon 34px như các nút bên cạnh. */
-.install-app-btn {
-  background: var(--bg3); border: 1px solid var(--border); color: var(--text2);
-  height: 34px; padding: 0 10px; border-radius: var(--radius-sm); cursor: pointer;
-  display: flex; align-items: center; gap: 6px;
-  font: 600 11.5px var(--font); white-space: nowrap; transition: all 0.2s;
-}
-.install-app-btn:hover { color: var(--accent); border-color: var(--accent); }
-.install-app-btn[hidden] { display: none; }
-@media (max-width: 1180px) {
-  .install-app-label { display: none; }
-  .install-app-btn { width: 34px; padding: 0; justify-content: center; }
-}
 /* Nút đổi tông: trăng khi đang tối, mặt trời khi đang sáng - báo TÔNG HIỆN TẠI
    (không phải tông sẽ chuyển sang), khớp với tooltip do theme.js đặt. */
 .theme-toggle .ic-sun { display: none; }
@@ -749,10 +660,6 @@ body.vault-thu .hud-body > .hud-left > .vault-expand:hover { color: var(--accent
   font-size: 17px; color: var(--text); margin-top: 8px;
   max-width: 600px; margin-left: auto; margin-right: auto; min-height: 20px;
   text-shadow: var(--brain-halo);
-}
-.orb-graph-ctl {
-  position: absolute; top: 14px; right: 14px; z-index: 5;
-  display: flex; align-items: center; gap: 10px;
 }
 .graph-select {
   background: var(--bg3); border: 1px solid var(--border);
@@ -2048,7 +1955,7 @@ textarea.dict-blank::placeholder { color: transparent !important; }
 @keyframes stoppulse { 50% { box-shadow: 0 0 0 5px var(--danger-wash); } }
 /* Nút loa trên khung chat ĐÃ BỎ (02/09): loa đi theo mic, mic là công tắc duy nhất. */
 
-/* ===== Dải VIỆC NỀN ngay trên khung nhập (background-strip.js) =====
+/* ===== Dải VIỆC NỀN ngay trên khung nhập của Team (teams.js) =====
    Một viên thuốc MỘT dòng (2026-10-15, chủ repo: khối ba dòng cũ "chiếm cả màn hình"), bấm vào
    mới bật khung chi tiết lên trên, cùng kiểu khung đổi model ngay bên dưới. Hai tông:
      .bg-run   xanh  - có việc đang chạy THẬT
@@ -2113,13 +2020,10 @@ textarea.dict-blank::placeholder { color: transparent !important; }
 .bg-row-meta b { font-weight: 600; }
 .bg-row.on .bg-row-meta b { color: var(--green, #3fb27f); }
 .bg-row-meta em { font-style: normal; color: var(--accent); }
-.bg-age { font-variant-numeric: tabular-nums; }
 .bg-row-title {
   margin-top: 3px; color: var(--text); font-size: 15px; line-height: 1.4;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
-.bg-row-more { background: none; color: var(--text2); font-size: 14px; padding: 2px 10px; }
-.bg-warn { margin: 8px 2px 0; color: var(--warn-ink); line-height: 1.45; font-size: 14px; }
 .bg-open {
   display: block; width: 100%; margin-top: 10px; background: none; border: 1px solid var(--border);
   color: var(--text2); border-radius: var(--radius-md); padding: 7px 10px; font-size: 14px; cursor: pointer;
@@ -2129,164 +2033,6 @@ textarea.dict-blank::placeholder { color: transparent !important; }
 @media (max-width: 860px) {
   .bg-strip { margin: 0 12px 6px; }
   .bg-pill { max-width: 100%; }
-}
-
-/* ===== Header status line (2026-11-29, owner: "the empty strip at the top, like a phone's status bar") =====
-   One line across the middle of the header. Lower layer: the background-work pill (#bgStrip, background-strip.js),
-   full width, quiet grey with only a green dot while work runs, amber with a warning triangle when it is stuck. A notice
-   that needs the owner slides over the whole line for a few seconds (#statusNotice, status-line.js); in the reminder
-   window before an appointment the line counts down (#statusAppt) and the pill shrinks to a chip on the right.
-   Scoped to .status-line: the team page's job pill (.tm-jobs.bg-strip) keeps the composer-pill look above. */
-.hud-center-title > .status-line { flex: 1 1 auto; }
-.status-line {
-  position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; height: 38px; margin: 0 16px;
-  font-size: 14.5px; white-space: normal;   /* the header's middle is nowrap; the pop-up's lines must wrap */
-}
-.status-line #bgStrip { flex: 1 1 auto; margin: 0; min-width: 0; display: flex; font-size: 14.5px; }
-.status-line #bgStrip[hidden] { display: none; }
-.status-line .bg-pill {
-  width: 100%; max-width: none; height: 36px; min-height: 36px; padding: 0 12px 0 14px; gap: 10px;
-  background: var(--bg3); border: 1px solid transparent; color: var(--text2); font-size: 14.5px;
-}
-.status-line .bg-run .bg-pill { background: var(--bg3); border-color: transparent; }
-.status-line .bg-pill:hover, .status-line .bg-pill[aria-expanded="true"] { border-color: var(--border); }
-.status-line .bg-stall .bg-pill { background: var(--warn-wash); border-color: var(--warn-line); color: var(--text); }
-.status-line .bg-stall .bg-pill:hover, .status-line .bg-stall .bg-pill[aria-expanded="true"] { border-color: var(--warn-ink); }
-.status-line .bg-pill-txt { flex: 1 1 auto; text-align: left; font-weight: 500; }
-.status-line .bg-pill-meta { flex: none; font-size: 13px; color: var(--text3); font-variant-numeric: tabular-nums; }
-.status-line .bg-stall .bg-pill-meta { color: var(--warn-ink); font-weight: 600; }
-.status-line .bg-pill-short, .status-line .bg-pill-n { display: none; flex: none; font-weight: 500; }
-.status-line .bg-pill-txt, .status-line .bg-pill-short { white-space: nowrap; }
-.status-line .bg-pill-more { background: var(--bg2); }
-.status-line .bg-caret { transform: rotate(45deg) translate(-2px, -2px); }
-.status-line .bg-pill[aria-expanded="true"] .bg-caret { transform: rotate(-135deg) translate(-1px, -1px); }
-.bg-warn-ic {
-  flex: none; width: 16px; height: 16px; fill: none; stroke: var(--warn-ink); stroke-width: 2.2;
-  stroke-linecap: round; stroke-linejoin: round;
-}
-/* The pop-up drops DOWN under the pill, as wide as it up to 760px (owner chose the same width; on a big screen the cap
-   keeps the time on the right within reach of the title). */
-.status-line .bg-pop {
-  top: calc(100% + 4px); bottom: auto; left: 0; right: auto; width: 100%; max-width: 760px; min-width: 300px;
-  padding: 6px; border-radius: var(--radius-md); transform-origin: top center; animation: slDrop .2s cubic-bezier(.2, .8, .2, 1);
-}
-@keyframes slDrop { from { opacity: 0; transform: translateY(-8px) scaleY(.94); } }
-.status-line .bg-pop-head {
-  justify-content: space-between; padding: 6px 8px 6px 10px; font-size: 14px; font-weight: 400; color: var(--text2);
-}
-.status-line .bg-pop-head b { font-weight: 600; color: var(--text); }
-.bg-link {
-  flex: none; font: inherit; font-size: 14px; color: var(--accent-ink); background: none; border: 0; cursor: pointer;
-  padding: 4px 8px; border-radius: var(--radius-sm); min-height: 32px;
-}
-.bg-link:hover { background: var(--accent-wash); }
-.status-line .bg-list { gap: 0; }
-.status-line .bg-row {
-  display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: var(--radius-sm); background: none;
-  border: 0; font-size: 15px;
-}
-.status-line .bg-row:hover { background: var(--bg3); }
-.status-line .bg-row .bg-dot { width: 7px; height: 7px; }
-.status-line .bg-row .bg-warn-ic { width: 14px; height: 14px; }
-.status-line .bg-row-title {
-  flex: 1 1 auto; min-width: 0; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  display: block; font-size: 15px;
-}
-.bg-row-mine {
-  flex: none; font-size: 12.5px; font-weight: 600; color: var(--accent-ink); background: var(--accent-wash);
-  border-radius: var(--radius-sm); padding: 1px 7px;
-}
-.status-line .bg-age, .bg-row-st { flex: none; font-size: 13px; color: var(--text3); font-variant-numeric: tabular-nums; }
-.status-line .bg-row-more { padding: 6px 10px; font-size: 14px; color: var(--text2); }
-.status-line .bg-warn {
-  display: flex; align-items: center; gap: 10px; margin: 4px 4px 2px; padding: 6px 6px 6px 10px; border-radius: var(--radius-md);
-  background: var(--warn-wash); color: var(--warn-ink); font-size: 14px; line-height: 1.4;
-}
-.status-line .bg-warn span { flex: 1 1 auto; min-width: 0; }
-.bg-warn-btn {
-  flex: none; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--warn-ink); background: var(--bg2);
-  border: 1px solid var(--warn-line); border-radius: var(--radius-sm); padding: 6px 12px; min-height: 34px; cursor: pointer;
-}
-.bg-warn-btn:hover { border-color: var(--warn-ink); }
-.bg-warn-btn:disabled { opacity: .6; cursor: default; }
-
-/* Appointment countdown: the line belongs to it, the work pill becomes a chip on the right. */
-.status-appt {
-  flex: 1 1 auto; min-width: 0; height: 36px; display: flex; align-items: center; gap: 10px; padding: 0 14px;
-  border-radius: 999px; border: 1px solid transparent; background: var(--accent-wash); color: var(--text);
-  font: inherit; font-size: 14.5px; cursor: pointer; text-align: left;
-}
-.status-appt[hidden] { display: none; }
-.status-appt:hover { border-color: var(--accent-line); }
-.status-appt:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.status-appt svg { flex: none; width: 16px; height: 16px; fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; }
-.sa-title { flex: 1 1 auto; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sa-at { flex: none; color: var(--text2); font-variant-numeric: tabular-nums; }
-.sa-left { flex: none; color: var(--accent-ink); font-weight: 600; font-variant-numeric: tabular-nums; }
-.status-line.has-appt #bgStrip { flex: 0 0 auto; }
-.status-line.has-appt .bg-pill { width: auto; }
-.status-line.has-appt .bg-pill-txt, .status-line.has-appt .bg-pill-meta,
-.status-line.has-appt .bg-pill-more { display: none; }
-.status-line.has-appt .bg-pill-short { display: inline; }
-.status-line.has-appt .bg-pop { left: auto; right: 0; width: min(420px, calc(100vw - 24px)); }
-
-/* A new notice: covers the whole line, text only (owner: no Open button, no tag, as much text as fits). */
-.status-notice {
-  position: absolute; inset: 1px 0; z-index: 4; display: flex; align-items: center; gap: 6px; padding: 0 4px 0 16px;
-  overflow: hidden; border-radius: var(--radius-md); border: 1px solid var(--accent-line); box-shadow: var(--shadow-2);
-  background: color-mix(in srgb, var(--accent) 10%, var(--bg2)); cursor: pointer;
-  clip-path: inset(0 0 100% 0 round 12px); opacity: 0; pointer-events: none;
-  transition: clip-path .4s cubic-bezier(.2, .8, .2, 1), opacity .25s;
-}
-.status-notice[hidden] { display: none; }
-.status-notice.show { clip-path: inset(0 0 0 0 round 12px); opacity: 1; pointer-events: auto; }
-.status-notice:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.stl-txt { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text2); font-size: 15px; }
-.stl-txt b { color: var(--text); font-weight: 600; }
-.stl-count { flex: none; font-weight: 700; color: var(--accent-ink); }
-.stl-x {
-  flex: none; width: 32px; height: 32px; border: 0; border-radius: 50%; background: none; color: var(--text3);
-  font-size: 20px; line-height: 1; cursor: pointer;
-}
-.stl-x:hover { color: var(--text); background: var(--accent-wash); }
-.stl-bar {
-  position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--accent); transform-origin: left;
-}
-.status-notice.show .stl-bar { animation: stlDrain var(--stl-hold, 8s) linear forwards; }
-.status-notice.paused .stl-bar { animation-play-state: paused; }
-/* Pinned (owner, 30/11/2026): the latest unread notice when the app opens stays until read or closed, so no bar. */
-.status-notice.pinned .stl-bar { display: none; }
-@keyframes stlDrain { to { transform: scaleX(0); } }
-/* The bell's count nods once when a notice slides back into it. */
-.notification-badge.bump { animation: stlBump .5s ease-out; }
-@keyframes stlBump { 40% { transform: scale(1.35); } }
-@media (prefers-reduced-motion: reduce) {
-  .status-notice { transition: opacity .2s; }
-  .status-notice.show .stl-bar, .notification-badge.bump, .status-line .bg-pop { animation: none; }
-}
-@media (max-width: 860px) {
-  .status-line { margin: 0; height: 36px; font-size: 14px; }
-  .status-line .bg-pill { height: 34px; min-height: 34px; padding: 0 10px 0 12px; gap: 8px; font-size: 14px; }
-  .status-line .bg-pill-meta, .sa-at { display: none; }
-  .status-line .bg-pop { min-width: 0; max-height: min(60dvh, 420px); overflow: auto; }
-  .status-line .bg-warn { flex-wrap: wrap; }
-  .status-line .bg-warn span { flex-basis: 100%; }
-  .status-appt { height: 34px; padding: 0 12px; gap: 8px; font-size: 14px; }
-  /* Countdown on a phone: the appointment keeps the room, the work chip is a dot and a number. */
-  .status-line.has-appt .bg-pill-short { display: none; }
-  .status-line.has-appt .bg-pill-n { display: inline; }
-  .status-line.has-appt .bg-pill { padding: 0 10px; gap: 6px; }
-  .status-line.has-appt .bg-caret { display: none; }
-  .status-line.has-appt .bg-pop {
-    position: fixed; top: calc(env(safe-area-inset-top, 0px) + 50px); left: 8px; right: 8px; width: auto;
-  }
-  /* On a phone the notice covers the whole header row, menu and bell included: the middle alone is too narrow to read. */
-  .status-notice {
-    position: fixed; top: calc(env(safe-area-inset-top, 0px) + 4px); left: 6px; right: 6px; height: 38px; z-index: 60;
-    padding-left: 12px;
-  }
-  /* A pinned notice can stay a long time: it keeps to the middle so the menu and the bell stay reachable. */
-  .status-notice.pinned { position: absolute; inset: 0; height: auto; z-index: 4; }
 }
 
 /* 0.64.48: chữ dải việc nền nâng từ 11-13px lên 14-16px cho dễ đọc trên điện thoại. */
@@ -2354,7 +2100,7 @@ textarea.dict-blank::placeholder { color: transparent !important; }
 
 /* Vault structure banner */
 .vault-banner {
-  position: fixed; top: 62px; left: 50%; transform: translateX(-50%);
+  position: fixed; top: calc(var(--topbar-h) + 12px); left: 50%; transform: translateX(-50%);
   display: none; align-items: center; gap: 12px; z-index: 350;
   background: var(--bg2); border: 1px solid var(--yellow); border-radius: var(--radius-md);
   padding: 10px 14px; box-shadow: var(--shadow-2); max-width: 90vw;
@@ -2413,11 +2159,6 @@ textarea.dict-blank::placeholder { color: transparent !important; }
 .popover-label { font-family: var(--font); font-size: 12px; letter-spacing: 2px; color: var(--text3); margin-bottom: 8px; }
 
 /* ===== STUDIO ===== */
-.studio-open-btn {
-  background: var(--accent2-wash); border: 1px solid var(--accent2-line); color: var(--accent2-ink);
-  padding: 6px 14px; border-radius: var(--radius-sm); font-size: 14px; font-weight: 700; cursor: pointer; margin-right: 8px;
-}
-.studio-open-btn:hover { background: var(--accent2-wash-2); }
 .studio {
   position: fixed; inset: 0; z-index: 420; background: var(--bg); display: none; flex-direction: column;
 }
@@ -2540,7 +2281,7 @@ textarea.dict-blank::placeholder { color: transparent !important; }
 
 /* Run drawer */
 .run-drawer {
-  position: absolute; top: 54px; right: 0; bottom: 0; width: 460px; max-width: 90vw;
+  position: absolute; top: var(--topbar-h); right: 0; bottom: 0; width: 460px; max-width: 90vw;
   background: var(--bg2); border-left: 1px solid var(--border); display: none; flex-direction: column;
   box-shadow: -12px 0 30px var(--shadow-veil);
 }
@@ -2933,9 +2674,6 @@ textarea.dict-blank::placeholder { color: transparent !important; }
    view). */
 .cside-list .cside-more { display: flex; justify-content: center; padding: 10px 6px; }
 
-/* Nút Lịch sử và nút Reset hội thoại ở thanh trên cùng đã bỏ (06/11/2026, chủ repo: "không cần thiết").
-   #resetBtn vẫn nằm trong DOM nhưng ẩn: nút "+" hội thoại mới trên điện thoại (mobile-chat.js) bấm hộ nó. */
-#resetBtn { display: none !important; }
 
 /* ===== Thanh chọn model + effort ngay trên khung chat ===== */
 /* KHÔNG đặt overflow:hidden lên hàng này. Popup đổi model (.mb-pop) là con position:absolute
@@ -2953,9 +2691,11 @@ textarea.dict-blank::placeholder { color: transparent !important; }
   /* tên model dài cũng không được phép đẩy nở hàng ra ngoài cột chat */
   flex: 0 1 auto; min-width: 0; max-width: 100%; white-space: nowrap; overflow: hidden; }
 .mb-chip:hover { color: var(--text); border-color: var(--accent); }
-.mb-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); flex: none; }
+/* No dot on a healthy chip: nothing can confirm the model runs. Amber and red say what the app does know. */
+.mb-dot { display: none; width: 7px; height: 7px; border-radius: 50%; flex: none; }
 /* 0.180.0: the chip shows the model name only; a long one ends in "..." instead of pushing the send button off. */
 #mbModelTxt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.mb-chip.is-pin-broken .mb-dot, .mb-chip.is-fallback .mb-dot, .mb-chip.is-down .mb-dot { display: block; }
 .mb-chip.is-pin-broken .mb-dot { background: var(--warn-ink); }
 .mb-pin { display: inline-flex; flex: none; color: var(--accent); }
 .mb-pin[hidden] { display: none; }
@@ -2964,6 +2704,8 @@ textarea.dict-blank::placeholder { color: transparent !important; }
 /* Owner, 05/11/2026: a fallback card is answering (the chosen one is out of quota): amber dot and border. */
 .mb-chip.is-fallback .mb-dot { background: var(--warn-ink); }
 .mb-chip.is-fallback { border-color: var(--warn-ink); }
+.mb-chip.is-down .mb-dot { background: var(--red); }
+.mb-chip.is-down { color: var(--red); }
 .mb-tag { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 11px;
   font-weight: 600; line-height: 1.5; vertical-align: middle; white-space: nowrap; }
 .mb-tag.is-limited { color: var(--warn-ink); border: 1px solid var(--warn-ink); }
@@ -3762,7 +3504,7 @@ html.jv-editing, html.jv-editing body { overscroll-behavior-x: none; }
   background: var(--accent-solid); border: 2px solid var(--bg); cursor: ew-resize; }
 .ni-grip.show { display: block; }
 body.ni-dragging, body.ni-dragging * { cursor: ew-resize !important; user-select: none; }
-.ni-status { position: fixed; z-index: 3100; right: 18px; bottom: 18px; max-width: 360px; padding: 8px 12px;
+.ni-status { position: fixed; z-index: 3100; right: 18px; bottom: calc(18px + var(--bar-h, 0px)); max-width: 360px; padding: 8px 12px;
   border-radius: var(--radius-md); font-size: 16px; color: var(--text); background: var(--panel-solid);
   border: 1px solid var(--border); opacity: 0; pointer-events: none; transition: opacity .2s; }
 .ni-status.show { opacity: 1; }
@@ -5100,8 +4842,7 @@ div.cb-quyen > svg { flex: none; margin-top: 2px; }
 }
 .viec-head .viec-mo:hover { color: var(--text); border-color: var(--text3); }
 .viec-head .viec-mo svg { width: 18px; height: 18px; }
-/* 2026-12-02 (owner): a reminder or loop that ran fine folds to a one-line strip like the background-job strip of the
-   top bar (.status-line .bg-pill): its icon, the schedule's name, the run time, a caret. Icons rather than words. A tap
+/* 2026-12-02 (owner): a reminder or loop that ran fine folds to a one-line strip: its icon, the schedule's name, the run time, a caret. Icons rather than words. A tap
    on the strip opens the result under it, with the page as a round icon button beside the strip. */
 .msg-viec .viec-strip { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; margin: -4px 0 12px; padding: 0;
   border: 0; }
@@ -5750,7 +5491,7 @@ div.info-body > * { margin: 0; font-size: inherit; }
 /* 2026-12-14: as wide as its words, up to the screen less a margin (560px on a wide screen). A box placed at left: 50% is otherwise never wider than
    half the screen, so a sentence wrapped into a narrow column and the round corners cut its first and last lines. One
    line is still a pill (20px is half its height); more lines get the same corners. */
-.mp-toast { position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
+.mp-toast { position: fixed; left: 50%; bottom: calc(96px + max(env(safe-area-inset-bottom, 0px), var(--bar-h, 0px))); transform: translateX(-50%);
   z-index: 3300; box-sizing: border-box; width: max-content; max-width: min(calc(100vw - 32px), 560px); padding: 8px 16px;
   border-radius: var(--radius-md); background: rgba(20, 20, 20, .92); color: #fff; font-size: 15px; line-height: 1.4; text-align: center;
   text-wrap: balance; border: 1px solid rgba(255, 255, 255, .12);   /* the hairline keeps its edge on a dark page */
@@ -6291,8 +6032,6 @@ select.bp-parent { cursor: pointer; }
 
 /* Phone: a sheet from the bottom, bigger text and rows for a thumb. */
 @media (max-width: 860px) {
-  .rail-sys .bp-btn { flex: 1 1 calc(100% - 34px); min-width: 0; max-width: 100%; height: 42px; font-size: 16px; padding: 0 10px 0 12px; }
-  .rail-sys .bp-btn-n { font-size: 13px; }
   .bp-shade.open { background: var(--scrim, rgba(0,0,0,.45)); }
   .bp-pop.sheet { left: 0; right: 0; bottom: 0; top: auto; width: auto; max-height: 78dvh;
     border-radius: var(--radius-md) var(--radius-md) 0 0; border-bottom: 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
@@ -6317,7 +6056,6 @@ select.bp-parent { cursor: pointer; }
   .bp-pop.sheet .bp-in { height: 46px; font-size: 16px; }
   .bp-pop.sheet .bp-ibtn { height: 42px; font-size: 16px; padding: 0 18px; }
   .bp-pop.sheet .bp-fbtn { height: 48px; font-size: 16px; }
-  .rail-sys .bp-btn-crumb { font-size: 15px; }
   .bp-pop.sheet .bp-info-slot .info-i { width: 44px; height: 44px; }
   .bp-pop.sheet .bp-info-slot .info-i svg { width: 20px; height: 20px; }
   .bp-pop.sheet .bp-tog, .bp-pop.sheet .bp-kid-add { min-height: 44px; font-size: 16px; }
@@ -6365,29 +6103,13 @@ select.bp-parent { cursor: pointer; }
 .msc-cat-act { display: flex; gap: 8px; flex-wrap: wrap; margin-top: auto; }
 .msc-cat-act .gcard-btn { flex: 1 1 auto; }
 
-/* Nút "Cài lên điện thoại" ở chân menu (0.450.0, install-nudge.js gắn khi CHƯA chạy dạng app).
-   Cùng khuôn với "Tặng sao" ngay dưới (star-nudge.css): hàng riêng trải hết bề ngang, nhưng tông
-   cam thương hiệu thay vì vàng sao để hai nút không lẫn vào nhau. Chỉ dành cho điện thoại. */
-.rail-foot .rf-install {
-  order: 3; flex: 1 0 100%; display: flex; align-items: center; justify-content: center; gap: 8px;
-  min-height: 40px; margin: 2px 0 0; padding: 0 10px; border-radius: var(--radius-md); cursor: pointer; white-space: nowrap;
-  border: 1px solid var(--accent-solid); background: var(--accent-solid); color: var(--on-accent);
-  font: 600 15px/1.2 var(--font);
-}
-.rail-foot .rf-install .ic { width: 17px; height: 17px; flex: none; }
-.rail-foot .rf-install .rf-install-chu, .rail-foot .rf-install .rf-install-short { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.rail-foot .rf-install .rf-install-short { display: none; }
-@media (min-width: 861px) and (pointer: fine) { .rail-foot .rf-install { display: none; } }
-/* 2026-11-09: a touch tablet or laptop (pointer: coarse) gets the button in the 160px computer rail, where it ran past the
-   edge (164px in a 143px foot) and sat off screen once the rail folded. There it takes the "Give a star" mould below it
-   with a short label, and only the icon in the folded rail. */
-@media (min-width: 861px) {
-  .rail-foot .rf-install { min-width: 0; min-height: 32px; gap: 6px; font-size: 13px; }
-  .rail-foot .rf-install .ic { width: 14px; height: 14px; }
-  .rail-foot .rf-install .rf-install-chu { display: none; }
-  .rail-foot .rf-install .rf-install-short { display: inline; }
-  .rail.collapsed .rail-foot .rf-install { flex: 0 0 auto; width: 32px; padding: 0; }
-  .rail.collapsed .rail-foot .rf-install .rf-install-short { display: none; }
+/* "Install on phone" in the user menu (install-nudge.js, only while the app is not installed). Phones and tablets only;
+   the browser's own "open as app" row steps aside for it, one way to install is enough. */
+.user-menu .rf-install { color: var(--accent-ink); font-weight: 600; }
+.user-menu:has(.rf-install) .install-app-btn { display: none; }
+@media (min-width: 861px) and (pointer: fine) {
+  .user-menu .rf-install { display: none; }
+  .user-menu:has(.rf-install) .install-app-btn:not([hidden]) { display: flex; }
 }
 
 /* Math formulas (chat-render.js mathHtml): a wide display formula scrolls sideways instead of widening the bubble. */

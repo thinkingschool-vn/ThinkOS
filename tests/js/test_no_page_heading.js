@@ -1,12 +1,11 @@
-/* No page heading on any page (owner, 2026-12-14).
+/* One line names the section, and no page names itself again.
 
        node tests/js/test_no_page_heading.js
 
-   Every page used to open under a shared heading: an icon, the page's name and a one-line description. The owner asked
-   for it to go, on the Files page first and then everywhere: someone who opened a page from the menu knows where they
-   are, and on a phone the heading took a seventh of the screen. Eight pages had already hidden it one by one (Chat,
-   Tasks, Teams, Chatbot, Account, Plugins, Browser), each with its own rule; now the element is gone and a page opens
-   straight on its content. */
+   2026-12-14: the shared heading of every page (icon, name, one-line description) was removed, because the menu already
+   named each page. 2027-01-01: the menu names seven sections instead of every page, so exactly one line with the
+   section's name stands above the page, with the tabs under it (app-shell.js). The body of a page still draws no title:
+   neither its own name nor the name of the tab that is open. */
 const fs = require("fs");
 const path = require("path");
 const ROOT = path.join(__dirname, "../..");
@@ -20,8 +19,13 @@ function check(name, ok, extra) {
 
 const html = read("dashboard/index.html");
 const view = html.slice(html.indexOf('<section class="cview"'), html.indexOf("</section>", html.indexOf('<section class="cview"')));
-check("the page section holds its body and nothing above it",
-  /<section class="cview"[^>]*>\s*(<!--[\s\S]*?-->\s*)?<div class="cview-body" id="cviewBody"><\/div>\s*$/.test(view), view);
+check("above the page's body there is the section header and nothing else",
+  /<section class="cview"[^>]*>\s*<!--[\s\S]*?-->\s*<header class="sec-head" id="sectionHead"><\/header>\s*<div class="cview-body" id="cviewBody"><\/div>\s*$/.test(view), view);
+const shell = read("dashboard/app-shell.js");
+check("the header draws one heading, the section's name", (shell.match(/<h1/g) || []).length === 1 && /<h1>' \+ esc\(s\.label\) \+ "<\/h1>/.test(shell));
+// The pages that carried a title inside their own layout lost it when they moved under the section header.
+const titled = { "tasks.js": /nv-title"/, "conversations.js": /ht-title/, "member-inbox.js": /ht-title/, "console.js": /pl-title/, "workspace.js": /ws-seg|data-loai/ };
+Object.keys(titled).forEach((f) => check("no title or second copy of the tabs in " + f, !titled[f].test(read("dashboard/" + f))));
 check("no heading element is left in the page", !/cview-(head|title|sub)/.test(html));
 
 const dash = path.join(ROOT, "dashboard");

@@ -22,7 +22,7 @@ const phone = css.lastIndexOf("@media (max-width: 860px) {", at);
 const block = at >= 0 && phone >= 0 ? css.slice(phone, css.indexOf("\n@media", at)) : "";
 const rule = (block.match(/\n\s*\.cview \{([^}]*)\}/) || [])[1] || "";
 check("phone: .cview is sized by the measured height, not pinned to the bottom edge",
-  /bottom:\s*auto/.test(rule) && /height:\s*calc\(var\(--app-h,\s*100dvh\)\s*-\s*var\(--topbar-h\)\)/.test(rule), rule);
+  /bottom:\s*auto/.test(rule) && /height:\s*calc\(var\(--app-h,\s*100dvh\)\s*-\s*var\(--topbar-h\)\s*-\s*var\(--bar-h, 0px\)\)/.test(rule), rule);
 check("the main chat uses the same measured height", /\.hud \{[^}]*height:\s*var\(--app-h, 100dvh\)/.test(block));
 check("the keyboard rule still sets the page layer to the visible part", /body\.kb-open \.cview \{[^}]*height:\s*calc\(var\(--vv-h/.test(css));
 check("mobile-chat.js still measures --app-h", mc.includes('rootStyle.setProperty("--app-h"'));

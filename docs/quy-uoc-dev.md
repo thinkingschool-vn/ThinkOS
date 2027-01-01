@@ -271,18 +271,22 @@ Chủ repo chốt 18/10/2026: lời giải thích gập vào nút (i), không x�
 
 ## Không lặp lại tiêu đề trang (từ 0.432.0)
 
-Chủ repo chốt 01/11/2026: không lặp lại tiêu đề trang, vì tốn chỗ mà không thêm thông tin. Từ 14/12/2026 chủ repo bỏ luôn
-thanh tiêu đề chung (`.cview-head`: biểu tượng, tên trang, một dòng mô tả) ở MỌI trang: ai bấm vào trang từ menu đều đã biết
-mình ở đâu, và trên điện thoại thanh đó chiếm một phần bảy màn hình. Tên trang giờ chỉ nằm ở menu, nên:
+Từ 2027-01-01 (thiết kế `docs/superpowers/specs/2027-01-01-dashboard-huong-b-design.md`): trên mỗi trang có **đúng một dòng
+tên nhóm** kèm nút chính, dưới là hàng tab (`dashboard/app-shell.js`, `#sectionHead`; trang đồ thị dùng `#homeHead`). Menu chỉ
+còn hiện bảy nhóm nên dòng này cho biết các tab thuộc đâu. Trò chuyện và Hôm nay không có dòng này. Nhóm chỉ có một trang thì
+không vẽ hàng tab. Trang nào thuộc nhóm nào khai ở `dashboard/nav-map.js`. Luật cũ vẫn giữ cho THÂN trang: 01/11/2026 chốt
+không lặp lại tiêu đề vì tốn chỗ, 14/12/2026 bỏ thanh tiêu đề riêng của từng trang. Nên:
 
+- Nút chính của trang đưa lên dòng tên nhóm bằng `JavisShell.setAction(id trang, JavisShell.mainButton(icon, chữ), hàm bấm)`,
+  không vẽ thêm nút nổi cùng việc.
 - **Thân trang không vẽ lại tên trang**, kể cả khi kèm một câu khẩu hiệu ("Webhook: sự kiện bên ngoài gọi Javis làm
   việc" ngay dưới tiêu đề "Webhook" là sai). Mở trang là vào thẳng thứ cần nhìn: số liệu, danh sách, nút bấm.
 - Nút (i) từng đứng cạnh cái tiêu đề thừa thì dời sang cạnh nút hành động chính, hoặc dùng `JavisInfo.pair(html, nhãn)`
   với một nhãn nói đúng nội dung bên trong ("Cách lấy cookie").
 - Tiêu đề thẻ bên trong trang phải mang thông tin mới (một con số, một trạng thái), không nhắc lại tên trang hay tên tab.
 - Đừng thêm lại `.cview-head`, cũng đừng vẽ một dòng tiêu đề thay thế ở đầu thân trang (`tests/js/test_no_page_heading.js`).
-  Trang đã có tiêu đề riêng trong bố cục của nó (Nhiệm vụ, Hội thoại, Nhóm, Plugins) thì giữ như cũ.
-- Dòng mô tả `page.<id>.sub` vẫn ở trong từ điển vì menu của linh vật dùng nó.
+  Nhiệm vụ, Chatbot và Công cụ đã bỏ tiêu đề riêng ngày 2027-01-01.
+- Dòng mô tả `page.<id>.sub` vẫn ở trong từ điển vì menu của linh vật và danh sách Nâng cao dùng nó.
 - Tiết kiệm chỗ nói chung: phần tổng quan đầu trang giữ một hàng thấp, cái gì bấm mới cần thì mở trong popup thay vì
   xổ xuống đẩy cả trang.
 
@@ -853,10 +857,10 @@ Tài khoản đã đăng nhập mà không phải chủ chat trong một làn b�
   của chủ. Tệp hỏng thì không ghi đè (`_read_all(strict=True)`). Brain mặc định chỉ
   áp cho cuộc chat MỚI mở ở "brain"; cuộc cũ giữ brain của nó. Giọng của tài khoản dùng cho tin thoại trong lượt của
   nó (`voice_note._account_voice`). Xoá tài khoản thì xoá luôn mục này. Màn Sắp xếp menu (2026-12-17): dòng "Sắp xếp menu" ở
-  trang Tài khoản của tài khoản đó mở hộp Sắp xếp dùng chung (`reorder-dialog.js`, chế độ `groups`: chỉ đổi chỗ trong
+  trang Tài khoản của tài khoản đó mở hộp Sắp xếp dùng chung (`reorder-dialog.js`, chế độ `groups`: mỗi nhóm là một mục menu, chỉ đổi chỗ tab trong
   nhóm, nhóm giữ thứ tự, Trò chuyện khoá ở đầu, kéo thả và mũi tên 48px, link "Về thứ tự mặc định"). `console.js`
-  đọc `menu_order` lúc mở trang chỉ khi là tài khoản khác (`loadMenuOrder`) và xếp menu theo nó
-  (`JavisRailLayout.applyOrder`); mục không có trong danh sách (trang mới, plugin cài sau) đứng cuối nhóm của nó. Lưu
+  đọc `menu_order` lúc mở trang chỉ khi là tài khoản khác (`loadMenuOrder`) và `nav-map.js` xếp tab theo nó
+  (`JavisRailLayout.applyOrder`; tab Quy trình luôn đi sau Cộng sự); mục không có trong danh sách (trang mới, plugin cài sau) đứng cuối nhóm của nó. Lưu
   đúng thứ tự mặc định thì gửi `null`, để tài khoản theo thứ tự của app về sau. Chủ máy không có màn này.
 - Xoá tài khoản (2026-12-17, `accounts._forget_everywhere`): mã tài khoản là tên đăng nhập và lấy lại được, nên mọi thứ
   gắn mã đó phải đi theo, không thì "lan" mới thừa hưởng của "lan" cũ. Dòng `team_people` thành `removed` (bỏ tắt
@@ -876,7 +880,7 @@ Tài khoản đã đăng nhập mà không phải chủ chat trong một làn b�
     `JavisAccount.member()` đúng ngay từ đầu. `account-mode.js` nạp ngay sau `fetch-gop.js`, trước mọi file gọi máy chủ.
   - Menu: `rail-layout.js` `MEMBER_PAGES` (Trò chuyện, Tài khoản) cộng mục plugin máy chủ đã cho, cộng trang trong
     `MEMBER_OPTIONAL` (Chatbot, Cộng sự, Nhiệm vụ) khi máy chủ trả lời là có (`loadMemberPages`). `console.js`
-    `pageOpen` kiểm ở một chỗ: menu, nhóm mở sẵn, `navigateTo` (link `#p=`, giọng nói, trang cũ đã lưu) và
+    `pageOpen` kiểm ở một chỗ: menu, `navigateTo` (link `#p=`, giọng nói, trang cũ đã lưu) và
     `renderPage`. Trang không mở được thì hiện dòng "Trang này chỉ chủ máy dùng được." với nút về Trò chuyện. Tài
     khoản vào thẳng Trò chuyện. Chỉ thêm trang vào `MEMBER_PAGES` khi mọi route nó gọi đều là member. Teams chưa có:
     route `/me/teams` (G1) chưa có màn.
@@ -942,10 +946,11 @@ Tài khoản đã đăng nhập mà không phải chủ chat trong một làn b�
     `/me/sessions`, `/me/inbox`, `/app-version`, `/sw.js`. Lưới `fetch` vẫn giữ lại (không gửi) khoảng 33 lời gọi route
     của chủ từ các module chưa biết về tài khoản (app.js, model-picker.js, plan-limit.js...).
 - Chỗ cắm giao diện cho plugin (E2, 2026-12-17, `plugin_menu.py`). Plugin có trang riêng khai `menu` (một mục, một
-  trong năm nhóm của `RAIL_GROUPS`, không nhóm mới, bỏ trống là Hệ thống) và `strings` (vi, en) trong `plugin.yaml`.
+  trong năm nhóm của `plugin_menu.py`, không nhóm mới, bỏ trống là Hệ thống) và `strings` (vi, en) trong `plugin.yaml`.
   `GET /ui/plugin-menu` (member) trả các mục đã kiểm; tài khoản không phải chủ chỉ nhận mục mà nó mở được đúng trang
   (`http_cong_khai`, hoặc `access.allowed(..., access.PLUGIN, path=...)`, cùng câu hỏi của `_auth_guard`).
-  `dashboard/rail-layout.js` kiểm lại và xếp mục sau các trang của app trong nhóm; `console.js` mở trang trong iframe
+  `dashboard/rail-layout.js` kiểm lại, `nav-map.js` (`LEGACY_GROUP`) cho nó thành tab cuối của mục menu tương ứng, riêng nhóm `viec` thì đứng
+  thành mục riêng dưới Khách hàng; `console.js` mở trang trong iframe
   (`renderPluginPage`), chữ vào bộ dịch dưới `plugin.<slug>.` (`JavisI18n.addStrings`). Không plugin nào thì menu y như
   cũ. Cùng lúc: `dashboard/account-mode.js` cho biết trình duyệt đang là chủ hay tài khoản khác (`JavisAccount`), và
   bộ chọn brain của tài khoản đọc `GET /me/brains` (member): chỉ brain được mở, mỗi cái kèm `writable`, không có nút

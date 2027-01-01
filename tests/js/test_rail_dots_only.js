@@ -13,13 +13,12 @@ const check = (name, ok, detail) => { console.log((ok ? "ok   " : "FAIL ") + nam
 const html = read("dashboard/index.html"), css = read("dashboard/console.css"), con = read("dashboard/console.js");
 const rail = read("dashboard/rail-unread.js"), tasks = read("dashboard/tasks.js");
 
-const item = html.slice(html.indexOf('<button class="rail-item"'), html.indexOf("</button>", html.indexOf('<button class="rail-item"')));
-// 2026-12-21: plus the lock of a locked item (server/locked_slots.py), drawn on that item only.
-check("a rail entry is an icon, a label and the dot", /class="rail-ico"/.test(item) && /class="rail-lbl"/.test(item)
-  && /class="rail-dot" x-show="\$store\.nav\.unread\[it\.id\]"/.test(item) && (item.match(/<span /g) || []).length === 4
-  && /class="rail-lock" x-show="it\.locked"/.test(item), item);
+const at = html.indexOf('<button class="rail-item"'), item = html.slice(at, html.indexOf("</button>", at));
+// 2027-01-01: an entry is a section; its dot stands for every tab in it. A locked item is a tab now, so its lock is there.
+check("a menu entry is an icon, a label and the dot", at > 0 && /class="rail-ico"/.test(item) && /class="rail-lbl"/.test(item)
+  && /class="rail-dot" x-show="\$store\.nav\.sectionUnread\(s\)"/.test(item) && (item.match(/<span /g) || []).length === 3, item);
 check("no number next to an entry, in markup or styles", !/rail-count/.test(html) && !/rail-count/.test(css));
-check("the menu's state holds the dots only", /unread: \{\},\n\s+groupUnread\(g\) \{ return !!\(g && g\.items && g\.items\.some\(it => this\.unread\[it\.id\]\)\); \},/.test(con)
+check("the menu's state holds the dots only", /unread: \{\},\r?\n\s+tabUnread\(id\)/.test(con)
   && !/countText|countLabel|counts: \{\}/.test(con));
 const code = rail.slice(rail.indexOf("(function () {"));
 check("the rail script marks Chat, Partners and Team, and never Tasks",

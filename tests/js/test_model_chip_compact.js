@@ -27,8 +27,9 @@ const cases = {
 };
 Object.keys(cases).forEach((id) => check("model name: " + id + " -> " + cases[id], pretty(id) === cases[id], pretty(id)));
 
+// 2027-01-02: with the AI not connected the chip says so instead of the name (tests/js/test_ai_banner.js).
 check("chip text is the model name only, provider and pin move to the tooltip",
-  /mt\.textContent = fb \? chipLabel\(\{ provider: fb\.provider, model: fb\.model \}, runP\) : chipLabel\(eff, p\);/.test(mp)
+  /mt\.textContent = down \? window\.t\("cs\.ai_not_connected"\)\s+: fb \? chipLabel\(\{ provider: fb\.provider, model: fb\.model \}, runP\) : chipLabel\(eff, p\);/.test(mp)
   && !/mt\.textContent = \(p \? provShort/.test(mp) && /: \(p \? p\.label \+ " · "/.test(mp));
 // 0.355.0: no model set names the provider's default model when the server knows it, else the provider name stands in.
 check("no model set: the default model's name, else the provider name",
@@ -43,11 +44,10 @@ check("the per-session pin stays visible: a pin icon on the chip, in words for s
 check("pinning itself is untouched: picking a model still pins it to the open session",
   /sessionPin = \{ provider: prov, model: model \};/.test(mp) && /await pinToSession\(sid, prov, model\);/.test(mp));
 // Owner, 2026-11-09: on a phone too the chip sits in the composer next to the Effort chip, as on a computer (0.182.0 to
-// then it was in the top bar). mobile-chat.js no longer moves it, the header keeps the bell on the right (the + left on
-// 2026-11-28), and the picker, still a child of the card, is never wider than the screen.
+// then it was in the top bar). mobile-chat.js no longer moves it, the header holds no chip, and the picker, still a child of the card, is never wider than the screen.
 check("phone: the chip stays in the composer next to Effort, nothing moves it into the header",
   !/getElementById\("mb(Open|Pop)"\)|insertBefore\(mb(Open|Pop)/.test(mobile) && !/#mbOpen|#mbPop/.test(ccss)
-  && /\.hud-top \.notification-trigger \{\s*margin-left: auto;/.test(ccss)
+  && !/mbOpen|mbPop/.test(fs.readFileSync(path.join(D, "app-shell.js"), "utf8"))
   && css.includes(".hud-voice .mb-pop { width: min(340px, calc(100vw - 32px)); }"));
 check("long model names end in ...", /#mbModelTxt \{ min-width: 0; overflow: hidden; text-overflow: ellipsis; \}/.test(css)
   && !css.includes("#cpChips .mb-chip { max-width: 42vw; }"));

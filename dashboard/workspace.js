@@ -507,18 +507,15 @@
       if (active) loadUnread().then(function (ok) { if (ok && active) { if (S.el) drawTabUnread(S.el); veDanhSach(); } });
     }, 800);
   }
-  // A red dot on the tab (Partners / Workflows) that holds an unread chat, and on the filter button when the filter or
-  // the search hides one: a dot anywhere on this page always leads to the row that has it (2026-11-27).
-  function tabDotHtml() {
-    var label = esc(t("sess.unread"));
-    return '<span class="cs-proj-unread ws-tab-unread" role="img" title="' + label + '" aria-label="' + label + '" hidden></span>';
+  // Partners and Workflows are two tabs of the page header (app-shell.js): tell it which one is shown and which holds an
+  // unread chat. A dot also marks the filter button when the filter or the search hides one: a dot anywhere on this page
+  // always leads to the row that has it (2026-11-27). `unread` null: the page is closing.
+  function sendTabs(unread) {
+    if (typeof CustomEvent !== "function") return;
+    window.dispatchEvent(new CustomEvent("javis:workspace-tabs", { detail: { kind: S.loai, unread: unread } }));
   }
   function drawTabUnread(el) {
-    if (!el) return;
-    el.querySelectorAll("[data-loai]").forEach(function (b) {
-      var dot = b.querySelector(".ws-tab-unread");
-      if (dot) dot.hidden = !hasUnread(b.dataset.loai);
-    });
+    if (el) sendTabs({ agent: hasUnread("agent"), workflow: hasUnread("workflow") });
   }
   // 2026-11-28 (owner: "khung lịch sử hội thoại cũng hiện dấu chấm đỏ luôn, là lịch sử với công việc ấy"): the red dot of
   // the partner row also shows on the right column tabs. History: another chat of this partner has unread replies (the
@@ -821,8 +818,6 @@
     el.innerHTML =
       '<div class="wspage" id="wsPage">' +
         '<aside class="ws-left" id="wsLeft">' +
-          '<div class="ws-seg"><button type="button" data-loai="agent">' + ic("bot") + ' ' + esc(t("ws.tab_agent")) + tabDotHtml() + '</button>' +
-          '<button type="button" data-loai="workflow">' + ic("workflow") + ' ' + esc(t("ws.tab_workflow")) + tabDotHtml() + '</button></div>' +
           // Ô tìm KHÔNG mở sẵn (chủ repo yêu cầu): cột trái chỉ rộng 210-260px, một ô nhập
           // nằm đó suốt ngày ăn mất một dòng mà chín trên mười lần người dùng không gõ gì.
           // Bấm nút kính lúp mới bung ra, gõ xong xoá hết rồi rời đi là nó tự thu lại.
@@ -906,7 +901,6 @@
         '</aside>' +
       '</div>';
     if (opts && opts.borrow) opts.borrow(el.querySelector("#wsSlot"));
-    el.querySelectorAll("[data-loai]").forEach(function (b) { b.onclick = function () { S.loai = b.dataset.loai; S.nhom = ""; S.hien = TRANG; luuChon(); chonSan(); veTrai(); chonMacDinh(); }; });
     noiODoTim(el);
     el.querySelectorAll("[data-rtab]").forEach(function (b) { b.onclick = function () { chonTabPhai(b.dataset.rtab); }; });
     el.querySelector(".ws-panel-close").onclick = function () { datPhai(false); };
@@ -1032,7 +1026,7 @@
     // KHÔNG đụng vào S.q: ô tìm là một node DOM đang hiện chữ, xoá trạng thái mà không xoá ô
     // là danh sách đầy đủ nằm dưới một câu lọc vẫn nhìn thấy được. Nhóm thì khác - veTrai()
     // vẽ lại ô chọn theo S.nhom nên hai bên vẫn khớp.
-    S.loai = loai; S.nhom = "";
+    S.loai = loai; S.nhom = ""; S.hien = TRANG;
     luuChon();
     if (active) { chonSan(); veTrai(); chonMacDinh(); return true; }
     if (!window.JavisNav) return false;
@@ -1358,7 +1352,6 @@
 
   function veTrai() {
     var el = S.el; if (!el) return;
-    el.querySelectorAll("[data-loai]").forEach(function (b) { b.classList.toggle("on", b.dataset.loai === S.loai); });
     drawTabUnread(el);
     var lbl = el.querySelector(".ws-files-lbl"); if (lbl) lbl.textContent = nhanNutTaiLieu();
     var filesBtn = el.querySelector("#wsFiles");
@@ -2675,6 +2668,7 @@
   function roi() {
     active = false; opening++; chatReady(true); anTheMini();
     dongMenu(); traCayThuMuc(); traKhungChat();
+    sendTabs(null);
     // Tab Công việc: gỡ trình nghe sự kiện, nhịp hỏi và hẹn tải lại của lần gắn đang sống.
     if (_congViec) { _congViec.destroy(); _congViec = null; }
     // XOÁ câu đang tìm. S.q sống ở mức module còn ô nhập chết theo DOM của trang, nên giữ lại

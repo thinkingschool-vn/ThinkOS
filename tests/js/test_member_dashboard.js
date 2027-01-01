@@ -32,33 +32,25 @@ function check(name, fn) {
   } catch (e) { console.error("FAIL " + name + ": " + e.message); failed++; }
 }
 
-// The app's groups as console.js declares them (RAIL_GROUPS ids), read from the source so this test follows it.
 const consoleSrc = read("console.js");
-const GROUPS = [];
-consoleSrc.replace(/\{ id: "(\w+)", get label\(\) \{ return t\("nav\.group\.\w+"\); \},\s+icon: GICON\.\w+,\s+ids: \[([^\]]*)\]/g, (m, id, ids) => {
-  GROUPS.push({ id, ids: ids.split(",").map(s => s.trim().replace(/"/g, "")).filter(Boolean) });
-  return m;
-});
+// The menu is built by nav-map.js since 2027-01-01 (tests/js/test_nav_map.js covers it in full).
+const N = require("../../dashboard/nav-map.js");
+const menu = (member, plugins) => N.build({ member, canOpen: member ? L.memberPage : () => true, plugins, locked: [], order: null });
+const flat = (sections) => sections.reduce((a, s) => a.concat(s.tabs.map(x => x.id)), []);
 
-check("console.js still declares the five groups this test reads", () => {
-  assert.deepEqual(GROUPS.map(g => g.id), ["viec", "bo_nao", "nang_luc", "ket_noi", "he_thong"]);
-});
-check("a member's menu: Account, and each plugin item the server allowed, nothing else", () => {
+check("a member's menu: Chat, Account, and each plugin item the server allowed, nothing else", () => {
   const plugins = L.pluginItems([{ id: "ext:team", path: "/ext/team/", label: "Team", group: "viec" }]);
-  const got = L.memberGroups(L.groupIds(GROUPS, plugins));
-  const flat = got.reduce((a, g) => a.concat(g.ids), []);
-  assert.deepEqual(flat, ["ext:team", "account"]);
-  assert.deepEqual(got.map(g => g.id), GROUPS.map(g => g.id), "groups keep their place, some empty");
+  assert.deepEqual(flat(menu(true, plugins)), ["chat", "ext:team", "account"]);
 });
 check("the member pages are Chat and Account; Teams waits for a member screen", () => {
   assert.deepEqual(L.MEMBER_PAGES, ["chat", "account"]);
   ["chat", "account", "ext:team"].forEach(id => assert.ok(L.memberPage(id), id));
   ["home", "settings", "teams", "tasks", "files", "models", "ext:", "ext:../x", "", null].forEach(id => assert.ok(!L.memberPage(id), String(id)));
 });
-check("the owner's menu is exactly the app's groups (no member filter on the owner)", () => {
-  assert.deepEqual(L.groupIds(GROUPS, []), GROUPS.map(g => ({ id: g.id, ids: g.ids })));
+check("the owner's menu is every section and tab (no member filter on the owner)", () => {
+  assert.deepEqual(flat(menu(false, [])), N.SECTIONS.reduce((a, s) => a.concat(s.tabs), []).filter(id => id !== "today"));
   assert.ok(/if \(!isMember\(\)\) return true;/.test(consoleSrc), "pageOpen is true for the owner");
-  assert.ok(consoleSrc.includes("return isMember() ? L.memberGroups(out) : out;"), "only a member's groups are filtered");
+  assert.ok(consoleSrc.includes("const shellEnv = () => ({ member: isMember(), canOpen: pageOpen,"), "the menu asks the same check");
 });
 
 check("a member whose session ended signs in again on the same page", () => {
@@ -134,16 +126,14 @@ check("console.js: a page a member cannot use shows the owner-only line, by link
   assert.ok(consoleSrc.includes('let id = isMember() ? "chat" : "home";'), "a member lands on Chat");
   assert.ok(consoleSrc.includes('<p data-i18n="\' + k + \'">') && consoleSrc.includes('? "rail.owner_only" : "common.loading"') && /data-i18n="rail\.back_to_chat"/.test(consoleSrc));
   assert.ok(consoleSrc.includes('if (b) b.onclick = () => Alpine.store("nav").go("chat");'), "the way back to Chat");
-  assert.ok(consoleSrc.includes("const top = RAIL_TOP.filter(pageOpen)") && consoleSrc.includes(".filter(i => pageOpen(i.id));"));
 });
 check("console.js boot: a member sends no engine banner, version, settings or vault tree read", () => {
   const boot = consoleSrc.slice(consoleSrc.indexOf("  function boot() {"), consoleSrc.indexOf("window.JavisConsoleKit = {"));
-  assert.ok(consoleSrc.includes("if (!b || (window.JavisAccount && window.JavisAccount.member())) return;"), "the engine banner reads nothing for a member");
+  assert.ok(consoleSrc.includes("if (window.JavisAccount && window.JavisAccount.member()) return;\n    const read = ++_engineRead;"), "the engine banner reads nothing for a member");
   assert.ok(boot.includes('if (!member) fetch("/version")'));
   assert.ok(boot.includes("if (!member) renderVaultTree();"));
   assert.ok(/graphEnabled = false;\s+recomputeGraph\(\);\s+runDeepLink\(\);\s+return;\s+\}\s+freshSettings\(\)/.test(boot)
     && boot.indexOf("if (member) {") < boot.indexOf("graphEnabled = false;"), "no settings read: the member branch returns first");
-  assert.ok(boot.includes("if (nav.opened && mine.indexOf(nav.opened) < 0) nav.opened = mine[0] || \"\";"), "a group it has is open");
 });
 check("the polling modules skip their owner reads for a member; freshness asks its member routes", () => {
   // 2026-12-17 (member essentials): /app-version and /sw.js are member routes, so a member's page checks for a new

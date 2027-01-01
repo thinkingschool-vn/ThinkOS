@@ -69,11 +69,10 @@ check("both Account pages draw the card", () => {
   assert.match(read("member-account.js"), /JavisProfilePicture\.render\(pp,/);
   assert.match(read("console.js"), /JavisProfilePicture\.render\(\s*document\.getElementById\("acProfile"\)/);
 });
-check("the menu's Account item follows the picture", () => {
-  const con = read("console.js");
-  assert.match(con, /defineProperty\(RAIL_BY_ID\.account, "icon"/);
+// 2027-01-01: Account is a tab of Settings, which has no icon. The picture belongs on the name row at the foot of the
+// menu; what is pinned here is the signal that redraws whatever the nav store draws.
+check("the menu is told when the picture changes", () => {
   assert.match(read("profile-picture.js"), /Alpine\.store\("nav"\)\.i18nTick\+\+/);
-  assert.match(read("index.html"), /x-html="\(\$store\.nav\.i18nTick, it\.icon\)"/);
 });
 check("a person's message on the Teams page shows their picture when the server sends one", () => {
   const src = read("teams.js");

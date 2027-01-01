@@ -251,8 +251,9 @@ check("teams unread answers", t.get("ok") is True and "teams" in t, t)
 # ── 4. dashboard ────────────────────────────────────────────────────────────────────────────────────────────────────
 D = Path(ROOT) / "dashboard"
 html = (D / "index.html").read_text(encoding="utf-8")
-check("the rail draws a red dot per entry and per folded group",
-      'x-show="$store.nav.unread[it.id]"' in html and "$store.nav.groupUnread(g)" in html)
+# 2027-01-01: an entry of the menu is a section; the tab that holds the unread chat has the same dot (app-shell.js).
+check("the menu draws a red dot per section, the header one per tab",
+      'x-show="$store.nav.sectionUnread(s)"' in html and "dot: tabUnread(nav, tab.id)" in (D / "app-shell.js").read_text(encoding="utf-8"))
 check("rail-unread.js is loaded", "/static/rail-unread.js" in html)
 ru = (D / "rail-unread.js").read_text(encoding="utf-8")
 # 2026-12-13: the rail asks ONE place (GET /rail/summary, tests/python/test_rail_summary.py); the two routes above stay.
@@ -266,9 +267,9 @@ nj = (D / "notifications.js").read_text(encoding="utf-8")
 check("a card shows the summary line, not the title twice", "function dongPhu(item)" in nj and "item.summary" in nj)
 check("a title cut at 120 characters drops its whole first line, no cut-off tail under it",
       'than.indexOf("\\n")' in nj and "than.slice(tieuDe.length)" not in nj)
-css = (D / "console.css").read_text(encoding="utf-8")
+css = (D / "app-shell.css").read_text(encoding="utf-8")
 check("rail rows span the drawer on a phone, so the dots line up on the right",
-      "position: relative; width: 100%; background: transparent" in css)
+      "flex: none; width: 100%; height: 42px;" in css and "margin-left: auto; border-radius: 50%; background: var(--red);" in css)
 
 print()
 print("FAIL" if fails else "PASS", f"({len(fails)} failed)")

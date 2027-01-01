@@ -242,21 +242,19 @@
   window.addEventListener("javis:react-positive", function () { moment("heart"); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && the && the.querySelector(".sn-x")) the.querySelector(".sn-x").click(); });
 
-  // Nút "Tặng sao" luôn có sẵn ở chân thanh bên trái: ai muốn tặng sao lúc nào cũng tìm được.
-  // Là một HÀNG RIÊNG trải hết bề ngang dưới số phiên bản và nút thu/mở (chủ repo 25/10: nhét
-  // vào cột phiên bản thì chữ "Give a star" bị gãy làm hai dòng). Thanh thu gọn chỉ còn ngôi sao.
+  // Nút "Tặng sao" luôn có sẵn trong menu người dùng: ai muốn tặng sao lúc nào cũng tìm được.
   function ganNutGoc() {
-    var chan = document.querySelector(".rail-foot");
-    if (!chan || chan.querySelector(".rf-star")) return;
+    var menu = document.getElementById("userMenu");
+    if (!menu || menu.querySelector(".rf-star")) return;
     var b = document.createElement("button");
     b.type = "button";
-    b.className = "rf-star";
+    b.className = "um-row rf-star";
     veNutGoc(b);
     b.onclick = function () { moment("manual"); };
-    chan.appendChild(b);
+    menu.insertBefore(b, document.getElementById("verMeta"));
   }
   function veNutGoc(b) {
-    b.innerHTML = ic("star") + '<span class="rf-star-chu">' + esc(t("star.rail")) + "</span>";
+    b.innerHTML = ic("star") + '<span>' + esc(t("star.rail")) + "</span>";
     b.title = t("star.go");
     b.setAttribute("aria-label", t("star.go"));
   }

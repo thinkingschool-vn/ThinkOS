@@ -82,7 +82,8 @@ check("every page drawn by studio.js is mapped", (() => {
 const app = read("dashboard/app.js");
 const studio = read("dashboard/studio.js");
 check("app.js owns window.openStudio", /window\.openStudio = /.test(app) && !/window\.openStudio = /.test(studio));
-check("app.js binds the Studio button", /getElementById\("studioOpenBtn"\)/.test(app) && !/studioOpenBtn/.test(studio));
+// 2027-01-02: the Studio button, hidden for a long time, left with the old top bar.
+check("nobody looks for the Studio button any more", !/studioOpenBtn/.test(app + studio + html));
 check("the old page names still land on the partners page", /agents: "workspace", workflows: "workspace"/.test(app));
 check("app.js loads at start-up", eager.includes("app.js"));
 
@@ -208,11 +209,20 @@ check("the partners group is first in the background load", /UU_TIEN = \["congvi
 //    each fit alone.
 //    2897 (2027-01-01, +5.0 KB): the shared dashboard components (ui-kit.js). The menu and the Today page that come
 //    next draw with them on the first screen, so this is start-up code by nature.
-//    2898 (2027-01-01, +1.0 KB): the Plugins page asks before turning off or removing the plugin that holds the other
+//    2902 (2027-01-01, +5.0 KB): the map from pages to the seven menu sections (nav-map.js). The menu is on every screen,
+//    so this is start-up code by nature.
+//    2903 (2027-01-02, +1.0 KB): Ctrl K and the search buttons (app-shell.js; 10 bytes were left). The key has to be
+//    listened for from the start; the box itself is the lazy group "goto" (go-to.js).
+//    2904 (2027-01-02, merged, +1.0 KB): the Plugins page asks before turning off or removing the plugin that holds the other
 //    accounts. The page's toggle and remove live in console.js, so the question has to be there too.
-//    2901 (2027-01-02, +2.7 KB): a staff account that is paused reads why instead of "reconnecting" for ever, and its
+//    2895 (2027-01-02, -9 KB): the old top bar is gone. Its background-work strip (background-strip.js keeps only the
+//    count the orb and the voice need) and the phone's moving of its buttons (mobile-chat.js) left; the user menu came, and with
+//    it a phone's Back for that menu and the bell, and the one notice when jobs wait because self-driving is off.
+//    2896 (2027-01-02, +1.0 KB): the AI warning strip (console.js) took the place of the label in the side menu. It is on
+//    every page, so its read, its drawing, its button and the chip's words are start-up code; the label's code left.
+//    2899 (2027-01-02, merged, +2.7 KB): a staff account that is paused reads why instead of "reconnecting" for ever, and its
 //    second message waits in the box (app.js). Both are answers of the socket and the composer, so start-up code by nature.
-const CEILING = 2901 * 1024;
+const CEILING = 2899 * 1024;
 const size = eager.reduce((sum, f) => sum + fs.statSync(path.join(ROOT, "dashboard", f)).size, 0);
 check("start-up JS stays under " + Math.round(CEILING / 1024) + " KB (3,572 KB before 2026-11-23, 3,208 KB after)", size <= CEILING,
   Math.round(size / 1024) + " KB in " + eager.length + " files");

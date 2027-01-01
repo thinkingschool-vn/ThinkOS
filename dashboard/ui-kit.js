@@ -27,7 +27,7 @@
 
   function tabs(items, active, attr) {
     return '<div class="uk-tabs" role="tablist">' + items.map(function (it) {
-      var mark = it.dot ? '<span class="uk-dot" aria-hidden="true"></span>' : "";
+      var mark = it.dot ? '<span class="uk-dot" role="img" aria-label="' + esc(tw("nav.unread")) + '"></span>' : "";
       if (it.locked) mark += '<span class="uk-lock" role="img" aria-label="' + esc(tw("common.locked")) + '">' + icon("lock") + "</span>";
       return button("uk-tab", 'role="tab" aria-selected="' + (it.id === active) + '" ' + data(attr, it.id), esc(it.label) + mark);
     }).join("") + "</div>";
@@ -63,7 +63,7 @@
   // On a narrow screen the tab strip scrolls sideways. Call this after drawing tabs() into `root`: it moves the strip,
   // and only the strip, until the open tab is inside it.
   function revealTab(root) {
-    var tab = root.querySelector('.uk-tab[aria-selected="true"]');
+    var tab = root.querySelector('[role="tab"][aria-selected="true"]');
     if (!tab) return;
     var strip = tab.parentElement, box = strip.getBoundingClientRect(), at = tab.getBoundingClientRect();
     if (at.right > box.right) strip.scrollLeft += at.right - box.right;
@@ -72,32 +72,56 @@
 
   var host = null, current = null, timer = 0;
 
-  function closeToast() {
+  function closeToast(why) {
     clearTimeout(timer);
-    if (current) current.remove();
+    var was = current;
     current = null;
+    if (!was) return;
+    was.box.remove();
+    watchScreen(false);
+    if (was.onEnd) was.onEnd(why);
   }
 
-  // One toast at a time, inside a live region that stays in the page. It leaves by itself after TOAST_MS.
+  // --toast-low: how high a toast at the foot of the screen has to stand to clear the chat box and the keyboard
+  // (app-shell.css). Measured when it appears, and again when the keyboard or the window changes under it.
+  function liftToast() {
+    var h = window.innerHeight, v = window.visualViewport, low = v ? Math.max(0, h - v.offsetTop - v.height) : 0;
+    var top = h - low - 90 - current.box.offsetHeight;   // what the toast may reach: its height, its margin, the phone's bar
+    document.querySelectorAll("#hudVoice, .tm-composer, .ib-cin").forEach(function (el) {
+      var r = el.getBoundingClientRect();
+      // The graph page's own box stays in place under every other page.
+      var seen = document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2).filter(function (x) { return !host.contains(x); })[0];
+      if (r.bottom > top && seen && el.contains(seen)) low = Math.max(low, h - r.top);
+    });
+    host.style.setProperty("--toast-low", low + "px");
+  }
+  // The pages move their chat box in answer to the same event (mobile-chat.js): measured once that is done.
+  function screenMoved() { setTimeout(function () { if (current) liftToast(); }, 250); }
+  function watchScreen(on) { (window.visualViewport || window)[on ? "addEventListener" : "removeEventListener"]("resize", screenMoved); }
+
+  // One toast at a time, inside a live region that stays in the page. It leaves by itself after TOAST_MS, counted again
+  // from the start once neither the pointer nor the keyboard is on it. Options:
+  //   undo     a function: an "Undo" button. action: {label, run}, a button with other words.
+  //   onEnd    told once why it left: "time", "x", "action" or "replaced" (by another toast).
   function toast(text, opts) {
-    var undo = opts && opts.undo;
+    var o = opts || {}, act = o.undo ? { label: tw("common.undo"), run: o.undo } : o.action;
     if (!host) {
       host = document.createElement("div");
       host.setAttribute("role", "status");
       document.body.appendChild(host);
     }
-    closeToast();
+    closeToast("replaced");
     var box = document.createElement("div");
     box.className = "uk-toast";
     var msg = document.createElement("span");
     msg.textContent = text;
     box.appendChild(msg);
-    if (undo) {
+    if (act) {
       var back = document.createElement("button");
       back.type = "button";
       back.className = "uk-toast-undo";
-      back.textContent = tw("common.undo");
-      back.addEventListener("click", function () { closeToast(); undo(); });
+      back.textContent = act.label;
+      back.addEventListener("click", function () { closeToast("action"); act.run(); });
       box.appendChild(back);
     }
     var x = document.createElement("button");
@@ -105,14 +129,32 @@
     x.className = "uk-toast-x";
     x.setAttribute("aria-label", tw("common.close"));
     x.innerHTML = icon("x") || "&times;";
-    x.addEventListener("click", closeToast);
+    x.addEventListener("click", function () { closeToast("x"); });
     box.appendChild(x);
-    current = host.appendChild(box);
-    timer = setTimeout(closeToast, TOAST_MS);
+    host.appendChild(box);
+    current = { box: box, onEnd: o.onEnd };
+    liftToast();
+    watchScreen(true);
+    var held = { pointer: false, keyboard: false };
+    var hold = function (what, on) {
+      return function () {
+        held[what] = on;
+        if (!current || current.box !== box) return;
+        clearTimeout(timer);
+        if (!held.pointer && !held.keyboard) timer = setTimeout(function () { closeToast("time"); }, TOAST_MS);
+      };
+    };
+    // Pointer events, not mouse ones: a tap on a touch screen sends both of them, so it holds only while it lasts.
+    box.addEventListener("pointerenter", hold("pointer", true));
+    box.addEventListener("pointerleave", hold("pointer", false));
+    box.addEventListener("focusin", hold("keyboard", true));
+    box.addEventListener("focusout", hold("keyboard", false));
+    hold("pointer", false)();
   }
+  function toastOpen() { return !!current; }
 
   var api = { tabs: tabs, segment: segment, chip: chip, empty: empty, error: error, skeleton: skeleton,
-    toast: toast, revealTab: revealTab };
+    toast: toast, toastOpen: toastOpen, endToast: closeToast, revealTab: revealTab };
   if (typeof window !== "undefined") window.JavisUiKit = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })();

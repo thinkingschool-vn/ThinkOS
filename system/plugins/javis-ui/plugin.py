@@ -24,6 +24,7 @@ import ui_targets   # bảng tên trang/nhóm + bí danh tiếng Việt, dùng C
 PAGES = ui_targets.PAGES
 ALIASES = ui_targets.ALIASES
 GROUPS = ui_targets.GROUPS
+GROUP_SECTIONS = ui_targets.GROUP_SECTIONS
 GROUP_ALIASES = ui_targets.GROUP_ALIASES
 resolve_page = ui_targets.resolve_page
 resolve_group = ui_targets.resolve_group
@@ -86,7 +87,7 @@ async def _ui(args, ctx) -> str:
     if action == "sidebar":
         return "[done] Đã bung thanh bên." if target == "open" else "[done] Đã thu gọn thanh bên."
     if action == "open_group":
-        return f"[done] Đã bung nhóm {target} trên thanh bên."
+        return f"[done] Đã mở mục {GROUP_SECTIONS[target]} trên menu, ở tab dùng gần nhất."
     ten = {"open_page": "trang", "open_file": "file", "open_task": "việc"}[action]
     # [done]: the dashboard tab acknowledged the action (ui_bridge waits for its reply).
     return f"[done] Đã mở {ten} {target} trên dashboard." + (f" {detail}" if detail else "")
@@ -103,9 +104,9 @@ def register(ctx):
             "open_file (target: đường dẫn tương đối trong brain); open_task (target: mã việc Kanban); "
             "scroll (cuộn THỨ NGƯỜI DÙNG ĐANG XEM - target: top | bottom để dashboard tự chọn "
             "theo trang đang mở, page_top | page_bottom khi họ nói rõ 'cuộn trang này', "
-            "chat_top | chat_bottom khi họ nói rõ 'cuộn khung chat'); open_group (BUNG một nhóm đang gập trên thanh bên mà "
-            "KHÔNG đổi trang, dùng khi người dùng nói 'mở mục Năng lực', 'bung nhóm Kết nối', 'cho xem "
-            "phần ẩn trong menu' - target: " + ", ".join(GROUPS) + " hoặc tên tiếng Việt như 'năng lực'); "
+            "chat_top | chat_bottom khi họ nói rõ 'cuộn khung chat'); open_group (mở một mục của menu, ở tab dùng gần "
+            "nhất trong mục đó, nên có ĐỔI TRANG; dùng khi người dùng nói 'mở mục Đội AI', 'mở mục Cài đặt' - target: "
+            + ", ".join(f"{g} = {GROUP_SECTIONS[g]}" for g in GROUPS) + "; nhóm Code cũ thì dùng open_page terminal); "
             "sidebar (target: open để bung cả thanh bên, close để thu gọn còn icon). session_id: mã phiên "
             "web trong khối KÊNH HỘI THOẠI HIỆN TẠI "
             "(để đúng tab thực hiện; bỏ trống thì mọi tab đang mở làm). Tool trả về '[done] Đã mở ...' khi "

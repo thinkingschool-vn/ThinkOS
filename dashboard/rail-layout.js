@@ -1,17 +1,15 @@
-/* rail-layout.js - what goes in each group of the side menu besides the app's own pages (E2, 2026-12-17).
+/* rail-layout.js - what goes in the side menu besides the app's own pages (E2, 2026-12-17). Where each item sits is
+   nav-map.js.
 
    A plugin that serves a page may add ONE item to one of the menu's five groups (server/plugin_menu.py, read from
    GET /ui/plugin-menu). The server already checked it; this file checks again what it draws, so a bad answer can only
    lose an item, never break the menu:
    - pluginItems(raw): the items worth drawing: an id "ext:<slug>", one of the five groups (else System), a page under
      /ext/<slug>/, an icon name, a label; at most one per plugin.
-   - groupIds(groups, plugins, locked): each group's ids, the app's own first and then its plugins' items by slug. With
-     no plugin the menu is exactly what it was. A locked item (lockedItems) sits right after the app page it follows;
-     a plugin item that unlocks that slot takes the very same spot.
    - lockedItems(raw, plugins): the owner's locked items (server/locked_slots.py): "lock:<slot>", known group, not
      unlocked by any plugin item. Never drawn for a member (memberPage).
    - applyOrder(groups, order) and orderToSave(groups, defaults): an account's own order inside each group (D7).
-   - MEMBER_PAGES, memberPage(id), memberGroups(groups): what an account that is not the owner sees and may open.
+   - MEMBER_PAGES, memberPage(id): what an account that is not the owner sees and may open.
      setMemberExtra(ids): pages the server opened for it (its inbox, its partners).
 
    console.js draws the menu from this; the pure part is tested in node (tests/js/test_rail_layout.js). No em dash. */
@@ -82,26 +80,6 @@
     return out;
   }
 
-  // Put `id` right after `after` in `ids` (at the end when `after` is not there).
-  function placeAfter(ids, id, after) {
-    var at = after ? ids.indexOf(after) : -1;
-    if (at < 0) ids.push(id); else ids.splice(at + 1, 0, id);
-  }
-
-  // groups: [{id, ids}] (console.js RAIL_GROUPS); plugins: pluginItems(); locked: lockedItems(). Returns [{id, ids}] in
-  // the same group order. A locked item, or the plugin item that unlocks its slot, sits right after its `after` page.
-  function groupIds(groups, plugins, locked) {
-    return (groups || []).map(function (g) {
-      var ids = (g.ids || []).slice();
-      (locked || []).forEach(function (l) { if (l.group === g.id && ids.indexOf(l.id) < 0) placeAfter(ids, l.id, l.after); });
-      (plugins || []).forEach(function (p) {
-        if (p.group !== g.id || ids.indexOf(p.id) >= 0) return;
-        if (p.unlocks) placeAfter(ids, p.id, p.after); else ids.push(p.id);
-      });
-      return { id: g.id, ids: ids };
-    });
-  }
-
   // D7 (2026-12-17): an account's own order (GET /me/prefs, `menu_order`: one flat list of item ids). Each group is
   // sorted by it, inside the group only, and the groups keep their order. An id the list does not name (a page added
   // by an update, a plugin installed later) stays in the group, after the ones it names, in the app's order. An id
@@ -148,13 +126,8 @@
     var s = String(id || "");
     return MEMBER_PAGES.indexOf(s) >= 0 || memberExtra.indexOf(s) >= 0 || ID_RE.test(s);
   }
-  // groups: [{id, ids}] -> the same groups holding only what a member can open (a group may end up empty).
-  function memberGroups(groups) {
-    return (groups || []).map(function (g) { return { id: g.id, ids: (g.ids || []).filter(memberPage) }; });
-  }
-
-  var api = { GROUPS: GROUPS, pluginItems: pluginItems, lockedItems: lockedItems, groupIds: groupIds, applyOrder: applyOrder, orderToSave: orderToSave,
-    MEMBER_PAGES: MEMBER_PAGES, memberPage: memberPage, memberGroups: memberGroups, setMemberExtra: setMemberExtra };
+  var api = { GROUPS: GROUPS, pluginItems: pluginItems, lockedItems: lockedItems, applyOrder: applyOrder, orderToSave: orderToSave,
+    MEMBER_PAGES: MEMBER_PAGES, memberPage: memberPage, setMemberExtra: setMemberExtra };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root) root.JavisRailLayout = api;
 })(typeof window !== "undefined" ? window : null);

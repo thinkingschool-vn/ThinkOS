@@ -39,19 +39,19 @@ const CON_CODE = khongComment(CON);
 const CODE_CODE = khongComment(CODE);
 
 // ============================================================
-// 1. Terminal sits in the Capabilities group (0.347.0)
+// 1. Terminal sits in Settings, Advanced (2027-01-01; before, in the Capabilities group)
 // ============================================================
 // Owner, 27/10/2026: drop the "Code" group, Terminal goes into Capabilities, since every chat now
 // works in a folder and can code. Group labels are dictionary getters, so match the KEY.
-const nhomNangLuc = /nav\.group\.nang_luc"\)[\s\S]{0,140}?ids:\s*\[([^\]]*)\]/.exec(CON_CODE);
-check("Terminal is an item of the Capabilities group", !!nhomNangLuc && /"terminal"/.test(nhomNangLuc[1]));
+const NAV = require("../../dashboard/nav-map.js");
+check("Terminal is a page of the Advanced tab of Settings", NAV.ADVANCED.includes("terminal")
+  && NAV.sectionOf("terminal", NAV.SECTIONS.map((s) => ({ id: s.id, tabs: s.tabs.map((id) => ({ id })) }))).section === "settings");
 check("the Code group is gone from the rail, its key and its icon",
       !/nav\.group\.code/.test(CON_CODE) && !/GICON\.code\b/.test(CON_CODE) && !VI_JSON["nav.group.code"]);
 // Bản 0.34.0 nhét "Code" thành một mục của nhóm Bộ não. Chủ repo báo ngay (2026-08-14):
 // "ở sidebar sai rồi... chứ không phải chức năng trong bộ não".
-const nhomBoNao = /nav\.group\.bo_nao"\)[\s\S]{0,140}?ids:\s*\[([^\]]*)\]/.exec(CON_CODE);
-check("CANARY: nhóm Bộ não KHÔNG chứa Code/Terminal",
-      !!nhomBoNao && !/"code"|"terminal"/.test(nhomBoNao[1]));
+check("CANARY: nhóm Bộ não (Tri thức) KHÔNG chứa Code/Terminal",
+      !NAV.SECTIONS.find((s) => s.id === "knowledge").tabs.some((id) => /^(code|coding|terminal)$/.test(id)));
 
 check("VIEW_ICON có mục 'terminal'", /\bterminal:\s*"terminal"/.test(CON_CODE));
 // RAIL_ITEMS nay là danh sách ID; nhãn lấy từ dashboard/i18n/*.json qua t().

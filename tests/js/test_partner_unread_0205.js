@@ -66,8 +66,9 @@ const isUnread = (x) => x.slug === "u";
 const blocks = W.gomNhom([{ slug: "p", pinned: true }, { slug: "u", group: "B" }, { slug: "r", group: "B" }], "", [], null, isUnread);
 check("unread block under the pinned ones", blocks[0].ghim && blocks[1].unread && blocks[1].items[0].slug === "u"
   && blocks.slice(2).every((b) => !b.items.some((x) => x.slug === "u")));
+// 2027-01-01: the two tabs are in the page header; the page tells it which one holds an unread chat (app-shell.js).
 check("tab and filter dots", ws.includes("function drawTabUnread(el)") && ws.includes("drawFilterUnread(el);")
-  && vi["ws.unread_hidden"] && en["ws.unread_hidden"] && /\.wspage\.ws-mini \.ws-tab-unread/.test(css));
+  && vi["ws.unread_hidden"] && en["ws.unread_hidden"] && /agent: hasUnread\("agent"\), workflow: hasUnread\("workflow"\)/.test(ws));
 
 if (fails) { console.log(`\n${fails} FAILED`); process.exit(1); }
 console.log("\nPASS");

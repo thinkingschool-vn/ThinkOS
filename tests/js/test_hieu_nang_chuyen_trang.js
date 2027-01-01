@@ -60,8 +60,9 @@ async function napCham() {
   const src = read("dashboard/nap-cham.js");
   check("the Tasks page is among the first groups of the background load", /UU_TIEN = \["congviec", "teams", "nhiemvu"/.test(src));
   const con = read("dashboard/console.js");
-  check("pointing at a rail item starts loading that page's code",
-    /closest\("\.rail-item\[data-page\]"\)/.test(con) && /:data-page="it\.id"/.test(read("dashboard/index.html")));
+  // 2027-01-01: a menu item leads to a section, so it names the page a tap would open; the tabs count too.
+  check("pointing at a menu item or a tab starts loading that page's code",
+    /closest\("\.rail-item\[data-page\], \.bar-item\[data-page\], \.sec-head \[data-tab\]"\)/.test(con) && /:data-page="\$store\.nav\.landing\(s\)"/.test(read("dashboard/index.html")));
 }
 
 // ───────── app.js: chat cache ─────────

@@ -258,7 +258,7 @@
 .ib-acts .ht-rm-it { min-height: 44px; }
 
 /* toast with Undo */
-.ib-toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 80; display: flex; gap: 14px; align-items: center;
+.ib-toast { position: fixed; left: 50%; bottom: calc(18px + var(--bar-h, 0px)); transform: translateX(-50%); z-index: 80; display: flex; gap: 14px; align-items: center;
   background: #231f33; color: #fff; border-radius: var(--radius-md); padding: 12px 16px; font-size: 16px; width: max-content;
   max-width: calc(100vw - 32px); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.3); }
 .ib-toast button { border: 0; background: none; color: #9db4ff; font: inherit; font-weight: 700; white-space: nowrap; cursor: pointer; }
@@ -677,7 +677,6 @@
 /* phones: the four tabs share the width, icon above the word (spec section 6) */
 @media (max-width: 640px) {
   .ht-page .ht-top { gap: 6px; }
-  .ht-page .ht-title { width: 100%; }
   .ht-page .ht-tabs { display: grid; grid-template-columns: repeat(4, 1fr); width: 100%; gap: 0; }
   .ht-page .ht-tab { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; position: relative; font-size: 16px; }
   .ht-page .ht-tab .ht-badge { position: absolute; top: 0; right: 4px; margin: 0; }

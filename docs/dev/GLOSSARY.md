@@ -391,9 +391,9 @@ Test file names follow the same pattern: `test_lang_bat_bien.py` is "language in
 ## Dashboard i18n keys and prompt markers
 
 Dictionary keys in `dashboard/i18n/*.json` are ASCII and often Vietnamese:
-`nav.group.bo_nao` (Brain), `nav.group.nang_luc` (Capabilities), `nav.group.viec` (Work),
-`nav.group.ket_noi` (Connections), `nav.group.he_thong` (System). Translate the values, never
-the keys.
+`nav.group.he_thong` (System), `nav.group.khac` (Other). The five group ids of voice commands and
+plugins are `viec` (Work), `bo_nao` (Brain), `nang_luc` (Capabilities), `ket_noi` (Connections) and
+`he_thong` (System). Translate the values, never the keys.
 
 The system prompt is split by Vietnamese section markers that code searches for, so they must
 not be translated (see [them-mot-ngon-ngu.md](them-mot-ngon-ngu.md)):

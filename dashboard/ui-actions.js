@@ -17,10 +17,9 @@
   var PAGES = ["home", "chat", "settings", "workspace", "teams", "skills", "chatbots", "conversations", "files",
                "terminal", "coding", "browser", "tasks", "webhooks", "learn", "models", "resources", "channels", "mcp", "plugins",
                "packs", "logs", "account", "usage", "logins", "pet", "share"];
-  // Nhóm trên thanh bên (accordion). Cùng danh sách với RAIL_GROUPS trong console.js và GROUPS
-  // trong plugin javis-ui. Mở một NHÓM khác với mở một TRANG: người dùng hay muốn bung phần
-  // đang gập lại để nhìn xem có gì, chứ chưa chọn trang nào.
-  // "code" left the rail in 0.347.0 (Terminal moved into nang_luc); an old "code" still opens nang_luc.
+  // The five groups of voice commands; nav-map.js says which menu section stands for each. Same list as GROUPS in
+  // server/ui_targets.py. Opening a group changes the page: its section opens on the tab used last.
+  // The old group "code" still opens nang_luc here; Terminal itself is a page (open_page terminal).
   var GROUPS = ["viec", "bo_nao", "nang_luc", "ket_noi", "he_thong"];
   var ACTIONS = ["open_page", "open_file", "open_task", "scroll", "open_group", "sidebar"];
   // Phạm vi cuộn. Cùng danh sách với SCROLL_TARGETS trong server/ui_targets.py. `top`/`bottom` để

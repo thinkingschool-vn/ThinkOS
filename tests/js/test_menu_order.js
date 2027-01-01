@@ -77,9 +77,25 @@ check("console.js: only a member's order, applied to the rail on load, opened fr
   const src = read("console.js");
   assert.ok(/async function loadMenuOrder\(\) \{\s+const who = window\.JavisAccount \? await window\.JavisAccount\.ready : null;\s+if \(!who \|\| !who\.member\) return;/.test(src), "the owner keeps the app's order");
   assert.ok(src.includes("loadMenuOrder();    // D7"), "read at boot");
-  assert.ok(src.includes("const out = useOrder && _menuOrder ? L.applyOrder(base, _menuOrder) : base;"), "the rail uses it");
+  assert.ok(/const shellEnv = \(\) => \(\{[^\n]*order: _menuOrder \}\);/.test(src), "the menu uses it");
   assert.ok(src.includes('id: "menu-order", onClick: openMenuOrder'), "the Account page row opens the box");
   assert.ok(src.includes("body: JSON.stringify({ menu_order: order.length ? order : null })"), "saved per account, cleared at default");
+});
+check("the box lists the sections' tabs, the plugins that stand alone together, and never the workflow tab", () => {
+  // 2027-01-01: the groups of the box are the menu's sections (nav-map.js).
+  const src = read("console.js").replace(/\r\n/g, "\n"), N = require("../../dashboard/nav-map.js");
+  const a = src.indexOf("  function menuOrderGroups(order) {"), body = src.slice(a, src.indexOf("\n  }\n", a) + 4);
+  L.setMemberExtra(["workspace", "tasks"]);
+  const plugins = L.pluginItems(["a", "b"].map(s => ({ id: "ext:" + s, path: "/ext/" + s + "/", label: s.toUpperCase(), group: "viec" }))
+    .concat({ id: "ext:c", path: "/ext/c/", label: "C", icon: "users", group: "nang_luc" }));
+  const groups = new Function("JavisShell", "JavisNavMap", "VIEW_ICON", "_railPlugins", "shellEnv", "t", body + "\nreturn menuOrderGroups;")(
+    { word: x => x.label || x.labelKey }, N, { tasks: "list-checks" }, plugins,
+    () => ({ member: true, canOpen: L.memberPage, plugins, locked: [], order: null }), k => k);
+  const flat = gs => gs.map(g => g.id + ":" + g.items.map(x => x.id).join("+")).join(" ");
+  assert.equal(flat(groups(null)), "work:tasks team:workspace+ext:c settings:account ext:ext:a+ext:b");
+  assert.equal(flat(groups(["ext:b", "ext:a"])), "work:tasks team:workspace+ext:c settings:account ext:ext:b+ext:a");
+  assert.equal(groups(null)[1].items[1].icon, "users");
+  L.setMemberExtra([]);
 });
 check("every word in both dictionaries", () => {
   const vi = JSON.parse(read("i18n/vi.json")), en = JSON.parse(read("i18n/en.json"));

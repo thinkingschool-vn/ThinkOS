@@ -4,13 +4,13 @@
    Màu vàng của ngôi sao cố định ở cả hai tông: đó là màu của chính nút Star trên GitHub mà
    người dùng sắp đi tìm, nhìn quen mắt thì bấm trúng. */
 .sn-wrap {
-  position: fixed; right: 20px; bottom: 20px; z-index: 3350; width: min(400px, calc(100vw - 32px));
+  position: fixed; right: 20px; bottom: calc(20px + var(--bar-h, 0px)); z-index: 3350; width: min(400px, calc(100vw - 32px));
   opacity: 0; transform: translateY(16px) scale(.98); transition: opacity .22s ease, transform .22s ease;
 }
 .sn-wrap.sn-hien { opacity: 1; transform: none; }
 .sn-wrap.sn-di { opacity: 0; transform: translateY(16px); }
 .sn-the {
-  position: relative; max-height: calc(100vh - 40px); overflow-y: auto; overscroll-behavior: contain;
+  position: relative; max-height: calc(100vh - 40px - var(--bar-h, 0px)); overflow-y: auto; overscroll-behavior: contain;
   background: var(--bg2); color: var(--text); border: 1px solid var(--border); border-radius: 18px;
   box-shadow: var(--shadow-3); padding: 18px 18px 16px; font: 16px/1.6 var(--font);
 }
@@ -117,24 +117,8 @@
 @keyframes snPhao { 0% { transform: translate(-50%, 0) scale(.3); opacity: 1; }
   100% { transform: translate(calc(-50% + var(--x)), var(--y)) scale(1.1) rotate(160deg); opacity: 0; } }
 
-/* Nút "Tặng sao" ở chân thanh bên trái: hàng riêng dưới phiên bản và nút thu/mở, trải hết bề
-   ngang, chữ một dòng, cỡ chữ nhỏ cùng nhịp với số phiên bản bên trên (chủ repo: 16px "to quá, nhìn hơi
-   khó chịu"). Chân thanh được phép xuống dòng chỉ để chứa hàng này. */
-.rail-foot { flex-wrap: wrap; }
-.rail-foot .rf-star {
-  order: 3; flex: 1 0 100%; display: flex; align-items: center; justify-content: center; gap: 6px;
-  min-height: 28px; margin: 2px 0 0; padding: 0 10px; border-radius: 8px; cursor: pointer; white-space: nowrap;
-  border: 1px solid rgba(255, 182, 39, .55); background: rgba(255, 182, 39, .12); color: var(--text);
-  font: 600 13px/1.2 var(--font); transition: background .15s ease, border-color .15s ease;
-}
-.rail-foot .rf-star .ic { width: 14px; height: 14px; flex: none; color: #FFB627; fill: #FFD54A; }
-.rail-foot .rf-star .rf-star-chu { overflow: hidden; text-overflow: ellipsis; }
-.rail-foot .rf-star:hover { background: rgba(255, 182, 39, .22); border-color: #FFB627; }
-@media (min-width: 861px) {
-  /* Thanh thu gọn: chỉ còn ngôi sao, cùng cỡ với nút thu/mở ngay trên, tên nút hiện khi rê chuột. */
-  .rail.collapsed .rail-foot .rf-star { flex: 0 0 auto; width: 32px; min-height: 28px; padding: 0; }
-  .rail.collapsed .rail-foot .rf-star-chu { display: none; }
-}
+/* Dòng "Tặng sao" trong menu người dùng (app-shell.css .um-row). */
+.user-menu .rf-star .ic { color: #FFB627; fill: #FFD54A; }
 
 /* Thẻ "Ủng hộ Javis" trên trang Cập nhật */
 .sn-ho { display: flex; align-items: center; gap: 14px; margin-top: 14px; }

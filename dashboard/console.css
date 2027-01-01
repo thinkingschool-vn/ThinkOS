@@ -4,8 +4,7 @@
    Cockpit (.hud) giữ nguyên; layer này bọc thêm bên ngoài.
    ============================================ */
 :root {
-  /* 2026-12-14 (owner): 160 -> 176px so the longest label, "Webhook & API", is not cut on a computer. */
-  --rail-w: 176px;
+  --rail-w: 232px;   /* the seven-section menu; app-shell.css draws its rows */
   --rail-w-collapsed: 60px;
   --font-ui: var(--font);
   --rail-bg: var(--bg);
@@ -13,7 +12,9 @@
   --glass-brd: var(--hairline);
   --glow: 0 0 0 0 transparent;
   --rail-anim: 0.28s cubic-bezier(0.4, 0, 0.2, 1);
-  --topbar-h: 52px;          /* chiều cao header .hud-top - cview chừa ra để header hiện mọi trang */
+  --head-h: 0px;     /* the header (.phone-top): nothing on a computer */
+  --banner-h: 0px;   /* the AI warning (.ai-banner), measured by console.js */
+  --topbar-h: calc(var(--head-h) + var(--banner-h));   /* what stands above every page */
 }
 /* Tông sáng: mặt kính đổi từ "tối mờ chồng lên nền đen" thành "trắng mờ chồng lên
    giấy ngà". Vẫn giữ backdrop-filter nên vẫn có chiều sâu, chỉ đổi chất liệu. */
@@ -21,12 +22,6 @@
   --rail-bg: var(--bg);
   --glass: var(--bg2);
 }
-
-/* Header (.hud-top) thành thanh top TOÀN CỤC: luôn nằm trên cùng, cview quản lý bắt đầu dưới nó.
-   .hud render sẵn phía sau → header (row 52px đầu) lộ ra; z-index để chắc chắn nổi trên cview. */
-.hud-top { position: relative; z-index: 45; }
-/* Nút điều khiển trợ lý (cài đặt, giọng nói, làm mới) chỉ thuộc cockpit Javis → ẩn khi đang ở trang quản lý */
-body.in-console .hud-actions { display: none; }
 
 /* ===== Rail (sidebar dọc, kính mờ) ===== */
 .rail {
@@ -46,96 +41,19 @@ body.in-console .hud-actions { display: none; }
 }
 .rail-nav::-webkit-scrollbar { width: 0; }            /* ẩn thanh cuộn cho gọn */
 .rail-nav { scrollbar-width: none; }
-/* Rail 2 tầng: tầng 1 = nhãn nhóm bấm gập/mở; tầng 2 = mục con xổ ra dưới. Nhóm .foot ghim đáy. */
-.rail-group { display: flex; flex-direction: column; }
-.rail-group.foot { margin-top: auto; }                /* đẩy Hệ thống xuống đáy rail */
-/* A long menu scrolls under System and never pushes it off a short screen (2026-12-13). The phone drawer scrolls whole. */
-@media (min-width: 861px) {
-  .rail-group.foot { position: sticky; bottom: -6px; z-index: 1; background: var(--bg); }
-}
-.rail-grp-lbl {                                        /* tầng 1: nút nhãn nhóm, bấm để gập/mở */
-  display: flex; align-items: center; width: 100%;
-  background: transparent; border: 0; cursor: pointer;
-  font-family: var(--font-ui); font-size: 12.5px; font-weight: 600; letter-spacing: 0.2px;
-  color: var(--text2); text-align: left; white-space: nowrap;
-  padding: 8px 8px 8px 5px; border-radius: var(--radius-md); user-select: none;
-  transition: color var(--rail-anim), background var(--rail-anim);
-}
-.rail-grp-lbl::before {                                /* mũi tên ▸, xoay xuống ▾ khi mở */
-  content: ""; flex: 0 0 auto; margin-right: 6px;
-  width: 0; height: 0; border-left: 4px solid currentColor;
-  border-top: 4px solid transparent; border-bottom: 4px solid transparent;
-  opacity: 0.55; transition: transform var(--rail-anim);
-}
-.rail-grp-ico { flex: 0 0 auto; display: flex; align-items: center; margin-right: 9px; opacity: 0.8; }
-.rail-grp-ico svg { width: 17px; height: 17px; }
-.rail-group.open > .rail-grp-lbl::before { transform: rotate(90deg); }
-.rail-grp-lbl:hover { color: var(--text); background: var(--surface-2); }
-.rail-group.has-active:not(.open) > .rail-grp-lbl { color: var(--accent); }   /* nhóm gập nhưng đang chứa trang hiện tại → hé màu cam */
-.rail-group.foot .rail-grp-lbl { border-top: 1px solid var(--glass-brd); border-radius: 0; margin-top: 6px; padding-top: 12px; }
-/* tầng 2: khối mục con, trượt mở/đóng bằng max-height */
-.rail-grp-items {
-  display: flex; flex-direction: column; gap: 2px;
-  max-height: 0; overflow: hidden; opacity: 0;
-  transition: max-height var(--rail-anim), opacity var(--rail-anim);
-}
-.rail-group.open > .rail-grp-items { max-height: 340px; opacity: 1; padding: 2px 0 4px; }
-/* A solo group (Chat, owner 2026-11-05) has no header and never folds: its row is always on screen, first in the rail. */
-.rail-group.solo > .rail-grp-lbl { display: none !important; }
-.rail-group.solo > .rail-grp-items { max-height: none; opacity: 1; overflow: visible; padding: 0 0 4px; }
 .rail-brand {
-  height: 42px; display: flex; align-items: center; justify-content: center; gap: 9px;
+  height: 42px; display: flex; align-items: center; padding: 0 10px; gap: 9px;
   color: var(--accent); font-size: 22px;
 }
+.rail-brand .rail-collapse-btn { margin-left: auto; }
 .rail-brand .brand-mark {
   display: flex; flex: none;
 }
-/* Chữ hiệu: cùng kiểu với .brand-text trên thanh trên (đậm, giãn chữ) để hai chỗ là một
-   thương hiệu chứ không phải hai. "OS" nhạt hơn, đúng như thanh trên vẫn vẽ. */
 .rail-brand-text {
   font-family: var(--font); font-size: 19px; font-weight: 800; letter-spacing: -.3px;
   color: var(--text); white-space: nowrap;
 }
 .rail-brand-text i { font-style: normal; color: var(--accent); }
-.rail-item {
-  /* width 100% (19/11/2026): on a phone the rail's item list is a block, where a <button> shrinks to its text; the row
-     must span the drawer like on a computer so the unread dot lines up on the right edge. */
-  position: relative; width: 100%; background: transparent; border: 0; cursor: pointer;
-  color: var(--text3); border-radius: var(--radius-sm); padding: 7px 8px 7px 16px;
-  display: flex; flex-direction: row; align-items: center; gap: 10px;
-  transition: color var(--rail-anim), background var(--rail-anim);
-}
-.rail-item .rail-ico { flex: 0 0 auto; line-height: 0; display: flex; align-items: center; justify-content: center; }
-.rail-item .rail-ico svg { width: 19px; height: 19px; }
-.rail-item .rail-ico .rail-av { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; display: block; margin: -1.5px; }
-.rail-item .rail-lbl {
-  font-family: var(--font-ui); font-size: 13.5px; letter-spacing: 0.1px; opacity: 0.95;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-/* Owner, 19/11/2026: red dot on Chat, Partners and Team when something there is unread (rail-unread.js), at the end of
-   the row, the same red as the unread dot on a chat in the history; on a folded group's header too. */
-.rail-dot { flex: none; width: 8px; height: 8px; margin-left: auto; border-radius: 50%; background: var(--red); }
-.rail-grp-lbl .rail-dot { margin-right: 4px; }
-/* 2026-12-21: a locked item for a paid feature (server/locked_slots.py): dimmer than its neighbours, a small lock at the
-   right edge. A tap opens its intro page; it is never a dead row. */
-.rail-item.locked .rail-ico, .rail-item.locked .rail-lbl { opacity: 0.7; }
-.rail-item.locked:hover .rail-ico, .rail-item.locked:hover .rail-lbl,
-.rail-item.locked.active .rail-ico, .rail-item.locked.active .rail-lbl { opacity: 1; }
-.rail-lock { flex: none; margin-left: auto; line-height: 0; color: var(--text3); opacity: 0.8; }
-.rail-lock svg { width: 15px; height: 15px; }
-.rail-item:hover { color: var(--text); background: var(--surface-2); }
-.rail-item.active { color: var(--accent); background: var(--accent-wash-2); }
-.rail-item.active::before {
-  content: ""; position: absolute; left: -8px; top: 18%; bottom: 18%;
-  width: 3px; border-radius: 0 3px 3px 0; background: var(--accent);
-}
-/* Select Brain - dời lên navbar (header trái), dùng dropdown sẵn có (.orb-graph-ctl) */
-.hud-top .navbar-brain { position: static; z-index: auto; gap: 8px; }
-.hud-top .navbar-brain .graph-select { max-width: 200px; }
-/* Icon bộ não đứng trước dropdown chọn brain - đi theo khối .navbar-brain kể cả
-   khi mobile-chat.js dời cả khối vào rail, nên không cần rule riêng cho mobile. */
-.navbar-brain .brain-select-ico { color: var(--accent); font-size: 17px; }
-
 /* Form trong card (Channels / Account / provider key) */
 .js-lbl { display: block; font-size: 13px; color: var(--text2); margin: 12px 0 5px; font-family: var(--font); }
 .js-lbl .dim { color: var(--green); }
@@ -547,41 +465,16 @@ button.ord-mi:hover, button.ord-mi:focus-visible { background: var(--bg3); }
 .sk-group-head .dim { color: var(--text3); font-weight: 400; margin-left: 6px; }
 
 .rail-spacer { flex: 1; }
-/* Ô đổi ngôn ngữ giao diện, ngay trên hàng version. Ô và hàng version là MỘT khối chân rail: chung
-   một đường kẻ phía trên, cách nhau một nhịp đều (chủ repo, 0.481.5: hai đường kẻ chồng nhau và ô
-   chọn dính sát vào hàng version). `display:flex` đè mất thuộc tính `hidden`, nên phải ẩn lại tay. */
-.rail-lang {
-  display: flex; align-items: center; gap: 8px; padding: 10px 6px 8px;
-  border-top: 1px solid var(--glass-brd); color: var(--text3);
-}
-.rail-lang[hidden] { display: none; }
-.rail-lang:not([hidden]) + .rail-foot { border-top: 0; padding-top: 0; }
-.rail-lang svg { width: 14px; height: 14px; flex: 0 0 auto; }
-.rail-lang-sel {
-  flex: 1; min-width: 0; height: 32px; background: transparent; color: var(--text2);
-  border: 1px solid var(--glass-brd); border-radius: var(--radius-md);
-  font-family: var(--font-ui); font-size: 13px; line-height: 1.2; padding: 0 8px; cursor: pointer;
-}
-.rail-lang-sel:hover { color: var(--text); background: var(--surface-2); }
-.rail-lang-sel option { background: var(--panel-solid); color: var(--text); }
-.rail-foot {                                           /* version/tác giả bên TRÁI, nút thu/mở bên PHẢI */
-  font-family: var(--font); line-height: 1.35; padding: 8px 6px 0;
-  border-top: 1px solid var(--glass-brd);
-  display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 8px;
-}
-.rail-collapse-btn {                                   /* nút thu/mở sidebar, ghim bên phải; icon căn cỡ với icon nav */
-  order: 2; display: flex; align-items: center; justify-content: center;
-  width: 32px; height: 28px; padding: 0; flex: 0 0 auto;
-  background: transparent; border: 1px solid var(--glass-brd); border-radius: var(--radius-sm);
-  color: var(--text3); cursor: pointer;
+.rail-collapse-btn {
+  display: flex; align-items: center; justify-content: center;
+  width: 40px; height: 40px; padding: 0; flex: none;
+  background: transparent; border: 0; border-radius: 4px;
+  color: var(--text2); cursor: pointer;
   transition: color var(--rail-anim), background var(--rail-anim);
 }
 .rail-collapse-btn:hover { color: var(--text); background: var(--surface-2); }
+.rail-collapse-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .rail-collapse-btn svg { width: 18px; height: 18px; }
-.rail-foot .rf-meta { order: 1; text-align: left; min-width: 0; }
-.rail-foot .rf-ver { font-size: 11px; color: var(--text2); }
-.rail-foot .rf-author { display: block; margin-top: 2px; font-size: 8.5px; color: var(--accent); text-decoration: none; }
-.rail-foot .rf-author:hover { text-decoration: underline; }
 
 /* Tooltip nhanh cho rail thu gọn (JS đặt vị trí; body-level nên không bị overflow rail cắt) */
 .rail-tip {
@@ -598,36 +491,22 @@ button.ord-mi:hover, button.ord-mi:focus-visible { background: var(--bg3); }
 /* ===== Chế độ THU GỌN sidebar (chỉ desktop): còn mỗi icon, tên hiện qua tooltip ===== */
 @media (min-width: 861px) {
   body.rail-collapsed { --rail-w: var(--rail-w-collapsed); }
-  .rail.collapsed .rail-grp-lbl { display: none; }              /* ẩn header nhóm */
-  .rail.collapsed .rail-grp-items {                             /* hiện HẾT mục (bỏ accordion), icon xếp dọc */
-    max-height: none; opacity: 1; overflow: visible; padding: 0;
-  }
-  .rail.collapsed .rail-group + .rail-group > .rail-grp-items { /* vạch ngăn mờ giữa các nhóm */
-    border-top: 1px solid var(--glass-brd); margin-top: 5px; padding-top: 5px;
-  }
-  .rail.collapsed .rail-item { justify-content: center; padding: 9px 0; gap: 0; }
-  .rail.collapsed .rail-item .rail-lbl { display: none; }       /* giấu chữ, chỉ còn icon */
-  .rail.collapsed .rail-item .rail-lock { display: none; }
-  .rail.collapsed .rail-item .rail-dot { position: absolute; top: 6px; right: 12px; margin: 0; } /* chấm nằm ở góc icon */
+  .rail.collapsed .rail-brand { flex-direction: column; height: auto; gap: 4px; padding: 6px 0 0; }
+  .rail.collapsed .rail-collapse-btn { margin: 0; }
   .rail.collapsed .rail-brand-text { display: none; }           /* thu gọn: chỉ còn dấu ấn, chữ không vừa */
-  .rail.collapsed .rf-meta { display: none; }                   /* giấu version/tác giả cho vừa bề ngang hẹp, chỉ còn nút */
-  .rail.collapsed .rail-lang { display: none; }                 /* ô ngôn ngữ cũng không vừa bề ngang thu gọn */
-  .rail.collapsed .rail-lang + .rail-foot { border-top: 1px solid var(--glass-brd); padding-top: 8px; } /* ô ẩn thì hàng nút giữ lại đường kẻ */
-  .rail.collapsed .rail-foot { justify-content: center; }       /* thu: chỉ còn nút, căn giữa */
 }
 
 /* ===== Đẩy cockpit sang phải để chừa rail ===== */
 body.has-rail .hud { margin-left: var(--rail-w); width: calc(100% - var(--rail-w)); }
 
-/* ===== Console view (vùng trang quản lý) - bắt đầu DƯỚI header toàn cục ===== */
+/* ===== Console view (vùng trang quản lý) - bắt đầu dưới đầu trang của điện thoại ===== */
 .cview {
   position: fixed; top: var(--topbar-h); right: 0; bottom: 0; left: var(--rail-w); z-index: 40;
   display: flex; flex-direction: column;
   background: var(--bg);
   overflow: hidden;
 }
-/* 2026-12-14 (owner): no page heading on any page. The title and its one-line description took a row and said nothing
-   the menu had not already said, so .cview-head left index.html and a page opens straight on its content. */
+/* The page area: the section header (app-shell.css), then the page. */
 .cview-body { flex: 1; overflow-y: auto; padding: 24px 26px; }
 
 /* ===== Cards chung ===== */
@@ -996,11 +875,6 @@ body.has-rail .hud { margin-left: var(--rail-w); width: calc(100% - var(--rail-w
 /* Editor + run-drawer giờ top-level (không còn trong overlay Studio) → nổi trên rail/cview */
 .run-drawer { z-index: 430; }
 
-/* Dọn header cockpit: bỏ logo lặp (đã có ở rail) + nút Studio/Cài đặt (đã có ở rail).
-   #settingsBtn cũ chỉ còn là fallback tương thích; mọi lối vào hiển thị dùng trang Cài đặt trên rail. */
-.hud-top .brand,
-.hud-top .studio-open-btn,
-.hud-top #settingsBtn { display: none; }
 /* Studio panels render trong cview: bỏ căn giữa cứng cho hợp khung trang */
 .cview-body .stab-panel { max-width: 1100px; margin: 0; }
 
@@ -1014,12 +888,11 @@ body.has-rail .hud { margin-left: var(--rail-w); width: calc(100% - var(--rail-w
 .plugin-frame { display: block; width: 100%; height: 100%; border: 0; background: var(--bg); }
 .plugin-gone { padding: 24px 16px; font-size: 16px; color: var(--text2); }
 /* Member dashboard (2026-12-17): an account that is not the owner (html.is-member, account-mode.js) does not get the
-   widgets that read owner routes: engine banner, status line, cockpit buttons, model bar and model, effort and limit
+   widgets that read owner routes: AI warning, model bar and model, effort and limit
    chips (the member's brain is set by the owner), voice call and dictation, mascot and star. The + button stays and
    opens the file picker directly (composer-plus.js); its menu is the owner's. The history column, its drawer button, New chat and the bell stay: they read
    the member's own routes (/me/sessions, /me/inbox); the bell's filter menu and push row are the owner's. */
-.is-member #engineBanner, .is-member #statusLine, .is-member #studioOpenBtn, .is-member #settingsBtn,
-.is-member #modelBar, .is-member #voiceBtn, .is-member #dictBtn, .is-member #javisPet, .is-member .rf-star,
+.is-member #aiBanner, .is-member #modelBar, .is-member #voiceBtn, .is-member #dictBtn, .is-member #javisPet, .is-member .rf-star,
 .is-member .sn-wrap, .is-member .mb-chip:not(.ord-mchip), .is-member #effBtn, .is-member #limitBtn,
 .is-member #plusMenu, .is-member #notiFilterBtn, .is-member #notiFilterMenu, .is-member #notificationPush { display: none !important; }
 /* A member's history column is the compact one (no tab row): New chat leaves room for the corner fold button. */
@@ -1124,108 +997,45 @@ body.has-rail .hud { margin-left: var(--rail-w); width: calc(100% - var(--rail-w
 }
 
 /* ============================================
-   RESPONSIVE - điện thoại: rail → thanh đáy
+   RESPONSIVE - phones
    ============================================ */
-/* Nút menu chỉ hiện ở mobile (desktop ẩn) */
-.nav-toggle-btn { display: none; }
-
 @media (max-width: 860px) {
   :root {
     --rail-w: 0px;
-    --topbar-h: calc(46px + env(safe-area-inset-top, 0px));
-  }   /* header thấp hơn trên mobile nhưng vẫn chừa tai thỏ khi chạy full-screen */
+    --head-h: calc(56px + env(safe-area-inset-top, 0px));   /* .phone-top, the notch included */
+  }
 
-  /* Phone header: the menu on the left and the bell on the right, nothing else (owner 2026-11-28 dropped the + for a
-     new conversation; the model chip stays in the composer since 2026-11-09). */
-  .nav-toggle-btn { display: inline-flex; }
-  /* Header CỐ ĐỊNH trên cùng: luôn thấy nút menu và chuông ở mọi trang, không bị cuộn trôi mất. */
-  .hud-top { position: fixed; top: 0; left: 0; right: 0; height: 46px; z-index: 55;
-    background: var(--bg2); border-bottom: 1px solid var(--border);
-    display: flex; align-items: center; gap: 6px; padding: 0 8px; }
-  .hud-top-left, .hud-top-right { display: none; }    /* rỗng ở mobile: nút menu và chuông là con trực tiếp header */
-  .hud-top .brand, .hud-top .navbar-brain,
-  .hud-top #themeToggle, .hud-top #soundToggle, .hud-top #studioOpenBtn,
-  .hud-top #settingsBtn, .hud-top #ttsToggle, .hud-top #resetBtn { display: none; }
-  /* 2026-11-29: the middle is the status line (background work, new notices, an appointment countdown), between
-     the menu and the bell. */
-  .hud-center-title { flex: 1 1 auto; min-width: 0; justify-content: flex-start; }
-  /* The header centre is empty (the model chip lives in the composer since 2026-11-09), so the bell pushes itself to
-     the right edge (owner 2026-11-28). */
-  .hud-top .notification-trigger {
-    margin-left: auto; flex: 0 0 34px; width: 34px; min-width: 34px; height: 34px; padding: 0;
-  }
-  .hud-top .notification-trigger-label { display: none; }
-  .hud-top .notification-badge {
-    position: absolute; top: -4px; right: -5px; min-width: 16px; height: 16px; padding: 0 4px;
-  }
   .notification-panel {
-    top: calc(52px + env(safe-area-inset-top, 0px)); right: 8px;
+    top: calc(var(--topbar-h) + 6px); right: 8px; bottom: auto; left: auto;
     width: calc(100vw - 16px);
-    max-height: min(72dvh, calc(100dvh - 76px - env(safe-area-inset-bottom, 0px)));
+    max-height: min(72dvh, calc(100dvh - var(--topbar-h) - 12px - var(--bar-h, 0px)));
     border-radius: var(--radius-md);
   }
-  .notification-panel.menu-open { min-height: min(72dvh, calc(100dvh - 76px - env(safe-area-inset-bottom, 0px))); }
+  .notification-panel.menu-open { min-height: min(72dvh, calc(100dvh - var(--topbar-h) - 12px - var(--bar-h, 0px))); }
   .notification-shade { background: var(--scrim); backdrop-filter: blur(2px); }
   .noti-head { padding: 14px 13px 12px; }
   .noti-list { padding: 7px; }
   .model-bar { display: none; }                       /* hàng model gốc ẩn; chip bên trong dời đi (JS) */
 
-  /* Rail: từ thanh đáy → ngăn kéo trượt từ trái */
+  /* The menu is the "More" sheet: it opens above the bottom bar with the sections the bar does not hold.
+     Not drawn while shut, and no transform or blur: Safari has dropped the painting of such a layer before (0.216.0, 0.393.0). */
   .rail {
-    top: 0; left: 0; bottom: 0; right: auto; width: min(280px, 82vw); height: 100vh;
-    height: 100dvh;
-    flex-direction: column;
-    padding: max(10px, env(safe-area-inset-top, 0px)) 8px max(10px, env(safe-area-inset-bottom, 0px));
-    gap: 4px;
-    border-top: 0; border-right: 1px solid var(--glass-brd);
-    z-index: 60; overflow-y: auto;
-    /* 0.216.0 (owner, iPhone): the drawer slid in then vanished, leaving only the dim backdrop. Safari can stop painting
-       a box that is blurred (backdrop-filter), moved (transform) and scrolled at once. The drawer sits over the dim
-       backdrop anyway, so it needs no blur: a solid background.
-       0.393.0 (owner, iPhone video): it came back with the blur gone, the drawer showing mid-slide and then nothing.
-       So no transform layer at all: the drawer slides on `left`, is `visibility: hidden` while shut (Safari keeps no
-       stale layer for it), and is the only scroller inside (the nav list no longer scrolls on its own). */
+    display: none; top: auto; left: 0; right: 0; bottom: var(--bar-h); width: auto; z-index: 395;
+    max-height: calc(var(--app-h, 100dvh) - var(--bar-h) - 56px); overflow-y: auto; overscroll-behavior: contain;
+    flex-direction: column; gap: 4px; padding: 8px 8px 10px;
+    border-right: 0; border-top: 1px solid var(--border); border-radius: var(--radius-md) var(--radius-md) 0 0;
     background: var(--bg); backdrop-filter: none; -webkit-backdrop-filter: none;
-    transform: none; will-change: auto; left: calc(-1 * min(280px, 82vw)); visibility: hidden;
-    transition: left .22s ease, visibility 0s linear .22s;
   }
-  body.nav-open .rail { left: 0; visibility: visible; transition: left .22s ease, visibility 0s;
-    box-shadow: 8px 0 40px var(--shadow-veil); }
-  .rail-top, .rail-foot { display: flex; }            /* hiện lại brand + version trong ngăn kéo */
-  .rail-nav { flex-direction: column; overflow: visible; gap: 2px; padding: 0; flex: 1 0 auto; }
-  /* The drawer itself scrolls, so nothing inside may shrink. The desktop rule gives the nav list `min-height: 0` to let
-     it scroll on its own; left in the drawer, a long menu was squeezed below its content and the "System" group spilled
-     over the language picker under it (owner, iPhone 13 Safari, 2026-11-06). */
+  body.more-open .rail { display: flex; }
+  .rail-top, .rail-item.in-bar, .rail-end:not(:has(.rail-item:not(.in-bar))) { display: none; }
+  .rail-nav { flex-direction: column; overflow: visible; gap: 2px; padding: 0; }
+  /* The sheet itself scrolls, so nothing inside may shrink (2026-11-06: a squeezed menu spilled over its neighbours). */
   .rail > * { flex-shrink: 0; }
-  .rail-group, .rail-grp-items { display: block; }
-  .rail-grp-lbl { display: flex; }
-  .rail-item { flex: none; flex-direction: row; gap: 10px; padding: 9px 10px; border-radius: var(--radius-sm); }
-  .rail-item .rail-lbl { font-size: 13px; }
-  .rail-item.active::before { left: 0; right: auto; top: 15%; bottom: 15%; width: 3px; height: auto; }
+  /* The dim area stops at the bottom bar, which stays usable. */
+  .more-backdrop { position: fixed; left: 0; right: 0; top: 0; bottom: var(--bar-h); z-index: 394; background: var(--scrim); }
+  body.more-open .more-backdrop { display: block; }
 
-  /* Mục "Hệ thống" ở đáy ngăn kéo: chọn brain, đổi tông, loa và trạng thái; Cài đặt dùng mục rail duy nhất. */
-  .rail-sys { margin-top: 8px; padding: 10px 6px 4px; border-top: 1px solid var(--glass-brd);
-    display: flex; flex-direction: column; gap: 10px; }
-  .rail-sys-lbl { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--text3); }
-  .rail-sys .navbar-brain { position: static; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-  .rail-sys .graph-select { flex: 1 1 auto; min-width: 0; max-width: 100%; }
-  .rail-sys-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  .rail-sys-btns .hud-icon-btn { display: inline-flex; }
-  .rail-sys-btns:empty { display: none; }
-  /* Light/dark switch in the drawer's foot, beside the collapse button (owner, 0.393.0): same size and outline, so the
-     two read as one pair of small controls on the version row. */
-  .rail-foot #themeToggle, .rail-foot #soundToggle { order: 2; margin-left: auto; display: inline-flex; align-items: center;
-    justify-content: center; width: 32px; height: 28px; padding: 0; border-radius: 8px; flex: 0 0 auto; }
-  .rail-foot #themeToggle svg, .rail-foot #soundToggle svg { width: 17px; height: 17px; }
-  /* The sound switch (2026-11-06) sits just left of the light/dark one: the pair stays together on the right. */
-  .rail-foot #soundToggle + #themeToggle { margin-left: 0; }
-
-  /* Nền mờ khi mở ngăn kéo */
-  /* Shown by the drawer's own state only (0.216.0): a dim screen with no drawer on it can no longer stay behind. */
-  .nav-backdrop, .nav-backdrop[hidden] { position: fixed; inset: 0; background: var(--scrim); z-index: 55; display: none; }
-  body.nav-open .nav-backdrop { display: block; }
-
-  /* Không còn chừa 56px đáy cho rail; chat chiếm hết */
+  /* No room for the menu at the side: the page takes the width. */
   body.has-rail .hud {
     margin-left: 0; width: 100%;
     height: 100vh; height: var(--app-h, 100dvh);
@@ -1233,7 +1043,7 @@ body.has-rail .hud { margin-left: var(--rail-w); width: calc(100% - var(--rail-w
   /* Owner, 24/11/2026 (Teams on an iPhone, a long empty band under the input): the page layer was pinned with bottom: 0,
      and in an app installed on iPhone that edge can sit well above the real bottom of the screen. It now takes the same
      measured height as the main chat (.hud, --app-h from mobile-chat.js), so its input sits on the Home bar too. */
-  .cview { left: 0; bottom: auto; height: calc(var(--app-h, 100dvh) - var(--topbar-h)); }
+  .cview { left: 0; bottom: auto; height: calc(var(--app-h, 100dvh) - var(--topbar-h) - var(--bar-h, 0px)); }
   .cview-body { padding: 16px 14px; }
   .cgrid { grid-template-columns: 1fr; }
   .settings-page { width: 100%; gap: 10px; }
@@ -1250,12 +1060,9 @@ body.has-rail .hud { margin-left: var(--rail-w); width: calc(100% - var(--rail-w
     /* --app-h: chiều cao vùng nhìn thấy lúc không gõ (mobile-chat.js, 0.359.0); 100dvh của app cài trên iPhone có khi lệch. */
     height: 100vh; height: var(--app-h, 100dvh);
     grid-template-rows: minmax(0, 1fr) auto auto;
-    padding-top: calc(46px + env(safe-area-inset-top, 0px));
+    padding-top: var(--topbar-h);
+    padding-bottom: var(--bar-h, 0px);
   }  /* header fixed; ba hàng còn lại = body + đính kèm + ô nhập */
-  .hud-top {
-    height: calc(46px + env(safe-area-inset-top, 0px));
-    padding-top: env(safe-area-inset-top, 0px);
-  }
   .hud-body { display: flex; flex-direction: column; overflow: hidden; min-height: 0; }  /* cockpit: quả cầu trên, chat dưới, không trôi */
   .hud-left { display: none; }              /* số liệu KD ẩn trên mobile (xem ở Console) */
   .hud-center {
@@ -1269,8 +1076,7 @@ body.has-rail .hud { margin-left: var(--rail-w); width: calc(100% - var(--rail-w
      khung 228px bớt tệ, chứ 228px thì không bao giờ là chỗ xem đồ thị tử tế. */
   body.brain-max .hud-center { flex: 1 1 auto; height: auto; min-height: 0; }
   body.brain-max .hud-right { display: none; }
-  /* The background-work pill sits in the header status line since 2026-11-29, so it takes no room from the brain and
-     stays. Chip ĐÍNH KÈM thì KHÔNG giấu: giấu là người dùng vừa gắn file xong không thấy nó đâu, tưởng gắn hụt. */
+  /* Chip ĐÍNH KÈM thì KHÔNG giấu: giấu là người dùng vừa gắn file xong không thấy nó đâu, tưởng gắn hụt. */
   .hud-right {
     flex: 1 1 auto; min-height: 0; overflow: hidden;
     padding: 8px 10px 4px;
@@ -1363,14 +1169,15 @@ body.has-rail .hud { margin-left: var(--rail-w); width: calc(100% - var(--rail-w
      below the card's border. */
   .hud-voice {
     min-width: 0;
-    margin: 5px 8px calc(max(7px, env(safe-area-inset-bottom, 0px)) + var(--cp-under-h, 0px));
+    margin: 5px 8px calc(7px + var(--cp-under-h, 0px));   /* the bar holds the safe area */
   }
   .hud-voice .voice-input { min-width: 0; }
   /* Trang quản lý (Trò chuyện, Coding, Cộng sự) mượn ô nhập vào một cột đã có lề đáy riêng.
      Trước đây lề an toàn cộng CHỒNG lên lề cột (34 + 12px), ô nhập đứng lửng cách đáy màn
      hình gần 50px. Nay lề an toàn chuyển xuống cột, ô nhập không tự chừa thêm. */
   .cview .hud-voice { margin-bottom: var(--cp-under-h, 0px); }
-  .cview .chatpage-main, .cview .ws-main { padding-bottom: max(10px, env(safe-area-inset-bottom, 0px)); }
+  .cview .chatpage-main, .cview .ws-main { padding-bottom: 10px; }
+  .cview .tm-composer { padding-bottom: 8px; }
 
   /* BÀN PHÍM ĐANG MỞ (lớp do mobile-chat.js gắn theo visualViewport). Vạch Home nằm dưới bàn
      phím nên bỏ hẳn lề an toàn; cả khung chat đặt đúng vào phần màn hình còn nhìn thấy để ô
@@ -1385,7 +1192,7 @@ body.has-rail .hud { margin-left: var(--rail-w); width: calc(100% - var(--rail-w
     position: relative; top: var(--vv-ptop, 0px);
     height: var(--vv-h, 100dvh);
   }
-  body.kb-open .hud-top { top: var(--vv-top, 0px); }
+  body.kb-open .phone-top { top: var(--vv-top, 0px); }
   body.kb-open .cview {
     top: calc(var(--vv-top, 0px) + var(--topbar-h)); bottom: auto;
     height: calc(var(--vv-h, 100dvh) - var(--topbar-h));
@@ -1564,25 +1371,6 @@ label.acc-ck { cursor: pointer; }
 /* Ngắn gọn và BẤM ĐƯỢC. Trước đây chuỗi dài hơn cả thanh trạng thái nên bị cắt cụt giữa
    chừng, và phần bị cắt lại đúng là phần nói phải làm gì. Nay chữ đủ ngắn để không cần cắt;
    max-width chỉ còn là lưới an toàn cho màn hẹp. */
-.engine-banner { display: inline-flex; align-items: center; gap: 5px; max-width: 46vw;
-  padding: 3px 12px; cursor: pointer;
-  border: 1px solid var(--danger-line); border-radius: var(--radius-md); background: var(--danger-wash);
-  color: var(--red); font-size: 12.5px; white-space: nowrap; overflow: hidden;
-  text-overflow: ellipsis; transition: background 0.15s, border-color 0.15s; }
-.engine-banner:hover { background: var(--danger-wash); border-color: var(--red); }
-/* display của class đè mất [hidden] mặc định của trình duyệt → phải tự ẩn lại, không thì
-   đèn lộ vỏ rỗng thường trực trên thanh trạng thái (bug 0.9.195). */
-.engine-banner[hidden] { display: none; }
-@media (max-width: 700px) { .engine-banner { max-width: 70vw; font-size: 11.5px; } }
-/* A phone's header has room for one message. With a notice, a running job or an appointment on the status line, the
-   banner used to keep its whole sentence and squeeze that line into an empty 24px pill beside the bell (2026-12-13).
-   Now the banner steps back to its warning icon (still a press away from Models) and the line gets the width; alone,
-   the banner shows its sentence as before. */
-@media (max-width: 700px) {
-  .hud-center-title:has(.status-line > :not([hidden])) .engine-banner { flex: none; width: 34px; height: 30px; padding: 0;
-    justify-content: center; font-size: 0; gap: 0; }
-  .hud-center-title:has(.status-line > :not([hidden])) .engine-banner svg { flex: none; width: 16px; height: 16px; }
-}
 /* Khối D: khu "kết nối sẵn của CLI" gập mặc định + mobile 1 cột */
 .amb-details summary { cursor: pointer; list-style: none; }
 .amb-details summary::-webkit-details-marker { display: none; }
@@ -2537,20 +2325,6 @@ label.acc-ck { cursor: pointer; }
 .ws-rpane.on { display: flex; flex-direction: column; }
 .ws-rpane[data-rpane="cai"] { gap: 0; }
 
-/* Hai nút Trợ lý | Quy trình: một viên thuốc chia đôi, nút đang chọn tô cam nhạt. */
-.ws-seg { display: flex; gap: 6px; }
-/* In ĐẬM: đây là hai tiêu đề chia đôi cả cột trái, không phải hai nút phụ. Chữ thường 13px
-   làm chúng chìm ngang hàng với ô lọc nhóm ngay bên dưới (chủ dự án yêu cầu 15/09). */
-.ws-seg button { flex: 1; min-width: 0; display: inline-flex; align-items: center;
-  justify-content: center; gap: 6px; padding: 7px 6px; border-radius: var(--radius-sm);
-  border: 1px solid var(--border); background: none; color: var(--text2); cursor: pointer;
-  font-family: var(--font); font-size: 13px; font-weight: 700; white-space: nowrap; }
-.ws-seg button:hover { color: var(--accent); border-color: var(--accent); }
-.ws-seg button.on { color: var(--accent); border-color: var(--accent-line); background: color-mix(in srgb, var(--accent) 12%, transparent); }
-/* 2026-11-27: red dot on the tab that holds an unread chat (workspace.js veTabUnread). In the folded strip the label is
-   gone, so the dot sits on the button's corner. */
-.ws-seg button { position: relative; }
-.wspage.ws-mini .ws-tab-unread { position: absolute; top: 3px; right: 3px; }
 .ws-search, .ws-group { width: 100%; box-sizing: border-box; padding: 7px 9px; border-radius: var(--radius-md);
   border: 1px solid var(--border); background: none; color: var(--text); font-family: var(--font);
   font-size: 13px; }
@@ -3380,14 +3154,10 @@ body.aa-crop-open { overflow:hidden; }
 
 /* ---- Trang Hội thoại 0.61.0: ba tab (Hộp thư | Kênh | Chatbot) + thẻ tài khoản kênh + ô trả lời ---- */
 .ht-page { display: flex; flex-direction: column; gap: 12px; height: 100%; min-height: 0; }
-/* Tiêu đề và hai tab cùng một hàng (0.65.10); đường kẻ dưới thuộc về hàng, tab đang chọn đè lên nó. */
 .ht-top { display: flex; align-items: flex-end; gap: 18px; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
-.ht-title { display: inline-flex; align-items: center; gap: 8px; padding: 8px 0; font-family: var(--font); font-size: 18px;
-  font-weight: 700; letter-spacing: 1px; color: var(--text); }
-.ht-title svg { color: var(--accent); }
 .ht-tabs { display: flex; gap: 4px; flex-wrap: wrap; }
 /* Trang Chatbot tự lo đầu trang và chiều cao: thân không cuộn (từng tab tự cuộn), đệm gọn hơn. */
-.cview.cview-hoi-thoai .cview-body { padding: 10px 20px 14px; overflow: hidden; display: flex; flex-direction: column; }
+.cview.cview-hoi-thoai .cview-body { padding: 10px 26px 14px; overflow: hidden; display: flex; flex-direction: column; }
 .cview.cview-hoi-thoai .ht-page { flex: 1 1 auto; height: auto; margin-bottom: 0; }
 .ht-tab { background: none; border: 0; border-bottom: 2px solid transparent; cursor: pointer; padding: 8px 12px;
   font-size: 14px; color: var(--text3); display: inline-flex; align-items: center; gap: 6px; margin-bottom: -1px; }
@@ -3488,7 +3258,6 @@ body.aa-crop-open { overflow:hidden; }
 .ht-send { flex: none; white-space: nowrap; }
 @media (max-width: 900px) {
   .cview.cview-hoi-thoai .cview-body { padding: 8px 14px 10px; }
-  .ht-title { font-size: 16px; }
   .ht-tab { font-size: 16px; padding: 10px 12px; }
   .ht-acc-title strong, .ht-compose textarea, .ht-form input, .ht-form select { font-size: 16px; }
   .ht-acc-meta, .ht-acc-title small, .ht-compose-note, .ht-form label { font-size: 14px; }
@@ -4306,8 +4075,8 @@ body.kb-open .tm-composer { padding-bottom: 8px; }
 @media (max-width: 1060px) {
   .tm-page, .tm-page[data-side="0"], .tm-page[data-side="1"] { grid-template-columns: 240px minmax(0, 1fr); }
   /* Ngăn kéo nằm ĐÈ lên khung chat nên phải đặc: --surface-1 là lớp kính mờ, nhìn xuyên thấy tin bên dưới. */
-  /* .cview là position:fixed (stacking context riêng) nằm DƯỚI thanh trên toàn cục: ngăn kéo bắt đầu từ mép dưới thanh
-     đó, không thì hàng tab và nút đóng bị thanh trên che (review T5 I3). */
+  /* .cview là position:fixed (stacking context riêng) nằm dưới đầu trang điện thoại: ngăn kéo bắt đầu từ mép dưới của nó,
+     không thì hàng tab và nút đóng bị che (review T5 I3). */
   .tm-side { position: fixed; top: var(--topbar-h); right: 0; bottom: 0; width: min(400px, 100%); z-index: 40;
     box-shadow: 0 0 24px rgba(0, 0, 0, .25); background: var(--bg); animation: tm-in-right .18s ease; }
   .tm-scrim { display: block; position: fixed; inset: 0; z-index: 39; background: rgba(0, 0, 0, .35); }
@@ -5008,10 +4777,9 @@ button.tm-gh-st { border: 0; background: none; padding: 0; font: inherit; font-s
   .wspage.ws-mini .ws-filters, .wspage.ws-mini .ws-empty, .wspage.ws-mini .ws-item-text,
   .wspage.ws-mini .ws-item-end, .wspage.ws-mini .ws-item-more, .wspage.ws-mini .ws-item-info,
   .wspage.ws-mini .ws-grp-more { display: none; }
-  .wspage.ws-mini .ws-seg { flex-direction: column; gap: 4px; }
-  .wspage.ws-mini .ws-seg button, .wspage.ws-mini .ws-left-foot .ws-btn { font-size: 0; gap: 0; padding: 8px 0;
+  .wspage.ws-mini .ws-left-foot .ws-btn { font-size: 0; gap: 0; padding: 8px 0;
     justify-content: center; }
-  .wspage.ws-mini .ws-seg button svg, .wspage.ws-mini .ws-left-foot .ws-btn svg { width: 18px; height: 18px; }
+  .wspage.ws-mini .ws-left-foot .ws-btn svg { width: 18px; height: 18px; }
   .wspage.ws-mini .ws-list { gap: 6px; align-items: center; scrollbar-width: none; }
   .wspage.ws-mini .ws-item-wrap { width: 100%; }
   .wspage.ws-mini .ws-item-wrap > .ws-item, .wspage.ws-mini .ws-item { justify-content: center; padding: 6px;
