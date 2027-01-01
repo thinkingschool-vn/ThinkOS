@@ -1,7 +1,7 @@
 """ThinkOS behind the Rust server: the same main.app, on a private loopback port, for one caller only.
 
     started by thinkos-server, never by hand. Contract: docs/dev/rust/dot-2-dac-ta.md, sections 2.1 to 2.3,
-    and dot-3-dac-ta.md, section 3
+    and dot-3-dac-ta.md, section 3; dot-4-dac-ta.md, section 3 for the line
 
 - The Rust server writes one line to stdin with a key. Every request must carry it: any program on this machine can
   reach the port, and main.app trusts a caller on 127.0.0.1.
@@ -26,6 +26,7 @@ import uvicorn
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 import sign_in_verdict
+import thinkos_line
 import thinkos_plans
 
 VERSION = 1
@@ -127,8 +128,8 @@ def take_stdin() -> int:
     return private
 
 
-def read_key(pipe: int) -> bytes:
-    """The key from the one line the Rust server writes first. Reads no byte past that line."""
+def read_hello(pipe: int) -> tuple:
+    """(key, port of the line or None) from the one line the Rust server writes first. Reads no byte past that line."""
     line = b""
     while not line.endswith(b"\n"):
         byte = os.read(pipe, 1)
@@ -146,7 +147,10 @@ def read_key(pipe: int) -> bytes:
     key = hello.get("key")
     if not isinstance(key, str) or _KEY.fullmatch(key) is None:
         raise BridgeError("the key on stdin is not 64 hex digits")
-    return key.encode("ascii")
+    line_port = hello.get("line_port")
+    if line_port is not None and (type(line_port) is not int or not 0 < line_port < 65536):
+        raise BridgeError("the line port on stdin is not a port")
+    return key.encode("ascii"), line_port
 
 
 def announce(**said) -> None:
@@ -222,6 +226,8 @@ def _watch(pipe: int, gone: threading.Event) -> None:
             pass
     except OSError:   # Windows can report a broken pipe instead of an end of file
         pass
+    # Before anything else: the port of the line is free again, and whoever takes it must not be sent the key.
+    thinkos_line.configure(None, None)
     gone.set()
     _force_exit()
 
@@ -255,11 +261,12 @@ def run(load=_load_main) -> int:
         return _not_by_hand("stdin is a terminal")
     try:
         pipe = take_stdin()
-        key = read_key(pipe)
+        key, line_port = read_hello(pipe)
     except (BridgeError, OSError) as exc:
         return _not_by_hand(str(exc))
     # stdout is a pipe here, which Python would fill block by block and, on Windows, in the local code page.
     sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace", line_buffering=True)
+    thinkos_line.configure(line_port, key.decode("ascii"))
     gone = threading.Event()
     threading.Thread(target=_watch, args=(pipe, gone), name="thinkos-bridge-stdin", daemon=True).start()
     with listen() as listener:

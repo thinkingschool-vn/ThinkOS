@@ -615,6 +615,13 @@ _NOT_GRANTED = ("Tài khoản của bạn chưa được cấp kết nối này.
                 "This connection is not granted to your account. Ask the owner to grant it in user management.")
 
 
+def _gate_mode(mode) -> str:
+    """The run mode as the last check knows it. It refuses a word it does not know, where `mcp_catalog` reads it as
+    full, so the one other word in use is translated here: `write`, a single write the owner has just confirmed."""
+    mode = str(mode or "full").strip().lower()
+    return "full" if mode == "write" else mode
+
+
 def _guard(ent, fn, mode):
     """Bọc 1 route entry MCP thành async call có kiểm quyền + audit."""
     conn = ent["conn"]
@@ -675,9 +682,14 @@ def _guard(ent, fn, mode):
                            **team_gate.audit_fields()})
             return "ERROR: " + why
         t0 = time.time()
+        # For a session in the Rust server, which judges the call once more when it sends it. With the account's level
+        # already in `perm`, and with what was added to the connector's entry for this connection.
+        gate = {"rule": connector or {}, "perm": str(perm or ""), "mode": _gate_mode(mode), "account": bool(who),
+                "approved": gated_ask}
 
         async def _direct(a):
-            answer = await mcp_client.call_route({fn: {"spec": ent["spec"], "tool": tool}}, fn, a)
+            with mcp_client.hub_gate(ent["spec"], tool, gate):
+                answer = await mcp_client.call_route({fn: {"spec": ent["spec"], "tool": tool}}, fn, a)
             return await asyncio.to_thread(key_box.clean, conn, answer) if conn.get("owner_only") else answer
 
         async def _send(a):

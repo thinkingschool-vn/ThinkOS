@@ -20,7 +20,7 @@ import threading
 import time
 import uuid
 from datetime import datetime, timezone
-from contextlib import asynccontextmanager
+from contextlib import aclosing, asynccontextmanager
 
 import httpx
 
@@ -35,6 +35,7 @@ import vision_input
 import steer_inbox   # 0.206.0: messages the owner sends while a turn runs
 import tool_result_reuse   # 2026-11-17: repeated results become references, JSON compact
 import section_select   # 2026-11-18: the turn's request, for choosing the parts of a long skill
+import thinkos_line     # a turn may run in the Rust server
 import tool_schema      # Gemini refuses an array that does not name its items
 
 
@@ -2201,6 +2202,85 @@ def _result_text_for_model(result, fn, args, reuse) -> str:
     return reuse.text_for(fn, args, text) if reuse is not None else text
 
 
+# ── A turn in the Rust server (docs/dev/rust/dot-4-dac-ta.md, section 4) ──
+# Python prepares the turn and keeps what lives in this process: the tools, the schedule gate, what the owner sends
+# meanwhile, and what one turn learns for the next. The requests, the loop and its brakes run in Rust.
+def _rust_job(wire, label, provider, url, headers, model, messages, tools, extra, **more) -> dict:
+    return {"wire": wire, "label": label, "provider": provider, "url": url,
+            "headers": [[str(k), str(v)] for k, v in headers.items()], "model": model or "", "messages": messages,
+            "tools": tools, "extra": extra or {}, "stream": stream_vong_bat(provider),
+            "max_rounds": _max_tool_rounds(), "budget_chars": _gon_ngan_sach(),
+            "repeat_refs": tool_result_reuse.repeat_refs_on(), "lang": localefmt.chu("vi", "en"),
+            "observe": TEAM_REQUEST_OBSERVER.get() is not None, "owner_turn": bool(_PHIEN_CODING.get()), **more}
+
+
+def _note_from_rust(job, note) -> None:
+    what, provider = note.get("what"), job["provider"]
+    if what == "limit":
+        names = ("kind", "limit", "requested", "source", "used", "retry_after", "raw")
+        fact = {"kind": "rate", "limit": 0, "requested": 0, "source": "rust", **{k: note[k] for k in names if note.get(k) is not None}}
+        limit_learner.remember(provider, job["model"], limit_learner.LimitFact(**fact))
+    elif what == "fast":
+        # The bolt of the Anthropic API is remembered under the name of its page, the others under their label.
+        name = "anthropic-api" if job["wire"] == "anthropic" else provider.lower()
+        fast_mode.remember(name, note.get("state"), note.get("reason") or "")
+    elif what == "no_stream":
+        _KHONG_STREAM_VONG.add(provider)
+    elif what == "binding_off":
+        _THINKING_BINDING_OFF.add(provider)
+    elif what == "saving":
+        tool_result_reuse.note_saving(note["kind"], note["tool"], note["raw_chars"], note["sent_chars"])
+    elif what == "request":
+        _observe_team_request({k: v for k, v in note.items() if k not in ("type", "what")})
+
+
+async def _tool_call_from_rust(line, call, messages, mcp_route):
+    name = call["name"]
+    try:
+        args = json.loads(call["args"])     # the text of the provider: numbers and nesting as only Python reads them
+    except json.JSONDecodeError:
+        args = {}
+    if _schedule_tool_allowed(messages, name, args):
+        yield {"type": "tool_call", "name": name, "input": args}
+        result = await _call_tool_for_model(mcp_route, name, args)
+    else:
+        result = _schedule_tool_blocked_result()
+    # References for repeated results are made in Rust, which holds the conversation.
+    await line.send({"type": "result", "id": call["id"], "text": _result_text_for_model(result, name, args, None)})
+
+
+async def _rust_turn(line, job, messages, mcp_route):
+    """The events of a turn that the Rust server runs. Leaving this generator, a cancelled turn included, closes the
+    line, and the turn ends there too."""
+    try:
+        while True:
+            frame = await line.receive()
+            kind = frame.get("type")
+            if kind == "event":
+                yield frame["event"]
+            elif kind == "call":
+                async with aclosing(_tool_call_from_rust(line, frame, messages, mcp_route)) as events:
+                    async for event in events:
+                        yield event
+            elif kind == "steer":
+                await line.send({"type": "steer", "text": steer_inbox.INBOX.take_note_current()})
+            elif kind == "note":
+                _note_from_rust(job, frame)
+            elif kind == "end":
+                return
+            else:
+                raise thinkos_line.LineLost
+    except thinkos_line.LineLost:
+        # Never run again in Python, and not `tam_thoi`: a tool may have sent something already.
+        yield {"type": "error", "content": _c(
+            f"{job['label']} lỗi: lượt này bị ngắt giữa chừng trong máy chủ ThinkOS. Xem lại việc nào đã làm xong "
+            "trước khi gửi lại.",
+            f"{job['label']} error: this turn was cut off inside the ThinkOS server. Check what was already done before "
+            "sending it again.")}
+    finally:
+        line.close()
+
+
 def _mcp_to_openai_tools(mcp_tools, gemini=False):
     fit = tool_schema.for_gemini if gemini else (lambda s: s)
     return [{"type": "function", "function": {
@@ -2732,6 +2812,17 @@ async def _cc_tool_loop(url, headers, model, messages, mcp_tools, mcp_route, rea
             ),
         })
         requirement_pending = False
+    if transport is None and openai_switch is None and thinkos_line.available("engine"):
+        job = _rust_job("cc", label, label, url, headers, model, msgs, tools, reasoning_extra,
+                        thinking_fallback=thinking_fallback if thinking_on else None,
+                        required_tool=requirement if requirement_pending else None,
+                        retry_empty_stream=bool(retry_empty_stream))
+        line = await thinkos_line.open_line("engine", job)
+        if line is not None:
+            async with aclosing(_rust_turn(line, job, messages, mcp_route)) as events:
+                async for event in events:
+                    yield event
+            return
     _n_vong = _max_tool_rounds()
     da_hien = False   # đã nhả chữ xem trước ở vòng nào chưa (để chèn dòng trống giữa hai vòng)
     for _vong in range(_n_vong):
@@ -3499,6 +3590,17 @@ async def anthropic_chat_with_mcp(api_key, model, messages, reasoning, mcp_tools
     fast_h, fast_b = fast_mode.anthropic_params(model or "claude-sonnet-4-6", fast_mode.current())   # Fast mode (0.164.0)
     if compat:
         fast_h, fast_b = {}, {}   # an Anthropic beta header; a reseller may reject it
+    if thinkos_line.available("engine"):
+        job = _rust_job("anthropic", label, lprov, url, headers, model or "claude-sonnet-4-6", conv, tools, extras,
+                        system=sys_txt, fast_headers=[[k, v] for k, v in fast_h.items()], fast_body=fast_b,
+                        thinking_binding=not compat and lprov not in _THINKING_BINDING_OFF)
+        line = await thinkos_line.open_line("engine", job)
+        if line is not None:
+            _note_question(messages)
+            async with aclosing(_rust_turn(line, job, messages, mcp_route)) as events:
+                async for event in events:
+                    yield event
+            return
     timeout = httpx.Timeout(180, connect=15)
     async with httpx.AsyncClient(timeout=timeout) as client:
         usage_in = usage_out = 0

@@ -163,8 +163,8 @@ check("every chat turn opens and closes the inbox", "_steer_tok = steer_inbox.IN
 check("leftovers run as the next turn", "asyncio.create_task(_start_steer_turn(conv_sid, [i[\"text\"] for i in _steer_left]" in src)
 check("one-shot engines (Grok, Antigravity, Codex, the one-call path) say after",
       src.count("steer_inbox.INBOX.set_live(conv_sid, False)") == 4)
-check("three API loops read pending messages",
-      (SERVER / "engine.py").read_text(encoding="utf-8").count("steer_inbox.INBOX.take_note_current()") == 3)
+check("three API loops, and the turn that runs in the Rust server, read pending messages",
+      (SERVER / "engine.py").read_text(encoding="utf-8").count("steer_inbox.INBOX.take_note_current()") == 4)
 # ---- 2026-11-16: a message typed while a /goal runs joins the goal ----
 gi = si.SteerInbox()
 tok = gi.open("g1", "chat:g1")

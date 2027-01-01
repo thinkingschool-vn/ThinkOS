@@ -12,6 +12,8 @@ thêm transport stdio (MCP local như javis-zalo, webcake-landing-mcp) và
 Lỗi 1 lần → đóng session, dựng lại, retry ĐÚNG 1 lần rồi mới trả "ERROR: ...".
 """
 import asyncio
+import contextlib
+import contextvars
 import itertools
 import hashlib
 import importlib
@@ -30,6 +32,7 @@ import httpx
 
 import child_env
 import mcp_orphans
+import thinkos_line
 import tool_images
 import winproc
 
@@ -169,9 +172,12 @@ class McpHttpSession:
         self.base_headers = dict(headers or {})
         self.session_id = None
         self._id = 0
-        self._client = httpx.AsyncClient(timeout=httpx.Timeout(60, connect=10))
+        self._client = self._new_client()
         self._init_done = False
         self._lock = asyncio.Lock()
+
+    def _new_client(self):
+        return httpx.AsyncClient(timeout=httpx.Timeout(60, connect=10))
 
     def _hdr(self):
         h = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
@@ -470,6 +476,9 @@ class McpStdioSession:
                 await asyncio.to_thread(mcp_orphans.reap_same_home, self.single_socket_home())
             except Exception as e:      # noqa: BLE001
                 print(f"[mcp orphans] {type(e).__name__}: {e}", file=sys.stderr)
+        await self._spawn(self._argv(), self._process_env())
+
+    def _process_env(self) -> dict:
         # No credential from the server's environment reaches a third-party server (child_env, after Harness2#37);
         # a key this connection needs is in its own env, added back here.
         env = child_env.for_mcp()
@@ -479,6 +488,9 @@ class McpStdioSession:
         if _withheld:
             print(f"[mcp] {self.label}: not passing {', '.join(_withheld[:8])} from the server's environment; set it "
                   "in this connection's env if the server needs it", file=sys.stderr)
+        return env
+
+    async def _spawn(self, argv, env):
         kwargs = {}
         if os.name == "nt":
             kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -487,7 +499,7 @@ class McpStdioSession:
             # uvx bị kill nhưng server thật thành mồ côi, 96 tiến trình ăn hết RAM VPS).
             kwargs["start_new_session"] = True
         self.proc = await asyncio.create_subprocess_exec(
-            *self._argv(), stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+            *argv, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE, env=env, limit=self._STREAM_LIMIT, **kwargs)
         self._stderr_task = asyncio.ensure_future(self._drain_stderr())
         if self._closed:
@@ -764,6 +776,32 @@ STDIO_EXIT_LISTENERS: list = []
 _EPOCH = itertools.count(1)
 
 
+# ── What the last check before a tool call needs to know (docs/dev/rust/dot-4-dac-ta.md, section 5) ──
+# A session in the Rust server classifies and judges every call again right before it is sent. `mcp_hub._guard` says by
+# which rule (`hub_gate`), the pool passes it on to the session (`SENT_GATE`), and the session sends it along:
+#   a dict  the call came through the hub's check,
+#   None    the call is the server's own (the Test button, the calendar, a Zalo read), which no hub rule covers,
+#   UNSAID  a call through `call_route` that no check stands behind. The session refuses it.
+UNSAID = object()
+_HUB_CALL: contextvars.ContextVar = contextvars.ContextVar("mcp_hub_call", default=None)   # (spec, tool, gate)
+SENT_GATE: contextvars.ContextVar = contextvars.ContextVar("mcp_sent_gate", default=UNSAID)
+
+
+@contextlib.contextmanager
+def hub_gate(spec, tool, gate):
+    """Calls of `tool` on `spec` inside this block were checked by the hub, with `gate`. No other call is."""
+    token = _HUB_CALL.set((spec, tool, gate))
+    try:
+        yield
+    finally:
+        _HUB_CALL.reset(token)
+
+
+def _gate_for(spec, tool, unsaid):
+    held = _HUB_CALL.get()
+    return held[2] if held is not None and held[0] is spec and held[1] == tool else unsaid
+
+
 class SessionPool:
     """Giữ session MCP sống giữa các tin nhắn. key = định danh connection."""
 
@@ -829,12 +867,18 @@ class SessionPool:
 
     def _make(self, spec):
         t = spec.get("transport") or "http"
-        if t == "stdio":
-            return McpStdioSession(spec.get("command", ""), spec.get("args"), spec.get("env"),
-                                   label=spec.get("label", ""), key=spec.get("key") or "")
         if t == "internal":
             return McpInternalSession(spec.get("internal", ""), spec)
-        return McpHttpSession(spec.get("url", ""), spec.get("headers"))
+        stdio, http = McpStdioSession, McpHttpSession
+        if thinkos_line.available("mcp"):
+            import mcp_rust_sessions
+            http = mcp_rust_sessions.RustHttpSession
+            if not mcp_rust_sessions.stays_in_python(spec):
+                stdio = mcp_rust_sessions.RustStdioSession
+        if t == "stdio":
+            return stdio(spec.get("command", ""), spec.get("args"), spec.get("env"),
+                         label=spec.get("label", ""), key=spec.get("key") or "")
+        return http(spec.get("url", ""), spec.get("headers"))
 
     def _get(self, spec):
         try:
@@ -1131,6 +1175,7 @@ class SessionPool:
             started[0] = True
             return await s.call_tool(tool, args)
 
+        said = SENT_GATE.set(_gate_for(spec, tool, None))
         try:
             res = await self._with_oauth(spec, lambda sp: self._retry(sp, _op, idempotent=False, ban=True))
             self._down.pop(key, None)
@@ -1139,6 +1184,8 @@ class SessionPool:
             if not started[0]:
                 self._down[key] = (time.time(), h, f"{type(e).__name__}: {str(e)[-300:]}")
             return f"ERROR: gọi tool lỗi: {type(e).__name__}: {e}"
+        finally:
+            SENT_GATE.reset(said)
 
 
 pool = SessionPool()
@@ -1468,7 +1515,9 @@ async def call_route(route, fn, arguments):
         if ent.get("call"):
             return await ent["call"](arguments or {})
         if ent.get("spec") is not None:
-            return await pool.call_tool(ent["spec"], ent["tool"], arguments or {})
+            spec, tool = ent["spec"], ent["tool"]
+            with hub_gate(spec, tool, _gate_for(spec, tool, UNSAID)):
+                return await pool.call_tool(spec, tool, arguments or {})
         if ent.get("server") is not None:
             return await pool.call_tool(_legacy_spec(ent["server"]), ent["tool"], arguments or {})
     except Exception as e:

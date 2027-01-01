@@ -24,6 +24,7 @@ from websockets.sync.client import connect as ws_connect
 
 import port_guard
 import thinkos_bridge as bridge
+import thinkos_line
 
 sys.path.insert(0, str(ROOT / "tests" / "contract"))
 import harness  # noqa: E402
@@ -193,6 +194,8 @@ def stub(stub_file):
     json.dumps({"v": 1, "key": KEY + "0"}).encode() + b"\n",
     json.dumps({"v": 1, "key": "g" * 64}).encode() + b"\n",
     json.dumps({"v": 1, "key": 5}).encode() + b"\n",
+    json.dumps({"v": 1, "key": KEY, "line_port": 0}).encode() + b"\n",
+    json.dumps({"v": 1, "key": KEY, "line_port": "80"}).encode() + b"\n",
     json.dumps({"v": 1, "key": KEY}).encode(),   # cut off: no line end
     b"x" * 2000 + b"\n",
 ])
@@ -202,17 +205,19 @@ def test_a_wrong_hello_has_no_key(line):
         os.write(write_end, line)
         os.close(write_end)
         with pytest.raises(bridge.BridgeError) as caught:
-            bridge.read_key(read_end)
+            bridge.read_hello(read_end)
         assert KEY[:-1] not in str(caught.value)
     finally:
         os.close(read_end)
 
 
-def test_a_right_hello_leaves_the_rest_of_the_pipe_alone():
+@pytest.mark.parametrize("line_port", [None, 50123])
+def test_a_right_hello_leaves_the_rest_of_the_pipe_alone(line_port):
+    hello = {"v": 1, "key": KEY, **({"line_port": line_port} if line_port else {})}
     read_end, write_end = os.pipe()
     try:
-        os.write(write_end, json.dumps({"v": 1, "key": KEY}).encode() + b"\nrest")
-        assert bridge.read_key(read_end) == KEY.encode()
+        os.write(write_end, json.dumps(hello).encode() + b"\nrest")
+        assert bridge.read_hello(read_end) == (KEY.encode(), line_port)
         assert os.read(read_end, 10) == b"rest"
     finally:
         os.close(read_end)
@@ -335,6 +340,23 @@ def test_the_port_stays_taken_after_uvicorn_let_go_of_it():
             other.bind(address)
     finally:
         bridge._held.pop().close()
+
+
+def test_no_line_is_opened_once_the_rust_server_is_gone(monkeypatch):
+    """Its port is free then, and the first line of a connection holds the key."""
+    def forced():
+        raise SystemExit
+    monkeypatch.setattr(bridge, "_force_exit", forced)
+    thinkos_line.configure(1, "ab" * 32)
+    ours, theirs = os.pipe()
+    try:
+        os.close(theirs)
+        with pytest.raises(SystemExit):
+            bridge._watch(ours, threading.Event())
+        assert not thinkos_line.available("mcp")
+    finally:
+        os.close(ours)
+        thinkos_line.configure(None, None)
 
 
 @pytest.mark.parametrize("env_file, login, warned", [
