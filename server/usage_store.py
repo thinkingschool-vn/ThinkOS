@@ -125,14 +125,11 @@ def _prices() -> dict:
 
 
 def _on_api_key(provider: str) -> bool:
-    """Whether a Claude Code turn recorded now was paid by the owner's Anthropic API key. Not when the turn was pointed at
-    another account of the card: that one ran on its own plan, before the owner switched to the key."""
+    """Whether a turn of this provider, recorded now, is Claude Code paid by an API key (claude_auth.paid_by_key)."""
     if str(provider or "").lower() not in usage_parsers.CLAUDE_CODE:
         return False
-    import ai_accounts
     import claude_auth
-    account = ai_accounts.current_key().rpartition("|")[2]
-    return account in ("", ai_accounts.MAIN) and claude_auth.pays_per_token()
+    return claude_auth.paid_by_key()
 
 
 def _cost_for(provider: str, model: str, tin: int, tout: int, cost: float, by_key: bool = False):

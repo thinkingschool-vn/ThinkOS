@@ -315,8 +315,10 @@ def spend_wait(user_id) -> str:
 
 
 def unpriced_for_owner() -> str:
-    return localefmt.chu("Đang chờ: model của tài khoản này chưa có trong bảng giá nên không tính được hạn mức.",
-                         "Waiting: this account's model is not in the price table, so its limit cannot be counted.")
+    return localefmt.chu("Đang chờ: model của tài khoản này không tính được hạn mức (chưa có trong bảng giá, hoặc là "
+                         "Claude Code chạy bằng API key).",
+                         "Waiting: this account's model cannot be counted against its limit (it is not in the price "
+                         "table, or it is Claude Code on an API key).")
 
 
 def for_owner(why: str) -> str:

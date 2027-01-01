@@ -8,7 +8,10 @@
 3. The mode belongs to the whole card: every turn then runs as account 1 on the key. A turn that ran on another account,
    on its own plan, still counts 0.
 4. What a line counts never depends on the mode of today: the same after a restart and after a switch.
-5. A model with no price is refused to a limited account in the key mode only.
+5. While a key pays, Claude Code is refused to a person with a limit before the turn: what a turn costs is known only when
+   it ends, so Stop would get past the limit. Their other granted cards are tried first. Without a limit it runs.
+6. A key or token for the Anthropic API in the server's own environment reaches every `claude`, so it pays for every turn of
+   the card, whatever the mode and the account.
 """
 from _paths import ROOT, SERVER  # noqa: E402,F401
 import asyncio
@@ -23,6 +26,8 @@ from pathlib import Path
 _STATE = Path(tempfile.mkdtemp(prefix="javis-claude-key-"))
 os.environ["JAVIS_STATE_DIR"] = str(_STATE)
 os.environ["JAVIS_REQUIRE_LOGIN"] = "1"
+for name in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
+    os.environ.pop(name, None)
 
 import config as cfgmod          # noqa: E402
 
@@ -32,11 +37,14 @@ cfgmod.write_settings(_s)
 
 import access                    # noqa: E402
 import account_activity          # noqa: E402
+import account_background        # noqa: E402
 import account_spend             # noqa: E402
 import accounts                  # noqa: E402
 import ai_accounts               # noqa: E402
 import claude_auth               # noqa: E402
+import claude_cli                # noqa: E402
 import main                      # noqa: E402
+import model_routing             # noqa: E402
 import plan_accounts             # noqa: E402
 import turn_context              # noqa: E402
 import usage_store               # noqa: E402
@@ -50,9 +58,22 @@ def check(name, cond, detail=""):
         _fails.append(name)
 
 
-for uid in ("an", "binh"):
+for uid in ("an", "binh", "tudo"):
     accounts.create(uid, uid)
-access.set_provider(lambda q: 100 if q.get("kind") == "spend" else True, "test", kinds=["spend", "ai_account"])
+LIMITED_MODELS, GRANTED = {"on": False}, {"cards": ("anthropic-cli", "deepseek")}
+
+
+def provider(q):
+    if q.get("kind") == "spend":
+        return True if q["user_id"] == "tudo" else 100
+    if q.get("kind") == "model_limit":
+        return LIMITED_MODELS["on"]
+    if q.get("kind") in ("model", "ai_account"):
+        return q.get("provider") in GRANTED["cards"]
+    return True
+
+
+access.set_provider(provider, "test", kinds=["spend", "ai_account", "model_limit", "background"])
 
 
 def mode(kind, key="sk-ant-api03-x"):
@@ -125,10 +146,106 @@ check("a turn on another account's own plan counts 0", "paid" not in line and cl
 check("account 1 counts", record("anthropic-cli", MODEL, 1_000_000, 0, account="main").get("paid") == "api_key")
 
 # 5. Refusal
-check("no price: refused on the key", "claude-unheard-1" in account_spend.refusal("an", "anthropic-cli", "claude-unheard-1"))
-check("priced ones are not", [m for m in (MODEL, "opus", "sonnet", "haiku", "fable", "opus[1m]")
-                              if account_spend.refusal("an", "anthropic-cli", m)] == [])
+REFUSED = account_spend.refusal("an", "anthropic-cli", MODEL)
+check("on the key: refused to a limited person", "API key" in REFUSED and "Claude Code" in REFUSED, REFUSED)
+check("... which does not pass at midnight", isinstance(REFUSED, account_spend.Unpriced)
+      and not isinstance(REFUSED, account_spend.UsedUp))
+check("... the owner reads a neutral reason", account_background.for_owner(REFUSED)
+      == account_background.unpriced_for_owner() and "API key" in account_background.unpriced_for_owner())
+check("without a limit it runs", account_spend.refusal("tudo", "anthropic-cli", MODEL) == ""
+      and account_spend.refusal("owner", "anthropic-cli", MODEL) == "")
+check("other cards are not touched", account_spend.refusal("an", "deepseek", "deepseek-chat") == "")
 
+# 5b. Another granted card runs instead
+main._routing_connected_ids = lambda _cfg: ["anthropic-cli", "deepseek"]
+main._claude_not_signed_in = lambda *_a: False
+with cfgmod._SETTINGS_LOCK:
+    cfg = cfgmod.read_settings()
+    model_routing.save_accounts(cfg["model"], "deepseek", [
+        {"id": "acc_ds", "label": "", "enabled": True, "key": "sk-deep0000000001"}], "deepseek_api_key")
+    cfg["model"].update(main={"provider": "anthropic-cli", "model": MODEL}, order=["anthropic-cli", "deepseek"],
+                        profiles={"anthropic-cli": {"model": MODEL, "reasoning": "off"},
+                                  "deepseek": {"model": "deepseek-chat", "reasoning": "off"}},
+                        catalog={"deepseek": ["deepseek-chat"]}, auxiliary={"provider": "anthropic-cli", "model": MODEL})
+    cfgmod.write_settings(cfg)
+
+
+def picks(uid, **kw):
+    """(card, why) of a turn: the same pick for dashboard, channels and background."""
+    _cfg, prov, _kind, _key, model, why = main._member_engine(uid, cfgmod.read_settings(), **kw)
+    return prov, str(why or account_spend.refusal(uid, prov, model))
+
+
+for held in (False, True):
+    LIMITED_MODELS["on"] = held
+    for kw in ({}, {"background": True}):
+        label = f"(model list {held}, {kw or 'chat'})"
+        check(f"a limited person runs on the other card {label}", picks("an", **kw) == ("deepseek", ""), picks("an", **kw))
+        check(f"a person without a limit stays {label}", picks("tudo", **kw) == ("anthropic-cli", ""), picks("tudo", **kw))
+    GRANTED["cards"] = ("anthropic-cli",)
+    with cfgmod._SETTINGS_LOCK:
+        cfg = cfgmod.read_settings()
+        cfg["model"]["accounts"].pop("deepseek", None)
+        cfg["model"].update(deepseek_api_key="", order=["anthropic-cli"])
+        backup = cfgmod.read_settings()
+        cfgmod.write_settings(cfg)
+    check(f"nothing else to run on: the reason is said (model list {held})", picks("an") == ("anthropic-cli", REFUSED),
+          picks("an"))
+    cfgmod.write_settings(backup)
+    GRANTED["cards"] = ("anthropic-cli", "deepseek")
+mode(claude_auth.SUBSCRIPTION)
+check("on a plan the limited person is back on Claude Code", picks("an") == ("anthropic-cli", ""), picks("an"))
+mode(claude_auth.API_KEY)
+run_before, ran = main._member_stream, []
+main._member_stream = lambda *a, **k: ran.append(a) or run_before(*a, **k)
+
+
+class Engine:
+    spend_stopped = spend_lasts = False
+
+
+async def in_background():
+    eng = Engine()
+    with_reason = [e async for e in main._account_background_stream("an", str(_STATE), "việc", engine=eng)]
+    return eng, with_reason
+
+
+
+
+def looks(uid):
+    """Whether Claude Code may describe a picture in this person's turn."""
+    with ai_accounts.acting_as(uid):
+        try:
+            main._claude_sub_stream(MODEL, [{"role": "user", "content": "x"}])
+            return True
+        except ai_accounts.NoAccount:
+            return False
+
+
+check("a picture is not described by it either", looks("tudo") and not looks("an"))
+LIMITED_MODELS["on"], GRANTED["cards"] = True, ("anthropic-cli",)
+eng, events = asyncio.run(in_background())
+check("background work rests with the reason, and no model ran", eng.spend_stopped and eng.spend_lasts and not ran
+      and [e.get("content") for e in events if e["type"] == "error"] == [REFUSED], events)
+GRANTED["cards"], LIMITED_MODELS["on"] = ("anthropic-cli", "deepseek"), False
+
+# 6. A key in the server's own environment
+mode(claude_auth.SUBSCRIPTION)
+for name in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
+    os.environ[name] = "from-the-env"
+    line = record("anthropic-cli", MODEL, 1_000_000, 0, uid="binh", account="acc_1")
+    check(f"{name}: pays in plan mode, for every account", line.get("paid") == "api_key" and close(line["cost"], 2.0), line)
+    check(f"{name}: refused to a limited person", account_spend.refusal("an", "anthropic-cli", MODEL) == REFUSED
+          and not claude_auth.on_plan() and claude_auth.runs_on() == "api_key")
+    env = {**os.environ, **(getattr(plan_accounts.use(claude_cli.claude_engine(tag="t"), "anthropic-cli", "main")._options(),
+                                    "env", None) or {})}
+    check(f"{name}: it does reach claude", env.get(name) == "from-the-env")
+    os.environ[name] = "  "
+    check(f"{name}: an empty one is none", claude_auth.on_plan()
+          and "paid" not in record("anthropic-cli", MODEL, 1000, 0, uid="binh"))
+    del os.environ[name]
+
+mode(claude_auth.API_KEY)
 # 4. Lines speak for themselves
 before, binh = spent(), spent("binh")
 for kind in (claude_auth.SUBSCRIPTION, claude_auth.API_KEY):

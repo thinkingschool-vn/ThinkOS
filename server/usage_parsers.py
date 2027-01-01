@@ -125,7 +125,7 @@ PER_TOKEN_PROVIDERS = frozenset({"openrouter", "openai", "anthropic", "anthropic
                                  "groq", "deepseek", "openai-compat", "anthropic-compat"})
 
 
-# The names usage lines give Claude Code. It runs on a plan, or on the owner's API key (claude_auth.pays_per_token): a
+# The names usage lines give Claude Code. It runs on a plan, or on an API key (claude_auth.paid_by_key): a
 # line of a turn the key paid for says so, "paid": PAID_BY_KEY. Without that mark it ran on a plan.
 CLAUDE_CODE = frozenset({"anthropic-cli", "cli", "claude"})
 PAID_BY_KEY = "api_key"
