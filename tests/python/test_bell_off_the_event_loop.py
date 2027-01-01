@@ -37,3 +37,7 @@ def test_a_bell_whose_file_is_in_use_stops_nothing_else(monkeypatch, tmp_path, w
         work.result()
         return longest
     assert asyncio.run(longest_stop()) < BUSY_S / 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-q"]))

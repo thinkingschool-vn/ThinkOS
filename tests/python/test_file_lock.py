@@ -151,3 +151,7 @@ def test_no_number_when_there_is_none(tmp_path):
     assert file_lock.holder(tmp_path / "x.lock") is None
     (tmp_path / "x.lock").write_text("not a number", "ascii")
     assert file_lock.holder(tmp_path / "x.lock") is None
+
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-q"]))

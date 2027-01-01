@@ -58,3 +58,7 @@ def test_channels_do_not_word_errors_with_the_address():
     found = [path.name for path in sorted([*SERVER.glob("*_bot.py"), *SERVER.glob("channels/*.py")])
              if re.search(r"\.raise_for_status\(", path.read_text("utf-8"))]
     assert found == []
+
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-q"]))
