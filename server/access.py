@@ -460,6 +460,8 @@ def model_allowed(user_id, provider, model, /, **about) -> bool:
 
     The owner: always. Another account: only an open account the provider says yes to, asked
     {"need": "member", "kind": "model", "provider": <engine id>, "model": <model id, "" for the engine's default>}.
+    An alias of a model family ("opus") is asked by the alias: granting it grants whatever it resolves to, the newest of
+    that family.
     No provider, an account that is not open, a provider that raises: no. Never raises."""
     try:
         principal = identity.user(user_id)

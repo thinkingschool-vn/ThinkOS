@@ -4606,12 +4606,20 @@ def _route_ready(mcfg, prov) -> bool:
     return True
 
 
-def _chat_provider(mcfg):
+def _card_model(mcfg, prov, model):
+    """The name a turn takes from a card's `model`: an empty OpenRouter card runs the older `openrouter_model` field.
+    The swaps made later, by the engine call itself, are mirrored in `_model_that_runs`."""
+    if prov == "openrouter":
+        return model or (mcfg or {}).get("openrouter_model")
+    return model
+
+
+def _chat_provider(mcfg, only=None):
     """Provider dùng cho chat (id, kind, key, model).
 
     0.350.0 (docs/dev/2026-10-model-routing-spec.md): MAIN is the top card of the usage order. When MAIN cannot run
     right now (every key resting, the plan out of quota) the turn starts on the next card that can, with that card's
-    own model. Nothing saved changes: the next turn tries MAIN again."""
+    own model. Nothing saved changes: the next turn tries MAIN again. `only`: the cards that may take over."""
     em = _effective_main({"model": mcfg})
     prov, model = em["provider"], em["model"]
     if not _route_ready(mcfg, prov):
@@ -4623,7 +4631,7 @@ def _chat_provider(mcfg):
         except Exception:  # noqa: BLE001
             connected, signed_in = None, None
         for cand in _routing_order(mcfg, connected):
-            if cand == prov:
+            if cand == prov or (only is not None and cand not in only):
                 continue
             if (signed_in is None or cand in signed_in) and _route_ready(mcfg, cand):
                 prov, model = cand, model_routing.profile(mcfg, cand)["model"]
@@ -4631,9 +4639,7 @@ def _chat_provider(mcfg):
     d = _provider_def(prov) or {}
     kind = d.get("kind", "cli")
     key = _provider_key(mcfg, d)
-    if prov == "openrouter":
-        model = model or mcfg.get("openrouter_model")
-    return prov, kind, key, model
+    return prov, kind, key, _card_model(mcfg, prov, model)
 
 
 def _chat_reasoning(mcfg, prov) -> str:
@@ -9278,12 +9284,22 @@ def _member_models_view(uid) -> dict:
             for r in rows:
                 r["chat"] = bool(now) and r["id"] == now
             model, default = runs["model"], _default_model_name(install, prov)
+            substitute = none_granted = False
             if limit:       # a model outside the account's list is neither shown as theirs nor as a default
-                model = model if _member_runs_granted(uid, chat_cfg, prov, model) else ""
+                if not _member_runs_granted(uid, chat_cfg, prov, model):
+                    model = _member_first_granted(uid, chat_cfg, prov)
+                    none_granted = not model and not _member_runs_granted(uid, chat_cfg, prov, "")
+                # Neither the owner's model nor their own pick: the page must not call it either.
+                theirs = [model_routing.profile(install, prov)["model"]]
+                picked = member_models.choice(prefs, prov)["model"]
+                theirs += [picked] if picked else []
+                substitute = bool(model) and _model_that_runs(install, prov, model) not in [
+                    _model_that_runs(install, prov, x) for x in theirs]
                 default = default if default and _member_runs_granted(uid, install, prov, default) else ""
             cards.append({
                 "id": prov, "label": _card_label(d), "kind": d["kind"], "model": model,
                 "reasoning": runs["reasoning"], "default": default,
+                "substitute": substitute, "none_granted": none_granted,
                 "follow": bool(mine and mine["follow"]), "granted": bool(mine and mine["granted"]),
                 "move": bool(mine) and prov in signed_in, "ready": ready, "until": int(until),
                 "accounts": rows, "signin": prov in plan_accounts.KIND and prov not in ai_accounts.NO_MEMBER_SIGNIN})
@@ -27124,11 +27140,17 @@ def _member_background_cfg(user_id, settings, tag="account") -> dict:
                              or model_routing.profile(mcfg, prov).get("model") or ""}}
 
 
+def _member_models_out() -> str:
+    return localefmt.chu("Các model bạn được dùng đang tạm hết lượt hoặc chưa kết nối. Thử lại sau, hoặc nhờ chủ máy.",
+                         "The models you may use are out of quota or not connected right now. Try again later, or ask "
+                         "the owner.")
+
+
 def _model_that_runs(mcfg, prov, model) -> str:
     """The model name an account's turn really sends for a card's `model`: the defaults, the successor of a retired
-    name and ChatGPT's or Muse's swap included. "" when only the engine knows which one it will run."""
-    if prov == "openrouter":
-        model = model or (mcfg or {}).get("openrouter_model")
+    name and ChatGPT's or Muse's swap included. "" when only the engine knows which one it will run. These are the
+    swaps of `_member_stream`'s engine calls: a new one there belongs here too."""
+    model = _card_model(mcfg, prov, model)
     if prov == "openai-oauth":
         return _codex_safe_model(model)
     if prov == muse.PROVIDER:
@@ -27145,27 +27167,37 @@ def _member_runs_granted(user_id, mcfg, prov, model) -> bool:
     return not (model and real) and access.model_allowed(user_id, prov, "")
 
 
+def _member_first_granted(user_id, mcfg, prov) -> str:
+    """The first of a card's known models a turn of this account may run, "" for none."""
+    return next((x for x in access.models_allowed(user_id, prov, _card_models(mcfg, prov))
+                 if _member_runs_granted(user_id, mcfg, prov, x)), "")
+
+
+def _member_any_granted(user_id, mcfg) -> bool:
+    """Whether anything is granted to this account on any card, signed in or not."""
+    return any(access.model_allowed(user_id, p, "")
+               or _member_runs_granted(user_id, mcfg, p, model_routing.profile(mcfg, p)["model"])
+               or _member_first_granted(user_id, mcfg, p) for p in (d["id"] for d in PROVIDER_DEFS))
+
+
 def _member_limited_cfg(user_id, settings, mcfg):
     """`mcfg` held to the account's granted models (member_models.limited), for a provider that makes the grants a
-    hard limit (access.model_limited). None when nothing of it is granted. The card `mcfg` runs first stays first, then
-    the usage order, then the other cards signed in."""
+    hard limit (access.model_limited). None when no card signed in has a granted model. The card `mcfg` runs first
+    stays first, then the usage order, then the other cards signed in."""
     head = _effective_main({"model": mcfg})
     signed_in = _member_connected_ids(user_id, settings)
 
     def can_lead(prov):
         d = _provider_def(prov)
-        return bool(d) and (prov == head["provider"] or (prov in signed_in and not member_chat.engine_refusal(
-            prov, d.get("kind", "cli"), _provider_key(mcfg, d))))
-
-    def first_of(prov):
-        return next((x for x in access.models_allowed(user_id, prov, _card_models(mcfg, prov))
-                     if _member_runs_granted(user_id, mcfg, prov, x)), "")
+        return bool(d) and prov in signed_in and not member_chat.engine_refusal(
+            prov, d.get("kind", "cli"), _provider_key(mcfg, d))
 
     # A background pick changes `main` only, not the order: its card and model are written down here.
     start = {**mcfg, "profiles": {**(mcfg.get("profiles") or {}), head["provider"]: {
         "model": head["model"], "reasoning": _chat_reasoning(mcfg, head["provider"])}}}
     line = dict.fromkeys((head["provider"], *model_routing.order(mcfg), *signed_in))
-    return member_models.limited(start, lambda p, x: access.model_allowed(user_id, p, x), first_of,
+    return member_models.limited(start, lambda p, x: access.model_allowed(user_id, p, x),
+                                 lambda p: _member_first_granted(user_id, mcfg, p),
                                  [p for p in line if can_lead(p)], lambda p, x: _model_that_runs(mcfg, p, x))
 
 
@@ -27174,7 +27206,8 @@ def _member_engine(user_id, settings, *, background=False, tag="account") -> tup
     `_member_background_cfg` for background work), the card the turn runs on, and why it cannot run there ("" when it
     can). Every pick is made for `user_id`, so a card none of whose AI accounts it may use is passed over, and a turn
     left with no such account is refused (ai_accounts.py, 2026-12-22). When the provider holds the account to its
-    granted models (access.model_limited) the settings are held to them first, and the final pick is asked again.
+    granted models (access.model_limited) the settings are held to them first, only those cards take over from one
+    another, and the final pick is asked again.
     Call it in a worker thread or a sync context."""
     with ai_accounts.acting_as(user_id, background=background):
         mcfg = (_member_background_cfg(user_id, settings, tag) if background
@@ -27183,11 +27216,17 @@ def _member_engine(user_id, settings, *, background=False, tag="account") -> tup
         if limit:
             held = _member_limited_cfg(user_id, settings, mcfg)
             mcfg = held or mcfg
-        prov, kind, api_key, api_model = _chat_provider(mcfg)
+        prov, kind, api_key, api_model = _chat_provider(mcfg, held["order"]) if held else _chat_provider(mcfg)
         why = _member_account_refusal(mcfg, prov) or member_chat.engine_refusal(prov, kind, api_key)
-        # Asked again: the pick may have fallen to a card outside the held order.
-        if limit and (held is None or not _member_runs_granted(user_id, mcfg, prov, api_model)):
-            why = _member_model_not_granted()
+        if limit:
+            if held is None:
+                why = _member_models_out() if _member_any_granted(user_id, mcfg) else _member_model_not_granted()
+            elif not _member_runs_granted(user_id, mcfg, prov, api_model):
+                why = _member_model_not_granted()
+            # No held card is ready, and the one that leads has nothing of its own to say: its engine's error would
+            # only reach the log (member_chat.failed).
+            elif not why and not _route_ready(mcfg, prov):
+                why = _member_models_out()
     return mcfg, prov, kind, api_key, api_model, why
 
 
@@ -27264,6 +27303,8 @@ async def _member_meter(uid, prov, model):
     return round_meter.bind(note)
 
 
+# A swap of the model name added to an engine call here (as `_codex_safe_model`) belongs in `_model_that_runs` too: a
+# limited account is judged by the name really sent.
 def _member_stream(prov, api_key, api_model, messages, reasoning, tools, route, root, tag, engine_grant=None,
                    mode="full"):
     """The engine stream of one turn of an account that is not the owner, each engine held to the hub's tools:

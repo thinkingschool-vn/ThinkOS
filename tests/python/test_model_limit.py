@@ -128,6 +128,7 @@ def wake():
 
 
 NOT_GRANTED = main._member_model_not_granted()
+OUT = ("Các model bạn được dùng đang tạm hết lượt hoặc chưa kết nối. Thử lại sau, hoặc nhờ chủ máy.")
 
 # ---- 1. a provider that declares no limit ----
 use_provider("background")
@@ -147,10 +148,20 @@ rest("openrouter")
 picked = engine_of()
 check("2. the fallback card keeps to the list", picked == ("deepseek", "deepseek-chat", ""), picked)
 rest("deepseek")
-prov, model, why = engine_of()
-check("2. every granted card resting: no ungranted card takes over",
-      (prov, model) == ("openrouter", "cheap/model") or why, (prov, model, why))
+picked = engine_of()          # groq is ready and not granted
+check("2. every granted card resting: the held lead stays, and says they are out",
+      picked == ("openrouter", "cheap/model", OUT), picked)
 wake()
+grant(("deepseek", "deepseek-chat"))
+CONNECTED.remove("deepseek")
+prov, model, why = engine_of()
+check("2. the only granted card is not signed in: out, not ungranted", why == OUT, (prov, model, why))
+CONNECTED.append("deepseek")
+grant(("openrouter", "cheap/model"), ("deepseek", "deepseek-chat"))
+CONNECTED.remove("openrouter")
+picked = engine_of()
+check("2. a granted lead not signed in: another granted card runs", picked == ("deepseek", "deepseek-chat", ""), picked)
+CONNECTED.insert(0, "openrouter")
 set_model(order=["openrouter"])
 rest("openrouter")
 picked = engine_of()
@@ -205,6 +216,25 @@ grant(("openai-oauth", "gpt-5-mini"))
 prov, model, why = engine_of()
 check("3. ... no catalog, the engine picks unknown: refused", why == NOT_GRANTED, (prov, model, why))
 CONNECTED.remove("openai-oauth")
+
+# ---- 3b. a retired name, and OpenRouter's older model field ----
+grant(("gemini", engine.gemini_models.DEFAULT_MODEL))
+check("3. a retired name is judged by its successor",
+      main._member_runs_granted("lan", {}, "gemini", "gemini-2.0-flash") is True)
+grant(("gemini", "gemini-2.0-flash"))
+check("3. ... a grant of the retired name does not cover the successor",
+      main._member_runs_granted("lan", {}, "gemini", "gemini-2.0-flash") is False)
+install_defaults(order=["openrouter"], main={"provider": "openrouter", "model": ""},
+                 profiles={"openrouter": {"model": "", "reasoning": "off"}})
+set_model(openrouter_model="cheap/model")
+grant(("openrouter", "cheap/model"))
+picked = engine_of()
+check("3. an empty OpenRouter card runs openrouter_model: judged by it", picked == ("openrouter", "cheap/model", ""),
+      picked)
+grant(("openrouter", engine.DEFAULT_MODELS["openrouter"]))
+prov, model, why = engine_of()
+check("3. ... not by the card's built-in default", bool(why), (prov, model, why))
+set_model(openrouter_model="")
 
 # ---- the pure function ----
 m = {"order": list(CARDS), "main": {"provider": "openrouter", "model": "owner/big"},
@@ -272,16 +302,30 @@ got = {c["id"]: c for c in view["cards"]}
 check("5. the card that runs shows the granted model", view["chat"] == "openrouter"
       and got["openrouter"]["model"] == "cheap/model" and view["background"]["card"] == "openrouter", view)
 check("5. a default outside the list is not named", got["openrouter"]["default"] == "", got["openrouter"])
+check("5. a stand-in is marked as taken from the granted models",
+      got["openrouter"]["substitute"] is True and got["openrouter"]["none_granted"] is False, got["openrouter"])
 others = [c for c in view["cards"] if c["id"] != "openrouter"]
 check("5. a card with nothing granted shows no model", all(c["model"] == "" and c["default"] == "" for c in others), view)
+check("5. ... and says so", bool(others) and all(c["none_granted"] is True and c["substitute"] is False
+                                                 for c in others), others)
+grant(full=("openrouter",))
+got = {c["id"]: c for c in main._member_models_view("lan")["cards"]}
+check("5. the owner's model, granted, is no stand-in",
+      got["openrouter"]["model"] == "owner/big" and got["openrouter"]["substitute"] is False, got["openrouter"])
+grant(("openrouter", "cheap/model"))
+user_prefs.update("lan", {"main_model": {"provider": "openrouter", "model": "cheap/model"}})
+got = {c["id"]: c for c in main._member_models_view("lan")["cards"]}
+check("5. their own granted pick is no stand-in", got["openrouter"]["substitute"] is False, got["openrouter"])
+user_prefs.update("lan", {"main_model": None})
 grant()
 view = main._member_models_view("lan")
 check("5. nothing granted: nothing runs now", view["chat"] == "" and view["background"]["card"] == ""
       and all(c["model"] == "" for c in view["cards"]), view)
 use_provider("background")
 view = main._member_models_view("lan")
+got = {c["id"]: c for c in view["cards"]}.get("openrouter") or {}
 check("5. without the limit the page is as before",
-      {c["id"]: c["model"] for c in view["cards"]}.get("openrouter") == "owner/big", view)
+      (got.get("model"), got.get("substitute"), got.get("none_granted")) == ("owner/big", False, False), view)
 
 # ---- 6. the question ----
 use_provider("model_limit")

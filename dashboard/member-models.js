@@ -45,7 +45,16 @@
     return !bg.picked && bg.card === id ? { on: true, lock: true, key: "mmod.bg_auto" } : { on: false, lock: false, key: "" };
   }
 
-  const api = { cardLine, rowLine, allShared, bgSwitch };
+  // What the model part of a card says: {none, note, follow, now}. `note`: the line under the chips; `follow`: the
+  // sheet's first choice, back to not picking; `now`: the model marked there as their own pick. A stand-in (`substitute`,
+  // from the granted models) is never called the owner's or theirs.
+  function modelLine(c) {
+    const none = !!c.none_granted, sub = !!c.substitute;
+    return { none: none, note: none ? "mmod.none_granted_note" : sub ? "mmod.from_granted" : c.granted ? "" : "mmod.model_locked",
+             follow: sub ? "mmod.from_granted_is" : c.follow && !none ? "mmod.follow_is" : "mmod.follow", now: c.follow || sub || none ? "" : c.model };
+  }
+
+  const api = { cardLine, rowLine, allShared, bgSwitch, modelLine };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (!root || typeof document === "undefined") return;
 
@@ -119,11 +128,11 @@
     }).join("");
   }
   function modelHtml(c) {
-    const lock = !c.granted;
+    const line = modelLine(c), lock = !c.granted || line.none;
     return `<div class="ord-chips" data-p="${esc(c.id)}">
-        <button type="button" class="mb-chip ord-mchip" data-ordpop="model" aria-expanded="false"${lock ? " disabled" : ""}>${ic(lock ? "lock" : "cpu")}<span class="ord-mtxt">${esc(c.model || defName(c))}</span>${lock ? "" : ic("chevron-up", { cls: "ord-up" })}</button>
+        <button type="button" class="mb-chip ord-mchip" data-ordpop="model" aria-expanded="false"${lock ? " disabled" : ""}>${ic(lock ? "lock" : "cpu")}<span class="ord-mtxt">${esc(line.none ? t("mmod.none_granted") : c.model || defName(c))}</span>${lock ? "" : ic("chevron-up", { cls: "ord-up" })}</button>
         ${c.id === "muse" ? "" : `<button type="button" class="cp-eff ord-echip" data-ordpop="eff" aria-expanded="false"${lock ? " disabled" : ""}><span class="ord-etxt">${esc(effName(c.reasoning))}</span>${lock ? "" : '<span class="mb-caret">▾</span>'}</button>`}
-      </div>${lock ? `<p class="mmod-note">${esc(t("mmod.model_locked"))}</p>` : ""}`;
+      </div>${line.note ? `<p class="mmod-note">${esc(t(line.note))}</p>` : ""}`;
   }
   function panelHtml(c) {
     const st = cardLine(c, Date.now() / 1000), s = bgSwitch(view.background, c.id), kind = t(PLAN[c.id] || "models.tag_api");
@@ -268,7 +277,7 @@
                                          t("models.ring_open", { ten: name }));
     });
     p.querySelectorAll("[data-ordpop]").forEach((b) => b.onclick = () => b.dataset.ordpop === "eff" ? effort(b, c, S)
-      : S.modelSheet(b, { title: c.label, now: c.follow ? "" : c.model, none: c.follow ? t("mmod.follow_is", { m: c.model || defName(c) }) : t("mmod.follow"),
+      : S.modelSheet(b, { title: c.label, now: modelLine(c).now, none: t(modelLine(c).follow, { m: c.model || defName(c) }),
         source: { peek: () => null, refresh: () => getJson("/me/models?provider=" + encodeURIComponent(c.id)).then((d) => (d && d.models) || []) },
         pick: (id) => save({ card: { provider: c.id, model: id } }) }));
   }

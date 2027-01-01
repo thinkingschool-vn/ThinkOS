@@ -420,7 +420,9 @@ trước khi có loại đó trả "không" cho thứ nó không biết, hỏi n
   Không khai: không. Chỉ hỏi khi tài khoản đang mở được brain đó và ghi được vào đó; Sub Brain riêng của một người thì luôn
   không. Xem mục "Người quản trị một brain".
 - `model_limit` (2027-01-01): `access.model_limited(who)` không hỏi thêm khoá nào, trả có/không. Không khai: không. Có: mọi
-  lượt của tài khoản, kể cả model mặc định của máy và thẻ dự phòng, chỉ chạy model được cấp (câu hỏi `model`).
+  lượt của tài khoản, kể cả model mặc định của máy và thẻ dự phòng, chỉ chạy model được cấp (câu hỏi `model`). Tên gọi tắt
+  của một dòng model (như `opus`) được hỏi đúng theo tên đó: cấp tên gọi tắt là cấp luôn model nó trỏ tới, tức bản mới
+  nhất của dòng.
 - Mọi câu hỏi mang đủ khoá chung (`version`, `user_id`, `via`, `need: "member"`, `kind`); thêm loại, thêm khoá nên
   `QUESTION_VERSION` giữ nguyên. Cấp bậc hỏi từ trên xuống như `connection_level`; chỉ `True` mới là được.
 - `who` là mã tài khoản hoặc `identity.Principal`. Chủ luôn được tối đa (`"reply"`, `"loop"`, có, `None`). `NOBODY`,

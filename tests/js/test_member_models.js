@@ -107,6 +107,22 @@ const part = (html, a, b) => { const i = html.indexOf(a); return html.slice(i, b
     assert.ok(/data-ordpop="model"[^>]* disabled/.test(p) && /data-ordpop="eff"[^>]* disabled/.test(p) && p.includes(VI["mmod.model_locked"]) && p.includes("x/y"));
     assert.ok(!/data-ordpop="model"[^>]* disabled/.test(part(await drawn(view, plugin), 'data-panel="anthropic-cli"', 'data-panel="openrouter"')));
   });
+  await check("drawn: a stand-in model says it comes from the granted ones, not that the owner chose it", async () => {
+    assert.deepEqual(M.modelLine(card({ model: "a/b", substitute: true })), { none: false, note: "mmod.from_granted", follow: "mmod.from_granted_is", now: "" });
+    assert.deepEqual(M.modelLine(card({ model: "a/b" })), { none: false, note: "", follow: "mmod.follow_is", now: "" });
+    assert.deepEqual(M.modelLine(card({ model: "a/b", follow: false })), { none: false, note: "", follow: "mmod.follow", now: "a/b" });
+    const v = Object.assign({}, view, { cards: [card({ model: "cheap/model", follow: false, substitute: true })] });
+    const p = part(await drawn(v, null), "data-panel=");
+    assert.ok(p.includes("cheap/model") && p.includes(VI["mmod.from_granted"]));
+  });
+  await check("drawn: a card with nothing granted says so, never \"default\"", async () => {
+    assert.deepEqual(M.modelLine(card({ none_granted: true, granted: false })), { none: true, note: "mmod.none_granted_note", follow: "mmod.follow", now: "" });
+    const v = Object.assign({}, view, { cards: [card({ none_granted: true, granted: false })] });
+    const p = part(await drawn(v, null), "data-panel=");
+    assert.ok(p.includes(VI["mmod.none_granted"]) && p.includes(VI["mmod.none_granted_note"]));
+    assert.ok(!p.includes(VI["models.mp_default_cli"]) && !p.includes(VI["mmod.model_locked"]));
+    assert.ok(/data-ordpop="model"[^>]* disabled/.test(p) && /data-ordpop="eff"[^>]* disabled/.test(p));
+  });
   await check("drawn: nothing of the machine: no version, update, Disconnect, key or local model", async () => {
     const h = await drawn(view, plugin);
     for (const k of ["models.upd_h", "models.disconnect", "models.tab_local", "models.h_aux"]) assert.ok(!VI[k] || !h.includes(VI[k]), k);
