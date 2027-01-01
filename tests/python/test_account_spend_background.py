@@ -25,6 +25,7 @@ import threading
 import time
 import types
 from pathlib import Path
+from urllib.parse import quote
 
 _TMP = Path(tempfile.mkdtemp(prefix="javis-spend-bg-"))
 _STATE, _BRAINS = _TMP / "state", _TMP / "brains"
@@ -71,6 +72,9 @@ TOO_BIG = ("Việc này đã dừng 3 lần vì hết hạn mức trong ngày. C
            "lại.")
 TOO_BIG_EN = ("This job stopped 3 times because the day's limit ran out. Split it up or ask the owner to raise the limit, "
               "then run it again.")
+# The owner's pages, about another person's work.
+FOR_OWNER = "Đang chờ: tài khoản này đã hết hạn mức hôm nay."
+FOR_OWNER_EN = "Waiting: this account has used up today's limit."
 HOUR, DAY = 3600.0, 86400.0
 
 cfg = c.read_settings()
@@ -201,7 +205,7 @@ async def the_board():
     check("1. a job over the limit waits without a run or a log line",
           row["status"] == "ready" and RUNS == [] and log.getvalue() == "" and tf.store.list_runs(tid) == [],
           (row["status"], RUNS, log.getvalue()))
-    check("1. its card says why", card("job", tid).get("held") == USED_UP, card("job", tid))
+    check("1. its card says why", card("job", tid).get("held") == FOR_OWNER, card("job", tid))
     held = row["status"]
     mine = account_background.own_items("job")["tasks"]
     check("1. ... and so does its person's own list", mine and mine[0].get("waiting") == USED_UP, mine)
@@ -223,7 +227,7 @@ async def the_board():
     check("1. board job stopped mid-run waits again, no failure counted", (row["status"], failures) == ("ready", 0), row)
     check("1. ... its worker is released and its run closed as waiting", row["claimed_by"] == "" and len(ran) == 1
           and ran[0]["status"] == "waiting" and ran[0]["error"] in (USED_UP, USED_UP_EN) and ran[0]["finished_at"] > 0, ran)
-    check("1. ... nobody is told", TOLD == [] and row["block_kind"] == "" and card("job", tid).get("held") == USED_UP,
+    check("1. ... nobody is told", TOLD == [] and row["block_kind"] == "" and card("job", tid).get("held") == FOR_OWNER,
           (TOLD, row))
     await board_pass()
     check("1. ... and it does not start again the same day", runs_of("job") == 1, RUNS)
@@ -310,7 +314,7 @@ async def the_loops():
           and lf._read_log_entries(root, "doc-tin") == [], (RUNS, REPORTS, log.getvalue()))
     check("2. its person sees why", account_background.own_items("loop")["loops"][0].get("waiting") == USED_UP)
     answer = main_client("POST", "/loops/run-now", {"slug": "doc-tin", "brain": root})
-    check("2. run now: told the reason, nothing changed", answer.get("ok") is False and answer.get("error") == USED_UP
+    check("2. run now: told the reason, nothing changed", answer.get("ok") is False and answer.get("error") == FOR_OWNER
           and loop_state("loop", "doc-tin") == {k: v for k, v in state.items() if k in loop_state("loop", "doc-tin")}, answer)
     for _ in range(4):           # a round an hour, all day
         NOW["t"] += HOUR
@@ -356,7 +360,8 @@ async def the_loops():
     lf._make_cli = real_outcome
     state = loop_state("loop", "co-kiem")
     check("2. only the check was refused: no failure, said to be unchecked", state["fail_streak"] == 0
-          and state["last_summary"] == "XONG" and state["last_status"].startswith("Chưa kiểm chứng"), state)
+          and state["last_summary"] == "XONG" and state["last_status"].startswith("Chưa kiểm chứng")
+          and "Bạn" not in state["last_status"], state)
     lf.delete_loop(root, "co-kiem")
 
 
@@ -391,11 +396,11 @@ async def the_reminders():
     sent = [t.replace("⏰ Nhắc bạn: ", "") for t in SENT]
     check("repeating reminder moves to its next time, still pending", rem["status"] == "pending" and rem["due_at"] > now, rem)
     check("3. ... without a failure or a retry, and with the reason", not rem.get("retry_of") and rem["error"] == "" and not rem["fired_at"]
-          and rf._view(rem)["error"] == USED_UP and sentinel.reminder_failures([ROOTS["rem"]], 0) == [], rem)
+          and rf._view(rem)["error"] == FOR_OWNER and sentinel.reminder_failures([ROOTS["rem"]], 0) == [], rem)
     check("text-only reminder is still sent", sent == ["Họp lúc 9 giờ"] and rem_of("rem", plain)["status"] == "done", sent)
     check("3. the one-off keeps its time", rem_2["status"] == "pending" and rem_2["due_at"] == due, rem_2)
     check("3. no run and no log line", runs_of("rem") == 0 and log.getvalue() == "", (RUNS, log.getvalue()))
-    check("3. it says why, on both pages", rf._view(rem_2)["error"] == USED_UP and {
+    check("3. it says why, on both pages", rf._view(rem_2)["error"] == FOR_OWNER and {
         r["id"]: r.get("waiting") for r in account_background.own_items("rem")["reminders"]} == {each: USED_UP, once: USED_UP},
         account_background.own_items("rem"))
     kept = rf._path(ROOTS["rem"]).read_bytes()
@@ -404,7 +409,7 @@ async def the_reminders():
             await reminder_tick("rem")
     check("7. a tick writes nothing while it waits", rf._path(ROOTS["rem"]).read_bytes() == kept)
     answers = [await rf.run_now(ROOTS["rem"], rid) for rid in (each, once)]
-    check("4. run now: told the reason, nothing changed", all(a == {"ok": False, "error": USED_UP} for a in answers)
+    check("4. run now: told the reason, nothing changed", all(a == {"ok": False, "error": FOR_OWNER} for a in answers)
           and rf._path(ROOTS["rem"]).read_bytes() == kept, answers)
 
     # Money for the first half only, then for all of it.
@@ -555,6 +560,8 @@ async def the_unpriced_model():
     check("6. one log line at most for each", len(log.getvalue().splitlines()) <= 3, log.getvalue())
     mine = account_background.own_items("price")
     said = [str(mine[k][0].get("waiting")) for k in mine] + [rf._view(rem)["error"], card("price", tid).get("held", "")]
+    check("M3. the owner reads a neutral sentence about the model", all(
+        s.startswith(("Đang chờ: model của tài khoản này", "Waiting: this account's model")) for s in said[3:]), said[3:])
     check("6. the reason is on all three", all("bảng giá" in s or "price table" in s for s in said), said)
     PRICED["yes"] = True
     NOW["t"] += account_background.SPEND_REST_S + 1
@@ -592,7 +599,7 @@ async def what_was_sent_is_not_sent_again():
             await rf.cho_viec_nen()
         rem = rem_of("once", rid)
         check(f"1. {path}: it waits at its own time and says why", rem["status"] == "pending" and rem["due_at"] == due
-              and rf._view(rem)["error"] == USED_UP and rf._view(rem)["result"] == "Nửa đầu.", rf._view(rem))
+              and rf._view(rem)["error"] == FOR_OWNER and rf._view(rem)["result"] == "Nửa đầu.", rf._view(rem))
         NOW["t"] = max(due, NOW["t"]) + DAY
         check(f"1. {path}: the next day the old reason is gone", rf._view(rem_of("once", rid))["error"] == "")
         rf._resting.clear()           # as after a restart: only the file is left
@@ -1034,6 +1041,95 @@ async def every_other_way():
         check(f"way: job {name}: done with one send", tf.store.get_task(tid)["status"] == "done" and len(sends) == 1, sends)
 
 
+# ---- the review of the whole branch ----
+async def a_retry_after_a_handover():
+    sends, root = [], ROOTS["once"]
+    NOW["t"] += DAY
+    PLAN["once"] = send_to(sends)
+    rid = await add_reminder("once", "Gui roi giao")
+    await by_hand("once", rid)
+    keep, handover._fit = handover._fit, lambda items, *a: (items, [])
+    handover._move_reminders("once", "")
+    handover._fit = keep
+    rf.update(root, rid, due_at=NOW["t"] + HOUR)
+    rf.pause(root, rid, False)
+    real, fails = rf._task_turn, [True]
+    desk, rf.deps.incident_hook = rf.deps.incident_hook, None
+
+    async def owner_run(brain, rem, job, extra):
+        async def call(args):
+            sends.append(args)
+            return "sent"
+        await once_ledger.run("send_message", {"to": "a", "text": "b"}, call, job=job)
+        return ("", "the model broke") if fails else ("XONG", "")
+    rf._task_turn = owner_run
+    NOW["t"] += 2 * HOUR
+    with quiet_ticks():
+        await reminder_tick("once")
+    check("M1. the owner's run failed", rem_of("once", rid)["status"] == "failed", rem_of("once", rid))
+    fails.clear()
+    NOW["t"] += 60
+    await main._incident_retry_reminder({"brain": root, "ref": rid})
+    await rf.cho_viec_nen()
+    rf._task_turn, rf.deps.incident_hook = real, desk
+    check("M1. its retry: one send in all", len(sends) == 1 and rem_of("once", rid)["status"] == "done",
+          (sends, rem_of("once", rid)))
+
+
+async def stopped_behind_another_job():
+    root = ROOTS["once"]
+    NOW["t"] += DAY
+    rid = await add_reminder("once", "Dung khi dang doi")
+    NOW["t"] += 120
+    before = runs_of("once")
+    async with rf.lock:
+        ready = await rf.ready_now(root)
+        rf._chay_nen(root, next(r for r in ready if r["id"] == rid))
+        for _ in range(20):
+            await asyncio.sleep(0.01)
+        answer = rf.stop(rid)
+        account_spend.add("once", 5)
+    await rf.cho_viec_nen()
+    NOW["t"] += DAY
+    await reminder_tick("once")
+    check("M2. stopped while it waited, the limit gone too: it stays stopped", answer["ok"] and runs_of("once") == before
+          and rem_of("once", rid)["status"] == "cancelled", (answer, rem_of("once", rid)))
+
+
+async def what_the_owner_reads():
+    root = ROOTS["once"]
+    tf._ensure(root)
+    NOW["t"] += DAY
+    rid, tid = await add_reminder("once", "Hai nguoi doc"), add_job("once", "Hai nguoi doc")
+    add_loop("once", "hai-nguoi")
+    NOW["t"] += 120
+    account_spend.add("once", 5)
+    await loop_tick(root)
+    shown = main_client("GET", "/reminders?brain=" + quote(root), {})
+    owner = [next(r for r in shown["pending"] if r["id"] == rid)["error"], card("once", tid).get("held"),
+             main_client("POST", "/kanban/run", {"id": tid, "brain": root}).get("error"),
+             main_client("POST", "/reminders/run-now", {"id": rid, "brain": root}).get("error"),
+             main_client("POST", "/loops/run-now", {"slug": "hai-nguoi", "brain": root}).get("error")]
+    check("M3. the owner reads that the account waits", all(x == FOR_OWNER for x in owner), owner)
+    mine = account_background.own_items("once")
+    own = [next(x for x in mine[k] if x["id"] == i)["waiting"]
+           for k, i in (("reminders", rid), ("loops", "hai-nguoi"), ("tasks", tid))]
+    check("M3. the account reads its own words", all(x == USED_UP for x in own), own)
+    listed = main._attention_view(root)
+    check("M4. /attention: waiting for a limit does not need the owner", listed["items"] == [] and not listed["errors"], listed)
+    for _ in range(4):
+        NOW["t"] += DAY
+        PLAN["once"] = "stop"
+        await board_pass()
+    PLAN.pop("once")
+    listed = main._attention_view(root)
+    check("M4. ... nor does a job that asks its own person", tf.store.get_task(tid)["block_kind"] == "limit"
+          and listed["items"] == [], listed)
+    await tf.cancel(tid, by="test")
+    rf.cancel(root, rid)
+    lf.delete_loop(root, "hai-nguoi")
+
+
 # ---- the owner, and an install without limits ----
 async def nobody_else_is_touched():
     asked = []
@@ -1075,6 +1171,7 @@ async def run():
                  midnight_in_between, odd_records_and_slow_reads, a_loop_is_not_fed_the_limit,
                  by_hand_after_three_stops, by_hand_and_stopped_again, paused_by_its_person, reminders_handed_over,
                  jobs_handed_over, the_notice_is_not_lost, cancelled_between_check_and_move, every_other_way,
+                 a_retry_after_a_handover, stopped_behind_another_job, what_the_owner_reads,
                  nobody_else_is_touched):
         try:
             await part()

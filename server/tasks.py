@@ -90,7 +90,7 @@ def _account_hold_reason(stored_user, brain_root=None) -> str:
     With `brain_root` (the job's board), the account must also still open that brain, asked exactly as its chat asks
     (member_chat.brain_refusal, the default brain included), so a brain taken back, or someone else's private Sub
     Brain (own_sub_brain.py, 2026-12-20), holds its queued work as it holds its chat. Last, its daily limit: a job of an
-    account that used it up starts by itself once there is money again. The words go on the board card."""
+    account that used it up starts by itself once there is money again. The words go on the owner's board card."""
     stored_user = str(stored_user or "").strip()
     if not stored_user:
         return ""
@@ -103,7 +103,7 @@ def _account_hold_reason(stored_user, brain_root=None) -> str:
         return localefmt.chu("Đang chờ: tài khoản này không còn được chạy việc nền.",
                              "Waiting: this account may no longer run background work.")
     if brain_root is None:
-        return account_background.spend_wait(stored_user)
+        return account_background.for_owner(account_background.spend_wait(stored_user))
     closed = localefmt.chu("Đang chờ: tài khoản này không còn được mở brain này.",
                            "Waiting: this account may no longer open this brain.")
     try:
@@ -123,7 +123,7 @@ def _account_hold_reason(stored_user, brain_root=None) -> str:
         print(f"[tasks] cannot tell whether a job's brain is open to its account: {type(e).__name__}: {e}",
               file=sys.stderr)
         return closed
-    return account_background.spend_wait(stored_user)
+    return account_background.for_owner(account_background.spend_wait(stored_user))
 
 
 # C7: how many jobs of one account (not the owner) run at once, across every board.
@@ -2712,7 +2712,9 @@ Return ONLY one line of JSON, no markdown:
                                  "không thì cứ để đó.",
                                  "This job needs your permission before it acts outside on its own. Press Grant if "
                                  "you agree, otherwise leave it.")
-        if kind in ("limit", task_store.SPEND) and reason:
+        if kind == task_store.SPEND:
+            return account_background.unpriced_for_owner()
+        if kind == "limit" and reason:
             return reason  # already written for people: which plan, and when it runs again
         if st == "blocked":
             return localefmt.chu("Tạm dừng vì một trục trặc kỹ thuật. Bạn không cần làm gì: ThinkOS đã ghi lại, tự thử "
@@ -2783,7 +2785,7 @@ Return ONLY one line of JSON, no markdown:
             if card.get("status") in ("triage", "todo", "ready") and held.get(str(card.get("user_id") or "")):
                 card["held"] = held[str(card.get("user_id") or "")]
             elif card.get("status") == "ready" and card.get("block_kind") == task_store.SPEND:
-                card["held"] = card.get("block_reason") or ""
+                card["held"] = account_background.unpriced_for_owner()
             columns.setdefault(task.get("status", "triage"), []).append(card)
         # Counts are the real totals: `columns` holds only the newest finished jobs.
         counts = {status: int(lists["counts"].get(status, 0)) for status in columns}

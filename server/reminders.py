@@ -783,7 +783,7 @@ class RemindersFeature:
                 "user_id": r.get("user_id", ""), "paused_reason": r.get("paused_reason", ""),
                 "next_runs": next_runs(cron, tz=tz) if cron and r.get("status") == "pending" else [],
                 "result": ((r.get("half") or {}).get("said") or r.get("result") or "")[:500],
-                "error": self._waits_for(r) or r.get("error", ""),
+                "error": self._waits_for(r, for_owner=True) or r.get("error", ""),
                 # issue 1480: slots skipped because an earlier run was late or long (0 = none so far).
                 "missed_total": int(r.get("missed_total") or 0), "missed_last": int(r.get("missed_last") or 0),
                 # A pending network retry (code 26): which retry the next run is, out of how many.
@@ -1142,19 +1142,20 @@ class RemindersFeature:
     def _repeats(self, rem: dict) -> bool:
         return bool(rem.get("cron") or float(rem.get("repeat_min") or 0) > 0)
 
-    def _waits_for(self, rem: dict) -> str:
-        """Why a pending reminder waits for the daily limit of its account, while that is true: for the page, which is drawn
-        on the event loop too, so only from what is in memory."""
+    def _waits_for(self, rem: dict, for_owner: bool = False) -> str:
+        """Why a pending reminder waits for the daily limit of its account, while that is true: for the page of the account
+        or the owner, which is drawn on the event loop too, so only from what is in memory."""
         if not self._spends(rem) or rem.get("status") != "pending":
             return ""
         met = rem.get("wait") or {}
         if met.get("lasts"):
-            return str(met.get("why") or "")
+            return account_background.unpriced_for_owner() if for_owner else str(met.get("why") or "")
         try:
             met = met or due_time(rem) <= _now()
         except (TypeError, ValueError):
             pass
-        return account_spend.used_up(rem["user_id"]) if met else ""
+        why = account_spend.used_up(rem["user_id"]) if met else ""
+        return account_background.for_owner(why) if for_owner else why
 
     def _act_slot(self, rem: dict, slot):
         """Which firing the once-only ledger takes this run for. A one-off that the limit stopped mid-way keeps the name of
@@ -1374,10 +1375,11 @@ class RemindersFeature:
                 rem = rem if now == before else now
                 # Asked here: the job before it may have spent the rest of the day's money.
                 why = await asyncio.to_thread(account_background.spend_wait, rem["user_id"]) if self._spends(rem) else ""
-                if why and (rem.get("by_hand") or not self._repeats(rem)):
+                stopped = rem.get("id") in self._stopped        # while it waited
+                if why and not stopped and (rem.get("by_hand") or not self._repeats(rem)):
                     return None
                 out = self._outcome(rem, stored)
-                if rem.get("id") in self._stopped:      # while it waited
+                if stopped:
                     self._mark_stopped(out)
                 elif why:
                     out.update(waiting=why, deliver=False, spend_stop={"lasts": False, "began": False})
@@ -1800,7 +1802,7 @@ class RemindersFeature:
             return
         cur.pop("retry_of", None)
         cur.pop("retry_count", None)
-        cur["last_slot"] = slot      # an incident retry reuses this firing's ledger key
+        cur["last_slot"] = self._act_slot(rem, slot)      # an incident retry reuses this firing's ledger key
         # Slots that passed while this firing waited or ran (issue 1480): they are skipped, as before, but now
         # counted on the reminder and logged, so "every minute" turning into every few minutes is visible.
         missed = missed_slots(cur, float(slot or 0), _now())

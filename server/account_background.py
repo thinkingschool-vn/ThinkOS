@@ -314,11 +314,25 @@ def spend_wait(user_id) -> str:
         return localefmt.chu("Chưa kiểm được hạn mức.", "The limit could not be checked.")
 
 
+def unpriced_for_owner() -> str:
+    return localefmt.chu("Đang chờ: model của tài khoản này chưa có trong bảng giá nên không tính được hạn mức.",
+                         "Waiting: this account's model is not in the price table, so its limit cannot be counted.")
+
+
+def for_owner(why: str) -> str:
+    """A reason of `spend_wait` as the owner reads it about another person's work: that one speaks to the account."""
+    import account_spend
+    if isinstance(why, account_spend.UsedUp):
+        return localefmt.chu("Đang chờ: tài khoản này đã hết hạn mức hôm nay.",
+                             "Waiting: this account has used up today's limit.")
+    return unpriced_for_owner() if isinstance(why, account_spend.Unpriced) else str(why or "")
+
+
 def run_now_wait(user_id, kind, root, user_since=None) -> str:
-    """What "run now" answers while the account's limit is used up, "" when the run may start. Held work is not answered
+    """What the owner's "run now" answers while the account's limit is used up, "" when the run may start. Held work is not answered
     here: the run pauses it with its own reason."""
     why = spend_wait(user_id)
-    return why if why and not hold_reason(user_id, kind, root, user_since) else ""
+    return for_owner(why) if why and not hold_reason(user_id, kind, root, user_since) else ""
 
 
 def too_big() -> str:

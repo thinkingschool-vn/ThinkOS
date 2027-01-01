@@ -1335,7 +1335,8 @@ class LoopFeature:
                         + f"{type(_e).__name__}: {_e}"[:200]
                 if account_background.spend_stop(vcli, v_error):
                     # The work is done and paid for. Only its check had no money left.
-                    v_out, verify_line = "", localefmt.chu("Chưa kiểm chứng: ", "Not verified: ") + v_error
+                    v_out, verify_line = "", localefmt.chu("Chưa kiểm chứng: đã hết hạn mức hôm nay.",
+                                                           "Not verified: today's limit is used up.")
                 vm = re.search(r"\{.*\}", v_out, re.DOTALL)
                 if (v_error or verify_broke or not vm) and await thinkos_line.server_goes():
                     # The check was cut off by the stop, so this round has not come to its end.

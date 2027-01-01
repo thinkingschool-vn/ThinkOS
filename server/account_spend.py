@@ -169,6 +169,10 @@ def unpriced(provider: str, model: str) -> bool:
     return usage_parsers.cost_or_none(model, 1, 1, usage_store._prices()) is None
 
 
+class UsedUp(str):
+    """A refusal because the day's money is spent."""
+
+
 class Unpriced(str):
     """A refusal that does not pass at midnight: the model has no price."""
 
@@ -196,9 +200,9 @@ def refusal(user_id: str, provider: str = "", model: str = "") -> str:
     if spent is None:
         return localefmt.chu("Chưa kiểm được hạn mức.", "The limit could not be checked.")
     if access.spend_verdict(limit, spent) == access.SPEND_STOP:
-        return localefmt.chu(
+        return UsedUp(localefmt.chu(
             "Bạn đã dùng hết hạn mức hôm nay. Hạn mức mở lại lúc 0 giờ, hoặc nhờ chủ máy nâng.",
-            "You have used up today's limit. It opens again at midnight, or ask the owner to raise it.")
+            "You have used up today's limit. It opens again at midnight, or ask the owner to raise it."))
     if provider:
         import engine                # heavy, and only a limited account gets here
         model = engine.running_model(provider, model)
