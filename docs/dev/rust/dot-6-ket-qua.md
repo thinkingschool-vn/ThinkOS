@@ -45,7 +45,7 @@ Số của Windows lấy trên mã trước ba bản sửa đồng bộ cuối; 
 
 Các số này đo trước ba bản sửa cuối. Sau đó chạy lại 670 lượt với bản mới, không lượt nào mất chữ.
 
-CI đầy đủ trên GitHub: lượt [53192943575](https://github.com/thinkingschool-vn/ThinkOS/actions/runs/53192943575), đang chạy khi viết báo cáo này.
+**CI đầy đủ trên GitHub: lượt [53192943575](https://github.com/thinkingschool-vn/ThinkOS/actions/runs/53192943575), mọi nhóm xanh, gồm cả ảnh Docker.** Mã là đầu chồng PR, commit `0bb93ab1`.
 
 ## Kiểm độc lập
 
