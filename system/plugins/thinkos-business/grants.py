@@ -23,6 +23,7 @@ MANAGER, MEMBER = "manager", "member"
 NEVER_SHARED = ("antigravity-cli",)
 # Where a right comes from besides a team, in sources(). No team may have one of these as its id.
 PERSON, COMPANY, DEFAULT = "person", "company", "default"
+RESERVED_TEAM_IDS = (PERSON, COMPANY, DEFAULT)
 _NOTHING: Mapping = MappingProxyType({})
 
 

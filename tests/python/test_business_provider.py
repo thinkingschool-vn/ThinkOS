@@ -14,6 +14,7 @@ from _paths import ROOT, SERVER  # noqa: E402,F401  - puts server/ on sys.path
 import asyncio
 import contextlib
 import io
+import json
 import sys
 import threading
 import time
@@ -274,6 +275,22 @@ check("with their own sign-in: every model of that card", access.model_allowed("
       and access.model_allowed("tv", "anthropic-cli", ""))
 check("... for them only, and for that card only", not access.model_allowed("quan-ly", "anthropic-cli", "opus")
       and not access.model_allowed("tv", "openrouter", "m2"))
+
+
+def claude_models():
+    return [m for m in ("opus", "haiku", "") if access.model_allowed("tv", "anthropic-cli", m)]
+
+
+OWNERS_CLAUDE = {"ai_accounts": [{"provider": "anthropic-cli", "account": "main", "added_at": 7.0}]}
+grant_to_tv(lambda g: g.update(OWNERS_CLAUDE, models={"anthropic-cli": ["haiku"]}))
+check("... with an account of the owner's and a list: the list holds", claude_models() == ["haiku"], claude_models())
+grant_to_tv(lambda g: g.update(models={"anthropic-cli": []}))
+check("... an empty list too", claude_models() == [], claude_models())
+grant_to_tv(lambda g: g.pop("models"))
+check("... with an account of the owner's and no list: every model", claude_models() == ["opus", "haiku", ""])
+grant_to_tv(lambda g: (g.clear(), g.update(models={"anthropic-cli": ["haiku"]})))
+check("... a list without an account of the owner's limits nothing", claude_models() == ["opus", "haiku", ""])
+grant_to_tv(lambda g: g.clear())
 with env.config._SETTINGS_LOCK, ai_accounts.saving() as gone:
     cfg = env.config.read_settings()
     ai_accounts.drop(cfg["model"], "anthropic-cli", "acc_cccc")
@@ -372,6 +389,44 @@ check("the removal of an earlier sign-in leaves the grant of this one", use("tv"
 ai_accounts.call_removed("openrouter", "acc_bbbb", None)
 check("a removal that names no sign-in drops them all", len(store.read()["teams"]["kd"]["grants"]["ai_accounts"]) == 1)
 
+# A clean-up that cannot be written holds at once all the same, and goes out with the next change
+store.change(register)
+AGAIN = added_at("acc_bbbb")
+put("tv", grants={"ai_accounts": [{"provider": "openrouter", "account": "acc_bbbb", "added_at": AGAIN}]})
+check("before: both are granted", use("tv", "openrouter", "acc_bbbb", AGAIN) and access.brain_allowed("tv", "Shop"))
+on_disk, rev = store.path.read_bytes(), store.read()["rev"]
+real_write = store._write
+
+
+def disk_full(*_):
+    raise OSError("disk full")
+
+
+store._write = disk_full
+said = io.StringIO()
+with contextlib.redirect_stderr(said):
+    made_by.brain_deleted("Shop")
+    ai_accounts.call_removed("openrouter", "acc_bbbb", AGAIN)
+    closed = not any(access.brain_allowed(u, "Shop") for u in BOTH) and not use("tv", "openrouter", "acc_bbbb", AGAIN)
+    made_by.brain_deleted("Shop")
+check("a failed clean-up: refused at once", closed and store.path.read_bytes() == on_disk)
+check("... said once each", said.getvalue().count("[thinkos-business]") == 2, said.getvalue())
+check("... everything else goes on", allowed_brains("tv") == {"Cong-ty", "Kho"} and store.read()["rev"] == rev)
+store._write = real_write
+put("tv", spend_usd=3)
+written = json.loads(store.path.read_text(encoding="utf-8"))
+check("... and the next change writes it", "Shop" not in written["teams"]["kd"]["grants"]["brains"]
+      and written["people"]["tv"]["grants"]["ai_accounts"] == [] and written["rev"] == rev + 1, written)
+put("tv", grants={"brains": {"Shop": "view"}})
+check("... after which a new brain of that name can be granted", access.brain_allowed("tv", "Shop"))
+store._write = disk_full
+with contextlib.redirect_stderr(io.StringIO()):
+    made_by.brain_deleted("Kho")
+store._write = real_write
+put("tv", grants={"brains": {"Kho": "edit"}})
+check("a grant made after a failed clean-up is not taken by it", access.brain_writable("tv", "Kho")
+      and not access.brain_allowed("quan-ly", "Kho"))
+
 # Malformed people and teams do not stop the clean-up
 store.change(lambda doc: {**register(doc), "teams": {**register(doc)["teams"], "x": {"grants": 5}, "y": {"grants": {"brains": ["Kho"]}}},
                           "people": {**register(doc)["people"], "z": {}}})
@@ -449,14 +504,15 @@ check("... and nobody's models become unlimited", limited is True)
 lines = [x for x in said.getvalue().splitlines() if "thinkos-business" in x]
 check("said once, not at every question", len(lines) == 1, lines)
 with stderr() as said:
-    made_by.brain_deleted("Shop")
-    ai_accounts.call_removed("openrouter", "acc_aaaa", NEW)
+    made_by.brain_deleted("Kho")
+    ai_accounts.call_removed("openrouter", "acc_aaaa", T)
 check("a clean-up that cannot be written says so and raises nothing",
       said.getvalue().count("[thinkos-business]") == 2 and "[made_by]" not in said.getvalue()
       and "removed hook" not in said.getvalue(), said.getvalue())
 check("the broken file is left as it is", store.path.read_bytes() == b"{ not json")
 store.path.write_bytes(good)
-check("repaired: open again", access.brain_allowed("tv", "Shop"))
+check("repaired: open again, but for what went meanwhile", access.brain_allowed("tv", "Shop")
+      and not access.brain_allowed("tv", "Kho") and not use("tv", "openrouter", "acc_aaaa", T))
 store.path.write_bytes(b"[]")
 with stderr() as said:
     access.brain_allowed("tv", "Shop")

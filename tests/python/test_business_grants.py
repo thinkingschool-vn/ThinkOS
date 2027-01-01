@@ -185,6 +185,7 @@ check("sources of background work and channels", src["background"] == {"a": "rem
       and src["channels"] == {"telegram": ("a",)})
 check("source of the limit", src["spend_usd"] == "b" and sources(doc(), "lan")["spend_usd"] == "default"
       and sources(doc({"spend_usd": 1}), "lan")["spend_usd"] == "person")
+check("no team may be called like another source", set(grants.RESERVED_TEAM_IDS) == {"person", "company", "default"})
 check("a stranger has no sources", sources(doc(), "ai-do") == {})
 
 print()

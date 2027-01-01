@@ -7,6 +7,8 @@ Only the server writes it (secret_guard keeps the engines away, copies and stage
 - read() gives one read-only view per load (mappings and tuples), cheap enough for every permission question.
   plain(view) makes an ordinary copy of it, for a JSON answer.
 - Every write bumps `rev`, keeps the five previous files (.1 newest, .5 oldest) and replaces the file atomically.
+- hold(edit) is for what must be true at once although it may not be possible to write it: read() shows it from then on
+  and the next change that succeeds writes it. It is kept in memory only.
 - One server process writes it. A change made on disk by hand is noticed by the next read.
 """
 import json
@@ -146,6 +148,7 @@ class Store:
         self._key = os.path.normcase(os.path.abspath(self.path))
         self._lock = _lock_for(self._key)
         self._cached = None    # (signature of the file, its view or None, why there is no view)
+        self._held: tuple = ()    # the edits of hold() not written yet, oldest first
 
     def _signature(self):
         """None when there is no file. The inode (the file id on Windows) tells a swapped file of the same size and
@@ -182,13 +185,25 @@ class Store:
 
     def _view(self, signature) -> tuple:
         if signature is None:
-            return signature, _freeze(_empty()), ""
+            return signature, _freeze(self._with_held(_empty())), ""
         try:
-            return signature, _freeze(self._load()[0]), ""
+            return signature, _freeze(self._with_held(self._load()[0])), ""
         except Unreadable as e:
             if isinstance(e.__cause__, OSError):
                 raise    # not about the contents: nothing to remember
             return signature, None, str(e)
+
+    def _with_held(self, data: dict) -> dict:
+        for edit in self._held:
+            data = edit(data)
+        return data
+
+    def hold(self, edit: Callable[[dict], dict]) -> None:
+        """Make `edit` true for every read() from now on; the next change() that succeeds writes it, before its own
+        edit. `edit` must do nothing when there is nothing left to do, and never raise."""
+        with self._lock:
+            self._held = (*self._held, edit)
+            self._cached = None
 
     def healthy(self) -> bool:
         try:
@@ -217,11 +232,12 @@ class Store:
         if rev is not None and rev != current["rev"]:
             raise Conflict(f"the file is at rev {current['rev']}, not {rev}")
         next_rev = current["rev"] + 1
-        edited = edit(current)
+        edited = edit(self._with_held(current))
         if isinstance(edited, dict):
             edited = {**edited, "rev": next_rev}    # the rev belongs to the store
         body = json.dumps(_complete(edited), ensure_ascii=False, indent=1, allow_nan=False).encode("utf-8")
         self._write(body, raw)
+        self._held = ()
         return json.loads(body)
 
     def _write(self, body: bytes, previous: Optional[bytes]) -> None:

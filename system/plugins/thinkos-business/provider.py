@@ -101,9 +101,11 @@ def _model(person: grants.Effective, since: float, q: Mapping, sign_ins: Optiona
     provider, model = _word(q, "provider"), q.get("model")
     if not isinstance(model, str):
         return False                    # "" is a question of its own: every model of the card
-    names = person.models.get(provider, frozenset())
-    if names is None or model in names:
-        return True
+    if provider in person.models:
+        # An account of the owner's is open to them here. Its list, if any, also holds for a plan of their own on this
+        # card: the question does not say which account will pay for the turn.
+        names = person.models[provider]
+        return names is None or model in names
     return sign_ins is not None and sign_ins.holds(q["user_id"], provider, since)
 
 
@@ -137,7 +139,9 @@ def make(store: Store, accounts, sign_ins: Optional[SignIns] = None) -> Callable
     def answer(question: dict) -> object:
         need, kind = question.get("need"), question.get("kind")
         if need == "member" and kind == "model_limit":
-            return True                 # a limit, not a right: it holds for everyone, in doubt above all
+            # A limit, not a right: a no would lift it, so it is a yes for everyone, also while the register cannot be
+            # read.
+            return True
         person, since = people.find(question.get("user_id"))
         if need == "member" and kind == "spend":
             return True if person.spend_usd is None else person.spend_usd

@@ -1,6 +1,11 @@
 """The one store and the one provider of this process, and what they do when the core says something is gone.
 
-The core runs plugin.py again for every brain it loads plugins for; this module is imported once."""
+The core runs plugin.py again for every brain it loads plugins for; this module is imported once.
+
+A deletion the core reports counts at once, even when the register cannot be written then (Store.hold). Not covered: a
+brain deleted while the plugin is off or, after such a failed write, before a restart. Its grants stay, and a brain made
+later under the same name is open to them. Grants on a brain that is merely missing are never dropped for that: its
+drive may just not be mounted."""
 import sys
 import threading
 from typing import Callable, Mapping, Optional
@@ -8,7 +13,7 @@ from typing import Callable, Mapping, Optional
 from . import provider
 from .grants import account_key
 from .sign_ins import SignIns
-from .store import FILE_NAME, Store
+from .store import FILE_NAME, Store, Unreadable
 
 _lock = threading.Lock()
 _live: dict = {}        # data folder -> Live
@@ -37,11 +42,20 @@ class Live:
 
     def _clean(self, what: str, edit: Callable[[Mapping], dict]) -> None:
         try:
+            if self._is_done(edit):     # nothing points there: no new revision, no copy used up
+                return
+            self.store.hold(edit)
+            self.store.change(lambda doc: doc)
+        except Exception as e:  # noqa: BLE001 - it counts already, only the file is behind
+            print(f"[thinkos-business] refused from now on, but not written yet: {what}: {type(e).__name__}: {e}",
+                  file=sys.stderr)
+
+    def _is_done(self, edit: Callable[[Mapping], dict]) -> bool:
+        try:
             now = self.store.read()
-            if edit(now) != now:        # nothing pointed there: no new revision, no copy used up
-                self.store.change(edit)
-        except Exception as e:  # noqa: BLE001 - the thing is gone either way
-            print(f"[thinkos-business] cannot take away {what}: {type(e).__name__}: {e}", file=sys.stderr)
+        except Unreadable:
+            return False                # what it holds is not known: the edit waits for the file to be repaired
+        return edit(now) == now
 
 
 def of(ctx) -> Live:
