@@ -230,7 +230,7 @@ h3.wh-subh { margin-top: 4px; }
   .wh-stat { padding: 6px 10px; }
   .wh-stat b { font-size: 20px; }
   /* the add button floats in the corner, like the Tasks page, so the bar keeps one row */
-  .wh-bar #whNew { position: fixed; right: max(18px, env(safe-area-inset-right, 0px)); bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  .wh-bar #whNew { position: fixed; right: max(18px, env(safe-area-inset-right, 0px)); bottom: calc(18px + max(env(safe-area-inset-bottom, 0px), var(--bar-h, 0px)));
     z-index: 20; width: 56px; height: 56px; padding: 0; border-radius: 50%; box-shadow: var(--shadow-2, 0 8px 24px rgba(0,0,0,.25)); }
   .wh-bar #whNew .ic { width: 26px; height: 26px; }
   .wh-newl { display: none; }

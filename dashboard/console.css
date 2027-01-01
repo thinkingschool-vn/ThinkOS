@@ -1043,9 +1043,9 @@ body.has-rail .hud { margin-left: var(--rail-w); width: calc(100% - var(--rail-w
 }
 
 /* ============================================
-   RESPONSIVE - điện thoại: rail → thanh đáy
+   RESPONSIVE - phones
    ============================================ */
-/* Nút menu chỉ hiện ở mobile (desktop ẩn) */
+/* The header's "More" button: phones only, and only when the bottom bar has none. */
 .nav-toggle-btn { display: none; }
 
 @media (max-width: 860px) {
@@ -1054,10 +1054,10 @@ body.has-rail .hud { margin-left: var(--rail-w); width: calc(100% - var(--rail-w
     --topbar-h: calc(46px + env(safe-area-inset-top, 0px));
   }   /* header thấp hơn trên mobile nhưng vẫn chừa tai thỏ khi chạy full-screen */
 
-  /* Phone header: the menu on the left and the bell on the right, nothing else (owner 2026-11-28 dropped the + for a
-     new conversation; the model chip stays in the composer since 2026-11-09). */
-  .nav-toggle-btn { display: inline-flex; }
-  /* Header CỐ ĐỊNH trên cùng: luôn thấy nút menu và chuông ở mọi trang, không bị cuộn trôi mất. */
+  /* Phone header: the bell on the right, nothing else (owner 2026-11-28 dropped the + for a new conversation; the
+     model chip stays in the composer since 2026-11-09). The sections are in the bottom bar (app-shell.css). */
+  body.bar-no-more .nav-toggle-btn { display: inline-flex; width: 44px; height: 44px; }
+  /* Header CỐ ĐỊNH trên cùng: luôn thấy chuông ở mọi trang, không bị cuộn trôi mất. */
   .hud-top { position: fixed; top: 0; left: 0; right: 0; height: 46px; z-index: 55;
     background: var(--bg2); border-bottom: 1px solid var(--border);
     display: flex; align-items: center; gap: 6px; padding: 0 8px; }
@@ -1065,8 +1065,8 @@ body.has-rail .hud { margin-left: var(--rail-w); width: calc(100% - var(--rail-w
   .hud-top .brand, .hud-top .navbar-brain,
   .hud-top #themeToggle, .hud-top #soundToggle, .hud-top #studioOpenBtn,
   .hud-top #settingsBtn, .hud-top #ttsToggle, .hud-top #resetBtn { display: none; }
-  /* 2026-11-29: the middle is the status line (background work, new notices, an appointment countdown), between
-     the menu and the bell. */
+  /* 2026-11-29: the middle is the status line (background work, new notices, an appointment countdown), left of
+     the bell. */
   .hud-center-title { flex: 1 1 auto; min-width: 0; justify-content: flex-start; }
   /* The header centre is empty (the model chip lives in the composer since 2026-11-09), so the bell pushes itself to
      the right edge (owner 2026-11-28). */
@@ -1089,35 +1089,24 @@ body.has-rail .hud { margin-left: var(--rail-w); width: calc(100% - var(--rail-w
   .noti-list { padding: 7px; }
   .model-bar { display: none; }                       /* hàng model gốc ẩn; chip bên trong dời đi (JS) */
 
-  /* Rail: từ thanh đáy → ngăn kéo trượt từ trái */
+  /* The menu is the "More" sheet: it opens above the bottom bar with the sections the bar does not hold, then what
+     used to sit at the foot of the menu (brain picker, sound, theme, language, version). Not drawn while shut, and no
+     transform or blur: Safari has dropped the painting of such a layer before (0.216.0, 0.393.0). */
   .rail {
-    top: 0; left: 0; bottom: 0; right: auto; width: min(280px, 82vw); height: 100vh;
-    height: 100dvh;
-    flex-direction: column;
-    padding: max(10px, env(safe-area-inset-top, 0px)) 8px max(10px, env(safe-area-inset-bottom, 0px));
-    gap: 4px;
-    border-top: 0; border-right: 1px solid var(--glass-brd);
-    z-index: 60; overflow-y: auto;
-    /* 0.216.0 (owner, iPhone): the drawer slid in then vanished, leaving only the dim backdrop. Safari can stop painting
-       a box that is blurred (backdrop-filter), moved (transform) and scrolled at once. The drawer sits over the dim
-       backdrop anyway, so it needs no blur: a solid background.
-       0.393.0 (owner, iPhone video): it came back with the blur gone, the drawer showing mid-slide and then nothing.
-       So no transform layer at all: the drawer slides on `left`, is `visibility: hidden` while shut (Safari keeps no
-       stale layer for it), and is the only scroller inside (the nav list no longer scrolls on its own). */
+    display: none; top: auto; left: 0; right: 0; bottom: var(--bar-h); width: auto; z-index: 395;
+    max-height: calc(var(--app-h, 100dvh) - var(--bar-h) - 56px); overflow-y: auto; overscroll-behavior: contain;
+    flex-direction: column; gap: 4px; padding: 8px 8px 10px;
+    border-right: 0; border-top: 1px solid var(--border); border-radius: var(--radius-md) var(--radius-md) 0 0;
     background: var(--bg); backdrop-filter: none; -webkit-backdrop-filter: none;
-    transform: none; will-change: auto; left: calc(-1 * min(280px, 82vw)); visibility: hidden;
-    transition: left .22s ease, visibility 0s linear .22s;
   }
-  body.nav-open .rail { left: 0; visibility: visible; transition: left .22s ease, visibility 0s;
-    box-shadow: 8px 0 40px var(--shadow-veil); }
-  .rail-top, .rail-foot { display: flex; }            /* hiện lại brand + version trong ngăn kéo */
-  .rail-nav { flex-direction: column; overflow: visible; gap: 2px; padding: 0; flex: 1 0 auto; }
-  /* The drawer itself scrolls, so nothing inside may shrink. The desktop rule gives the nav list `min-height: 0` to let
-     it scroll on its own; left in the drawer, a long menu was squeezed below its content and the "System" group spilled
-     over the language picker under it (owner, iPhone 13 Safari, 2026-11-06). */
+  body.more-open .rail { display: flex; }
+  .rail-top, .rail-foot .rail-collapse-btn, .rail-item.in-bar, .rail-end:not(:has(.rail-item:not(.in-bar))) { display: none; }
+  .rail-foot { display: flex; }                       /* version, sound and theme */
+  .rail-nav { flex-direction: column; overflow: visible; gap: 2px; padding: 0; }
+  /* The sheet itself scrolls, so nothing inside may shrink (2026-11-06: a squeezed menu spilled over its neighbours). */
   .rail > * { flex-shrink: 0; }
 
-  /* Mục "Hệ thống" ở đáy ngăn kéo: chọn brain, đổi tông, loa và trạng thái; Cài đặt dùng mục rail duy nhất. */
+  /* Mục "Hệ thống" ở đáy tấm "Thêm": chọn brain, đổi tông, loa và trạng thái; Cài đặt dùng mục rail duy nhất. */
   .rail-sys { margin-top: 8px; padding: 10px 6px 4px; border-top: 1px solid var(--glass-brd);
     display: flex; flex-direction: column; gap: 10px; }
   .rail-sys-lbl { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--text3); }
@@ -1134,12 +1123,11 @@ body.has-rail .hud { margin-left: var(--rail-w); width: calc(100% - var(--rail-w
   /* The sound switch (2026-11-06) sits just left of the light/dark one: the pair stays together on the right. */
   .rail-foot #soundToggle + #themeToggle { margin-left: 0; }
 
-  /* Nền mờ khi mở ngăn kéo */
-  /* Shown by the drawer's own state only (0.216.0): a dim screen with no drawer on it can no longer stay behind. */
-  .nav-backdrop, .nav-backdrop[hidden] { position: fixed; inset: 0; background: var(--scrim); z-index: 55; display: none; }
-  body.nav-open .nav-backdrop { display: block; }
+  /* The dim area stops at the bottom bar, which stays usable. */
+  .more-backdrop { position: fixed; left: 0; right: 0; top: 0; bottom: var(--bar-h); z-index: 394; background: var(--scrim); }
+  body.more-open .more-backdrop { display: block; }
 
-  /* Không còn chừa 56px đáy cho rail; chat chiếm hết */
+  /* No room for the menu at the side: the page takes the width. */
   body.has-rail .hud {
     margin-left: 0; width: 100%;
     height: 100vh; height: var(--app-h, 100dvh);
@@ -1147,7 +1135,7 @@ body.has-rail .hud { margin-left: var(--rail-w); width: calc(100% - var(--rail-w
   /* Owner, 24/11/2026 (Teams on an iPhone, a long empty band under the input): the page layer was pinned with bottom: 0,
      and in an app installed on iPhone that edge can sit well above the real bottom of the screen. It now takes the same
      measured height as the main chat (.hud, --app-h from mobile-chat.js), so its input sits on the Home bar too. */
-  .cview { left: 0; bottom: auto; height: calc(var(--app-h, 100dvh) - var(--topbar-h)); }
+  .cview { left: 0; bottom: auto; height: calc(var(--app-h, 100dvh) - var(--topbar-h) - var(--bar-h, 0px)); }
   .cview-body { padding: 16px 14px; }
   .cgrid { grid-template-columns: 1fr; }
   .settings-page { width: 100%; gap: 10px; }
@@ -1165,6 +1153,7 @@ body.has-rail .hud { margin-left: var(--rail-w); width: calc(100% - var(--rail-w
     height: 100vh; height: var(--app-h, 100dvh);
     grid-template-rows: minmax(0, 1fr) auto auto;
     padding-top: calc(46px + env(safe-area-inset-top, 0px));
+    padding-bottom: var(--bar-h, 0px);
   }  /* header fixed; ba hàng còn lại = body + đính kèm + ô nhập */
   .hud-top {
     height: calc(46px + env(safe-area-inset-top, 0px));
@@ -1277,14 +1266,15 @@ body.has-rail .hud { margin-left: var(--rail-w); width: calc(100% - var(--rail-w
      below the card's border. */
   .hud-voice {
     min-width: 0;
-    margin: 5px 8px calc(max(7px, env(safe-area-inset-bottom, 0px)) + var(--cp-under-h, 0px));
+    margin: 5px 8px calc(7px + var(--cp-under-h, 0px));   /* the bar holds the safe area */
   }
   .hud-voice .voice-input { min-width: 0; }
   /* Trang quản lý (Trò chuyện, Coding, Cộng sự) mượn ô nhập vào một cột đã có lề đáy riêng.
      Trước đây lề an toàn cộng CHỒNG lên lề cột (34 + 12px), ô nhập đứng lửng cách đáy màn
      hình gần 50px. Nay lề an toàn chuyển xuống cột, ô nhập không tự chừa thêm. */
   .cview .hud-voice { margin-bottom: var(--cp-under-h, 0px); }
-  .cview .chatpage-main, .cview .ws-main { padding-bottom: max(10px, env(safe-area-inset-bottom, 0px)); }
+  .cview .chatpage-main, .cview .ws-main { padding-bottom: 10px; }
+  .cview .tm-composer { padding-bottom: 8px; }
 
   /* BÀN PHÍM ĐANG MỞ (lớp do mobile-chat.js gắn theo visualViewport). Vạch Home nằm dưới bàn
      phím nên bỏ hẳn lề an toàn; cả khung chat đặt đúng vào phần màn hình còn nhìn thấy để ô

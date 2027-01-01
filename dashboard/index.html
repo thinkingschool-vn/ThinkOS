@@ -90,11 +90,11 @@
   <!-- Biến --ic-* cho icon dùng trong content: của CSS. Phải đứng TRƯỚC style.css
        vì style.css tham chiếu các biến này. -->
   <link rel="stylesheet" href="/static/vendor/lucide-icons.css?v=1">
-  <link rel="stylesheet" href="/static/style.css?v=202">
-  <link rel="stylesheet" href="/static/ui-kit.css?v=1">
+  <link rel="stylesheet" href="/static/style.css?v=203">
+  <link rel="stylesheet" href="/static/ui-kit.css?v=2">
   <link rel="stylesheet" href="/static/pin-bar.css?v=1">
-  <link rel="stylesheet" href="/static/console.css?v=160">
-  <link rel="stylesheet" href="/static/app-shell.css?v=1">
+  <link rel="stylesheet" href="/static/console.css?v=161">
+  <link rel="stylesheet" href="/static/app-shell.css?v=2">
   <!-- Áp tông đã lưu TRƯỚC khi vẽ để không nháy tối rồi mới đổi sang sáng.
        Giá trị cũ "dim" (tông tối-nhạt, gỡ ở 0.9.250) quy về tối; theme.js sẽ ghi đè lại.
        Chưa chọn gì thì SÁNG (2026-11-05; trước đó là "auto"). Chế độ "auto" (0.74.0) tính theo khung giờ "HH:MM-HH:MM", cùng quy tắc với lightAt() trong
@@ -114,8 +114,9 @@
 
     <!-- ===== TOP BAR ===== -->
     <header class="hud-top">
-      <!-- Mobile-only: mở ngăn kéo điều hướng -->
-      <button class="hud-icon-btn nav-toggle-btn" id="navToggle" title="Menu" aria-label="Mở menu" data-i18n-title="top.menu" data-i18n-aria="top.menu_open">
+      <!-- Phones, only for an account whose bottom bar has no "More": opens the same sheet (app-shell.js). -->
+      <button class="hud-icon-btn nav-toggle-btn" id="navToggle" type="button" aria-haspopup="dialog" aria-expanded="false"
+              title="Thêm" aria-label="Thêm" data-i18n-title="nav.more" data-i18n-aria="nav.more">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/>
         </svg>
@@ -770,8 +771,8 @@
     </div><!-- /hudVoice -->
   </div>
 
-  <!-- Mobile-only: nền mờ khi mở ngăn kéo -->
-  <div class="nav-backdrop" id="navBackdrop" hidden></div>
+  <!-- Phones: the dim area behind the "More" sheet (app-shell.js). -->
+  <div class="more-backdrop" id="moreBackdrop"></div>
 
   <!-- ===== Console layer: rail điều hướng + trang quản lý (Alpine-driven) ===== -->
   <nav class="rail" aria-label="Menu chính" data-i18n-aria="shell.menu" x-data x-cloak :class="{ collapsed: $store.nav.collapsed }"
@@ -787,7 +788,7 @@
          Labels read i18nTick: the dictionary is not reactive, and a row kept by its key would stay on the raw word. -->
     <div class="rail-nav">
       <template x-for="s in $store.nav.sections.filter(s => s.id !== 'settings')" :key="s.id">
-        <button class="rail-item" :aria-current="$store.nav.section === s.id ? 'page' : null" @click="$store.nav.openSection(s.id)"
+        <button class="rail-item" :class="{ 'in-bar': $store.nav.inBar(s) }" :aria-current="$store.nav.section === s.id ? 'page' : null" @click="$store.nav.openSection(s.id)"
                 :title="($store.nav.i18nTick, s.label)" :aria-label="($store.nav.i18nTick, $store.nav.spoken(s))" :data-page="$store.nav.landing(s)">
           <span class="rail-ico" x-html="s.svg"></span>
           <span class="rail-lbl" x-text="($store.nav.i18nTick, s.label)"></span>
@@ -796,7 +797,7 @@
       </template>
       <div class="rail-end">
         <template x-for="s in $store.nav.sections.filter(s => s.id === 'settings')" :key="s.id">
-          <button class="rail-item" :aria-current="$store.nav.section === s.id ? 'page' : null" @click="$store.nav.openSection(s.id)"
+          <button class="rail-item" :class="{ 'in-bar': $store.nav.inBar(s) }" :aria-current="$store.nav.section === s.id ? 'page' : null" @click="$store.nav.openSection(s.id)"
                   :title="($store.nav.i18nTick, s.label)" :aria-label="($store.nav.i18nTick, $store.nav.spoken(s))" :data-page="$store.nav.landing(s)">
             <span class="rail-ico" x-html="s.svg"></span>
             <span class="rail-lbl" x-text="($store.nav.i18nTick, s.label)"></span>
@@ -823,6 +824,25 @@
         <a class="rf-author" href="https://thinkingschool.vn" target="_blank" rel="noopener">by Thinking School</a>
       </div>
     </div>
+  </nav>
+
+  <!-- Phones: the bottom bar. The sections that do not fit are in the "More" sheet, which is the menu above. -->
+  <nav class="phone-bar" aria-label="Menu chính" data-i18n-aria="shell.menu" x-data x-cloak>
+    <template x-for="s in $store.nav.phone.bar" :key="s.id">
+      <button type="button" class="bar-item" :aria-current="$store.nav.section === s.id ? 'page' : null" @click="$store.nav.openSection(s.id)"
+              :title="($store.nav.i18nTick, s.label)" :aria-label="($store.nav.i18nTick, $store.nav.spoken(s))" :data-page="$store.nav.landing(s)">
+        <span class="rail-ico" x-html="s.svg"></span>
+        <span class="bar-lbl" x-text="($store.nav.i18nTick, s.label)"></span>
+        <span class="rail-dot" x-show="$store.nav.sectionUnread(s)" aria-hidden="true"></span>
+      </button>
+    </template>
+    <button type="button" class="bar-item" id="moreBtn" aria-haspopup="dialog" aria-expanded="false" x-show="$store.nav.phone.more.length"
+            :aria-current="$store.nav.phone.more.some(s => s.id === $store.nav.section) ? 'true' : null"
+            :aria-label="($store.nav.i18nTick, $store.nav.spoken({ label: t('nav.more'), tabs: $store.nav.phone.more.flatMap(s => s.tabs) }))">
+      <span class="rail-ico"><i data-ic="ellipsis"></i></span>
+      <span class="bar-lbl" data-i18n="nav.more">Thêm</span>
+      <span class="rail-dot" x-show="$store.nav.phone.more.some(s => $store.nav.sectionUnread(s))" aria-hidden="true"></span>
+    </button>
   </nav>
 
   <section class="cview" id="cview" x-data x-cloak x-show="$store.nav.active !== 'home'" x-transition.opacity.duration.200ms>
@@ -1215,7 +1235,7 @@
   "/static/packs.js?v=8"
  ],
  "hoithoai": [
-  "/static/inbox-v5.css?v=23",
+  "/static/inbox-v5.css?v=24",
   "/static/inbox-compact.css?v=15",
   "/static/date-range.css?v=1",
   "/static/chatbots-reply-policy.js?v=2",
@@ -1239,7 +1259,7 @@
   "/static/text-size-box.js?v=1"
  ],
  "webhooks": [
-  "/static/webhooks.css?v=2",
+  "/static/webhooks.css?v=3",
   "/static/webhooks.js?v=9"
  ],
  "resources": [
@@ -1251,7 +1271,7 @@
   "/static/set-password.js?v=2"
  ],
  "memberinbox": [
-  "/static/inbox-v5.css?v=23",
+  "/static/inbox-v5.css?v=24",
   "/static/inbox-compact.css?v=15",
   "/static/member-inbox.css?v=2",
   "/static/zalo-style.js?v=1",
@@ -1303,7 +1323,7 @@
  "nhiemvu": [
   "/static/task-model.js?v=1",
   "/static/date-range.css?v=1",
-  "/static/tasks.css?v=11",
+  "/static/tasks.css?v=12",
   "/static/date-range.js?v=1",
   "/static/tasks-stats.js?v=1",
   "/static/tasks.js?v=17"
@@ -1353,7 +1373,7 @@
   <script src="/static/icons.js?v=3"></script>
   <script src="/static/ui-kit.js?v=2"></script>
   <!-- The menu's sections and the header above each page. -->
-  <script src="/static/app-shell.js?v=2"></script>
+  <script src="/static/app-shell.js?v=3"></script>
   <script src="/static/info-tip.js?v=2"></script>
   <!-- Timezone picker shared by the first-run setup and Settings (tz-picker.js, 0.443.0). -->
   <script src="/static/tz-picker.js?v=1"></script>
@@ -1516,11 +1536,11 @@
   <!-- login-vault.js (the Cookies page) loads with the lazy group "logins" (2026-12-13). -->
   <!-- messenger-connect.js loads with the lazy group "packs" (2026-11-23): only the Apps page draws it. -->
   <script src="/static/voice-catalog.js?v=1"></script>
-  <script src="/static/console.js?v=237"></script>
-  <script src="/static/mobile-chat.js?v=17"></script>
+  <script src="/static/console.js?v=238"></script>
+  <script src="/static/mobile-chat.js?v=18"></script>
   <script src="/static/brain-view.js?v=1"></script>
   <script src="/static/push.js?v=6"></script>
-  <script src="/static/install-nudge.js?v=3"></script>
+  <script src="/static/install-nudge.js?v=4"></script>
   <!-- Mời tặng sao GitHub (0.324.0): thẻ hiện ở khoảnh khắc vui, xem server/star_nudge.py. -->
   <link rel="stylesheet" href="/static/star-nudge.css?v=3">
   <script src="/static/star-nudge.js?v=3"></script>
@@ -1530,7 +1550,7 @@
        (setOrbState -> JavisPet.setState), và sau console.js để trang Cài đặt vẽ được thẻ chọn. -->
   <!-- Mascot menu the owner arranges (Settings > Mascot): load BEFORE pet.js, which builds its menu from it. -->
   <script src="/static/pet-menu.js?v=4"></script>
-  <script src="/static/pet.js?v=4"></script>
+  <script src="/static/pet.js?v=5"></script>
   <script src="/static/agent-avatar.js?v=4"></script>
   <!-- (Nút đổi tông TỐI ↔ SÁNG: theme.js đã nạp ở đầu khối script phía trên) -->
   <!-- Alpine self-host (dashboard/vendor): bản unpkg đo được 2.1s lúc first load + chết khi offline -->

@@ -110,7 +110,7 @@ button.uk-row { cursor: pointer; }
   .uk-seg-btn { height: 44px; min-width: 44px; }
   .uk-tab { min-width: 44px; justify-content: center; }
   .uk-toast-x { width: 44px; }
-  .uk-toast { width: calc(100vw - 32px); bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .uk-toast { width: calc(100vw - 32px); bottom: calc(76px + max(env(safe-area-inset-bottom), var(--bar-h, 0px))); }
   .uk-toast span { flex: 1; }
   .uk-detail {
     position: fixed; inset: auto 0 0; z-index: 21; max-height: 80vh; overflow-y: auto;

@@ -1,6 +1,6 @@
 /* The dashboard's shell (app-shell.js): the menu's rows and the header above each page. Sections 3, 4 and 7 of
    docs/superpowers/specs/2027-01-01-dashboard-huong-b-design.md. Text is 13, 14, 16, 20 or 28px, corners 4 or 8px,
-   colours are the variables of style.css. The menu's frame, foot and phone drawer are in console.css. */
+   colours are the variables of style.css. The menu's frame, foot and the phone's "More" sheet are in console.css. */
 
 /* ---- menu ---- */
 .rail-nav { gap: 2px; }
@@ -60,4 +60,28 @@
 /* A small laptop: the two side columns of the graph page give the graph enough room beside the 232px menu. */
 @media (min-width: 861px) and (max-width: 1100px) {
   .hud-body { grid-template-columns: var(--hud-left-w, 200px) minmax(0, 1fr) var(--hud-right-w, 250px); }
+}
+
+/* ---- phone: bottom bar and the dim area behind "More" ---- */
+.phone-bar, .more-backdrop { display: none; }
+@media (max-width: 860px) {
+  /* The room the bar takes at the foot of the screen, safe area included. None while the keyboard is up. */
+  :root { --bar-h: calc(56px + env(safe-area-inset-bottom, 0px)); }
+  body.kb-open { --bar-h: 0px; }
+  /* Below the page layer (40): a sheet or a dialog a page opens covers the bar like the rest of the screen. */
+  .phone-bar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 35; display: flex; height: var(--bar-h);
+    padding-bottom: env(safe-area-inset-bottom, 0px); background: var(--bg2); border-top: 1px solid var(--border);
+  }
+  body.kb-open .phone-bar { display: none; }
+  .bar-item {
+    position: relative; display: flex; flex: 1 1 0; flex-direction: column; align-items: center; justify-content: center;
+    gap: 4px; min-width: 0; min-height: 44px; padding: 0 4px; background: none; border: 0; cursor: pointer;
+    font-family: var(--font-ui); font-size: 13px; color: var(--text2);
+  }
+  .bar-item[aria-current] { color: var(--accent-ink); font-weight: 600; }
+  .bar-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .bar-item .ic { width: 20px; height: 20px; }
+  .bar-lbl { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar-item .rail-dot { position: absolute; top: 8px; left: calc(50% + 8px); }
 }

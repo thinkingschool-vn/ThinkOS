@@ -70,7 +70,7 @@ Chạy hết danh sách này trước khi báo xong một việc có giao diện
 
 Chủ thử trên iPhone, iPad và app thêm vào màn hình chính, thường gửi ảnh chụp.
 
-- **Khổ điện thoại:** từ 860px trở xuống, thanh bên thành ngăn kéo, một cột. Không xếp hai hàng hai ô: trên điện
+- **Khổ điện thoại:** từ 860px trở xuống, thanh bên thành thanh dưới (phần không vừa nằm trong tấm "Thêm"), một cột. Không xếp hai hàng hai ô: trên điện
   thoại rất khó nhìn (15/09).
 - **Chọn, xem thêm, (i):** trên máy tính là popup mở sát ngay chỗ bấm; trên điện thoại là bảng kéo từ dưới lên. Riêng
   trang Models dùng bảng kéo lên ở mọi màn (05/11).

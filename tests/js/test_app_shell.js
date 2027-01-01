@@ -212,7 +212,7 @@ check("a plugin word with no translation falls back to its label", p.head().incl
 
 // ---- markup, style, words ----
 check("index.html has one header place on pages and one above the graph", (HTML.match(/id="sectionHead"/g) || []).length === 1 && (HTML.match(/id="homeHead"/g) || []).length === 1);
-check("both menu rows use the spoken name", (HTML.match(/:aria-label="\(\$store\.nav\.i18nTick, \$store\.nav\.spoken\(s\)\)"/g) || []).length === 2);
+check("both menu rows and the phone bar use the spoken name", (HTML.match(/:aria-label="\(\$store\.nav\.i18nTick, \$store\.nav\.spoken\(s\)\)"/g) || []).length === 3);
 check("app-shell.js runs after what it draws with and before console.js", ["nav-map.js", "ui-kit.js", "icons.js"].every((f) =>
   HTML.indexOf("/static/" + f + "?v=") < HTML.indexOf("/static/app-shell.js?v=")) && HTML.indexOf("/static/app-shell.js?v=") < HTML.indexOf("/static/console.js?v=")
   && HTML.indexOf("/static/app-shell.js?v=") > 0);

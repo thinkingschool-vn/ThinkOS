@@ -2,8 +2,7 @@
 //  - phone: the notification bell moves into the header's right corner, a computer gets it back
 //    (owner 2026-11-28: menu on the left, bell on the right; the old + for a new conversation is gone)
 //    (the model chip stays in the composer next to the Effort chip on every width since 2026-11-09)
-//  - dời nhóm Hệ thống (chọn brain, đổi tông, loa, dải HỆ THỐNG) vào đáy ngăn kéo
-//  - ngăn kéo điều hướng: nút menu mở/đóng, backdrop / Esc / chọn mục thì đóng
+//  - moves the System group (brain picker, theme, sound) to the foot of the "More" sheet (the menu, app-shell.js)
 //  - rút gọn placeholder ô nhập cho vừa bề ngang điện thoại
 (function () {
   function init() {
@@ -118,24 +117,6 @@
       if (chu === khoa) return;
       chatInput.setAttribute("placeholder", chu);
     }
-
-    // ---- 5) Ngăn kéo điều hướng ----
-    var toggle = document.getElementById("navToggle");
-    var backdrop = document.getElementById("navBackdrop");
-    // 0.216.0: một lần chạm trên điện thoại có thể tới thành HAI cú bấm (iPhone), cú thứ hai rơi đúng vào nút menu hoặc
-    // nền mờ vừa hiện ra và đóng ngay ngăn kéo vừa mở. Bỏ qua lệnh đóng bằng chạm trong NGAN_DONG ms sau khi mở.
-    var NGAN_DONG = 400, moLuc = 0;
-    function openNav() { document.body.classList.add("nav-open"); if (backdrop) backdrop.hidden = false; moLuc = Date.now(); }
-    function closeNav() { document.body.classList.remove("nav-open"); if (backdrop) backdrop.hidden = true; }
-    function closeByTap() { if (Date.now() - moLuc >= NGAN_DONG) closeNav(); }
-    if (toggle) toggle.addEventListener("click", function () {
-      document.body.classList.contains("nav-open") ? closeByTap() : openNav();
-    });
-    if (backdrop) backdrop.addEventListener("click", closeByTap);
-    document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeNav(); });
-    if (railEl) railEl.addEventListener("click", function (e) {
-      if (e.target.closest(".rail-item") && mq.matches) closeNav();  // chọn mục điều hướng -> đóng
-    });
 
     // ---- 6) Bung/thu khoang não (mobile-only) ----
     // Khoang não trên điện thoại chỉ cao hơn 200px một chút. Kể cả sau khi đã siết lề canh
@@ -274,10 +255,8 @@
       }
     });
 
-    // Chỉ đóng ngăn kéo khi THẬT SỰ sang màn rộng: trên màn rộng nó không phải ngăn kéo nữa.
-    var onChange = function () { applyAll(); if (!mq.matches) closeNav(); };
-    if (mq.addEventListener) mq.addEventListener("change", onChange);
-    else if (mq.addListener) mq.addListener(onChange);
+    if (mq.addEventListener) mq.addEventListener("change", applyAll);
+    else if (mq.addListener) mq.addListener(applyAll);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();

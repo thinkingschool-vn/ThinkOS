@@ -853,7 +853,7 @@
   // Performance (2026-11-05): pointing at (or touching) a menu item or a tab starts loading that page's code, so by the
   // time the click lands it is usually there. Costs nothing on a group that is already loaded.
   document.addEventListener("pointerover", (e) => {
-    const b = e.target && e.target.closest ? e.target.closest(".rail-item[data-page], .sec-head [data-tab]") : null;
+    const b = e.target && e.target.closest ? e.target.closest(".rail-item[data-page], .bar-item[data-page], .sec-head [data-tab]") : null;
     const nhom = b && pageGroupsOf((b.dataset.page || b.dataset.tab).split(":")[0]);
     if (nhom && window.JavisNapCham && !window.JavisNapCham.daXong(nhom)) window.JavisNapCham.cho(nhom);
   }, { passive: true });
@@ -1993,7 +1993,7 @@
     .pl-sheet-foot{display:flex;padding:8px 12px 2px;color:var(--text3);font-size:14px}
     .pl-confirm p{margin:6px 6px 14px;color:var(--text2)}
     .pl-confirm .pl-acts{justify-content:flex-end}
-    .pl-toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:80;max-width:calc(100vw - 32px);padding:12px 16px;border-radius:var(--radius-md);background:var(--text);color:var(--bg);font-size:15px;box-shadow:var(--shadow-2);display:flex;align-items:center;gap:14px}
+    .pl-toast{position:fixed;left:50%;bottom:calc(24px + max(env(safe-area-inset-bottom,0px),var(--bar-h,0px)));transform:translateX(-50%);z-index:80;max-width:calc(100vw - 32px);padding:12px 16px;border-radius:var(--radius-md);background:var(--text);color:var(--bg);font-size:15px;box-shadow:var(--shadow-2);display:flex;align-items:center;gap:14px}
     .pl-toast[hidden]{display:none}
     .pl-toast button{border:0;background:none;color:var(--accent);font:inherit;font-weight:700;cursor:pointer;padding:4px}
     @media (max-width: 860px){
@@ -2013,7 +2013,7 @@
       .pl-mrow{flex-wrap:wrap}
       .pl-mrow > .pl-btn{margin-left:54px}
       .pl-drawer{top:auto;left:0;width:100vw;max-height:88vh;border-left:0;border-top:1px solid var(--hairline);border-radius:var(--radius-md) var(--radius-md) 0 0;padding-top:10px}
-      .pl-toast{bottom:calc(90px + env(safe-area-inset-bottom,0px))}
+      .pl-toast{bottom:calc(90px + max(env(safe-area-inset-bottom,0px),var(--bar-h,0px)))}
     }
     @media (prefers-reduced-motion: reduce){.pl-tr,.pl-kn,.pl-fold .ic{transition:none}}`;
     const st = document.createElement("style"); st.id = "pl-css"; st.textContent = css; document.head.appendChild(st);
@@ -4807,6 +4807,8 @@
       unread: {},
       tabUnread(id) { return JavisShell.tabUnread(this, id); },
       sectionUnread(s) { return s.tabs.some(x => this.tabUnread(x.id)); },
+      get phone() { return JavisShell.phoneItems(this.sections); },   // the bottom bar and what "More" holds
+      inBar(s) { return this.phone.bar.some(x => x.id === s.id); },
       get sections() { void this.i18nTick; return JavisShell.menu(); },
       get lit() { return JavisShell.lit(this.active, this.kind, this.sections); },
       get section() { return this.lit.section; },

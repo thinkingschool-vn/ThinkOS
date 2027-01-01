@@ -97,8 +97,8 @@ check("không bung ngay lúc mở trang: không còn hẹn giờ cố định t�
 check("chỉ nhắc khi đã dùng thật đủ 3 phút, cộng dồn và lưu lại qua các lần mở",
   /CAN_DUNG_MS\s*=\s*3 \* 60 \* 1000/.test(nudge) && nudge.indexOf("javis.install.da_dung_ms") !== -1
   && /if \(daDung\(\) < CAN_DUNG_MS \|\| dangBiChe\(\) \|\| dangGo\(\)\) return;/.test(nudge));
-check("CANARY: màn đăng nhập, bộ cài đặt lần đầu (.modal-overlay.open) hay ngăn kéo menu đang mở thì không đếm, không nhắc",
-  /\.modal-overlay\.open/.test(nudge) && /nav-open/.test(nudge));
+check("CANARY: màn đăng nhập, bộ cài đặt lần đầu (.modal-overlay.open) hay tấm \"Thêm\" đang mở thì không đếm, không nhắc",
+  /\.modal-overlay\.open/.test(nudge) && /more-open/.test(nudge));
 check("chỉ đếm khi trang đang hiện và người dùng vừa chạm hay gõ trong 1 phút",
   /visibilityState !== "hidden"/.test(nudge) && /CON_DUNG_MS/.test(nudge) && /"pointerdown", "keydown", "touchstart"/.test(nudge));
 check("không bung giữa lúc đang gõ", /function dangGo\(\)/.test(nudge) && /TEXTAREA/.test(nudge));
@@ -155,7 +155,7 @@ check("bấm nút mở thẳng hướng dẫn, bỏ qua nhịp một ngày", /b\
 const moHD = (nudge.match(/function moHuongDan\(\)[\s\S]*?\n  \}/) || [""])[0];
 check("moHuongDan vẽ popup ở chế độ tự mở (không có nút Đừng nhắc nữa)",
   /ve\(true\)/.test(moHD) && /tuMenu \? ""/.test(nudge));
-check("moHuongDan đóng ngăn kéo menu trước khi mở", /nav-open/.test(moHD));
+check("moHuongDan đóng tấm \"Thêm\" trước khi mở", /JavisShell\.closeMore\(\)/.test(moHD));
 check("cài xong (appinstalled) thì gỡ nút",
   /addEventListener\("appinstalled", function \(\) \{[^}]*goNutMenu\(\)/.test(nudge));
 check("nút được gắn ngay lúc trang nạp, không đợi đủ thời gian dùng như lời nhắc",

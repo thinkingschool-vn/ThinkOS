@@ -136,9 +136,9 @@
     });
   }
 
-  // Màn đăng nhập, bộ cài đặt lần đầu và mọi hộp .modal-overlay đang mở, hay ngăn kéo menu: chưa phải lúc dùng app.
+  // The sign-in screen, the first setup, any open .modal-overlay box or the "More" sheet: not the moment to interrupt.
   function dangBiChe() {
-    return !!document.querySelector(".modal-overlay.open") || document.body.classList.contains("nav-open");
+    return !!document.querySelector(".modal-overlay.open") || document.body.classList.contains("more-open");
   }
   function dangGo() {
     var a = document.activeElement;
@@ -165,11 +165,8 @@
   function moHuongDan() {
     if (daLaApp()) return;
     dong(document.querySelector(".inud-wrap"));
-    // Ngăn kéo menu trên điện thoại đang mở thì đóng lại, để hướng dẫn không nằm đè lên nó.
-    // Đóng thẳng chứ không bấm hộ nền mờ: nền mờ bỏ qua cú chạm trong 400ms đầu (mobile-chat.js).
-    document.body.classList.remove("nav-open");
-    var nen = document.getElementById("navBackdrop");
-    if (nen) nen.hidden = true;
+    // The button sits in the "More" sheet: close it, so the guide is not drawn over it.
+    if (window.JavisShell) window.JavisShell.closeMore();
     ve(true);
   }
 

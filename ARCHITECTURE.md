@@ -318,7 +318,7 @@ No build step, no bundler: plain scripts served by FastAPI `StaticFiles` at `/st
 - `console.js` is the console layer around it: the page list (`RAIL_ITEMS`)
   and the page router (`navigateTo()`, `renderPage()`). `nav-map.js` says which of the seven menu
   sections and which tab a page belongs to; `app-shell.js` draws the header with the section's name,
-  main button and tabs. Adding a page means one entry in `RAIL_ITEMS`, one in `nav-map.js` and one
+  main button and tabs, and runs the "More" sheet of the phone's bottom bar. Adding a page means one entry in `RAIL_ITEMS`, one in `nav-map.js` and one
   case in `renderPage()`. Large pages it used to hold now live in their own
   files, loaded when the page is opened (`nap-cham.js`, the `javis-lazy` block in `index.html`):
   `console-settings.js` (Settings, Mascot, Usage, Updates), `console-models.js` (Models) and

@@ -1,5 +1,5 @@
-/* app-shell.js - the menu's sections and the header above each page: the section's name, the page's main button and the
-   tabs. Which page belongs where is nav-map.js; changing page stays navigateTo in console.js, which hands over what this
+/* app-shell.js - the menu's sections, the header above each page (the section's name, the page's main button and the
+   tabs) and, on a phone, the bottom bar's "More" sheet. Which page belongs where is nav-map.js; changing page stays navigateTo in console.js, which hands over what this
    file needs through connect(). Design: docs/superpowers/specs/2027-01-01-dashboard-huong-b-design.md, sections 3, 4. */
 (function () {
   "use strict";
@@ -93,6 +93,9 @@
     if (!host) return;
     var nav = host.nav, page = nav.active, where = page === "home" ? "homeHead" : "sectionHead", at = nav.lit;
     void nav.i18nTick;
+    // An account with no "More" in its bar still reaches the sheet's other things, through the header's button.
+    if (document.body) document.body.classList.toggle("bar-no-more", !phoneItems(nav.sections).more.length);
+    if (drawn.page && drawn.page !== page) closeMore();
     // Every page that comes on screen becomes its section's last tab, the one restored at start-up too. Only the store's
     // first value ("home", before any page was opened) does not count.
     if (drawn.page && at.tab && at.tab !== drawn.tab) write(LAST_TAB + at.section, at.tab);
@@ -153,6 +156,77 @@
     if (list) renderAdvanced(list.parentNode);
   });
 
+  // ---- phone: the bottom bar and the "More" sheet ----
+  // The bar holds these four and "More" holds the rest; an account with four sections or fewer has them all in the bar.
+  var PHONE_BAR = ["today", "chat", "work", "customers"];
+  // One touch on an iPhone can arrive as two clicks, and the second must not close what the first opened.
+  var GHOST_MS = 400;
+  var phone = window.matchMedia ? window.matchMedia("(max-width: 860px)") : null;
+  // step: our history entry is in place; skip: popstate events our own history.back() is about to cause.
+  var more = { open: false, at: 0, step: false, skip: 0, from: null };
+
+  function phoneItems(list) {
+    var all = list.length <= PHONE_BAR.length;
+    var inBar = function (s) { return all || PHONE_BAR.indexOf(s.id) >= 0; };
+    return { bar: list.filter(inBar), more: list.filter(function (s) { return !inBar(s); }) };
+  }
+
+  // On a phone the menu (.rail) is the sheet; console.css draws it while <body> carries "more-open".
+  function showMore(open) {
+    var rail = document.querySelector(".rail");
+    more.open = open;
+    document.body.classList.toggle("more-open", open);
+    ["moreBtn", "navToggle"].forEach(function (id) {
+      var b = document.getElementById(id);
+      if (b) b.setAttribute("aria-expanded", String(open));
+    });
+    [".hud", "#cview"].forEach(function (sel) {   // nothing behind the sheet takes the keyboard or a screen reader
+      var el = document.querySelector(sel);
+      if (el) el.inert = open;
+    });
+    if (open) rail.setAttribute("role", "dialog");
+    else rail.removeAttribute("role");
+    return rail;
+  }
+  function openMore() {
+    if (more.open || !phone || !phone.matches) return;
+    more.from = document.activeElement;
+    more.at = Date.now();
+    var rail = showMore(true);
+    // Android's Back closes the sheet instead of leaving the app.
+    try { window.history.pushState({ jvm: 1 }, ""); more.step = true; } catch (e) { /* no history: Back leaves as before */ }
+    var first = rail.querySelector(".rail-item:not(.in-bar)") || rail.querySelector("button, select, a[href]");
+    if (first) first.focus({ preventScroll: true });
+  }
+  function closeMore(byBack) {
+    if (!more.open) return;
+    var at = document.activeElement, rail = showMore(false);
+    if (more.step && !byBack) {
+      more.skip++;
+      try { window.history.back(); } catch (e) { more.skip--; }
+    }
+    more.step = false;
+    // Back to the button, unless the page that just opened already put the cursor somewhere of its own.
+    if (more.from && more.from.isConnected && (!at || at === document.body || rail.contains(at))) {
+      more.from.focus({ preventScroll: true });
+    }
+  }
+  function tapClose() { if (Date.now() - more.at >= GHOST_MS) closeMore(); }
+
+  window.addEventListener("popstate", function (e) {
+    if (more.skip) { more.skip--; return; }
+    if (more.open && !(e.state && e.state.jvm)) closeMore(true);
+  });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeMore(); });
+  // Rotating a phone keeps the sheet; a window that became a computer's has no sheet.
+  if (phone && phone.addEventListener) phone.addEventListener("change", function () { if (!phone.matches) closeMore(); });
+  document.addEventListener("click", function (e) {
+    var near = function (sel) { return e.target.closest ? e.target.closest(sel) : null; };
+    if (near("#moreBtn, #navToggle")) { if (more.open) tapClose(); else openMore(); }
+    else if (near("#moreBackdrop")) tapClose();
+    else if (near(".rail .rail-item, .phone-bar [data-page]")) closeMore();   // the row's own handler has opened the page
+  });
+
   function connect(h) {
     host = h;
     window.Alpine.effect(relocate);
@@ -160,5 +234,5 @@
 
   window.JavisShell = { connect: connect, sections: sections, menu: menu, word: word, lit: lit, landing: landing, savedKind: savedKind,
     tabUnread: tabUnread, openTab: openTab, openSection: openSection, setAction: setAction, mainButton: mainButton,
-    relocate: relocate, renderAdvanced: renderAdvanced };
+    relocate: relocate, renderAdvanced: renderAdvanced, phoneItems: phoneItems, closeMore: closeMore };
 })();

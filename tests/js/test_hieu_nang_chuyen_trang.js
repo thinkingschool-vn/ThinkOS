@@ -62,7 +62,7 @@ async function napCham() {
   const con = read("dashboard/console.js");
   // 2027-01-01: a menu item leads to a section, so it names the page a tap would open; the tabs count too.
   check("pointing at a menu item or a tab starts loading that page's code",
-    /closest\("\.rail-item\[data-page\], \.sec-head \[data-tab\]"\)/.test(con) && /:data-page="\$store\.nav\.landing\(s\)"/.test(read("dashboard/index.html")));
+    /closest\("\.rail-item\[data-page\], \.bar-item\[data-page\], \.sec-head \[data-tab\]"\)/.test(con) && /:data-page="\$store\.nav\.landing\(s\)"/.test(read("dashboard/index.html")));
 }
 
 // ───────── app.js: chat cache ─────────

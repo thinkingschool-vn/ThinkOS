@@ -10,6 +10,7 @@
    person picked dark or automatic. The bare :root holds the dark values, which "dark" uses by removing the attribute.
    ========================================================================== */
 :root {
+  --bar-h: 0px;   /* the phone's bottom bar (app-shell.css); 0 where there is none */
   color-scheme: dark;   /* scrollbars, caret, date boxes and select popups are drawn by the browser */
   --bg: #0b0d14;
   --bg2: #141826;
@@ -3762,7 +3763,7 @@ html.jv-editing, html.jv-editing body { overscroll-behavior-x: none; }
   background: var(--accent-solid); border: 2px solid var(--bg); cursor: ew-resize; }
 .ni-grip.show { display: block; }
 body.ni-dragging, body.ni-dragging * { cursor: ew-resize !important; user-select: none; }
-.ni-status { position: fixed; z-index: 3100; right: 18px; bottom: 18px; max-width: 360px; padding: 8px 12px;
+.ni-status { position: fixed; z-index: 3100; right: 18px; bottom: calc(18px + var(--bar-h, 0px)); max-width: 360px; padding: 8px 12px;
   border-radius: var(--radius-md); font-size: 16px; color: var(--text); background: var(--panel-solid);
   border: 1px solid var(--border); opacity: 0; pointer-events: none; transition: opacity .2s; }
 .ni-status.show { opacity: 1; }
@@ -5750,7 +5751,7 @@ div.info-body > * { margin: 0; font-size: inherit; }
 /* 2026-12-14: as wide as its words, up to the screen less a margin (560px on a wide screen). A box placed at left: 50% is otherwise never wider than
    half the screen, so a sentence wrapped into a narrow column and the round corners cut its first and last lines. One
    line is still a pill (20px is half its height); more lines get the same corners. */
-.mp-toast { position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
+.mp-toast { position: fixed; left: 50%; bottom: calc(96px + max(env(safe-area-inset-bottom, 0px), var(--bar-h, 0px))); transform: translateX(-50%);
   z-index: 3300; box-sizing: border-box; width: max-content; max-width: min(calc(100vw - 32px), 560px); padding: 8px 16px;
   border-radius: var(--radius-md); background: rgba(20, 20, 20, .92); color: #fff; font-size: 15px; line-height: 1.4; text-align: center;
   text-wrap: balance; border: 1px solid rgba(255, 255, 255, .12);   /* the hairline keeps its edge on a dark page */
