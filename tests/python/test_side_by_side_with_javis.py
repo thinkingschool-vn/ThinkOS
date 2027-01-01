@@ -127,11 +127,14 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
 # ---- 2. Javis's stop script does not match ThinkOS ----
 run_line = next((ln for ln in read("start-javis.vbs").splitlines() if "python.exe" in ln and ln.startswith("sh.Run")), "")
 ours = run_line.replace('" & root & "', r"C:\Users\me\ThinkOS").replace('""', '"')
-check("start-javis.vbs passes the full path of this folder's main.py", r'C:\Users\me\ThinkOS\server/main.py' in ours, ours)
+check("start-javis.vbs passes the full path of this folder's launcher", r'C:\Users\me\ThinkOS\server/launch.py' in ours, ours)
+check("the launcher starts main.py with that full path, and no stop script of Javis OS matches it",
+      'f"{ROOT}\\\\server/main.py"' in read("server/launch.py")
+      and not fnmatch.fnmatchcase(r'.venv\Scripts\python.exe "C:\Users\me\ThinkOS\server/main.py"', JAVIS_STOP_PATTERN))
 check("CANARY: the stop script of Javis OS does not match a running ThinkOS",
       bool(ours) and not fnmatch.fnmatchcase(ours, JAVIS_STOP_PATTERN), ours)
 bat = read("setup.bat")
-check("setup.bat starts the server the same way", r'"%~dp0server/main.py"' in bat and "python main.py" not in bat)
+check("setup.bat starts the server the same way", r'"%~dp0server/launch.py"' in bat and "main.py" not in bat)
 check("no ThinkOS window carries a title Javis OS closes", not any(
     re.search(r"(?im)^title .*javis", read(f)) for f in INSTALL_FILES if f.endswith(".bat")))
 check("stop-javis.bat closes no window by title", "taskkill" not in read("stop-javis.bat"))

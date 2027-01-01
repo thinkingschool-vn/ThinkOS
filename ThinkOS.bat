@@ -15,7 +15,11 @@ set "URL=http://127.0.0.1:%JAVIS_PORT%"
 
 REM Server dang chay roi thi KHONG khoi dong lai (start-javis.vbs se kill instance
 REM cu truoc - double-click lan hai ma restart thi mat het viec dang chay do).
-REM Chi mo cua so.
+REM Chi mo cua so. thinkos-server tra loi /healthz ngay khi vua bat, con /health chi chay khi Python da san
+REM sang: thay /healthz thi cho, khong bat lai.
+set /a _thu=0
+curl -sf -m 2 -o nul %URL%/healthz 2>nul
+if %errorlevel%==0 goto :check
 curl -sf -m 2 -o nul %URL%/health 2>nul
 if %errorlevel%==0 goto :open
 
@@ -29,11 +33,11 @@ if not %errorlevel%==0 (
   timeout /t 8 >nul
   goto :open
 )
-set /a _thu=0
 :wait
 set /a _thu+=1
 if %_thu% gtr 45 goto :open
 timeout /t 1 >nul
+:check
 curl -sf -m 2 -o nul %URL%/health 2>nul
 if not %errorlevel%==0 goto :wait
 

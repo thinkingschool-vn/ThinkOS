@@ -366,7 +366,7 @@ if (Test-Path $vbs) {
   Start-Process "wscript.exe" -ArgumentList "//nologo `"$vbs`" /open" -WorkingDirectory $Root
   Ok "Server dang chay nen, dashboard se tu mo. Log: server\javis.log"
 } else {
-  Start-Process $vpy -ArgumentList "main.py" -WorkingDirectory (Join-Path $Root "server")
+  Start-Process $vpy -ArgumentList "`"$Root\server/launch.py`"" -WorkingDirectory (Join-Path $Root "server")
   Ok "Server dang chay"
 }
 Line ""

@@ -12460,6 +12460,8 @@ async def health(request: Request):
             or cfgmod.session_user(request.cookies.get("javis_session", "")) == identity.OWNER_ID):
         out["claude_cli"] = cli or "NOT FOUND"
         out["cwd"] = CLAUDE_CWD
+        # The updater asks which version this process started as: an old one that did not stop must not pass for the new.
+        out["version"], out["front"] = _BOOT_VERSION, "rust" if _BEHIND_RUST else "python"
     return out
 
 
@@ -23019,9 +23021,16 @@ async def _start_scheduler():
     except Exception as e:
         print(f"[zalo mcp migrate] {e}", file=_sys.stderr)
     try:
-        _record_boot_version(_read_version())   # duy trì last_good/previous cho tính năng lùi bản
+        _listens = port_guard.server_launch(sys.argv)     # behind Rust there is only the variable
+        _record_boot_version(_read_version(), port=str(_listens[1]) if _listens else os.getenv("JAVIS_PORT", ""))   # duy trì last_good/previous cho tính năng lùi bản
     except Exception:
         pass
+    try:
+        if _deploy_mode() != "docker" and server_lock.is_server():
+            import datetime as _dt
+            update_state.settle_interrupted(_BOOT_VERSION, _dt.datetime.now().isoformat(timespec="seconds"), localefmt.chu)
+    except Exception as e:
+        print(f"[update] {type(e).__name__}: {e}", file=_sys.stderr)
     try:
         _note_docker_update_not_taken()
     except Exception as e:
@@ -23595,6 +23604,9 @@ def _read_version() -> str:
     return "0.0.0"
 
 
+_BOOT_VERSION = _read_version()     # the file changes under a running server, this does not
+
+
 # Hai hàm này đã DỜI sang server/deploy_info.py để ollama_local.py dùng được mà không tạo
 # vòng import với main.py. Giữ lại tên cũ làm vỏ mỏng: hàng chục chỗ gọi trong file này và
 # trong updater không phải sửa theo.
@@ -23779,10 +23791,11 @@ def update_status():
             tail = "\n".join(lines[-50:])
     except Exception:
         tail = ""
-    return {"state": st, "log_tail": tail}
+    notes = [note for note in (_RUST_OFF, (st.get("notes") or {}).get("backup", "")) if note]
+    return {"state": st, "log_tail": tail, "notes": notes}
 
 
-_UPDATE_ACTIVE = {"preparing", "pulling", "installing", "restarting", "health_check", "rolling_back"}
+_UPDATE_ACTIVE = update_state.ACTIVE
 
 
 def _update_recent(started_at, window_s=900) -> bool:
@@ -23978,23 +23991,31 @@ async def do_update(request: Request):
     """Cập nhật lên bản mới nhất. Git checkout (windows/native) → spawn updater.py TÁCH RỜI
     (stop/pull/pip/start/health/rollback). Docker → Watchtower nếu có, không thì hướng dẫn Redeploy.
     C2 (2026-12-15): a pack or plugin the new core would not load stops the update with a warning
-    (`packs_conflict`), and the owner decides: the page sends again with {"accept_packs": true} to update anyway."""
-    accept = False
+    (`packs_conflict`), and the owner decides: the page sends again with {"accept_packs": true} to update anyway.
+    After an update that stopped because the data could not be copied (`backup_failed` in its state), {"no_backup": true}
+    updates without a copy."""
+    accept = no_backup = False
     try:
         raw = await _read_capped_body(request, 4096)
         body = json.loads(raw) if raw else {}
         accept = isinstance(body, dict) and body.get("accept_packs") is True
+        no_backup = isinstance(body, dict) and body.get("no_backup") is True
     except (ValueError, UnicodeDecodeError):
-        accept = False
-    return await _update_core(accept_packs=accept)
+        accept = no_backup = False
+    return await _update_core(accept_packs=accept, no_backup=no_backup)
 
 
 # Set by thinkos_bridge.py. Taken out of the environment, or a second ThinkOS started from the terminal in the app would
 # believe it too.
 _BEHIND_RUST = os.environ.pop("THINKOS_BEHIND_RUST", "") == "1"
+# The process that holds the public port then. Stopping this one alone would only make it start another.
+_FRONT_PID = os.environ.pop("THINKOS_FRONT_PID", "")
+# Set by launch.py: why Python runs on a machine that asks for the Rust server, in both languages. It stays in the
+# environment, because `python main.py` loads this file twice.
+_RUST_OFF = os.environ.get("THINKOS_RUST_OFF", "")
 
 
-async def _update_core(accept_packs: bool = False):
+async def _update_core(accept_packs: bool = False, no_backup: bool = False):
     """The body of POST /update, which only the Update button calls: nothing in Javis starts an update by itself
     (owner, 23/11/2026). Returns a dict, or a JSONResponse when it refuses."""
     import sys as _sys
@@ -24006,17 +24027,6 @@ async def _update_core(accept_packs: bool = False):
         return JSONResponse({"ok": False, "no_channel": True, "current": _read_version(), "latest": None,
                              "error": release_channel.none_text()}, status_code=409)
 
-    # The updater stops and starts whatever holds the public port. Behind the Rust server that is not this process, so the
-    # old code would go on running and the update still be called a success.
-    if _BEHIND_RUST and _deploy_mode() != "docker":
-        manual = "git pull" if os.name == "nt" else "./update.sh"
-        return JSONResponse({"ok": False, "current": _read_version(), "latest": None, "manual": manual,
-                             "error": localefmt.chu(
-                                 "ThinkOS đang chạy sau máy chủ Rust nên chưa tự cập nhật được từ đây. Hãy dừng ThinkOS, "
-                                 "cập nhật thủ công rồi mở lại.",
-                                 "ThinkOS runs behind the Rust server and cannot update itself from here yet. Stop ThinkOS, "
-                                 "update it manually, then start it again.")}, status_code=409)
-
     st = _read_update_state()
     if st.get("phase") in _UPDATE_ACTIVE and _update_recent(st.get("started_at")):
         return JSONResponse({"ok": False, "error": localefmt.chu("Đang cập nhật rồi, chờ chút.",
@@ -24025,8 +24035,8 @@ async def _update_core(accept_packs: bool = False):
 
     # Claim NGAY sau guard (KHÔNG có await ở giữa → nguyên tử với event loop) để chặn double-click:
     # request thứ 2 đọc phase="preparing" (thuộc _UPDATE_ACTIVE) sẽ bị 409.
-    _write_update_state({"phase": "preparing", "result": None, "error": None,
-                         "old_version": None, "old_sha": None, "target_version": None,
+    # old_sha and old_version stay those of the update before: the updater needs them (updater.py --rollback).
+    _write_update_state({"phase": "preparing", "result": None, "error": None, "locked": False, "target_version": None,
                          "started_at": now(), "finished_at": None})
 
     mode = _deploy_mode()
@@ -24098,8 +24108,7 @@ async def _update_core(accept_packs: bool = False):
     if refused is not None:
         return refused
     old_sha = _git_head(root)
-    _write_update_state({"phase": "preparing", "old_version": cur, "old_sha": old_sha,
-                         "target_version": latest, "result": None, "error": None, "stashed": False,
+    _write_update_state({"phase": "preparing", "target_version": latest, "result": None, "error": None, "stashed": False,
                          "started_at": now(), "finished_at": None})
     try:
         py = _sys.executable
@@ -24107,11 +24116,20 @@ async def _update_core(accept_packs: bool = False):
         port = os.getenv("JAVIS_PORT", "7787")
         args = [py, updater, "--old-sha", old_sha, "--old-version", cur,
                 "--target", latest or "", "--port", str(port),
-                "--server-pid", str(os.getpid())]
+                "--server-pid", _FRONT_PID if _BEHIND_RUST and _FRONT_PID.isdigit() else str(os.getpid())]
+        if no_backup:
+            args.append("--no-backup")
+        env = dict(os.environ)
+        if _BEHIND_RUST:
+            env["THINKOS_SERVER"] = "rust"       # what runs in front now is in front after the update too
+        if Path(env.get("JAVIS_STATE_DIR") or cfgmod.STATE_DIR) != cfgmod.STATE_DIR:
+            # Read from .env too late for config.py: the new server must choose its folders as this one did.
+            env.pop("JAVIS_STATE_DIR")
+        here = os.getcwd()      # relative folders of the environment count from it, for the updater as for this server
         if mode == "windows":
-            subprocess.Popen(args, cwd=root, creationflags=0x00000008 | 0x00000200)  # DETACHED|NEW_GROUP
+            subprocess.Popen(args, cwd=here, env=env, creationflags=0x00000008 | 0x00000200)  # DETACHED|NEW_GROUP
         else:
-            subprocess.Popen(args, cwd=root, start_new_session=True)
+            subprocess.Popen(args, cwd=here, env=env, start_new_session=True)
         return {"ok": True, "mode": mode,
                 "message": localefmt.chu("Đang cập nhật + khởi động lại (theo dõi ở thanh tiến trình).",
                                          "Updating and restarting (follow the progress bar).")}

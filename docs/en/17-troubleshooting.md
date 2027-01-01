@@ -169,7 +169,11 @@ No, if you run Docker. Every note, brain, setting and even the Claude login toke
 
 ### How does in-app updating work?
 
-Open **System → Settings → Updates**; the **Javis OS** card shows the running version and checks GitHub for a newer one. If there is one, the status line reads **🆕 New version available** with a **What's new** panel, and the **⬆ Update now** button appears when the environment supports it. Click it, confirm, and the app runs through the 6 steps shown on the progress bar (Prepare, Download code, Install libraries, Restart, Health check, Done) then reloads the page. If the new build is broken, Javis **rolls back by itself** and reports **↩ The new build failed, rolled back**. Below the card is the update-log timeline of released versions.
+Open **System → Settings → Updates**; the **Javis OS** card shows the running version and checks GitHub for a newer one. If there is one, the status line reads **🆕 New version available** with a **What's new** panel, and the **⬆ Update now** button appears when the environment supports it. Click it, confirm, and the app runs through the 6 steps shown on the progress bar (Back up and stop the server, Download code, Install libraries, Restart, Health check, Done) then reloads the page. If the new build is broken, Javis **rolls back by itself** and reports **↩ The new build failed, rolled back**. Below the card is the update-log timeline of released versions.
+
+Before it changes anything, an install that runs directly on your machine **backs up your data** (settings, accounts, chats, reminders, loop state) to the `backup/` folder inside the data folder, `server/backup/` by default, and keeps the last 3 copies. If the backup fails, for example because the disk is full, nothing is updated and the reason is shown. Press **Update** again then to choose an update without a backup, or run `python server/updater.py --no-backup`. A backup holds your accounts and access keys, so do not send it to anyone.
+
+**The new version runs but you want the previous one back:** open a terminal in the ThinkOS folder and run `python server/updater.py --rollback`. The code and libraries go back to the previous version that ran well, and your data stays as it is. It goes back one step only. It also works after a power cut in the middle of an update. Docker does not use this command.
 
 An install directly on the machine (Windows, Linux, macOS) can always update itself. The Docker build only updates in place when the **Watchtower** container is running.
 

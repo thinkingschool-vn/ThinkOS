@@ -26,6 +26,8 @@ os.environ["THINKOS_UPDATE_REPO"] = "acme/thinkos"   # a configured release chan
 import update_state as us   # noqa: E402
 import updater              # noqa: E402
 
+updater.update_steps.REPAIR_WAIT_S = updater.update_steps.RETRY_S = 0     # git fails for good here, nothing to wait for
+
 _fails = []
 
 
