@@ -266,9 +266,10 @@ def _settle(noted) -> None:
             if uid in _told:
                 return
             _told.add(uid)
+        numbers = {"spent": f"{after:.2f}", "limit": f"{limit:.2f}"}
+        with_comma = {k: v.replace(".", ",") for k, v in numbers.items()}       # as the Vietnamese pages write them
         _notifier(uid, localefmt.chu("Sắp hết hạn mức hôm nay", "Almost at today's limit"),
-                  localefmt.chu("Bạn đã dùng {spent} trong {limit} USD của hôm nay.",
-                                "You have used {spent} of today's {limit} USD.",
-                                spent=f"{after:.2f}", limit=f"{limit:.2f}"))
+                  localefmt.chu("Bạn đã dùng {spent} trong {limit} USD của hôm nay.".format(**with_comma),
+                                "You have used {spent} of today's {limit} USD.".format(**numbers)))
     except Exception as e:  # noqa: BLE001 - a notice is never worth a failed turn
         print(f"[account spend] notice: {type(e).__name__}: {e}", file=sys.stderr)
