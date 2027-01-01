@@ -198,6 +198,10 @@ class TeamError(Exception):
     """Thao tác không hợp lệ với trạng thái hiện tại của nhóm (route trả 409 hay 400)."""
 
 
+class QuoteHeld(TeamError):
+    """The quoted message holds a person's words, which a turn with the owner's rights must not read (409)."""
+
+
 class NonceConflict(TeamError):
     """`nonce` đã dùng cho một tin khác (route trả 409, không báo "đã lưu" cho một tin không đổi)."""
 

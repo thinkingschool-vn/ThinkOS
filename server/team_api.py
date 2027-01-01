@@ -36,6 +36,7 @@ import resonance_store as RS
 import task_store
 import team_people
 import team_store
+from sessions import PERSON_MADE
 from team_runner import TeamRunner, run_io
 from team_store import TeamError
 
@@ -524,8 +525,12 @@ class TeamApi:
         author = self.runner()._name(team, m["author_ref"]) if m.get("author_kind") == "agent" and m.get("author_ref") else ""
         if m.get("author_kind") == "member":
             author = team_people.display_name(m.get("author_ref") or "")
-        return {"author_kind": m.get("author_kind") or "", "author": author,
-                "text": " ".join(str(m.get("content") or "").split())[:120], "ts": m.get("ts") or 0}
+        names = self.runner().answer_names(team, m)
+        if names:
+            author = names["author_name"]
+        out = {"author_kind": m.get("author_kind") or "", "author": author,
+               "text": " ".join(str(m.get("content") or "").split())[:120], "ts": m.get("ts") or 0}
+        return dict(out, answer_to=names["answer_to"]) if names else out
 
     def unread(self, team: dict) -> dict:
         """0.197.0: messages from assistants and the system since the owner last read the team (`n`, at most 99), and how
@@ -1363,6 +1368,7 @@ def register(app, deps: TeamApiDeps) -> TeamApi:
                 if m.get("author_kind") == "member":
                     m["author_name"] = team_people.display_name(m.get("author_ref") or "")
                     m["author_avatar"] = team_people.avatar_url(m.get("author_ref") or "")
+                m.update(api.runner().answer_names(team, m))
                 if m.get("task_id") in titles:
                     m["task_title"] = titles[m["task_id"]]
                 m["reaction"] = got.get(int(m["id"]))
@@ -1409,6 +1415,14 @@ def register(app, deps: TeamApiDeps) -> TeamApi:
             runner = api.runner()
             # 0.195.0: the owner works here now; the Teams page opens this team next time, on any device.
             api.teams().mark_owner(team_id)
+            quote_of = body.get("quote_of")
+            if quote_of is not None and type(quote_of) is not int:
+                return _err(400, "quote_of không hợp lệ", "Invalid quote_of")
+            try:
+                # Before the files: a refused message must not leave its files in the team's documents.
+                runner.quote_source(team_id, quote_of, bool(body.get("as_job")), str(body.get("client_msg_id") or ""))
+            except team_store.QuoteHeld as ex:
+                return _team_err(ex, 409)
             text = str(body.get("text") or "").strip()
             files, left_out = [], 0
             if body.get("attachments") and api.deps.attach is not None:
@@ -1426,7 +1440,9 @@ def register(app, deps: TeamApiDeps) -> TeamApi:
                 sub = runner.submit(team_id, text, mentions=list(body.get("mentions") or []),
                                     as_job=bool(body.get("as_job")),
                                     client_msg_id=str(body.get("client_msg_id") or ""), files=files,
-                                    mention_all=bool(body.get("mention_all")))
+                                    mention_all=bool(body.get("mention_all")), quote_of=quote_of)
+            except team_store.QuoteHeld as ex:
+                return _team_err(ex, 409)
             except TeamError as ex:
                 return _team_err(ex)
             if body.get("approval_id"):
@@ -1438,11 +1454,11 @@ def register(app, deps: TeamApiDeps) -> TeamApi:
                 # 0.192.0: ảnh đính kèm được tả thành chữ TRƯỚC, để lượt của thành viên đọc được ảnh (lượt chỉ chữ).
                 if pics:
                     turns = lambda: runner.run_message(sub)  # noqa: E731 - created only once the pictures are described
-                    runner._on_loop(lambda: api._spawn(_described_then(api, team, pics, text, turns)))
+                    runner._on_loop(lambda: api._spawn(_described_then(api, team, pics, sub["text"], turns)))
                 else:
                     runner._on_loop(lambda: api._spawn(runner.run_message(sub)))
             elif pics:
-                runner._on_loop(lambda: api._spawn(_described_then(api, team, pics, text, None)))
+                runner._on_loop(lambda: api._spawn(_described_then(api, team, pics, sub["text"], None)))
             if sub.get("task_id") and sub["created"]:
                 api.kick()
             out = dict(sub, ok=True)
@@ -1528,14 +1544,17 @@ def register(app, deps: TeamApiDeps) -> TeamApi:
             if err:
                 return err
             ss = deps.session_store()
-            if on and (ss.team_message(team["session_id"], message_id) or {}).get("author_kind") == "member":
-                # G1: a pinned decision is an instruction every agent turn follows with the owner's rights.
-                return _err(409, "Không ghim tin của một người làm quyết định của nhóm",
-                            "A person's message cannot be pinned as a team decision")
+            if on and (ss.team_message(team["session_id"], message_id) or {}).get("author_kind") in PERSON_MADE:
+                # G1: a pinned decision is an instruction every agent turn follows with the owner's rights. An answer
+                # written from a person's words is held the same way.
+                return _err(409, "Không ghim được lời của người trong nhóm, hay câu trả lời viết từ lời của họ, làm "
+                            "quyết định của nhóm", "A person's message, or an answer written from one, cannot be pinned "
+                            "as a team decision")
             if not ss.update_team_message_meta(team["session_id"], message_id, {"decision": on}):
                 return _err(404, "Không có tin này trong nhóm", "No such message in this team")
             msg = ss.team_message(team["session_id"], message_id)
-            api.runner()._publish({"type": "team_message", "team_id": team_id, "message": msg})
+            api.runner()._publish({"type": "team_message", "team_id": team_id,
+                                   "message": dict(msg, **api.runner().answer_names(team, msg))})
             # T3 (6.1): chốt quyết định trên tin của agent là bằng chứng hữu ích (+0.6); bỏ chốt thì tín hiệu `void`.
             src = f"decision:{team_id}:{int(message_id)}"
             if on and (msg or {}).get("author_kind") == "agent":

@@ -42,8 +42,9 @@ import team_step_report
 import team_approval
 import team_gate
 import turn_context
+from sessions import GROUP_ANSWER, PERSON_MADE, QUOTES_PERSON, owner_words
 from team_store import (CAP_MAX, DEFAULT_CAPS, FIXED_CAPS, OWNER_CAPS, REACTION_EMOJI, STEP_OPEN, UNLIMITED_CAPS,
-                        TeamError, TurnCapReached)
+                        QuoteHeld, TeamError, TurnCapReached)
 
 log = logging.getLogger("javis.team_runner")
 LEASE_REQUEUE_MAX = 2   # số lần một bước được chạy lại vì mất quyền giữ trợ lý trước khi chặn việc
@@ -314,7 +315,8 @@ EXTEND_TEXT = {"daily_turns": "Chủ nhóm cho nhóm thêm {n} lần trả lời
 # Chỗ của "người điều phối" trên dòng kết cục khi tin thường gửi lúc nhóm chưa có điều phối (0.142.0).
 LEADER_SLOT = "__leader__"
 # G1 (2026-12-17): the authors whose messages an agent or judge prompt may read. A signed-in person ("member") is left
-# out everywhere: agent turns run with the owner's rights, so a person's words must never steer them.
+# out everywhere, and so is an answer written from their words ("group_answer"): agent turns run with the owner's
+# rights, so a person's words must never steer them.
 AGENT_VISIBLE_AUTHORS = ("owner", "agent", "system")
 
 
@@ -876,16 +878,41 @@ class TeamRunner:
 
     # ───────────── tin của chủ nhóm ─────────────
 
+    def quote_source(self, team_id: str, quote_of: Optional[int], as_job: bool, client_msg_id: str = "") -> int:
+        """The id of the quoted message when it holds a person's words, 0 when the quote is free (or there is none).
+
+        Raises QuoteHeld when those words would become an order: the message is a job, or nobody is left in the team, so
+        its assistants answer with the owner's rights. A quote of a message that is not in this team counts as held. A
+        resend of a stored message is free: it stores and starts nothing."""
+        if quote_of is None:
+            return 0
+        team = self._team(team_id)
+        cmid = str(client_msg_id or "").strip()
+        if cmid and self.sessions.message_by_client_id(team["session_id"], cmid) is not None:
+            return 0
+        src = self.sessions.team_message(team["session_id"], int(quote_of))
+        if src is not None and src.get("author_kind") not in PERSON_MADE and not src["meta"].get(QUOTES_PERSON):
+            return 0
+        if as_job or not self.teams.people(team_id):
+            raise QuoteHeld(localefmt.chu(
+                "Trợ lý không nhận lời trích này, vì nó là lời của người trong nhóm hoặc được viết từ lời của họ. "
+                "Bạn hãy bỏ phần trích và viết ý đó bằng lời của mình.",
+                "Assistants do not take this quote: it is the words of a person in the team, or was written from them. "
+                "Remove the quote and say it in your own words."))
+        return int(quote_of)
+
     def submit(self, team_id: str, text: str, *, mentions: Optional[list] = None, as_job: bool = False,
                client_msg_id: str = "", files: Optional[list] = None, mention_all: bool = False,
-               via: Optional[dict] = None) -> dict:
+               via: Optional[dict] = None, quote_of: Optional[int] = None) -> dict:
         """Ghi tin của chủ nhóm rồi định tuyến (spec 7.1 tới 7.3). Không gọi model ở đây.
 
         `via` (0.357.0): tin do Javis Core gửi thay chủ khi chủ giao việc cho nhóm từ chat (`javis_team` op=dispatch):
         {correlation_id, kenh}. Nằm ở `meta.via_core` để khung chat nhóm ghi rõ "qua Javis Core".
 
         `mention_all` (0.192.0, chủ gõ @all): gọi MỌI thành viên đang hoạt động, không tính vào trần @ mỗi tin; chủ cố ý
-        gọi cả team cùng phối hợp."""
+        gọi cả team cùng phối hợp.
+
+        `quote_of`: the id of the message quoted on top of `text` (see `quote_source`)."""
         team = self._team(team_id)
         if team["status"] == "archived":
             raise TeamError("nhóm đã lưu trữ, không gửi tin được")
@@ -901,7 +928,7 @@ class TeamRunner:
             raise TeamError("phiên trò chuyện của nhóm không còn (kho phiên đã khôi phục về bản cũ)")
         out = {"team_id": team_id, "session_id": sid, "text": text, "task_id": None, "replies": [], "notes": []}
         old = self.sessions.message_by_client_id(sid, cmid)
-        if old is not None and old.get("author_kind") == "member":
+        if old is not None and old.get("author_kind") in PERSON_MADE:
             raise TeamError(localefmt.chu("Mã tin này đã thuộc về tin của người khác.",
                                           "This message id already belongs to someone else's message."))
         if old is not None:
@@ -910,6 +937,7 @@ class TeamRunner:
             if (old.get("meta") or {}).get("as_job"):
                 out["task_id"] = self._enqueue_for(team, old["id"], old["content"], old["meta"].get("mentions") or [])[0]
             return out
+        held = self.quote_source(team_id, quote_of, as_job)
         wanted = list(dict.fromkeys(str(m) for m in (mentions or []) if str(m or "").strip()))
         if mention_all:
             lead = team.get("leader_key") or ""
@@ -930,6 +958,10 @@ class TeamRunner:
             meta["mention_all"] = True
         if via:
             meta["via_core"] = {k: str(via.get(k) or "") for k in ("correlation_id", "kenh")}
+        if held:
+            # The chat keeps the quote; the turns this message starts, and every later one, read it without (owner_words).
+            meta[QUOTES_PERSON] = held
+            out["text"] = owner_words({"content": text, "meta": meta})
         if files:
             # 0.191.0: the attached files (already team documents) for the bubble to show as chips.
             meta["files"] = [{"name": str(f.get("name") or ""), "path": str(f.get("path") or ""),
@@ -1430,13 +1462,13 @@ class TeamRunner:
                 return None
             self.teams.queue_replies(team_id, int(message_id), [leader])
             self._publish_replies(team_id, int(message_id))
-            return {"team_id": team_id, "message_id": int(message_id), "text": msg["content"], "replies": [leader]}
+            return {"team_id": team_id, "message_id": int(message_id), "text": owner_words(msg), "replies": [leader]}
         if not self.teams.is_active_member(team_id, agent_key):
             raise TeamError(f"{self._name(team, agent_key)} không còn trong nhóm")
         if self.teams.retry_reply(team_id, int(message_id), agent_key) is None:
             return None
         self._publish_replies(team_id, int(message_id))
-        sub = {"team_id": team_id, "message_id": int(message_id), "text": msg["content"], "replies": [agent_key]}
+        sub = {"team_id": team_id, "message_id": int(message_id), "text": owner_words(msg), "replies": [agent_key]}
         if self._volunteered(team_id, int(message_id), agent_key):
             # Thử lại một lượt tự lên tiếng giữ đúng vai tự phát (không biến thành lời gọi trực tiếp).
             sub["volunteers"] = [agent_key]
@@ -1855,7 +1887,7 @@ class TeamRunner:
             msg = {}   # G1: a person's message is never handed to an agent turn
         who = ("Chủ nhóm" if msg.get("author_kind") == "owner" else
                await self._io(self._name, team, msg.get("author_ref") or ""))
-        text = str(msg.get("content") or "")
+        text = owner_words(msg)
         clarify = str(decision.get("ask_clarify") or "") if decision.get("kind") == "clarify" else ""
         if clarify:
             # Gợi ý câu hỏi là chữ của model phán xử: chỉ là dữ liệu trong <chat_data>; câu nói ra do chính agent viết.
@@ -1937,6 +1969,8 @@ class TeamRunner:
         if not team or team["status"] != "active":
             return None
         msg = self.sessions.team_message(team["session_id"], int(mid)) or {}
+        if msg.get("author_kind") in PERSON_MADE:
+            return None
         rel = {a["agent_key"]: a for a in allowed}
         members = []
         for m in self._judge_members(team, only=set(rel)):
@@ -2001,7 +2035,7 @@ class TeamRunner:
         return {"team_id": team_id, "team_name": team["name"], "context_ref": f"team:{team_id}", "kind": "wait",
                 "source_event": "rejudge:" + "-".join(str(w["id"]) for w in waits), "root_ref": first["root_ref"],
                 "reply_to": mid, "via": author or "",
-                "message": {"id": mid, "text": str(msg.get("content") or ""), "author_kind": msg.get("author_kind"),
+                "message": {"id": mid, "text": owner_words(msg), "author_kind": msg.get("author_kind"),
                             "author_key": author or "", "author_name": self._name(team, author) if author else ""},
                 "members": members, "caps": self._judge_caps(team), "history": self._judge_history(team)}
 
@@ -2539,7 +2573,7 @@ class TeamRunner:
             start = max(0, at - 60)
             snippet = ("..." if start else "") + text[start:start + 200] + ("..." if start + 200 < len(text) else "")
             out.append({"id": m["id"], "ts": m["ts"], "author_kind": m["author_kind"], "author_ref": m["author_ref"],
-                        "task_id": m.get("task_id"), "snippet": snippet})
+                        "task_id": m.get("task_id"), "snippet": snippet, **self.answer_names(team, m)})
             if m["author_kind"] == "member":
                 import team_people
                 out[-1]["author_name"] = team_people.display_name(m["author_ref"])
@@ -2637,11 +2671,18 @@ class TeamRunner:
             self._pulse("record_task_event", event, context_ref=f"team:{team_id}", agents=agents, source_ref_=source,
                         subject_ref=subject, wake_why=wake_why)
 
+    def answer_names(self, team: dict, msg: dict) -> dict:
+        """What the owner's page shows on a group answer: the assistant's name and who it answers. {} for any other."""
+        if msg.get("author_kind") != GROUP_ANSWER:
+            return {}
+        import team_people
+        return {"author_name": self._name(team, msg.get("author_ref") or ""), "answer_to": team_people.asker_name(msg)}
+
     def message_view(self, team: dict, msg: dict, reaction: Any = _UNPINNED) -> dict:
         """Tin nhóm cho gói WS và trang tin: reaction của chủ, reaction của agent (chip riêng, chỉ đọc), `content_sha`."""
         sid = team["session_id"]
         mid = int(msg["id"])
-        out = dict(msg)
+        out = dict(msg, **self.answer_names(team, msg))
         out["reaction"] = self.teams.reaction_of(sid, mid) if reaction is _UNPINNED else reaction
         out["agent_reactions"] = self.agent_reactions_view(team, self.teams.agent_reactions_for(sid, [mid]).get(mid))
         out.setdefault("content_sha", _sha(msg.get("content") or ""))
@@ -2733,6 +2774,8 @@ class TeamRunner:
             msg = self.sessions.team_message(team["session_id"], fb["message_id"])
             if msg is None:
                 continue   # tin không còn (phiên bị xoá bớt): phản hồi không còn ngữ cảnh, bỏ
+            if msg.get("author_kind") in PERSON_MADE:
+                continue   # its words come from a person of the team
             if shown is not None:
                 shown.add(int(fb["message_id"]))
             excerpt = re.sub(r"\s+", " ", str(msg.get("content") or "")).strip()
@@ -2766,7 +2809,7 @@ class TeamRunner:
                 # it never steers the next turn. Owner: only the owner's reactions teach, never an assistant's.
                 continue
             msg = self.sessions.team_message(team["session_id"], fb["message_id"])
-            if msg is None:
+            if msg is None or msg.get("author_kind") in PERSON_MADE:
                 continue
             excerpt = re.sub(r"\s+", " ", str(msg.get("content") or "")).strip()[:FEEDBACK_EXCERPT]
             who = self._name(team, str(fb["reactor"])[len("agent:"):])
@@ -2884,7 +2927,7 @@ class TeamRunner:
                 continue
             input_ids.add(int(ref))
             who = "Chủ nhóm" if m["author_kind"] == "owner" else self._name(team, m["author_ref"])
-            content = str(m["content"] or "")
+            content = owner_words(m)
             report = (m.get("meta") or {}).get("report")
             if report and (report.get("summary") or report.get("files")):
                 body = team_step_report.input_text(content, report, INPUT_CHARS, m["id"])

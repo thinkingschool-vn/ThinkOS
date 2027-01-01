@@ -181,9 +181,27 @@ DM_REACTION_SNAPSHOT_SUFFIX = ".pre-0.154.0"
 # Tin nhóm được ghim làm quyết định: `meta_json` do json.dumps mặc định ghi `"decision": true` (T4, 0.170.0).
 TEAM_DECISION_LIKE = '%"decision": true%'
 # Who can write a team message. "member" (G1, 2026-12-17) is a signed-in person who is not the owner: `author_ref` holds
-# their account id. Their messages are left out of every read that feeds an agent prompt (`_NOT_PEOPLE`).
-TEAM_AUTHOR_KINDS = ("owner", "agent", "system", "member")
-_NOT_PEOPLE = "AND COALESCE(author_kind, '') != 'member' "
+# their account id. GROUP_ANSWER is an assistant's answer in a team with people, both as `role` and as `author_kind`:
+# it is written from staff members' words, so it is not the "agent" whose words the owner's turns read. `author_ref` is
+# the agent_key; meta holds `asker` (account id) and, when not everybody may read it, `audience` (account ids).
+# Messages of the PERSON_MADE kinds are left out of every read that feeds an agent prompt (`_NOT_PEOPLE`).
+GROUP_ANSWER = "group_answer"
+PERSON_MADE = ("member", GROUP_ANSWER)
+TEAM_AUTHOR_KINDS = ("owner", "agent", "system") + PERSON_MADE
+_NOT_PEOPLE = "AND COALESCE(author_kind, '') NOT IN (%s) " % ", ".join("'%s'" % k for k in PERSON_MADE)
+# Meta key of an owner message that quotes a PERSON_MADE message on top: the id of the quoted one.
+QUOTES_PERSON = "quotes_person"
+
+
+def owner_words(msg: Optional[Dict[str, Any]]) -> str:
+    """The text of a team message as a prompt may read it. An owner message that quotes a person's words loses its
+    quoted lines ("> ..."): they are staff words inside a message whose author is the owner."""
+    text = str((msg or {}).get("content") or "")
+    if not ((msg or {}).get("meta") or {}).get(QUOTES_PERSON):
+        return text
+    return "\n".join(line for line in text.split("\n") if not line.startswith(">")).strip()
+
+
 _DM_REACTION_SQL = """
 CREATE TABLE IF NOT EXISTS dm_reactions (
     session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
@@ -1169,13 +1187,18 @@ class SessionStore:
 
         G1 (2026-12-17): `author_kind="member"` is a signed-in person who is not the owner, `author_ref` their account
         id; anything else there is refused. A resend whose `client_msg_id` names a message of another author is refused
-        too (ValueError), so one person cannot claim or replay another's message."""
+        too (ValueError), so one person cannot claim or replay another's message.
+
+        GROUP_ANSWER is taken only as role and author kind together, with the assistant's key: half of it would read as
+        an ordinary message somewhere."""
         if author_kind not in TEAM_AUTHOR_KINDS:
             raise ValueError("author_kind không hợp lệ")
         if author_kind == "member":
             uid = identity.clean_user_id(author_ref)
             if not uid or uid != author_ref or uid == identity.OWNER_ID:
                 raise ValueError("a member message needs the account id of a person who is not the owner")
+        if GROUP_ANSWER in (role, author_kind) and (role != author_kind or not str(author_ref or "").strip()):
+            raise ValueError("a group answer needs its own role, its own author kind and the key of its assistant")
         now = time.time()
         meta_json = json.dumps(meta, ensure_ascii=False) if meta else None
 
@@ -1184,7 +1207,8 @@ class SessionStore:
                 row = conn.execute("SELECT id, author_kind, author_ref FROM messages WHERE session_id=? "
                                    "AND client_msg_id=?", (session_id, client_msg_id)).fetchone()
                 if row is not None:
-                    if "member" in (author_kind, row[1]) and (row[1], row[2] or "") != (author_kind, author_ref or ""):
+                    if ((author_kind in PERSON_MADE or row[1] in PERSON_MADE)
+                            and (row[1], row[2] or "") != (author_kind, author_ref or "")):
                         raise ValueError("client_msg_id belongs to a message of another author")
                     return int(row[0]), False
             cur = conn.execute(
@@ -1238,12 +1262,14 @@ class SessionStore:
         """Tin của phiên nhóm có id lớn hơn `after_id` (tin mới kể từ lượt trước của một agent), xếp xuôi, tối đa `limit`
         tin GẦN NHẤT.
 
-        `people=False` (G1): leave out the messages of signed-in people. Every read that feeds an agent or judge prompt
-        asks this way: agent turns run with the owner's rights, so a person's words never reach them."""
+        `people=False` (G1): leave out the messages of signed-in people, the answers written from them, and the lines
+        of an owner message that quote either. Every read that feeds an agent or judge prompt asks this way: agent turns
+        run with the owner's rights, so a person's words never reach them."""
         rows = self._read(f"SELECT {self._TEAM_COLS} FROM messages WHERE session_id = ? AND id > ? "
                           + ("" if people else _NOT_PEOPLE) + "ORDER BY id DESC LIMIT ?",
                           (session_id, int(after_id), max(1, int(limit))))
-        return [self._team_msg(r) for r in reversed(rows)]
+        out = [self._team_msg(r) for r in reversed(rows)]
+        return out if people else [dict(m, content=owner_words(m)) for m in out]
 
     def team_message(self, session_id: str, message_id: int) -> Optional[Dict[str, Any]]:
         rows = self._read(f"SELECT {self._TEAM_COLS} FROM messages WHERE session_id = ? AND id = ?",
@@ -1359,8 +1385,8 @@ class SessionStore:
 
     def last_message_id_by(self, session_id: str, author_ref: str) -> int:
         """Mã tin mới nhất do `author_ref` (agent_key) viết trong phiên nhóm; 0 nếu chưa có. Khối ngữ cảnh nhóm lấy tin
-        mới kể từ đây (spec 11.2)."""
-        rows = self._read("SELECT MAX(id) FROM messages WHERE session_id = ? AND author_ref = ?",
+        mới kể từ đây (spec 11.2). A group answer is not such a turn: it read another history, with other rights."""
+        rows = self._read("SELECT MAX(id) FROM messages WHERE session_id = ? AND author_ref = ? AND author_kind = 'agent'",
                           (session_id, str(author_ref or "")))
         return int(rows[0][0] or 0) if rows else 0
 
@@ -1373,13 +1399,14 @@ class SessionStore:
     def team_decisions(self, session_id: str, limit: int = 20) -> List[Dict[str, Any]]:
         """Tin chủ nhóm ghim làm quyết định ("Sổ quyết định", spec 11.2), cũ trước, tối đa `limit` tin gần nhất.
 
-        G1: never a person's message. Pinned decisions are instructions every agent turn follows, with the owner's
-        rights, and the route refuses to pin one; this keeps any that slipped in out of the prompt too."""
+        G1: never a person's message, nor the quoted lines of one. Pinned decisions are instructions every agent turn
+        follows, with the owner's rights, and the route refuses to pin one; this keeps any that slipped in out of the prompt too."""
         # Mẫu LIKE viết thẳng (không qua tham số) để SQLite dùng được chỉ mục từng phần `idx_messages_team_decision`.
         rows = self._read(f"SELECT {self._TEAM_COLS} FROM messages WHERE session_id = ? AND meta_json LIKE "
                           f"'{TEAM_DECISION_LIKE}' {_NOT_PEOPLE}ORDER BY id DESC LIMIT ?",
                           (session_id, max(1, int(limit))))
-        return [m for m in (self._team_msg(r) for r in reversed(rows)) if m["meta"].get("decision") is True]
+        return [dict(m, content=owner_words(m)) for m in (self._team_msg(r) for r in reversed(rows))
+                if m["meta"].get("decision") is True]
 
     def update_team_message_meta(self, session_id: str, message_id: int, patch: Dict[str, Any]) -> bool:
         """Gộp `patch` vào meta của một tin nhóm (vd. gắn nhãn "Kết quả việc" khi việc xong)."""
