@@ -48,8 +48,11 @@ class _Fake(BaseHTTPRequestHandler):
 
     def do_POST(self):
         SEEN.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
-        ctype, raw = PLAN.pop(0) if PLAN else as_json({})
-        self.send_response(200)
+        reply = PLAN.pop(0) if PLAN else as_json({})
+        if isinstance(reply, _Held):
+            return reply.send(self)
+        status, ctype, raw = reply if len(reply) == 3 else (200, *reply)
+        self.send_response(status)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(raw)))
         self.end_headers()
@@ -63,6 +66,7 @@ engine.OPENAI_URL = BASE + "/v1/chat/completions"
 engine.ollama_local_url = lambda: BASE + "/ollama/v1/chat/completions"
 engine.ANTHROPIC_URL = BASE + "/v1/messages"
 engine.GROQ_URL = BASE + "/groq/v1/chat/completions"
+engine.OPENROUTER_URL = BASE + "/or/v1/chat/completions"
 
 TOOLS = [{"fn": "look_up", "server": "javis", "name": "look_up", "description": "look up",
           "schema": {"type": "object", "properties": {"id": {"type": "string"}}}}]
@@ -202,7 +206,10 @@ async def both_loops():
         # A gateway that sends no `usage`: another turn may still have used the limit up.
         heard = []
         evs = await turn(run, [make(tool="t1", tin=0, tout=0), make(text="done")], meter(heard))
-        check(f"{name}: a round without usage is noted too", heard == [(0, 0), (100, 10)], heard)
+        sent, call = len(json.dumps(SEEN[0], ensure_ascii=False)) / 4, len(json.dumps({"id": "t1"})) / 4
+        check(f"{name}: a round without usage is noted as an estimate",
+              len(heard) == 2 and abs(heard[0][0] - sent) < 30 and call <= heard[0][1] < call + 1
+              and heard[1] == (100, 10), (heard, sent))
         evs = await turn(run, [make(tool="t1", tin=0, tout=0), make(text="done")], meter([], stop_at=1))
         check(f"{name}: a round without usage can stop the turn",
               CALLS == [] and evs[-1]["type"] == "spend_stop" and len(SEEN) == 1, (kinds(evs), CALLS))
@@ -303,6 +310,184 @@ async def ollama_empty_retry():
           (kinds(evs), len(SEEN)))
 
 
+class _Held:
+    """A reply that sends its bytes and then keeps the connection open, as a provider still writing does. `after`
+    "drop" cuts the connection instead."""
+
+    def __init__(self, raw=None, after="hold"):
+        self.raw, self.after = raw, after
+
+    def send(self, handler):
+        if self.raw is None:
+            ARRIVED.set()
+            RELEASE.wait(10)
+            return
+        handler.send_response(200)
+        handler.send_header("Content-Type", "text/event-stream")
+        if self.after == "drop":
+            handler.send_header("Content-Length", str(len(self.raw) + 1000))
+        handler.end_headers()
+        handler.wfile.write(self.raw)
+        handler.wfile.flush()
+        if self.after == "hold":
+            RELEASE.wait(10)
+
+
+ARRIVED, RELEASE = threading.Event(), threading.Event()
+LONG = "x" * 4000
+
+
+def partial(name, usage=False, think=""):
+    """The start of a streamed answer: its text has arrived, its end has not."""
+    if name == "openai":
+        events = [{"choices": [{"index": 0, "delta": {"reasoning_content": think, "reasoning": think}}]}] if think else []
+        events.append({"choices": [{"index": 0, "delta": {"content": LONG}}]})
+        if usage:
+            events.append({"choices": [], "usage": {"prompt_tokens": 100, "completion_tokens": 10}})
+    else:
+        events = [{"type": "message_start", "message": {"usage": {"input_tokens": 70, "output_tokens": 1}}}]
+        if think:
+            events.append({"type": "content_block_delta", "index": 0,
+                           "delta": {"type": "thinking_delta", "thinking": think}})
+        events.append({"type": "content_block_delta", "index": 1, "delta": {"type": "text_delta", "text": LONG}})
+        if usage:
+            events.append({"type": "message_delta", "delta": {}, "usage": {"output_tokens": 10}})
+    return b"".join(b"data: " + json.dumps(e).encode() + b"\n\n" for e in events)
+
+
+async def stopped(run, reply, how, on_delta=True):
+    """One metered turn that ends early: what the meter heard once it is taken off."""
+    heard = []
+    PLAN[:] = [reply]
+    SEEN.clear()
+    ARRIVED.clear()
+    RELEASE.clear()
+    here = asyncio.Event()
+
+    async def one():
+        token = round_meter.bind(meter(heard))
+        gen = run()
+        try:
+            async for ev in gen:
+                if ev["type"] in ("delta", "text"):
+                    here.set()
+                    if how == "close":
+                        break
+        finally:
+            await gen.aclose()
+            round_meter.reset(token)
+
+    task = asyncio.create_task(one())
+    if how == "cancel":
+        if on_delta:
+            await asyncio.wait_for(here.wait(), 10)
+            await asyncio.sleep(0.2)          # whatever follows the text in the same reply is read too
+        else:
+            await asyncio.to_thread(ARRIVED.wait, 10)
+        task.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await task
+    RELEASE.set()
+    return heard
+
+
+async def rounds_that_do_not_end():
+    plain = {"openai": lambda: engine.groq_stream("k", "llama-test", ASK, "off"),
+             "anthropic": lambda: engine.anthropic_stream("k", "claude-test", ASK, "off"),
+             "openrouter": lambda: engine.openrouter_stream("k", "m/x", ASK, "off")}
+    ways = [(name, name, run) for name, (_make, run) in LOOPS.items()]
+    ways += [(f"{name} without tools", "anthropic" if name == "anthropic" else "openai", run)
+             for name, run in plain.items()]
+    for name, shape, run in ways:
+        for how in ("cancel", "close"):
+            heard = await stopped(run, _Held(partial(shape)), how)
+            tin = 70 if shape == "anthropic" else len(json.dumps(SEEN[0], ensure_ascii=False)) / 4
+            check(f"{name}: {how} after the text is noted once, as an estimate",
+                  len(heard) == 1 and abs(heard[0][0] - tin) < 30 and heard[0][1] == 1000, (heard, tin))
+        heard = await stopped(run, _Held(partial(shape, think="y" * 400)), "cancel")
+        check(f"{name}: the thinking is in the estimate, once", [h[1] for h in heard] == [1100], heard)
+        heard = await stopped(run, _Held(partial(shape, usage=True)), "cancel")
+        check(f"{name}: real numbers that arrived win over the estimate",
+              heard == [(70 if shape == "anthropic" else 100, 10)], heard)
+        heard = await stopped(run, _Held(), "cancel", on_delta=False)
+        check(f"{name}: stopped before the first byte counts what was sent",
+              len(heard) == 1 and heard[0][0] > 0 and heard[0][1] == 0, heard)
+        heard = []
+        await turn(run, [_Held(partial(shape), after="drop")], meter(heard))
+        check(f"{name}: an answer cut by the network is noted once", len(heard) == 1 and heard[0][1] == 1000, heard)
+        heard = []
+        evs = await turn(run, [(400, "application/json", b'{"error": {"message": "bad request"}}')], meter(heard))
+        check(f"{name}: a refused request costs nothing", heard == [] and "error" in kinds(evs), (heard, kinds(evs)))
+        evs = await turn(run, [_Held(partial(shape, usage=True), after="end")])
+        check(f"{name}: without a meter the usage event is as before",
+              usages(evs) == [(70 if shape == "anthropic" else 100, 10)], usages(evs))
+        heard = []
+        evs = await turn(run, [_Held(partial(shape, usage=True), after="end")], meter(heard))
+        check(f"{name}: a finished answer is noted with its real numbers, once",
+              heard == [(70 if shape == "anthropic" else 100, 10)] and usages(evs) == [], (heard, usages(evs)))
+
+    picture = [{"role": "user", "content": [{"type": "text", "text": "look"}, {
+        "type": "image_url", "image_url": {"url": "data:image/png;base64," + "A" * 400_000}}]}]
+    for name, run in {"openai": lambda: engine.openai_chat_with_mcp("k", "gpt-test", picture, "off", TOOLS, ROUTE),
+                      "anthropic": lambda: engine.anthropic_chat_with_mcp("k", "claude-test", picture, "off", TOOLS,
+                                                                          ROUTE)}.items():
+        heard = await stopped(run, _Held(), "cancel", on_delta=False)
+        check(f"{name}: a picture is not counted as text", len(heard) == 1 and 500 < heard[0][0] < 5000, heard)
+
+    # Nothing was ever sent: no connection, no cost.
+    real, heard = engine.GROQ_URL, []
+    engine.GROQ_URL = "http://127.0.0.1:1/v1/chat/completions"
+    try:
+        await turn(plain["openai"], [], meter(heard))
+    finally:
+        engine.GROQ_URL = real
+    check("no connection to the provider costs nothing", heard == [], heard)
+
+    # A round that broke uses the limit up: the turn is not run again past it.
+    heard = []
+    with contextlib.redirect_stderr(io.StringIO()):
+        evs = await turn(lambda: engine.thu_lai_khi_tam_thoi(LOOPS["openai"][1]),
+                         [(200, "text/event-stream",
+                           b'data: {"error": {"message": "overloaded", "code": 503}}\n\n')] * 3, meter(heard, stop_at=1))
+    check("a broken round that reaches the limit is not run again", len(SEEN) == 1 and kinds(evs)[-1] == "spend_stop",
+          (len(SEEN), kinds(evs), heard))
+
+
+async def meter_back_after_a_tool():
+    import mcp_client
+    real, seen = mcp_client.call_route, []
+
+    async def fails(*a, **k):
+        seen.append(round_meter.active())
+        raise RuntimeError("tool broke")
+
+    async def hangs(*a, **k):
+        seen.append(round_meter.active())
+        await asyncio.sleep(10)
+
+    async def one(tool):
+        mcp_client.call_route = tool
+        token = round_meter.bind(meter([]))
+        try:
+            await engine._call_tool_for_model(ROUTE, "look_up", {"id": "t1"})
+        except (RuntimeError, asyncio.CancelledError) as e:
+            return type(e).__name__, round_meter.active()
+        finally:
+            round_meter.reset(token)
+
+    try:
+        got = await one(fails)
+        check("the meter is back after a tool raises", got == ("RuntimeError", True) and seen == [False], (got, seen))
+        task = asyncio.create_task(one(hangs))
+        while len(seen) < 2:
+            await asyncio.sleep(0.01)
+        task.cancel()
+        got = await task
+        check("and after it is cancelled", got == ("CancelledError", True) and seen == [False, False], (got, seen))
+    finally:
+        mcp_client.call_route = real
+
+
 async def rust_stays_out():
     opened = []
 
@@ -331,6 +516,8 @@ async def main():
     await both_loops()
     await tools_run_without_the_meter()
     await ollama_empty_retry()
+    await rounds_that_do_not_end()
+    await meter_back_after_a_tool()
     await rust_stays_out()
     check("reset leaves no meter behind", not round_meter.active() and round_meter.note(5, 5) == "")
 

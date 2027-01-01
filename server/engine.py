@@ -20,7 +20,7 @@ import threading
 import time
 import uuid
 from datetime import datetime, timezone
-from contextlib import aclosing, asynccontextmanager
+from contextlib import aclosing, asynccontextmanager, contextmanager
 
 import httpx
 
@@ -69,8 +69,27 @@ def _request_usage(data, event_id):
             "cache_create": usage.get("cache_creation_input_tokens")}
 
 
+@contextmanager
+def _metered_send():
+    """Tell the round meter that a request goes out, and take it back when the provider was never reached."""
+    round_meter.sending()
+    try:
+        yield
+    except (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout):
+        round_meter.refused()
+        raise
+
+
 async def _observed_post(send):
     """Record every actual HTTP attempt, including retries and interrupted requests with unknown usage."""
+    with _metered_send():
+        response = await _observed_send(send)
+    if response.status_code != 200:
+        round_meter.refused()
+    return response
+
+
+async def _observed_send(send):
     if TEAM_REQUEST_OBSERVER.get() is None:
         return await send()
     event_id = uuid.uuid4().hex
@@ -89,8 +108,26 @@ async def _observed_post(send):
 async def _observed_stream(client, *args, **kwargs):
     event_id = uuid.uuid4().hex
     _observe_team_request({"event_id": event_id, "input": None, "output": None})
-    async with client.stream(*args, **kwargs) as response:
-        yield response, event_id
+    with _metered_send():
+        async with client.stream(*args, **kwargs) as response:
+            if response.status_code != 200:
+                round_meter.refused()
+            yield response, event_id
+
+
+def _seen_usage(data) -> None:
+    """Usage numbers of a round still streaming, for the round meter."""
+    if round_meter.active():
+        usage = _request_usage(data, None)
+        round_meter.seen(usage["input"], usage["output"])
+
+
+def _count_round(usage_in, usage_out, tin, tout, reply=None) -> tuple:
+    """One ended round: (the turn's tokens in, tokens out, why the turn must stop). A meter takes the round itself, so
+    the turn's total stays 0 and nothing is counted twice."""
+    if round_meter.active():
+        return usage_in, usage_out, round_meter.note(tin, tout, reply)
+    return usage_in + tin, usage_out + tout, ""
 
 
 def _c(vi: str, en: str) -> str:
@@ -638,15 +675,20 @@ async def _vong_stream(client_or_none, url, headers, payload, kieu, transport=No
                                 err = obj["error"] if isinstance(obj["error"], dict) else {"message": str(obj["error"])}
                                 break
                             piece = gom.them(obj)
+                            round_meter.received(obj.get("choices"))
+                            if gom.usage:
+                                _seen_usage({"usage": gom.usage})
                             if piece:
                                 da_nha = True
                                 yield {"type": "delta", "content": piece}
                             continue
                         t = obj.get("type")
+                        round_meter.received([obj.get("content_block"), obj.get("delta")])
                         if t == "message_start":
                             m = obj.get("message") or {}
                             msg_id = m.get("id")
                             usage.update(m.get("usage") or {})
+                            _seen_usage({"usage": {**usage, "output_tokens": None}, "content": []})
                         elif t == "content_block_start":
                             b = dict(obj.get("content_block") or {})
                             if b.get("type") == "tool_use":
@@ -674,6 +716,8 @@ async def _vong_stream(client_or_none, url, headers, payload, kieu, transport=No
                         elif t == "message_delta":
                             stop = (obj.get("delta") or {}).get("stop_reason") or stop
                             usage.update({k: v for k, v in (obj.get("usage") or {}).items() if v is not None})
+                            if (obj.get("usage") or {}).get("output_tokens"):
+                                _seen_usage({"usage": usage, "content": []})
                         elif t == "error":
                             err = obj.get("error") or {}
                             break
@@ -1326,6 +1370,7 @@ async def _openai_compat_stream(url, label, api_key, model, messages, reasoning,
         payload["reasoning_effort"] = api_effort(reasoning)
     payload.update(extra_payload or {})
     payload.update(fast_extra or {})   # Fast mode (0.164.0)
+    round_meter.begin(payload)
     try:
         timeout = httpx.Timeout(120.0, connect=15.0)
         async with httpx.AsyncClient(timeout=timeout, transport=transport) as client:
@@ -1372,6 +1417,8 @@ async def _openai_compat_stream(url, label, api_key, model, messages, reasoning,
                     if obj.get("usage"):
                         usage = obj["usage"]
                         _observe_team_request(_request_usage(obj, usage_event_id))
+                        _seen_usage(obj)
+                    round_meter.received(obj.get("choices"))
                     delta = (obj.get("choices") or [{}])[0].get("delta") or {}
                     if delta.get("reasoning") or delta.get("reasoning_content"):
                         thought = True      # thinking text is never shown, only remembered for the error below
@@ -1379,7 +1426,7 @@ async def _openai_compat_stream(url, label, api_key, model, messages, reasoning,
                     if c:
                         got = True
                         yield {"type": "text", "content": c}
-                if usage:
+                if usage and not round_meter.active():   # a meter notes the round itself
                     yield {"type": "usage", "input": usage.get("prompt_tokens", 0), "output": usage.get("completion_tokens", 0)}
                 if not got and thought:
                     yield _thought_without_answer(label)
@@ -1660,6 +1707,7 @@ async def _anthropic_stream_once(api_key, model, messages, reasoning="off", fast
     if sys_txt:
         payload["system"] = sys_txt
     _apply_anthropic_cache(payload)   # system + 3 msg cuối được cache → giảm ~75% input cost
+    round_meter.begin(payload)
     try:
         timeout = httpx.Timeout(120.0, connect=15.0)
         async with httpx.AsyncClient(timeout=timeout) as client:
@@ -1703,11 +1751,13 @@ async def _anthropic_stream_once(api_key, model, messages, reasoning="off", fast
                     except json.JSONDecodeError:
                         continue
                     t = obj.get("type")
+                    round_meter.received([obj.get("content_block"), obj.get("delta")])
                     if t == "message_start":
                         u = (obj.get("message") or {}).get("usage") or {}
                         request_usage = dict(u)
                         request_usage["output_tokens"] = None
                         _observe_team_request(_request_usage({"usage": request_usage, "content": []}, usage_event_id))
+                        _seen_usage({"usage": request_usage, "content": []})
                         usage_in = ((u.get("input_tokens") or 0) + (u.get("cache_read_input_tokens") or 0)
                                     + (u.get("cache_creation_input_tokens") or 0))
                     elif t == "content_block_delta":
@@ -1724,10 +1774,11 @@ async def _anthropic_stream_once(api_key, model, messages, reasoning="off", fast
                         if "output_tokens" in (obj.get("usage") or {}):
                             request_usage["output_tokens"] = obj["usage"]["output_tokens"]
                             _observe_team_request(_request_usage({"usage": request_usage, "content": []}, usage_event_id))
+                            _seen_usage({"usage": request_usage, "content": []})
                     elif t == "error":
                         yield {"type": "error", "content": f"{label}: {(obj.get('error') or {}).get('message', _c('lỗi', 'error'))}"}
                         return
-                if usage_in or usage_out:
+                if (usage_in or usage_out) and not round_meter.active():   # a meter notes the round itself
                     yield {"type": "usage", "input": usage_in, "output": usage_out}
                 if not got:
                     yield {"type": "error", "content": _c(f"{label} trả về rỗng (stop_reason={stop_reason}). Thử model khác trong Models.",
@@ -1906,6 +1957,7 @@ async def _openrouter_stream_once(api_key, model, messages, reasoning="off", fas
     payload.update(fast_extra)
     # Jittered retry - CHỈ cho transient (429/5xx hoặc network exception) và CHỈ khi chưa yield text.
     max_attempts = 3
+    round_meter.begin(payload)
     for attempt in range(1, max_attempts + 1):
         got_content = False
         scrubber = _ThinkScrubber()   # gỡ <think> inline; fresh mỗi attempt
@@ -1956,6 +2008,8 @@ async def _openrouter_stream_once(api_key, model, messages, reasoning="off", fas
                         if obj.get("usage"):
                             usage = obj["usage"]
                             _observe_team_request(_request_usage(obj, usage_event_id))
+                            _seen_usage(obj)
+                        round_meter.received(obj.get("choices"))
                         ch = (obj.get("choices") or [{}])[0]
                         if ch.get("finish_reason"):
                             finish = ch["finish_reason"]
@@ -1995,7 +2049,7 @@ async def _openrouter_stream_once(api_key, model, messages, reasoning="off", fas
                         yield notice_event(NOTICE_CUT_OFF, "\n\n" + notes.get(finish, _c(
                             f"⚠️ Stream kết thúc bất thường (finish_reason={finish}).",
                             f"⚠️ The stream ended abnormally (finish_reason={finish}).")), detail=f"finish_reason={finish}")
-                    if usage:
+                    if usage and not round_meter.active():   # a meter notes the round itself
                         yield {"type": "usage", "input": usage.get("prompt_tokens", 0), "output": usage.get("completion_tokens", 0)}
                     return  # success → thoát vòng retry
         except _RetryStream as rs:
@@ -2844,6 +2898,10 @@ async def _cc_tool_loop(url, headers, model, messages, mcp_tools, mcp_route, rea
                 if requirement != "required" else "required"
             )
         payload.update(reasoning_extra or {})
+        stop = round_meter.begin(payload)
+        if stop:
+            yield {"type": "spend_stop", "content": stop}
+            return
         async def _gui(payload=payload):
             async with httpx.AsyncClient(timeout=httpx.Timeout(180, connect=15), transport=transport) as client:
                 r = await _observed_post(lambda: client.post(url, headers=headers, json=payload))
@@ -2887,14 +2945,11 @@ async def _cc_tool_loop(url, headers, model, messages, mcp_tools, mcp_route, rea
                             and not msg.get("reasoning") and not msg.get("reasoning_content")):
                         tin = (empty.get("usage") or {}).get("prompt_tokens") or 0
                         tout = (empty.get("usage") or {}).get("completion_tokens") or 0
-                        if round_meter.active():
-                            stop = round_meter.note(tin, tout)
-                            if stop:
-                                yield {"type": "spend_stop", "content": stop}
-                                return
-                        else:
-                            usage_in += tin
-                            usage_out += tout
+                        usage_in, usage_out, stop = _count_round(usage_in, usage_out, tin, tout)
+                        if stop:
+                            yield {"type": "spend_stop", "content": stop}
+                            return
+                        round_meter.begin(payload)
                         r = await _gui()
             else:
                 r = await _gui_vong(_gui, label)
@@ -2975,13 +3030,8 @@ async def _cc_tool_loop(url, headers, model, messages, mcp_tools, mcp_route, rea
             yield ev_loi_exc(_c(f"{label} lỗi", f"{label} error"), e)
             return
         u = data.get("usage") or {}   # cộng dồn token mọi vòng (kể cả vòng gọi tool)
-        tin, tout = u.get("prompt_tokens", 0) or 0, u.get("completion_tokens", 0) or 0
-        stop = ""
-        if round_meter.active():   # the meter takes the round, so the turn's total stays 0
-            stop = round_meter.note(tin, tout)
-        else:
-            usage_in += tin
-            usage_out += tout
+        usage_in, usage_out, stop = _count_round(
+            usage_in, usage_out, u.get("prompt_tokens", 0) or 0, u.get("completion_tokens", 0) or 0, data.get("choices"))
         msg = ((data.get("choices") or [{}])[0]).get("message") or {}
         tcs = msg.get("tool_calls") or []
         if tcs:
@@ -3651,6 +3701,10 @@ async def anthropic_chat_with_mcp(api_key, model, messages, reasoning, mcp_tools
             hdr = {**headers, **fast_h}
             if lprov not in _THINKING_BINDING_OFF:
                 hdr = _with_beta(hdr, _anthropic_thinking_binding(payload, model, compat))
+            stop = round_meter.begin(payload)
+            if stop:
+                yield {"type": "spend_stop", "content": stop}
+                return
             vong_hien = ""
             try:
                 if stream_vong_bat(lprov):
@@ -3713,14 +3767,8 @@ async def anthropic_chat_with_mcp(api_key, model, messages, reasoning, mcp_tools
             _u = data.get("usage") or {}   # cộng dồn token mọi vòng tool
             tin = ((_u.get("input_tokens") or 0) + (_u.get("cache_read_input_tokens") or 0)
                    + (_u.get("cache_creation_input_tokens") or 0))
-            tout = _u.get("output_tokens") or 0
-            stop = ""
-            if round_meter.active():   # the meter takes the round, so the turn's total stays 0
-                stop = round_meter.note(tin, tout)
-            else:
-                usage_in += tin
-                usage_out += tout
             blocks = data.get("content") or []
+            usage_in, usage_out, stop = _count_round(usage_in, usage_out, tin, _u.get("output_tokens") or 0, blocks)
             tool_uses = [b for b in blocks if b.get("type") == "tool_use"]
             if tool_uses and data.get("stop_reason") == "tool_use":
                 if stop:
