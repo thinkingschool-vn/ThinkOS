@@ -1,0 +1,206 @@
+/* page-app.js - the Staff page itself: what it knows (P.S), loading it, which tab and whom it shows, and drawing that.
+
+   The open tab and person are in the address after "#", so a phone's Back button leaves a person for the list. */
+(function (root) {
+  "use strict";
+
+  var P = root.ThinkStaff, el = P.el, w = P.w;
+  var host = document.getElementById("stHost");
+  var phone = root.matchMedia("(max-width: 860px)");
+  // state: api/state; options: api/options, the owner's only; failed: why there is no state; notices: what has to be read.
+  var S = P.S = { state: null, options: null, owner: false, failed: null, notices: [], route: P.routeOf(root.location.hash), stepped: false };
+
+  P.ctx = function () { return Object.assign({ lang: P.lang() }, S.options, S.state); };
+
+  // ---- talking to the server ----
+
+  var loads = 0;
+  P.reload = function () {
+    var mine = ++loads;
+    return P.get("api/state").then(function (r) {
+      var owner = r.ok && r.role === "owner";
+      return (owner ? P.get("api/options") : Promise.resolve(null)).then(function (o) {
+        if (mine !== loads) return;             // a later look is on its way: that one is newer
+        var bad = !r.ok ? r : o && !o.ok ? o : null;
+        if (bad && S.state && bad.code !== "store_broken" && bad.status !== 401 && bad.status !== 403) {
+          P.notice("error", bad.error);         // what is on the page stays, and the line says it may be old
+          return;
+        }
+        S.failed = bad;
+        S.owner = owner;
+        S.state = bad ? null : r;
+        S.options = bad ? null : o;
+        draw();
+      });
+    });
+  };
+  // One action, against the version this page shows. When somebody else was faster the new state is loaded first.
+  P.act = function (path, body) {
+    return P.post(path, Object.assign({ rev: S.state.rev }, body)).then(function (r) {
+      if (typeof r.rev === "number" && S.state && r.code !== "stale") S.state = Object.assign({}, S.state, { rev: r.rev });
+      if (r.code !== "stale") return r;
+      return P.reload().then(function () { return Object.assign({}, r, { error: w("stale_loaded") }); });
+    });
+  };
+  // An action with no dialog of its own: what went wrong stands at the top of the page.
+  P.direct = function (path, body, done) {
+    if (S.busy) return;
+    S.busy = true;
+    P.act(path, body).then(function (r) {
+      S.busy = false;
+      if (!r.ok) { P.notice("error", r.error); return; }
+      done(r);
+      P.reload();
+    });
+  };
+
+  // ---- lines that stay until they are closed ----
+
+  P.notice = function (kind, text) {
+    S.notices = S.notices.filter(function (n) { return n.text !== text; }).concat([{ kind: kind, text: text }]);
+    drawNotices();
+  };
+  // Invite links that a change took back: their owners are named, since a new one has to be made.
+  P.saved = function (answer) {
+    var names = (answer.links_ended || []).map(function (id) {
+      var person = S.state && S.state.people.find(function (p) { return p.id === id; });
+      return person ? person.name : id;
+    });
+    if (names.length) P.notice("warn", w("links_ended", { names: names.join(", ") }));
+  };
+  function drawNotices() {
+    var box = document.getElementById("stNotices");
+    if (!box) return;
+    P.fill(box, S.notices.map(function (n) {
+      var line = P.note(n.kind, n.text);
+      line.append(P.iconButton("x", w("close"), function () { S.notices = S.notices.filter(function (m) { return m !== n; }); drawNotices(); }));
+      return line;
+    }));
+  }
+
+  // ---- where the page is ----
+
+  P.go = function (route) {
+    var into = phone.matches && route.id && !S.route.id;
+    S.route = route;
+    S.notices = S.notices.filter(function (n) { return n.kind !== "error"; });
+    if (into) { S.stepped = true; root.history.pushState(null, "", P.hashOf(route)); }
+    else root.history.replaceState(null, "", P.hashOf(route));
+    draw();
+    if (route.id && phone.matches) toDetail();
+  };
+  function toDetail() {
+    root.scrollTo(0, 0);
+    var title = host.querySelector(".st-detail h2");
+    if (title) title.focus({ preventScroll: true });
+  }
+  function back() {
+    if (S.stepped) { root.history.back(); return; }
+    P.go({ tab: S.route.tab, id: "" });
+  }
+  function moved() {
+    var left = S.route;
+    S.stepped = false;
+    S.route = P.routeOf(root.location.hash);
+    draw();
+    if (left.id && !S.route.id) focusOn((left.tab === "teams" ? "team-" : "person-") + left.id);
+  }
+
+  // ---- drawing ----
+
+  function tabs() {
+    var ids = P.TABS.filter(function (t) { return S.owner || t !== "settings"; });
+    return el("div", { class: "uk-tabs", role: "tablist", on: { keydown: function (e) {
+      var step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+      if (!step) return;
+      e.preventDefault();
+      var next = ids[(ids.indexOf(S.route.tab) + step + ids.length) % ids.length];
+      P.go({ tab: next, id: "" });
+      focusOn("tab-" + next);
+    } } }, ids.map(function (t) {
+      var on = S.route.tab === t;
+      return el("button", { type: "button", class: "uk-tab", role: "tab", id: "stTab-" + t, "data-k": "tab-" + t, "aria-selected": on ? "true" : "false",
+        "aria-controls": "stPanel", tabindex: on ? null : "-1", on: { click: function () { P.go({ tab: t, id: "" }); } } }, w("tab_" + t));
+    }));
+  }
+  function company() { return S.state.company_brain && !S.state.company_brain.missing; }
+  P.mayInvite = function () { return S.owner ? !!company() : S.state.ready && Object.keys(S.state.teams).length > 0; };
+
+  // What keeps anybody from being invited, in words, and the way out of it for the owner.
+  function hurdle() {
+    if (S.owner && !company()) {
+      return P.note("warn", w(S.state.company_brain ? "brain_gone" : "brain_missing"), S.route.tab === "settings" ? null : P.button(w("brain_choose"), "", P.openBrain));
+    }
+    return S.owner || S.state.ready ? null : P.note("info", w("not_ready"));
+  }
+  function mainButton() {
+    if (S.route.tab === "teams" && S.owner) return P.button([P.icon("plus"), w("team_new")], "pri", function () { P.openTeam(""); }, { "data-k": "new" });
+    return S.route.tab === "people" && P.mayInvite() ? P.button([P.icon("plus"), w("invite")], "pri", P.openInvite, { "data-k": "new" }) : null;
+  }
+
+  function firstOf(part) {
+    if (phone.matches) return "";
+    if (part === "teams") {
+      return Object.keys(S.state.teams).sort(function (a, b) { return S.state.teams[a].name.localeCompare(S.state.teams[b].name, P.locale()); })[0] || "";
+    }
+    return (S.state.people.slice().sort(P.byName)[0] || {}).id || "";
+  }
+  // The list and who is open in it: side by side on a computer, one after the other on a phone.
+  function split(part) {
+    var id = S.route.id || firstOf(part), named = part === "teams" ? P.teams : P.people;
+    var aside = id ? el("section", { class: "st-detail", "aria-label": w("details") },
+      el("div", { class: "st-back" }, P.button([P.icon("back"), w("tab_" + part)], "txt", back)), named.detail(id)) : null;
+    return el("div", { class: "st-split" + (S.route.id ? " st-open" : "") + (aside ? "" : " st-alone") },
+      el("section", { class: "st-list", "aria-label": w("tab_" + part) }, named.list(id)), aside);
+  }
+
+  function content() {
+    if (S.failed) {
+      return el("div", { class: "st-first" }, el("h2", {}, w(S.failed.code === "store_broken" ? "broken_title" : "failed_title")),
+        el("p", { role: "alert" }, S.failed.error), S.failed.code === "store_broken" ? el("p", {}, w("broken_text")) : null,
+        el("div", { class: "st-actions" }, P.button(w("retry"), "pri", function () { P.reload(); }, { "data-k": "retry" })));
+    }
+    if (!S.state) return el("div", { class: "st-first" }, P.loading(5));
+    if (S.owner && S.state.needs_password) return P.needsPassword();
+    if (S.owner && !S.state.company_brain && !S.state.people.some(function (p) { return p.record; })) return P.firstUse();
+    if (S.route.tab === "settings" && !S.owner) S.route = { tab: "people", id: "" };
+    var inside = S.route.tab === "settings" ? el("div", { class: "st-settings" }, P.settings()) : split(S.route.tab);
+    return [el("header", { class: "st-top" + (S.route.id ? " st-top-open" : "") }, tabs(), mainButton()),
+      el("div", { id: "stNotices", class: "st-notices", "aria-live": "polite" }), hurdle(),
+      el("main", { id: "stPanel", role: "tabpanel", "aria-labelledby": "stTab-" + S.route.tab }, inside)];
+  }
+  function focusOn(key) {
+    var node = Array.prototype.find.call(host.querySelectorAll("[data-k]"), function (n) { return n.getAttribute("data-k") === key; });
+    if (node) node.focus({ preventScroll: true });
+  }
+  P.focusOn = focusOn;
+  // Drawn anew each time; the focus goes back to what it was on, and the two columns stay where they were scrolled to.
+  function draw() {
+    var key = host.contains(document.activeElement) && document.activeElement.getAttribute("data-k");
+    var at = [".st-list", ".st-detail"].map(function (q) { var n = host.querySelector(q); return [q, n ? n.scrollTop : 0]; });
+    var shown = host.getAttribute("data-shown"), now = P.hashOf(S.route);
+    P.fill(host, content());
+    drawNotices();
+    at.forEach(function (a) { var n = host.querySelector(a[0]); if (n && (a[0] === ".st-list" || shown === now)) n.scrollTop = a[1]; });
+    host.setAttribute("data-shown", now);
+    if (key) focusOn(key);
+  }
+
+  // ---- starting ----
+
+  root.addEventListener("popstate", moved);
+  phone.addEventListener("change", draw);
+  root.addEventListener("javis:i18n", draw);
+  root.addEventListener("storage", function (e) { if (e.key === "javis.ui_lang" && e.newValue) root.JavisI18n.init(e.newValue); });
+  document.addEventListener("visibilitychange", function () {       // money and links go on while nobody looks
+    if (!document.hidden && S.state && !document.querySelector("dialog[open]")) P.reload();
+  });
+  draw();
+  // The language is known once the dashboard's words are there: waiting for it keeps the page from being drawn in another
+  // one first. Without an answer the page starts anyway.
+  if (root.JavisI18n && !root.JavisI18n.ready()) {
+    var start = function () { if (!loads) P.reload(); };
+    root.addEventListener("javis:i18n", start, { once: true });
+    setTimeout(start, 2000);
+  } else P.reload();
+})(window);

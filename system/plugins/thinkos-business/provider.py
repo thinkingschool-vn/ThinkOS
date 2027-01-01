@@ -9,7 +9,7 @@ import sys
 import threading
 from typing import Callable, Mapping, Optional
 
-from . import grants
+from . import grants, pages
 from .sign_ins import CARDS, SignIns
 from .store import Store, Unreadable
 
@@ -19,8 +19,7 @@ KINDS = ["background", "spend", "agent", "ai_account", "model_limit"]
 # The plugin's own pages and routes, under this address, and who may open them.
 ROOT = "/ext/thinkos-business"
 EVERYONE_PATHS = frozenset({"ai.js", "api/ai"})
-MANAGER_PATHS = frozenset({"", "page.js", "page.css", "api/state", "api/invite", "api/invite-again", "api/lock",
-                           "api/unlock"})
+MANAGER_PATHS = frozenset({"", *pages.FILES, "api/state", "api/invite", "api/invite-again", "api/lock", "api/unlock"})
 
 
 class _People:

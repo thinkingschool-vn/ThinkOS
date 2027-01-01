@@ -13,7 +13,7 @@ import accounts
 import identity
 import security_log
 
-from . import live
+from . import live, pages
 from .errors import Refused
 from .people import Actions
 from .store import Unreadable
@@ -30,6 +30,7 @@ ACCOUNT_ERRORS = {"bad_id": "bad_id", "taken": "taken", "unknown": "unknown_pers
 
 
 def register(ctx) -> None:
+    pages.register(ctx)
     for path, view in GETS.items():
         ctx.register_http(path, _get(view))
     ctx.register_http("api/owned", _owned)

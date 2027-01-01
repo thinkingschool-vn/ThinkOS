@@ -1,8 +1,7 @@
 """ThinkOS Business: people, teams and what each of them may do.
 
-Being built. It answers the core's permission questions from its register (store.py) and has the routes that edit it;
-there is no page yet. What a person has is worked out in grants.py, the answers are in provider.py, the actions in
-people.py."""
+It answers the core's permission questions from its register (store.py), and the Staff page edits that register. What a
+person has is worked out in grants.py, the answers are in provider.py, the actions in people.py, the page in pages.py."""
 from . import live, provider, routes
 
 
