@@ -14,17 +14,19 @@ use std::{
 use hyper::{server::conn::http1, service::service_fn};
 use hyper_util::rt::{TokioIo, TokioTimer};
 use socket2::{Domain, Protocol, Socket, Type};
+use thinkos_config::RustEngine;
 use thiserror::Error;
 use tokio::{
     net::{TcpListener, TcpStream, lookup_host},
     signal,
     sync::watch,
-    task::JoinSet,
+    task::{JoinHandle, JoinSet},
     time::{sleep, timeout},
 };
 
 use crate::{
     App, Config,
+    line::{Crates, Line},
     python::{PythonError, PythonSide, RestartPolicy, stopped, supervise},
 };
 
@@ -158,7 +160,7 @@ fn loopback_is_free(address: SocketAddr) -> io::Result<()> {
     socket.bind(&address.into())
 }
 
-fn listen(address: SocketAddr) -> io::Result<TcpListener> {
+pub(crate) fn listen(address: SocketAddr) -> io::Result<TcpListener> {
     let socket = Socket::new(
         Domain::for_address(address),
         Type::STREAM,
@@ -187,9 +189,10 @@ fn listen(address: SocketAddr) -> io::Result<TcpListener> {
 /// Serves `listeners` with the Python side behind it, until `shutdown` completes or Python cannot be kept running.
 pub async fn run(
     listeners: Listeners,
-    python: PythonSide,
+    mut python: PythonSide,
     app_root: &std::path::Path,
     rust_reads: bool,
+    rust_engine: RustEngine,
     shutdown: impl Future<Output = ()>,
 ) -> Result<(), ServeError> {
     let (current, upstream) = watch::channel(None);
@@ -199,6 +202,9 @@ pub async fn run(
         App::new(upstream, app_root).with_rust_reads(rust_reads),
         until(stopping.clone()),
     ));
+    // Apart from `stop`: Python ends its turns first, which still need their lines.
+    let (hang_up, hung_up) = watch::channel(false);
+    let line = open_line(rust_engine, &mut python, hung_up).await;
     let policy = RestartPolicy::default();
     let supervisor = supervise(&python, &policy, &current, stopping);
     tokio::pin!(supervisor);
@@ -212,6 +218,11 @@ pub async fn run(
             supervisor.await
         }
     };
+    // What still ran here has lost its Python. Dropping it takes no time, and is given little.
+    hang_up.send_replace(true);
+    if let Some(line) = line {
+        let _ = timeout(LAST_ANSWERS, line).await;
+    }
     let abort = server.abort_handle();
     match timeout(LAST_ANSWERS, server).await {
         Ok(Ok(served)) => served?,
@@ -220,6 +231,27 @@ pub async fn run(
     }
     tracing::info!("stopped");
     Ok(outcome?)
+}
+
+/// Without it Python does everything itself, so a port that cannot be opened is no reason not to start.
+async fn open_line(
+    wanted: RustEngine,
+    python: &mut PythonSide,
+    stop: watch::Receiver<bool>,
+) -> Option<JoinHandle<()>> {
+    if wanted == RustEngine::OFF {
+        return None;
+    }
+    match Line::bind(wanted, Crates).await {
+        Ok(line) => {
+            python.line = Some(line.door());
+            Some(tokio::spawn(line.serve(stop)))
+        }
+        Err(error) => {
+            tracing::error!(%error, "no line to Python: it runs the turns itself");
+            None
+        }
+    }
 }
 
 async fn until(mut stop: watch::Receiver<bool>) {

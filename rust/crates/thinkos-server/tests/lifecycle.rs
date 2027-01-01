@@ -48,6 +48,10 @@ fn main() -> ExitCode {
             the_reads_can_be_switched_off,
         ),
         trial(
+            "python_learns_of_a_line_that_its_key_opens",
+            python_learns_of_a_line_that_its_key_opens,
+        ),
+        trial(
             "python_ends_when_the_server_is_killed",
             python_ends_when_the_server_is_killed,
         ),
@@ -144,7 +148,7 @@ mod fake {
             env::var("JAVIS_HOST").unwrap(),
             env::var("JAVIS_PORT").unwrap()
         ));
-        thread::spawn(move || answer_all(&listener, &hello.key));
+        thread::spawn(move || answer_all(&listener, &hello));
         if mode == "slow" {
             thread::sleep(Duration::from_millis(700));
         }
@@ -182,8 +186,21 @@ mod fake {
         let _ = stdout.flush();
     }
 
+    fn ask_the_line(port: u16, key: &str) -> String {
+        let mut line = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        writeln!(
+            line,
+            r#"{{"v":1,"key":"{key}","open":"process","job":{{"program":"p","args":[],"env":[],"cwd":null}}}}"#
+        )
+        .unwrap();
+        let mut answer = String::new();
+        BufReader::new(line).read_line(&mut answer).unwrap();
+        answer
+    }
+
     /// Answers each request with what this process knows. "/crash" ends it instead.
-    fn answer_all(listener: &TcpListener, key: &str) {
+    fn answer_all(listener: &TcpListener, hello: &Hello) {
+        let key = &hello.key;
         for stream in listener.incoming() {
             let mut stream = stream.unwrap();
             let mut head = String::new();
@@ -195,9 +212,14 @@ mod fake {
             let key_matches = head.contains(&format!("x-thinkos-key: {key}\r\n"));
             let exposed = env::vars_os().any(|(_, value)| value.to_string_lossy().contains(key))
                 || env::args().any(|arg| arg.contains(key));
+            let line = match hello.line_port {
+                Some(port) if head.starts_with("GET /line ") => ask_the_line(port, key),
+                port => format!("{port:?}"),
+            };
             let offered = head.contains("x-thinkos-can: ");
-            let body =
-                format!("key_matches={key_matches} exposed={exposed} offered={offered} key={key}");
+            let body = format!(
+                "key_matches={key_matches} exposed={exposed} offered={offered} line={line} key={key}"
+            );
             write!(
                 stream,
                 "HTTP/1.1 200 OK\r\nconnection: close\r\ncontent-length: {}\r\n\r\n{body}",
@@ -342,6 +364,20 @@ fn the_reads_can_be_switched_off() {
     }
 }
 
+fn python_learns_of_a_line_that_its_key_opens() {
+    let server = Server::start("line", "serve");
+    server.get_when_ready();
+    let answer = server.get("/line").unwrap();
+    // Python speaks to the line with its key, and this kind of work is off unless asked for.
+    assert!(
+        answer.contains(r#"{"type":"refused","why":"off"}"#),
+        "{answer}"
+    );
+    let off = Server::start_with("no-line", "serve", ("THINKOS_RUST_ENGINE", "0"));
+    let answer = off.get_when_ready();
+    assert!(answer.contains("line=None"), "{answer}");
+}
+
 fn python_ends_when_the_server_is_killed() {
     let mut server = Server::start("killed", "serve");
     server.get_when_ready();
@@ -394,6 +430,7 @@ fn python(mode: &str) -> PythonSide {
             ("JAVIS_HOST", "127.0.0.1".into()),
             ("JAVIS_PORT", "1".into()),
         ],
+        line: None,
     }
 }
 

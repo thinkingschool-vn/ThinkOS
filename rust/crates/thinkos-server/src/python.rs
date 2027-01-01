@@ -20,7 +20,7 @@ use tokio::{
     time::timeout,
 };
 
-use crate::upstream::Upstream;
+use crate::{line::Door, upstream::Upstream};
 
 /// A longer line is passed on in pieces.
 const MAX_LINE: u64 = 64 * 1024;
@@ -33,6 +33,8 @@ pub struct PythonSide {
     pub program: PathBuf,
     pub script: PathBuf,
     pub env: Vec<(&'static str, OsString)>,
+    /// Where Python may hand work over.
+    pub line: Option<Door>,
 }
 
 impl PythonSide {
@@ -45,6 +47,7 @@ impl PythonSide {
                 ("JAVIS_HOST", host.into()),
                 ("JAVIS_PORT", port.to_string().into()),
             ],
+            line: None,
         }
     }
 
@@ -186,7 +189,11 @@ async fn run_once(
         .take()
         .map(|stdout| tokio::spawn(pass_output(stdout, tokio::io::stdout(), announce)));
     // Kept open for as long as Python should run: its end is the signal to stop.
-    let stdin = greet(stdin, &key).await;
+    if let Some(line) = &python.line {
+        line.open(&key);
+    }
+    let line_port = python.line.as_ref().map(|line| line.port);
+    let stdin = greet(stdin, &key, line_port).await;
 
     let mut run = Run { key, port: None };
     let ready_by = tokio::time::Instant::now() + policy.ready_timeout;
@@ -219,6 +226,9 @@ async fn run_once(
     };
     // Before the wait below: another program could take the port, and must not be sent the key.
     retire(current);
+    if let Some(line) = &python.line {
+        line.close();
+    }
     if let Some(mut output) = output
         && timeout(LAST_OUTPUT, &mut output).await.is_err()
     {
@@ -264,11 +274,12 @@ fn new_key() -> Result<String, PythonError> {
 }
 
 /// Sends the key. A process that ended already is noticed by whoever waits for it.
-async fn greet(stdin: Option<ChildStdin>, key: &str) -> Option<ChildStdin> {
+async fn greet(stdin: Option<ChildStdin>, key: &str, line_port: Option<u16>) -> Option<ChildStdin> {
     let mut stdin = stdin?;
     let hello = Hello {
         v: PROTOCOL_VERSION,
         key: key.to_owned(),
+        line_port,
     };
     let line = serde_json::to_string(&hello).ok()? + "\n";
     let sent = async {
