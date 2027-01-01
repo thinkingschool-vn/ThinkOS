@@ -6,6 +6,7 @@ members = [
     "crates/thinkos-store",
     "crates/thinkos-brain",
     "crates/thinkos-http",
+    "crates/thinkos-engine",
     "crates/thinkos-server",
 ]
 
@@ -78,6 +79,7 @@ tokio = { version = "1", features = [
 ] }
 thinkos-brain = { path = "crates/thinkos-brain" }
 thinkos-config = { path = "crates/thinkos-config" }
+thinkos-engine = { path = "crates/thinkos-engine" }
 thinkos-http = { path = "crates/thinkos-http" }
 thinkos-store = { path = "crates/thinkos-store" }
 thinkos-types = { path = "crates/thinkos-types" }

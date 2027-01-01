@@ -1,0 +1,28 @@
+[package]
+name = "thinkos-engine"
+description = "Talks to the model providers and runs the tool loop of a turn"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+bytes.workspace = true
+getrandom.workspace = true
+hyper.workspace = true
+regex.workspace = true
+serde.workspace = true
+# float_roundtrip: a number in the arguments of a tool keeps its exact value, as in Python.
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+thinkos-http.workspace = true
+thinkos-types.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+futures-util = { workspace = true, features = ["std"] }
+socket2.workspace = true
+
+[lints]
+workspace = true
