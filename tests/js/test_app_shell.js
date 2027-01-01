@@ -210,6 +210,14 @@ check("a plugin's words are escaped", !p.head().includes("<img src=x>") && p.hea
 p = load({ plugins: [PLUGIN("bo_nao", { labelKey: "plugin.x.gone" })], active: "files" });
 check("a plugin word with no translation falls back to its label", p.head().includes("Members") && !p.head().includes("plugin.x.gone"));
 
+// The Staff page (system/plugins/thinkos-business) tells people where to find it: the words have to follow the menu.
+const STAFF = read("system/plugins/thinkos-business/plugin.yaml");
+p = load({ plugins: [PLUGIN("he_thong", { id: "ext:thinkos-business", after: "settings", unlocks: "staff", label: "Nhân viên" })], active: "models" });
+const settingsTabs = p.nav.sections.find((s) => s.id === "settings").tabs.map((x) => x.id);
+check("the Staff page is a tab of Settings, right after General", settingsTabs.indexOf("ext:thinkos-business") === settingsTabs.indexOf("settings") + 1, settingsTabs);
+check("its description sends people there, in both languages", STAFF.includes("mở tab Nhân viên trong " + VI["nav.section.settings"] + ", ngay sau tab " + VI["settings.tab.general"])
+  && STAFF.includes("open the Staff tab in " + EN["nav.section.settings"] + ", right after " + EN["settings.tab.general"]) && !/menu Hệ thống|System menu/.test(STAFF));
+
 // ---- markup, style, words ----
 check("index.html has one header place on pages and one above the graph", (HTML.match(/id="sectionHead"/g) || []).length === 1 && (HTML.match(/id="homeHead"/g) || []).length === 1);
 check("both menu rows and the phone bar use the spoken name", (HTML.match(/:aria-label="\(\$store\.nav\.i18nTick, \$store\.nav\.spoken\(s\)\)"/g) || []).length === 3);

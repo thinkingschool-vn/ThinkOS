@@ -2,8 +2,8 @@ name: ThinkOS Business
 name_en: "ThinkOS Business"
 slug: thinkos-business
 version: 0.2.0
-description: Mời người khác vào dùng chung ThinkOS. Chia team, chọn ai được dùng gì và đặt hạn mức chi tiêu mỗi ngày. Bật lên rồi mở mục Nhân viên trong menu Hệ thống.
-description_en: "Invite other people into your ThinkOS. Make teams, choose who may use what, and set a daily spending limit. Turn it on, then open Staff in the System menu."
+description: Mời người khác vào dùng chung ThinkOS. Chia team, chọn ai được dùng gì và đặt hạn mức chi tiêu mỗi ngày. Bật lên rồi mở tab Nhân viên trong Cài đặt, ngay sau tab Chung.
+description_en: "Invite other people into your ThinkOS. Make teams, choose who may use what, and set a daily spending limit. Turn it on, then open the Staff tab in Settings, right after General."
 author: ThinkOS (bundled)
 enabled: false
 min_mode: full
