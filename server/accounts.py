@@ -132,6 +132,7 @@ def _load() -> tuple:
             "created": float(rec.get("created") or 0),
             "default_language": "en" if rec.get("default_language") == "en" else "",
             "password_changed": float(rec.get("password_changed") or 0),
+            "status_changed": float(rec.get("status_changed") or 0),
             # Only a name of the form the avatar store gives (profile_picture.py); anything else in the file reads as
             # no picture, and the file is checked again before it is served.
             "avatar": _avatar_name(rec.get("avatar")),
@@ -188,6 +189,7 @@ def _write(records: dict) -> None:
 def _public(rec: dict) -> dict:
     return {"id": rec["id"], "name": rec["name"], "status": rec["status"], "created": rec["created"],
             "has_password": bool(rec["password_hash"]), "avatar": rec.get("avatar") or "",
+            "status_changed": float(rec.get("status_changed") or 0),
             "must_change_password": bool(rec.get("must_change_password"))}
 
 
@@ -383,10 +385,16 @@ def clear_password(user_id) -> dict:
 
 def set_status(user_id, status) -> dict:
     """Lock or reopen an account. Locking ends its sessions at once; its API tokens are refused while it is locked
-    and work again when it is reopened."""
+    and work again when it is reopened. `status_changed` of the record names this very call: it is new every time, also
+    when an account is locked once more, so a note about one lock is never taken for one about another."""
     if status not in STATUSES:
         raise AccountError("bad_status")
-    out = _change(user_id, lambda rec: rec.update(status=status))
+
+    def edit(rec):
+        rec["status"] = status
+        rec["status_changed"] = max(time.time(), float(rec.get("status_changed") or 0) + 0.001)
+
+    out = _change(user_id, edit)
     if status == LOCKED:
         cfgmod.drop_user_sessions(out["id"])
         _closed(out["id"])
@@ -411,10 +419,10 @@ def _forget_everywhere(clean) -> None:
     """Everything else keyed by a removed account's id (2026-12-17). Ids are sign-in names and can be reused, so
     without this a new account with the same name would inherit the old one's teams, chats, jobs, links, bell, uploads
     and the record of its engine grants. Its team rows turn "removed"; its chats, jobs and links move to a
-    `REMOVED_PREFIX` id (history kept, owned by nobody); its bell items, uploads and grant record are deleted; its own
-    Sub Brains are closed: they stay, private to the owner, until the owner hands them out
-    (own_sub_brain.release_account, 2026-12-20). Each step stands alone: one store
-    that fails never stops the others."""
+    `REMOVED_PREFIX` id (history kept, owned by nobody); its bell items, uploads and grant record are deleted, its own
+    AI sign-ins signed out and removed; its own Sub Brains are closed: they stay, private to the owner, until the
+    owner hands them out (own_sub_brain.release_account, 2026-12-20). Each step stands alone: one store that fails
+    never stops the others."""
     gone = REMOVED_PREFIX + secrets.token_hex(6)
     state = cfgmod.STATE_DIR
 
@@ -469,7 +477,12 @@ def _forget_everywhere(clean) -> None:
         import invites
         invites.revoke(clean, why="account removed")
 
-    for step in (team_rows, chats, jobs, links, bell, uploads, grants, sub_brains, invite_links):
+    def ai_sign_ins():
+        # The AI accounts it signed in itself (2027-01-02). The plugin that shares accounts hears of each.
+        import ai_accounts
+        ai_accounts.forget_holder(clean)
+
+    for step in (team_rows, chats, jobs, links, bell, uploads, grants, sub_brains, invite_links, ai_sign_ins):
         try:
             step()
         except Exception as e:  # noqa: BLE001 - the account is gone either way

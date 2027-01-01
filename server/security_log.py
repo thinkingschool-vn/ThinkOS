@@ -96,6 +96,8 @@ EVENTS: Dict[str, str] = {
     # 2026-12-30 (routes/brain_admin.py): an account that runs a brain changed its chatbots, bot accounts, connections
     # or settings. At most brain_admin.MAX_NOTES lines an hour per account.
     "brain_changed_by_account": "info",
+    # 2027-01-02 (plugin thinkos-business): who changed people, teams or what they may use. `user` is who did it.
+    "people_changed": "info",
     # 2026-12-22 (handover.py, own_sub_brain.transfer): what an account owned was handed to someone else, and an own
     # Sub Brain handed to another account.
     "handover": "info",

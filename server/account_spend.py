@@ -182,7 +182,19 @@ def unmeasured(user_id: str, provider: str) -> bool:
     """Claude Code paid by an API key, for an account with a limit. It says what a turn cost only when the turn ends, so
     a turn that is stopped would cost the key and count nothing."""
     import usage_store               # it imports this module when it logs a call
-    return usage_store._on_api_key(provider) and capped(user_id)
+    return usage_store._on_api_key(provider) and capped(user_id) and _may_run_on_account_1(user_id)
+
+
+def _may_run_on_account_1(user_id: str) -> bool:
+    """Only account 1 of Claude Code runs on a key. Somebody with a limit and another account there never runs on it
+    (ai_accounts.keep)."""
+    import ai_accounts
+    import config as cfgmod
+    import plan_accounts
+    if not plan_accounts.in_use("anthropic-cli"):
+        return True                  # the key mode: every turn of the card runs as account 1
+    m = cfgmod.read_settings().get("model") or {}
+    return bool(ai_accounts.keep(m, "anthropic-cli", [{"id": plan_accounts.MAIN}], user_id))
 
 
 def used_up(user_id: str) -> str:

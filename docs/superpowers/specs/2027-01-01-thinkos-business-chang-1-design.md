@@ -73,7 +73,7 @@ Làm trên bản Python. Gói Javis Business của dự án gốc là sản ph�
 
 - Một người thuộc không, một hay nhiều team. Một team có không, một hay nhiều Quản lý.
 - Quản lý **không** sửa được quyền của team hay của người, không đặt trần, không tạo Quản lý, không khóa Quản lý khác, không xóa ai.
-- Quản lý chỉ khóa được Thành viên khi **mọi** team của người đó đều do mình phụ trách. Ngược lại phải nhờ Chủ.
+- Quản lý chỉ khóa được Thành viên khi **mọi** team của người đó đều do mình phụ trách. Ngược lại phải nhờ Chủ. Người do Chủ khóa thì chỉ Chủ mở; người đang được cho nghỉ thì Quản lý không làm gì được với họ.
 - Quản lý lấy lại link mời được cho người **chưa từng** đặt mật khẩu, kể cả sau khi link hết hạn hay sau khi khóa rồi mở.
 - Người đã từng vào thì chỉ Chủ đặt lại mật khẩu, vì cầm link đó là vào được chat riêng. Quản lý thấy dòng "Nhờ chủ máy". Plugin ghi dấu `joined` ngay khi thấy tài khoản có mật khẩu, không bao giờ gỡ dấu đó, và chưa rõ thì coi là đã vào. Lõi không tự phân biệt được hai trường hợp này.
 - Người làm bán thời gian hay làm ngoài cũng là Thành viên, không có vai trò riêng.

@@ -63,6 +63,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import sys
 import threading
 import time
@@ -557,6 +558,63 @@ def _free_folder(base: Path, wanted: str) -> str:
     return ""
 
 
+# What each folder `create` made held when it was done, for `take_back`: {path: (inode, contents)}, the latest few.
+_just_made: dict = {}
+_JUST_MADE_MAX = 32
+
+
+def _contents(root) -> list:
+    """Every file below `root` with its size and time, and every folder. Raises OSError."""
+    def stop(error):
+        raise error
+    out = []
+    for base, folders, files in os.walk(root, onerror=stop):
+        out += [(os.path.join(base, name), -1, 0) for name in folders]
+        for name in files:
+            st = os.lstat(os.path.join(base, name))
+            out.append((os.path.join(base, name), st.st_size, st.st_mtime_ns))
+    return sorted(out)
+
+
+def _remember_made(root) -> None:
+    try:
+        _just_made[str(root)] = (_ino(root), _contents(root))
+        while len(_just_made) > _JUST_MADE_MAX:
+            _just_made.pop(next(iter(_just_made)))
+    except OSError:
+        _just_made.pop(str(root), None)      # then `take_back` leaves the folder alone
+
+
+def _tell_changed() -> None:
+    changed = _hooks.get("changed")
+    if changed is not None:
+        try:
+            changed()
+        except Exception:  # noqa: BLE001 - the folders are read again within seconds anyway
+            pass
+
+
+def take_back(folder, brains_dir=None) -> bool:
+    """Delete an own Sub Brain this process just made with `create`, for a caller whose next step failed. Only the very
+    folder, and only while nothing in it changed since; anything else stays. True when it is gone."""
+    root = _root_of_name(folder, brains_dir)
+    if root is None:
+        return False
+    with _lock:
+        made = _just_made.pop(str(root), None)
+        try:
+            if made is None or made != (_ino(root), _contents(root)):
+                return False
+            shutil.rmtree(root)
+        except OSError as e:
+            print(f"[own sub brain] cannot take back {root.name}: {type(e).__name__}: {e}", file=sys.stderr)
+            return False
+        forget_folder(root)
+        accepted_brains.forget(root.name)
+    _tell_changed()
+    return True
+
+
 def create(user_id, parent, name="", brains_dir=None) -> dict:
     """Make the own Sub Brain of an account under the main brain `parent` (a folder name in BRAINS_DIR), or hand back
     the one it already has there. Returns {"folder", "label", "parent", "path", "created"}.
@@ -598,16 +656,15 @@ def create(user_id, parent, name="", brains_dir=None) -> dict:
             since = float(rec.get("created") or 0)
             _write_key(root, {"id": uid, "since": since})
             _set_record(root, {"id": uid, "since": since, "ino": _ino(root)})
+            _remember_made(root)
         except BaseException:
+            # The folder was made a moment ago, by this call. Left half made it would be an ordinary brain of the list.
+            shutil.rmtree(root, ignore_errors=True)
+            forget_folder(root)
             accepted_brains.forget(folder)
             raise
         finally:
-            changed = _hooks.get("changed")
-            if changed is not None:
-                try:
-                    changed()
-                except Exception:  # noqa: BLE001 - the folders are read again within seconds anyway
-                    pass
+            _tell_changed()
     forget()
     return {**_entry(root), "created": True}
 
