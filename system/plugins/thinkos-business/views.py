@@ -55,20 +55,23 @@ class Views:
         record = rules.record_of(view, account)
         joined, waiting = rules.joined(record, account), self._ctx.invite_status(account["id"])
         active = account["status"] == self._accounts.ACTIVE
+        locked_by = rules.locked_by(record, account, self._accounts)
         return {
             "id": account["id"], "name": account["name"], "status": account["status"], "role": found.role,
             "joined": joined,
             "invite": {"created": waiting["created"], "expires": waiting["expires"]} if waiting else None,
             "spent_today": round(account_spend.spent_today(account["id"]), 4),
             "limit": UNLIMITED if found.spend_usd is None else found.spend_usd,
-            "can": {"lock": rules.in_hand(who, record, account),
+            "locked_by": locked_by or None, "leaving": rules.LEAVING in (record or {}),
+            "can": {"lock": active and rules.in_hand(who, record, account),
+                    "unlock": not active and rules.may_unlock(who, record, account, self._accounts),
                     "invite_again": active and not joined and rules.may_hold_link(who, record, account)},
         }
 
     def _seen_by_manager(self, view: Mapping, who: rules.Caller, account: Mapping, found: grants.Effective) -> dict:
         record = rules.record_of(view, account)
         return {**self._basics(view, who, account, found), "teams": [t for t in found.teams if t in who.teams],
-                "elsewhere": bool(record.get("grants")) or any(t not in who.teams for t in found.teams)}
+                "elsewhere": rules.has_own_rights(record) or any(t not in who.teams for t in found.teams)}
 
     def _person(self, view: Mapping, who: rules.Caller, account: Mapping) -> dict:
         found = grants.effective(view, account["id"], account["created"])

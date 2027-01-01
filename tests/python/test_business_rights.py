@@ -270,7 +270,7 @@ h = next(x for x in m["people"] if x["id"] == "hai")
 check("... only that somebody has more from elsewhere", h["elsewhere"] is True and "grants" not in h and "sources" not in h
       and h["teams"] == [KD] and h["spent_today"] == p["spent_today"] and h["limit"] == 7, h)
 t = next(x for x in m["people"] if x["id"] == "tv")
-check("... and what they may do about them", t["can"] == {"lock": True, "invite_again": False}
+check("... and what they may do about them", t["can"] == {"lock": True, "unlock": False, "invite_again": False}
       and h["can"]["lock"] is False and next(x for x in m["people"] if x["id"] == "ql")["can"]["lock"] is False, t)
 check("... nothing of the setup", set(m) == {"ok", "rev", "role", "ready", "people", "teams"}, sorted(m))
 

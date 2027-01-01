@@ -19,6 +19,10 @@ MAX_NAME = 60
 MAX_LIMIT_USD = 10_000
 MAX_MODEL_NAME = 200
 MAX_TEAM_ID = 40
+JOINERS = "\u200c\u200d"
+JOINING_SCRIPTS = ("ARABIC", "SYRIAC", "NKO", "MONGOLIAN", "DEVANAGARI", "BENGALI", "GURMUKHI", "GUJARATI", "ORIYA", "TAMIL",
+                   "TELUGU", "KANNADA", "MALAYALAM", "SINHALA", "KHMER", "MYANMAR", "TIBETAN")
+BLANK_LETTERS = "\u115f\u1160\u3164\uffa0\u2800"      # letters and signs by category, but nothing to see
 GRANT_KEYS = ("brains", "connections", "ai_accounts", "models", "background", "channels")
 
 
@@ -36,9 +40,21 @@ def person_id(value) -> str:
 
 def name(value) -> str:
     text = value.strip() if isinstance(value, str) else ""
-    if not text or len(text) > MAX_NAME or any(unicodedata.category(c) in ("Cc", "Zl", "Zp") for c in text):
+    if not text or len(text) > MAX_NAME or any(map(_hidden, text, " " + text, text[1:] + " ")):
         raise Refused("bad_name")
     return text
+
+
+def _hidden(char: str, before: str, after: str) -> bool:
+    """A character that does not show, or that turns the direction of the words around it: with one a name can look
+    like another. A joiner between two letters of a script that writes with them belongs to the name."""
+    if char in JOINERS:
+        return not (_joins(before) and _joins(after))
+    return char in BLANK_LETTERS or unicodedata.category(char) in ("Cc", "Cf", "Cs", "Zl", "Zp")
+
+
+def _joins(char: str) -> bool:
+    return unicodedata.category(char)[0] in "LM" and unicodedata.name(char, "").startswith(JOINING_SCRIPTS)
 
 
 def role(value) -> str:

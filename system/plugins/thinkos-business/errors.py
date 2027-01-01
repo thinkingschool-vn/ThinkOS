@@ -40,6 +40,8 @@ CODES = {
                "This person already came in. The owner can reset the password."),
     "locked": (409, "Tài khoản đang khóa. Mở khóa trước khi lấy link.",
                "This account is locked. Unlock it before making a link."),
+    "busy": (409, "Máy đang làm xong một việc khác của trang này. Thử lại sau ít phút.",
+             "Another action of this page is still being done. Try again in a few minutes."),
     "leaving": (409, "Người này đang được cho nghỉ. Đợi xong rồi thử lại.",
                 "This person is being let go right now. Wait until that is done."),
     "still_running": (409, "Đã khóa tài khoản. Còn việc đang chạy, việc đó tự chuyển cho bạn khi dừng. Bấm lại sau vài phút.",

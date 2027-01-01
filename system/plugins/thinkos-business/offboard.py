@@ -8,6 +8,8 @@ from collections.abc import Mapping
 from typing import Callable, Optional
 
 from .errors import Refused
+from .known import OWNER
+from .rules import LEAVING, LOCKED_BY
 
 LOCK, HAND_OVER, AI_ACCOUNTS, REMOVE = "lock", "hand_over", "ai_accounts", "remove"
 
@@ -40,7 +42,8 @@ def private_brains(ctx, user_id: str) -> list:
 
 def is_known(doc: Mapping, user_id: str) -> bool:
     """Does the register still name this person anywhere, as after a last step that could not be written."""
-    return user_id in doc["people"] or any(user_id in (team.get("managers") or ()) for team in doc["teams"].values())
+    return (user_id in doc["people"] or any(user_id in (team.get("managers") or ()) for team in doc["teams"].values())
+            or any(person.get("link_by") == user_id for person in doc["people"].values()))
 
 
 def without(doc: Mapping, user_id: str) -> dict:
@@ -72,6 +75,8 @@ class Offboard:
                 for step, work in ((LOCK, self._lock), (HAND_OVER, self._hand_over), (AI_ACCOUNTS, self._ai_accounts)):
                     told.update(self._step(step, work) or {})
                     done.append(step)
+            else:       # removed some other way: the links they held as a manager are still out there
+                told["links_ended"] = self._step(REMOVE, self._end_links)
             self._step(REMOVE, self._remove)
             done.append(REMOVE)
         except Stopped as e:
@@ -85,14 +90,16 @@ class Offboard:
             raise
         except Exception as e:  # noqa: BLE001 - said in the answer, and the next press tries again
             print(f"[thinkos-business] {step} of {self._id}: {type(e).__name__}: {e}", file=sys.stderr)
-            raise Stopped(step, "not_finished" if self._is_out() else "failed", {}) from e
-
-    def _is_out(self) -> bool:
-        account = self._accounts.get(self._id)
-        return account is None or account["status"] == self._accounts.LOCKED
+            raise Stopped(step, "failed" if step == LOCK else "not_finished", {}) from e
 
     def _lock(self) -> dict:
-        """Also ends their sessions, their running turns and the invite link made for them (the core does)."""
+        """Also ends their sessions, their running turns and the invite link made for them (the core does). The mark is
+        written first: with it nobody but the owner can do anything about them, also after this action stopped."""
+        marks = {LEAVING: True, LOCKED_BY: OWNER}
+        record = self._store.read()["people"].get(self._id)
+        if record is not None and any(record.get(key) != value for key, value in marks.items()):
+            self._store.change(lambda doc: {**doc, "people": {
+                **doc["people"], self._id: {**doc["people"][self._id], **marks}}})
         if self._account["status"] != self._accounts.LOCKED:
             self._accounts.set_status(self._id, self._accounts.LOCKED)
         return {"links_ended": self._end_links()}

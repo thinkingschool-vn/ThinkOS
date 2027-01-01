@@ -16,11 +16,12 @@ import security_log
 from . import checks, rules
 from .errors import Refused
 from .grants import MANAGER, MEMBER
-from .known import Known
+from .known import OWNER, Known
 from .offboard import Offboard, is_known
 from .store import Conflict, Unreadable, plain
 
 EVENT = "people_changed"
+WAIT_S = 10.0               # how long an action waits for the one before it; each waiting one holds a worker thread
 MANAGER_TEAM_MAX = 30       # a manager invites into a team up to this many people; the sentence of "team_full" says it
 
 
@@ -47,6 +48,14 @@ def _with_person(doc: Mapping, account: Mapping, record: Optional[Mapping], chan
     return {**doc, "teams": _stripped(doc, account["id"], keep=runs), "people": {**doc["people"], account["id"]: row}}
 
 
+def _marked(doc: Mapping, news: Mapping) -> dict:
+    """The register with these fields of some people set, or taken out where the value is None."""
+    def row(uid: str, person: Mapping) -> Mapping:
+        kept = {**person, **news.get(uid, {})}
+        return {key: value for key, value in kept.items() if value is not None or key not in news.get(uid, {})}
+    return {**doc, "people": {uid: row(uid, person) for uid, person in doc["people"].items()}}
+
+
 class Actions:
     """One request. `principal`: who asks (identity.of). `where`: (ip, user agent) for the security log."""
 
@@ -61,8 +70,13 @@ class Actions:
     def run(self, action: str, body) -> dict:
         """The answer of one action. `body`: the request's object, or the Refused it could not be read with."""
         self._refuse_leaving(action, body)
-        with self._live.acting:
+        if not self._live.acting.acquire(timeout=WAIT_S):
+            self.caller()
+            raise Refused("busy")
+        try:
             return {"ok": True, **getattr(self, action)(body), "rev": self._store.read()["rev"]}
+        finally:
+            self._live.acting.release()
 
     def _refuse_leaving(self, action: str, body) -> None:
         """An action on somebody who is being let go at this moment is refused, not queued behind it."""
@@ -127,26 +141,34 @@ class Actions:
             raise Refused("unknown_person")
         return account, record
 
-    def note_joined(self, view: Mapping) -> Mapping:
-        """Write down everybody who has a password by now as joined: the core does not remember it once the password is
-        taken away, and nothing here ever takes the mark back."""
-        found = [a["id"] for a in self._accounts.listed()
-                 if a["has_password"] and (rules.record_of(view, a) or {}).get("joined") is False]
-        if not found:
+    def note_seen(self, view: Mapping) -> Mapping:
+        """Write down what the core does not remember: everybody who has a password by now has joined (nothing here
+        takes that back), and an account that is open was not locked by anybody."""
+        news = {}
+        for account in self._accounts.listed():
+            record = rules.record_of(view, account) or {}
+            if account["has_password"] and record.get("joined") is False:
+                news[account["id"]] = {"joined": True}
+            if account["status"] == self._accounts.ACTIVE and rules.LOCKED_BY in record:
+                news[account["id"]] = {**news.get(account["id"], {}), rules.LOCKED_BY: None}
+        if not news:
             return view
         self._rev = view["rev"]
-        return self._change(lambda doc: {**doc, "people": {
-            uid: {**row, "joined": True} if uid in found else row for uid, row in doc["people"].items()}})
+        return self._change(lambda doc: _marked(doc, news))
 
     def look(self) -> tuple:
         """`caller` for a page that only reads, with who came in written down when that can be done now."""
-        with self._live.acting:
+        if not self._live.acting.acquire(blocking=False):
+            return self.caller()        # an action runs: the page does not wait for it, and it writes this itself
+        try:
             view, who = self.caller()
             try:
-                return self.note_joined(view), who
+                return self.note_seen(view), who
             except (OSError, Refused) as e:     # the next one writes it; has_password says it meanwhile
                 print(f"[thinkos-business] who came in is not written yet: {type(e).__name__}: {e}", file=sys.stderr)
                 return view, who
+        finally:
+            self._live.acting.release()
 
     def invite(self, body) -> dict:
         view, who = self._begin(body, ("id", "name", "role", "teams"), manager=True)
@@ -216,7 +238,7 @@ class Actions:
 
     def invite_again(self, body) -> dict:
         view, who = self._begin(body, ("id",), manager=True)
-        view = self.note_joined(view)
+        view = self.note_seen(view)
         account, record = self._target(view, who, body, rules.may_hold_link)
         if rules.joined(record, account):
             raise Refused("joined", status=0 if who.owner else 403)
@@ -239,7 +261,7 @@ class Actions:
 
     def reset_password(self, body) -> dict:
         view, who = self._begin(body, ("id",))
-        view = self.note_joined(view)       # before the password goes: afterwards nobody could tell
+        view = self.note_seen(view)       # before the password goes: afterwards nobody could tell
         account, record = self._target(view, who, body, rules.in_hand)
         link = self._link(account["id"], reset=True)
         if record is not None and "link_by" in record:
@@ -255,18 +277,28 @@ class Actions:
 
     def _set_status(self, body, status: str, what: str) -> dict:
         view, who = self._begin(body, ("id",), manager=True)
-        view = self.note_joined(view)
-        account, _record = self._target(view, who, body, rules.in_hand)
+        view = self.note_seen(view)
+        locks = status == self._accounts.LOCKED
+        account, record = self._target(view, who, body, rules.in_hand if locks else self._may_unlock)
         ended: list = []
+        # Written before the status changes: if that then fails, a lock counts as the owner's.
+        by = (OWNER if who.owner else MANAGER) if locks else None
+        if record is not None and (account["status"] != status or who.owner):
+            marks = {rules.LOCKED_BY: by} if locks else {rules.LOCKED_BY: None, rules.LEAVING: None}
+            if any(record.get(key) != value for key, value in marks.items()):
+                view = self._change(lambda doc: _marked(doc, {account["id"]: marks}))
         if account["status"] != status:
             self._accounts.set_status(account["id"], status)
             self._log(who, f"{what} person:{account['id']}")
             ended = self._end_links(view)
         return {"id": account["id"], "status": status, "links_ended": ended}
 
+    def _may_unlock(self, who: rules.Caller, record: Optional[Mapping], account: Mapping) -> bool:
+        return rules.may_unlock(who, record, account, self._accounts)
+
     def person(self, body) -> dict:
         view, who = self._begin(body, ("id", "name", "role", "teams", "grants", "spend_usd", "confirm_plan"))
-        view = self.note_joined(view)
+        view = self.note_seen(view)
         account, record = self._target(view, who, body, rules.in_hand)
         user_id, changes, plans = account["id"], {}, []
         name = checks.name(body["name"]) if "name" in body else ""
@@ -279,13 +311,14 @@ class Actions:
                                                      body.get("confirm_plan") is True)
         if "spend_usd" in body:
             changes["spend_usd"] = checks.limit(body["spend_usd"])
+        ended: list = []
+        if changes or record is None:
+            ended = self._write(view, lambda doc: _with_person(doc, account, record, changes))
         if name and name != account["name"]:
             self._accounts.rename(user_id, name)
-        if changes or record is None:
-            view = self._change(lambda doc: _with_person(doc, account, record, changes))
         if name or changes or record is None:
             self._log(who, f"edit person:{user_id} {_what(body, plans)}")
-        return {"id": user_id, "links_ended": self._end_links(view)}
+        return {"id": user_id, "links_ended": ended}
 
     def offboard(self, body) -> dict:
         view, who = self._begin(body, ("id",))
@@ -336,9 +369,9 @@ class Actions:
                 return {**row, "teams": list(dict.fromkeys([*(row.get("teams") or []), team_id]))}
             people = {uid: joining(doc["people"][uid]) for uid in added}
             return {**doc, "people": {**doc["people"], **people}, "teams": {**doc["teams"], team_id: row}}
-        view = self._change(edit)
+        ended = self._write(view, edit)
         self._log(who, f"{'new' if is_new else 'edit'} team:{team_id} {_what(body, plans)}")
-        return {"id": team_id, "links_ended": self._end_links(view)}
+        return {"id": team_id, "links_ended": ended}
 
     def _managers(self, view: Mapping, value) -> list:
         if not isinstance(value, list):
@@ -355,12 +388,12 @@ class Actions:
         team_id = body.get("id")
         if not isinstance(team_id, str) or team_id not in view["teams"]:
             raise Refused("unknown_team", status=404)
-        view = self._change(lambda doc: {
+        ended = self._write(view, lambda doc: {
             **doc, "teams": {tid: team for tid, team in doc["teams"].items() if tid != team_id},
             "people": {uid: {**p, "teams": [t for t in p.get("teams") or [] if t != team_id]}
                        for uid, p in doc["people"].items()}})
         self._log(who, f"delete team:{team_id}")
-        return {"id": team_id, "links_ended": self._end_links(view)}
+        return {"id": team_id, "links_ended": ended}
 
     def setup(self, body) -> dict:
         view, who = self._begin(body, ("company_brain",))
@@ -380,6 +413,13 @@ class Actions:
         return {"default_spend_usd": usd}
 
     # ---- links in the hands of a manager ----
+
+    def _write(self, view: Mapping, edit: Callable[[dict], dict]) -> list:
+        """Change what somebody may do. The links the new register forbids end first: if that fails nothing is written,
+        and nobody opens a link with more rights than its holder gives. Gives the ids of `_end_links`."""
+        ended = self._end_links(edit(plain(view)))
+        self._change(edit)
+        return ended
 
     def _end_links(self, view: Mapping) -> list:
         """Take back the link of everybody whose manager, who has it, may no longer hold it: the person got more rights

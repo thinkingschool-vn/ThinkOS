@@ -172,12 +172,29 @@ check("a running job: it stops there", code(r) == (409, "still_running") and d["
 check("... still locked, account, record and sign-in kept", accounts.get("tv")["status"] == "locked"
       and "tv" in store.read()["people"] and held_by("tv") == ["anthropic-cli|acc_tv1"])
 check("... and logged", lines()[at:] == [("owner", "offboard person:tv stopped at hand_over")], lines()[at:])
+
+
+def manager_tries(where):
+    got = [call("ql", "api/" + what, {"id": "tv"}).status_code for what in ("unlock", "lock", "invite-again")]
+    row = next(p for p in call("ql", "api/state").json()["people"] if p["id"] == "tv")
+    check(f"{where}: a manager can do nothing with them", got == [403] * 3 and accounts.get("tv")["status"] == "locked"
+          and not any(row["can"].values()) and row.get("leaving") is True and row.get("locked_by") == "owner", (got, row))
+
+
+manager_tries("still running")
 lp = lf.get_loop(str(SHOP), "doc-tin")
 rem = [x for x in rf._load(str(SHOP))["reminders"] if x.get("label") == "Gọi khách"]
 check("what could move is the owner's and does not run", lp["account"] == "" and lp["enabled"] is False
       and rem[0]["status"] == "paused" and not rem[0].get("user_id")
       and account_agents.authors_of("tv", "agent") == [], (lp, rem))
 
+call("", "api/unlock", {"id": "tv"})
+mine = next(p for p in call("", "api/state").json()["people"] if p["id"] == "tv")
+check("the owner's unlock takes the mark away", accounts.get("tv")["status"] == "active" and mine.get("leaving") is False
+      and mine.get("locked_by", 0) is None and call("ql", "api/lock", {"id": "tv"}).status_code == 200, mine)
+# locked by a manager first, let go after
+call("", "api/offboard", {"id": "tv"})
+manager_tries("locked by a manager before")
 real_owned, real_over = handover.owned, handover.hand_over
 handover.hand_over = lambda *a, **k: {**real_over(*a, **k), "errors": {"loops": "cannot be read"}}
 stops(JOB)
@@ -204,6 +221,7 @@ def fails(*_a, **_k):
 accounts.remove = fails
 r = call("", "api/offboard", {"id": "tv"})
 accounts.remove = real_remove
+manager_tries("not finished")
 check("an account that cannot be removed", code(r) == (409, "not_finished") and r.json()["left"] == {"account": ["Tên tv"]}
       and r.json()["done"] == ["lock", "hand_over", "ai_accounts"] and not FOLDER.exists(), r.text)
 store.change = fails
@@ -253,6 +271,15 @@ check("a manager leaves: out of the team's managers, their links end", r.status_
       and "ql" not in json.dumps(call("", "api/state").json()["teams"]) and invites.pending("cho") is None
       and "ql" not in json.dumps(_business.part("store").plain(store.read())), r.text)
 
+invite("ql3", role="manager")
+call("", "api/team", {"id": KD, "managers": ["ql3"]})
+invite("cho3", by="ql3", joined=False)
+accounts.remove("ql3")
+check("an account gone some other way leaves the link it held", invites.pending("cho3") is not None)
+r = call("", "api/offboard", {"id": "ql3"})
+check("... letting it go ends that link", r.status_code == 200 and r.json()["links_ended"] == ["cho3"]
+      and invites.pending("cho3") is None, r.text)
+
 # ---- 6. rights at the same moment, and an id used again ----
 invite("di")
 at_it, go_on = threading.Event(), threading.Event()
@@ -274,6 +301,12 @@ got = {route: code(call("", route, body)) for route, body in (
     ("api/invite-again", {"id": "di"}), ("api/reset-password", {"id": "di"}), ("api/offboard", {"id": "di"}),
     ("api/team", {"id": KD, "managers": ["di"]}))}
 refused = call("cho", "api/unlock", {"id": "di"}).status_code
+looked = []
+look = threading.Thread(target=lambda: looked.append(call("", "api/state")))
+look.start()
+look.join(8)
+check("the page does not wait for it", bool(looked) and looked[0].status_code == 200
+      and next(p for p in looked[0].json()["people"] if p["id"] == "di").get("leaving") is True, looked and looked[0].text[:300])
 ok_in_flight = sign_in("di", "acc_late")[0]
 go_on.set()
 press.join(30)

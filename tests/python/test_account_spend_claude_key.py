@@ -272,6 +272,10 @@ for name in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
     check(f"{name}: it does not on another account", not env_of("acc_1").get(name), env_of("acc_1").get(name))
     line = record("anthropic-cli", MODEL, 1_000_000, 0, uid="binh", account="acc_1")
     check(f"{name}: that turn is on the account's plan", "paid" not in line and line["cost"] == 0, line)
+    usage_store.record("cli", MODEL, 1_000_000, 0, 0.3, account="acc_1")
+    check(f"{name}: the owner's turn on another account is on its plan too", "paid" not in lines()[-1], lines()[-1])
+    usage_store.record("cli", MODEL, 1_000_000, 0, 0.3, account="main")
+    check(f"{name}: ... on account 1 the key paid", lines()[-1].get("paid") == "api_key", lines()[-1])
     ACCOUNTS_HELD["first"] = False
     check(f"{name}: a limited person who cannot get account 1 is not refused",
           account_spend.refusal("an", "anthropic-cli", MODEL) == "")
@@ -366,9 +370,18 @@ mode(claude_auth.API_KEY)
 check("on the key the turn reports its own figure", asyncio.run(usage_of()).get("cost") == 0.12)
 mode(claude_auth.SUBSCRIPTION)
 check("on a plan the event is as before", asyncio.run(usage_of()) == {"type": "usage", "input": 900_000, "output": 10})
+os.environ["ANTHROPIC_API_KEY"] = "from-the-env"
+FakeClaude.account_id = "acc_1"
+check("a turn on another account names it and no cost of a key", asyncio.run(usage_of())
+      == {"type": "usage", "input": 900_000, "output": 10, "account": "acc_1"})
+FakeClaude.account_id = "main"
+check("... account 1 on the server's key has its figure", asyncio.run(usage_of()).get("cost") == 0.12)
+del os.environ["ANTHROPIC_API_KEY"], FakeClaude.account_id
 src = (SERVER / "main.py").read_text(encoding="utf-8")
-check("every reader of such an event passes the figure on",
-      src.count('ev.get("output", 0), ev.get("cost"))') == 6, src.count('ev.get("output", 0), ev.get("cost"))'))
+passed = "".join(src.split()).count('ev.get("output",0),ev.get("cost"),account=ev.get("account"))')
+check("every reader of such an event passes the figure and the account on", passed == 6, passed)
+check("so does everyone who records a Claude Code engine's turn",
+      src.count('account=getattr(cli, "account_id", None))') == 2 and src.count('account=getattr(eng, "account_id", None))') == 1)
 
 mode(claude_auth.API_KEY)
 started = time.perf_counter()

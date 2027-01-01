@@ -5,6 +5,10 @@ from typing import Optional
 
 from . import grants
 from .errors import Refused
+from .known import OWNER
+
+# Marks in a person's record. LEAVING: the owner has begun to let them go. LOCKED_BY: OWNER or MANAGER.
+LEAVING, LOCKED_BY = "leaving", "locked_by"
 
 
 @dataclass(frozen=True)
@@ -45,16 +49,34 @@ def joined(record: Optional[Mapping], account: Mapping) -> bool:
 
 
 def in_hand(who: Caller, record: Optional[Mapping], account: Mapping) -> bool:
-    """May this caller lock or unlock this person: a manager, a member all of whose teams they run."""
+    """May this caller lock this person: a manager, a member all of whose teams they run, and nobody the owner has
+    begun to let go."""
     if who.owner:
         return True
-    if record is None or account["id"] == who.id or record.get("role") != grants.MEMBER:
+    if record is None or account["id"] == who.id or record.get("role") != grants.MEMBER or LEAVING in record:
         return False
     teams = record.get("teams")
     return isinstance(teams, (list, tuple)) and bool(teams) and all(team in who.teams for team in teams)
 
 
+def locked_by(record: Optional[Mapping], account: Mapping, accounts) -> str:
+    """OWNER or MANAGER for a locked account, "" for an open one. Without a note of it, the owner."""
+    if account["status"] == accounts.ACTIVE:
+        return ""
+    return grants.MANAGER if (record or {}).get(LOCKED_BY) == grants.MANAGER else OWNER
+
+
+def may_unlock(who: Caller, record: Optional[Mapping], account: Mapping, accounts) -> bool:
+    """What the owner locked only the owner opens."""
+    return in_hand(who, record, account) and (who.owner or locked_by(record, account, accounts) != OWNER)
+
+
+def has_own_rights(record: Mapping) -> bool:
+    """Something the owner gave this person, not one of their teams: rights, or a limit of their own."""
+    return bool(record.get("grants")) or record.get("spend_usd") is not None
+
+
 def may_hold_link(who: Caller, record: Optional[Mapping], account: Mapping) -> bool:
     """May this caller have the link of somebody who never came in. Whoever opens the link has the rights of that
     person, so a manager may have it only while those are no more than the teams they run give."""
-    return in_hand(who, record, account) and (who.owner or not record.get("grants"))
+    return in_hand(who, record, account) and (who.owner or not has_own_rights(record))

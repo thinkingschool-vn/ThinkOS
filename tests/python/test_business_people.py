@@ -106,9 +106,15 @@ for bad in ("", "A B", "Hoa", "owner", "removed-1", " moi2", "é", "x" * 41, 5, 
     check(f"id {bad!r} is refused", code(call("", "api/invite", {"id": bad, "name": "x"})) == (400, "bad_id"))
 check("the owner's own sign-in name is taken", code(call("", "api/invite", {"id": "admin", "name": "x"})) == (409, "taken"))
 for bad in ({"role": "boss"}, {"role": "owner"}, {"teams": ["gone"]}, {"teams": "kd"}, {"name": ""}, {"name": "x" * 61},
-            {"name": "a\nb"}, {"grants": {}}, {"name": None}, {"teams": [["kd"]]}):
+            {"name": "a\nb"}, {"name": "An\u202egnuh"}, {"name": "An\u200b"}, {"name": "\u2066An"}, {"name": "A\u00adn"},
+            {"name": "A\u200dn"}, {"name": "\u3164"}, {"name": "\u0645\u200c"}, {"name": "\ufeffAn"}, {"grants": {}}, {"name": None}, {"teams": [["kd"]]}):
     r = call("", "api/invite", {"id": "khac", "name": "x", **bad})
     check(f"invite with {bad}: 400, nothing made", r.status_code == 400 and accounts.get("khac") is None, r.text)
+
+names = ("Nguyễn Văn An", "O'Brien-Smith", "\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645", "\u0915\u094d\u200d\u0937", "山田太郎")
+for n, real in enumerate(names):
+    check(f"a real name is kept: {n}", call("", "api/person", {"id": "moi", "name": real}).status_code == 200
+          and accounts.get("moi")["name"] == real)
 
 # ---- 2b. a step that fails ----
 OSB = own_sub_brain
@@ -355,6 +361,83 @@ check("a manager who is one no more keeps no link", "bay2" in r.json().get("link
       and invites.pending("bay2") is None, r.text)
 check("... and runs nothing", call("ql", "api/state").status_code == 403
       and "ql" not in store.read()["teams"]["kd"]["managers"])
+
+# ---- 4b. any right that is the person's own ends a link a manager holds ----
+call("ql2", "api/invite", {"id": "gioi", "name": "Giới", "teams": ["kd"]})
+for usd in (0.5, "unlimited"):
+    r = call("", "api/person", {"id": "gioi", "spend_usd": usd})
+    check(f"a limit of their own ({usd}) ends the manager's link", r.json().get("links_ended") == ["gioi"]
+          and invites.pending("gioi") is None, r.text)
+    check("... and there is no new one", call("ql2", "api/invite-again", {"id": "gioi"}).status_code == 403)
+    seen = next(p for p in call("ql2", "api/state").json()["people"] if p["id"] == "gioi")
+    check("... the manager reads that something is from elsewhere", seen["elsewhere"] is True and seen["can"]["invite_again"] is False, seen)
+    call("", "api/person", {"id": "gioi", "spend_usd": None})
+    check("... without it they may again", call("ql2", "api/invite-again", {"id": "gioi"}).status_code == 200)
+for label, route, body in (("the team's rights", "api/team", {"id": "kd", "grants": {"brains": {"Shop": "view"}}}),
+                           ("the team's limit", "api/team", {"id": "kd", "spend_usd": 9}),
+                           ("the common limit", "api/settings", {"default_spend_usd": 9}),
+                           ("the company brain", "api/setup", {"company_brain": "Shop"})):
+    r = call("", route, body)
+    check(f"{label} changes: what everybody of that manager gets, the link stays", r.status_code == 200
+          and invites.pending("gioi") is not None, r.text)
+call("", "api/setup", {"company_brain": "Cong-ty"})
+call("", "api/team", {"id": "kd", "grants": {}, "spend_usd": None})
+for label, body in (("another team", {"teams": ["kd", "nd"]}), ("a role", {"role": "manager"}),
+                    ("rights", {"grants": {"brains": {"Shop": "view"}}})):
+    call("", "api/person", {"id": "ql2", "teams": ["kd"]})              # ql2 runs kd alone here
+    call("", "api/invite-again", {"id": "gioi"})
+    call("ql2", "api/invite-again", {"id": "gioi"})
+    r = call("", "api/person", {"id": "gioi", **body})
+    check(f"{label} of their own: the link ends", r.json().get("links_ended") == ["gioi"], r.text)
+    call("", "api/person", {"id": "gioi", "role": "member", "teams": ["kd"], "grants": {}})
+call("", "api/team", {"id": "nd", "managers": ["ql2"]})
+
+# ---- 4c. the links end before the rights are written ----
+call("ql2", "api/invite-again", {"id": "gioi"})
+was_doc, was_name = store.path.read_bytes(), accounts.get("gioi")["name"]
+real_revoke = invites.revoke
+invites.revoke = fails
+for label, route, body in (("a person", "api/person", {"id": "gioi", "name": "Khác", "spend_usd": 5}),
+                           ("a team", "api/team", {"id": "kd", "managers": []}),
+                           ("a team deleted", "api/team-delete", {"id": "kd"})):
+    r = call("", route, body)
+    check(f"{label}: a link that cannot be ended leaves everything as it was", r.status_code == 503
+          and store.path.read_bytes() == was_doc and accounts.get("gioi")["name"] == was_name, r.text)
+invites.revoke = real_revoke
+
+# ---- 4d. who locked ----
+def seen_by(who, uid):
+    return next((p for p in call(who, "api/state").json()["people"] if p["id"] == uid), {})
+
+
+check("nobody locked", seen_by("ql2", "nhanh").get("locked_by", 0) is None and seen_by("ql2", "nhanh")["can"]
+      == {"lock": True, "unlock": False, "invite_again": False}, seen_by("ql2", "nhanh"))
+call("", "api/lock", {"id": "nhanh"})
+check("locked by the owner: a manager cannot unlock", call("ql2", "api/unlock", {"id": "nhanh"}).status_code == 403
+      and accounts.get("nhanh")["status"] == "locked")
+check("... and reads why", seen_by("ql2", "nhanh").get("locked_by") == "owner" and seen_by("ql2", "nhanh")["can"]["unlock"] is False
+      and seen_by("", "nhanh")["can"]["unlock"] is True)
+call("ql2", "api/lock", {"id": "nhanh"})
+check("... nor by locking once more", call("ql2", "api/unlock", {"id": "nhanh"}).status_code == 403)
+check("the owner unlocks", call("", "api/unlock", {"id": "nhanh"}).status_code == 200)
+call("ql2", "api/lock", {"id": "nhanh"})
+check("locked by a manager: a manager unlocks", seen_by("ql2", "nhanh").get("locked_by") == "manager"
+      and seen_by("ql2", "nhanh")["can"] == {"lock": False, "unlock": True, "invite_again": False}
+      and call("ql2", "api/unlock", {"id": "nhanh"}).status_code == 200)
+call("ql2", "api/lock", {"id": "nhanh"})
+check("the owner locks what a manager locked: it is the owner's now", call("", "api/lock", {"id": "nhanh"}).status_code == 200
+      and call("ql2", "api/unlock", {"id": "nhanh"}).status_code == 403)
+call("", "api/unlock", {"id": "nhanh"})
+accounts.set_status("nhanh", "locked")
+check("locked outside the app counts as the owner's", call("ql2", "api/unlock", {"id": "nhanh"}).status_code == 403
+      and seen_by("ql2", "nhanh").get("locked_by") == "owner")
+accounts.set_status("nhanh", "active")
+call("ql2", "api/lock", {"id": "nhanh"})
+accounts.set_status("nhanh", "active")
+call("", "api/state")
+accounts.set_status("nhanh", "locked")
+check("... also after a manager's lock that was opened outside", call("ql2", "api/unlock", {"id": "nhanh"}).status_code == 403)
+call("", "api/unlock", {"id": "nhanh"})
 
 # an id used before
 invite("cu", role="manager", teams=["nd"])
