@@ -45644,14 +45644,6 @@ async def local_mcp_callback(request: Request, state: str = "", code: str = "",
     return await _oauth_callback_response(state, code, error, error_description)
 
 
-# Batched reads (2026-11-08, performance stage 2): many dashboard GETs in one round trip, streamed back as each one
-# finishes. read_batch.py. Registered at the end so the route table only grows at the end.
-@app.post("/batch")
-async def batch_reads(request: Request):
-    import read_batch
-    return await read_batch.handle(app, request)
-
-
 # ============================================================
 # The clock of reminders and loops in the Rust server (schedule_clock.py, docs/dev/rust/dot-5-dac-ta.md).
 # The last startup step: whatever is due may run from here on.
@@ -45667,3 +45659,11 @@ SCHEDULE_CLOCK = schedule_clock.ScheduleClock(
 @app.on_event("startup")
 async def _start_schedule_clock():
     SCHEDULE_CLOCK.start()
+
+
+# Batched reads (2026-11-08, performance stage 2): many dashboard GETs in one round trip, streamed back as each one
+# finishes. read_batch.py. Registered at the end so the route table only grows at the end.
+@app.post("/batch")
+async def batch_reads(request: Request):
+    import read_batch
+    return await read_batch.handle(app, request)

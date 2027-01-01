@@ -301,3 +301,7 @@ def test_a_team_starts_its_jobs_while_another_server_has_the_brains(monkeypatch)
         assert started == [False]
     assert not background_lock.may_run()
     asyncio.run(scenario())
+
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-q"]))

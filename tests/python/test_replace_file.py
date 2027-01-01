@@ -54,3 +54,7 @@ def test_a_notice_is_kept_while_the_inbox_is_read(tmp_path, monkeypatch):
     _busy(monkeypatch, 3)
     assert inbox._save({"items": [{"id": "two"}]})
     assert "two" in (tmp_path / "inbox.json").read_text("utf-8")
+
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-q"]))

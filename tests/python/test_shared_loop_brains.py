@@ -6,6 +6,8 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "server"))
 
 import self_improve  # noqa: E402
@@ -65,3 +67,7 @@ def test_a_strange_list_names_only_folders_beside_it(tmp_path):
     assert shared_loop_brains.read(tmp_path / "brains") == []
     (tmp_path / "brains" / shared_loop_brains.NAME).write_text("not json")
     assert server.visited_brains()
+
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-q"]))

@@ -142,3 +142,7 @@ def test_a_job_cut_by_the_stop_goes_back_to_the_queue(tmp_path, monkeypatch, par
     card = one.store.get_task(job)
     assert (card["status"], card["attempts"], told) == ("ready", 0, []), card
     one.store.close()
+
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-q"]))
