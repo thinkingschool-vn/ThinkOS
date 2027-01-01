@@ -302,6 +302,15 @@ check("text sizes and corners are those of the kit", () => {
   assert.ok(corners.every((r) => ["0", "4px", "8px", "50%"].includes(r)), String(corners));
 });
 
+check("a model without a price is marked", () => {
+  assert.equal(WORDS.vi.model_unpriced, "Chưa có giá: người có hạn mức không dùng được");
+  assert.equal(WORDS.en.model_unpriced, "No price yet: not for people with a limit");
+  const opt = { ...OPT, unpriced: { openrouter: ["m2"] } };
+  assert.deepEqual([P.isUnpriced(opt, "openrouter", "m2"), P.isUnpriced(opt, "openrouter", "m1"), P.isUnpriced(opt, "anthropic-cli", "m2"),
+    P.isUnpriced(OPT, "openrouter", "m2")], [true, false, false, false]);
+  assert.match(read("page-rights.js"), /P\.isUnpriced\(P\.S\.options, card, item\.label\) \? w\("model_unpriced"\)/);
+});
+
 // ---- beside the dashboard ----
 check("an open page looks again by itself, but never under somebody who is doing something", () => {
   const calm = { state: true, hidden: false, dialog: false, typing: false, busy: false, tab: "people" };

@@ -5,6 +5,7 @@ from collections import Counter
 from functools import cached_property
 from pathlib import Path
 
+import account_spend
 import ai_accounts
 import brain_label
 import made_by
@@ -64,6 +65,13 @@ class Known:
     def models(self) -> dict:
         """{provider: the model names known for it} of the cards with an account that can be shared."""
         return {provider: ai_accounts.models(provider) for provider in sorted({key[0] for key in self.ai_accounts})}
+
+    @cached_property
+    def unpriced(self) -> dict:
+        """{provider: its models without a price}: refused to people with a limit. Only cards paid by key have any."""
+        found = {provider: [name for name in names if account_spend.unpriced(provider, name)]
+                 for provider, names in self.models.items()}
+        return {provider: names for provider, names in found.items() if names}
 
 
 def _folders() -> list:

@@ -170,7 +170,7 @@ class Views:
             "connections": list(known.connections.values()),
             "ai_accounts": [{**self._account(key), "signed_in": row["signed_in"]}
                             for key, row in known.ai_accounts.items()],
-            "models": known.models,
+            "models": known.models, "unpriced": known.unpriced,
             "levels": {"brains": list(grants.BRAIN_LEVELS), "connections": list(grants.CONNECTION_LEVELS),
                        "background": list(grants.BACKGROUND_LEVELS), "channels": list(grants.CHANNELS)},
             "max_limit_usd": MAX_LIMIT_USD,

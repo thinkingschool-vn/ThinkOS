@@ -151,7 +151,7 @@
           return P.check(item.label, chosen.indexOf(item.label) >= 0, function (on) {
             var now = form.draft[key].filter(function (n) { return n !== item.label; });
             set(form, key, on ? now.concat([item.label]) : now);
-          });
+          }, P.isUnpriced(P.S.options, card, item.label) ? w("model_unpriced") : "");
         })), el("p", { class: "st-hint" }, w("models_more", { card: P.providerName(card) }))]);
     }
     draw();

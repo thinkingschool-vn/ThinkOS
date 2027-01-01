@@ -281,6 +281,14 @@ check("options: AI accounts, never Antigravity", sorted((a["provider"], a["accou
       == [("anthropic-cli", "main", "plan"), ("openrouter", "acc_aaaa", "api"), ("openrouter", "acc_bbbb", "api")], o["ai_accounts"])
 check("options: the models of their cards", set(o["models"]) == {"anthropic-cli", "openrouter"}
       and o["models"]["anthropic-cli"], o["models"])
+import account_spend         # noqa: E402
+
+real_models = ai_accounts.MODELS
+ai_accounts.MODELS = lambda p: {"openrouter": ["openai/gpt-4o-mini", "acme/no-price-1"], "anthropic-cli": ["opus", "acme-x"]}.get(p, [])
+o2 = call("", "api/options").json()
+ai_accounts.MODELS = real_models
+check("options: which models have no price, by the check a turn goes through", o2.get("unpriced") == {"openrouter": ["acme/no-price-1"]}
+      and account_spend.unpriced("openrouter", "acme/no-price-1"), o2.get("unpriced"))
 check("options: an account goes back as it came", call("", "api/person", {"id": "nd1", "grants": {"ai_accounts": [
     {k: a[k] for k in ("provider", "account", "added_at")} for a in o["ai_accounts"] if a["kind"] == "api"]}}).status_code == 200)
 
