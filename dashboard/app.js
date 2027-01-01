@@ -2158,6 +2158,7 @@ function sendMessage(text, opts) {
     ghiChuThoang(window.t("mpick.saving"));
     return;
   }
+  if (memberMustWait(msg)) return;
   // Trích dẫn (0.171.0): đoạn trích đứng ở đầu tin dạng "> ...", là một phần chữ của tin. Chỉ gắn vào
   // tin thường, không gắn vào lệnh "/" và lượt tự động, rồi xoá chip để tin sau không mang theo nữa.
   if (_quote && window.JavisQuote && _slash.type === "passthrough" && !(opts && opts.adaptive)) {
@@ -3316,6 +3317,14 @@ function appendUserMessage(text, attachments, ts, via) {
   vaAnhHong(div);
   chatAppend(div); scrollBottom(true);
   return div;   // 2026-11-30: callers draw on it (the assistant's emoji chips, the voice receipt)
+}
+// A staff account cannot add to a running answer (member_chat.ACTIONS): its message was refused and gone. It stays in the
+// box, with the reason.
+function memberMustWait(msg) {
+  if (_tuGiong || handsFree || !window.JavisAccount?.member() || !(savedSessionId && turns[savedSessionId]?.running)) return false;
+  if (!chatInput.value.trim()) chatInput.value = msg;
+  ghiChuThoang(window.t("app.wait_for_answer"));
+  return true;
 }
 // 0.206.0: send more while Javis is working. The message is stored and shown at once; its small status line follows
 // what the server reports: read by the running turn, or waiting to run right after it.
