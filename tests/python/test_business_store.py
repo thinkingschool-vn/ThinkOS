@@ -53,13 +53,14 @@ row = next((p for p in plugins_host.describe() if p["slug"] == SLUG), {})
 check("the plugin ships with the app", row.get("source") == "bundled", row)
 check("it is off until turned on", row.get("enabled") is False and row.get("loaded") is False)
 check("no tools, hooks or page", row.get("tools") == [] and row.get("hooks") == [] and row.get("page") == "")
-check("read-only level", row.get("min_mode") == "readonly" and row.get("version") == "0.1.0")
+check("full level: it really makes and removes accounts", row.get("min_mode") == "full" and row.get("version") == "0.2.0")
 
 module = plugins_host._import_entry(SLUG, "bundled", PDIR / "plugin.py")
 store = importlib.import_module(module.__name__ + ".store")
 ctx = plugins_host.PluginContext(SLUG, "bundled", PDIR, None)
 module.register(ctx)
-check("register adds no tool, hook or route", not ctx._tools and not ctx._hooks and not ctx._http)
+check("register adds no tool and no hook, and no route is public", not ctx._tools and not ctx._hooks
+      and ctx._http and not any(r["public"] or r["no_cookie"] for r in ctx._http))
 access.clear_provider(SLUG)    # the answers have their own test, business_provider
 
 Conflict, Unreadable, Store = store.Conflict, store.Unreadable, store.Store

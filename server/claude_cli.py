@@ -1141,6 +1141,8 @@ def auth_status_folder(folder) -> dict:
         own = ""
     if own:
         env["CLAUDE_CODE_OAUTH_TOKEN"] = own
+    import claude_auth
+    env = claude_auth.without_keys(env)
     try:
         r = subprocess.run([cli, "auth", "status", "--json"], capture_output=True, text=True, encoding="utf-8",
                            errors="replace", timeout=15, creationflags=_no_window(), env=env)
@@ -1474,6 +1476,9 @@ def auth_login_ui_start(env: Optional[dict] = None, who: str = "", preempt: bool
     proc, err = None, None
     try:
         penv = {**os.environ, **env} if env else None
+        if penv and env.get("CLAUDE_CONFIG_DIR"):
+            import claude_auth
+            penv = claude_auth.own_sign_in(penv)       # an extra account signs in to its own plan
         proc = subprocess.Popen(
             [cli, "auth", "login", "--claudeai"],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,

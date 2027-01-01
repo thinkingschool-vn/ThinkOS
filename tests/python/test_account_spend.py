@@ -110,7 +110,7 @@ check("below 80% says nothing", told("an") == [], NOTICES)
 spend.add("an", 0.3)
 check("80% is told once", len(told("an")) == 1, NOTICES)
 check("the notice text has both amounts",
-      told("an")[0][1:] == ("Sắp hết hạn mức hôm nay", "Bạn đã dùng 0.80 trong 1.00 USD của hôm nay."), NOTICES)
+      told("an")[0][1:] == ("Sắp hết hạn mức hôm nay", "Bạn đã dùng 0,80 trong 1,00 USD của hôm nay."), NOTICES)
 spend.add("an", 0.1)
 check("a second add below the limit adds no notice", len(told("an")) == 1 and spend.refusal("an") == "", NOTICES)
 spend.add("an", 0.1)

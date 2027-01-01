@@ -1318,8 +1318,10 @@ class RemindersFeature:
 
     async def cho_viec_nen(self) -> None:
         """Đợi các nhắc đang chạy nền xong (test và lúc tắt máy chủ)."""
-        while self._viec_nen:
-            await asyncio.gather(*list(self._viec_nen), return_exceptions=True)
+        # Only the unfinished ones: gather of finished tasks never gives control back, so the callbacks that empty
+        # the set would never run and this would spin for ever.
+        while running := [t for t in self._viec_nen if not t.done()]:
+            await asyncio.gather(*running, return_exceptions=True)
 
     async def _hold_account(self, brain: str, rem: dict) -> str:
         """C7: why an account's reminder may not fire now ("" when it may, and always for the owner's). A held

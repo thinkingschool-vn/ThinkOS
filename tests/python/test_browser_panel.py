@@ -157,8 +157,8 @@ def _drain(viewer):
 
 async def _settled(panel):
     """Let the acks to Chromium, which run on their own, finish."""
-    while panel._tasks:
-        await asyncio.gather(*list(panel._tasks))
+    while running := [t for t in panel._tasks if not t.done()]:
+        await asyncio.gather(*running)
 
 
 def test_the_newest_frame_waits_for_the_link_and_every_frame_is_acked(tmp_path):

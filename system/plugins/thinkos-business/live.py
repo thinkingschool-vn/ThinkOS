@@ -12,6 +12,7 @@ from typing import Callable, Mapping, Optional
 
 from . import provider
 from .grants import account_key
+from .known import OWNER
 from .sign_ins import SignIns
 from .store import FILE_NAME, Store, Unreadable
 
@@ -22,18 +23,24 @@ _live: dict = {}        # data folder -> Live
 class Live:
     def __init__(self, folder, accounts, listing: Callable[[], list]):
         self.store = Store(folder / FILE_NAME)
+        self.acting = threading.Lock()      # one action of people.py at a time
+        self.leaving: set = set()           # who is being let go right now: nobody gives them anything meanwhile
         self.sign_ins = SignIns(listing)
+        self._accounts = accounts
         self.provider = provider.make(self.store, accounts, self.sign_ins)
 
-    # The three below are called by the core, maybe from a worker thread, and never raise into it.
+    # The three below are called by the core, maybe from a worker thread. The two about something gone never raise.
 
     def brain_deleted(self, name: str) -> None:
         """A brain made later under this name is a new one: no grant may carry over to it."""
         self._clean(f"the grants on the deleted brain {name}", lambda doc: _without_brain(doc, name))
 
-    def ai_account_added(self, *_about) -> None:
-        """A new sign-in is shared with nobody until the owner says so."""
+    def ai_account_added(self, holder: str, *_about) -> None:
+        """A new sign-in is shared with nobody until the owner says so. One that ends after its person was locked or
+        left is refused by raising, which makes the core remove it again."""
         self.sign_ins.forget()
+        if holder != OWNER and (self._accounts.get(holder) or {}).get("status") != self._accounts.ACTIVE:
+            raise PermissionError(f"the account {holder} is not open")
 
     def ai_account_removed(self, provider_id: str, account: str, added_at: Optional[float] = None) -> None:
         self.sign_ins.forget()

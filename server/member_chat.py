@@ -125,8 +125,8 @@ def brain_refusal(user_id, folder, root, brains_dir, *, default=False) -> str:
 
 def no_brain() -> str:
     """The refusal for a brain the account may not open, in the language of the moment."""
-    return localefmt.chu("Tài khoản này chưa được cấp brain này. Nhờ chủ máy cấp quyền ở phần quản lý người dùng.",
-                         "This brain is not granted to your account. Ask the owner to grant it in user management.")
+    return localefmt.chu("Tài khoản này chưa được cấp brain này. Nhờ chủ máy cấp quyền ở trang Nhân viên.",
+                         "This brain is not granted to your account. Ask the owner to grant it on the Staff page.")
 
 
 def busy() -> str:

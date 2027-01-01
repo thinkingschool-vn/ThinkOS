@@ -95,8 +95,8 @@ def _account_hold_reason(stored_user, brain_root=None) -> str:
     if not stored_user:
         return ""
     if not access.account_open(stored_user):
-        return localefmt.chu("Đang chờ: tài khoản này tạm dừng (bị khoá, đã xoá hoặc chưa bật quản lý người dùng).",
-                             "Waiting: this account is on hold (locked, removed, or user management is off).")
+        return account_background.closed(stored_user, localefmt.chu("Đang chờ, tài khoản này tạm dừng",
+                                                                    "Waiting, this account is on hold"))
     # C7 (2026-12-20): a provider that declared the "background" kind and gives this account no level took its
     # background work back: its queued jobs wait. A provider that did not declare it changes nothing here.
     if "background" in access.provider_kinds() and not access.background_level(stored_user):

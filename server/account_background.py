@@ -277,6 +277,14 @@ def repeat_refusal(*, cron="", repeat_min=0, interval_min=0) -> str:
     return ""
 
 
+def closed(uid, lead) -> str:
+    """Why an account that is not open (access.account_open) may run nothing, after `lead` ("Paused")."""
+    import accounts
+    if accounts.usable(uid):
+        return lead + localefmt.chu(": ThinkOS Business đang tắt.", ": ThinkOS Business is off.")
+    return lead + localefmt.chu(": tài khoản này bị khoá hoặc đã xoá.", ": this account is locked or removed.")
+
+
 def hold_reason(user_id, kind, root, user_since=None) -> str:
     """Why an account's item of `kind` may not run now, "" when it may. `user_since`: the account record stored on the
     item (None skips that check, a Kanban job moves to a removed id instead). Asked at every run."""
@@ -285,8 +293,7 @@ def hold_reason(user_id, kind, root, user_since=None) -> str:
         if not uid or uid == identity.OWNER_ID:
             return localefmt.chu("Tạm dừng: việc này không thuộc tài khoản nào.", "Paused: this job belongs to no account.")
         if not access.account_open(uid):
-            return localefmt.chu("Tạm dừng: tài khoản này bị khoá, đã xoá hoặc chưa bật quản lý người dùng.",
-                                 "Paused: this account is locked, removed, or user management is off.")
+            return closed(uid, localefmt.chu("Tạm dừng", "Paused"))
         if user_since is not None and float(user_since or 0) != since(uid):
             return localefmt.chu("Tạm dừng: tài khoản tạo việc này không còn nữa.",
                                  "Paused: the account that made this job no longer exists.")
