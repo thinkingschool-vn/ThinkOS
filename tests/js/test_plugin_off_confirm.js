@@ -58,7 +58,7 @@ function world(plugin, dict) {
 }
 const holder = { slug: "thinkos-business", name: "ThinkOS Business", enabled: true, holds_accounts: true, accounts_count: 3 };
 const plain = { ...holder, holds_accounts: false, accounts_count: 0 };
-const WARN = "3 tài khoản sẽ không đăng nhập được cho tới khi bật lại. Không mất dữ liệu.";
+const WARN = "3 tài khoản sẽ không đăng nhập được cho tới khi bật lại. Nhắc hẹn và vòng lặp của họ tới giờ trong lúc tắt sẽ tạm dừng, từng người phải tự bật lại. Không mất dữ liệu.";
 
 (async () => {
   // Turn off
@@ -113,10 +113,10 @@ const WARN = "3 tài khoản sẽ không đăng nhập được cho tới khi b�
   w = world({ ...holder, accounts_count: 1 }, en);
   await w.click("sw", holder.slug);
   check("english, one account", w.sheet.includes("Turn off ThinkOS Business?")
-    && w.sheet.includes("1 account will not be able to sign in until it is on again. No data is lost."), w.sheet);
+    && w.sheet.includes("1 account will not be able to sign in until it is on again. Their reminders and loops that come due meanwhile are paused, and each person has to turn them on again. No data is lost."), w.sheet);
   w = world(holder, en);
   await w.click("sw", holder.slug);
-  check("english, several", w.sheet.includes("3 accounts will not be able to sign in until it is on again. No data is lost."), w.sheet);
+  check("english, several", w.sheet.includes("3 accounts will not be able to sign in until it is on again. Their reminders and loops that come due meanwhile are paused, and each person has to turn them on again. No data is lost."), w.sheet);
 
   console.log(fails ? `\nFAIL ${fails}` : "\nALL OK");
   process.exit(fails ? 1 : 0);

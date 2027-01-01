@@ -87,7 +87,7 @@ What to know about this number:
 
 ## 7. Personal plans (Claude, ChatGPT, Grok)
 
-**The better way:** everybody signs in with a plan of their own. They open the **Models** page, choose the card, press **Add an account** and then **Get a sign-in link**. Only they use that plan. The machine that runs ThinkOS must have that vendor's program installed.
+**The better way:** everybody signs in with a plan of their own. They open the **Models** page, choose the card, press **Add an account** and then **Get a sign-in link**. Only they use that plan. The machine that runs ThinkOS must have that vendor's program installed. If you start a sign-in on the same card at that moment, theirs is cancelled and they do it again later.
 
 **Sharing your plan with others** is possible in the rights, but you have to tick "I understand and share it anyway". Several people sharing one personal plan is outside the provider's ordinary use, and **the account may be locked**.
 
@@ -104,7 +104,7 @@ To make somebody a manager, choose that role when you invite them, and the teams
 A manager opens **Staff** and sees only the teams they run. They can:
 
 - invite Members into those teams, until a team has 30 people. Your bell tells you each time;
-- make a new link for somebody who has never come in;
+- make a new link for somebody who has never come in. If that person has rights or a limit of their own, or is also in a team somebody else runs, only you can make it;
 - lock and unlock a Member, if they run every team that person is in. Only you can unlock somebody you locked.
 
 A manager can see rights and limits but not change them, cannot make managers and cannot delete anybody.
@@ -131,7 +131,11 @@ Reminders and loops come to you turned off, in the brain they were in. To turn o
 
 ## 12. Turn ThinkOS Business off
 
-In **Capabilities > Plugins**, turn the switch off. ThinkOS asks first and says how many accounts will not be able to sign in. Everybody but you is stopped, but nothing is lost: turn it on and they go on as before. Right after the server was restarted, this question may not appear.
+In **Capabilities > Plugins**, turn the switch off. ThinkOS asks first and says how many accounts will not be able to sign in. Everybody but you is stopped. Their accounts, rights, chats and brains stay: turn it on and they can sign in and chat again.
+
+**Reminders and loops are different:** those that come due while it is off are paused. Once it is on again, each person has to open their Tasks page and turn them on.
+
+Right after the server was restarted, this question may not appear.
 
 ## Know this before you give rights
 

@@ -87,7 +87,7 @@ Những điều cần biết về con số này:
 
 ## 7. Gói cá nhân (Claude, ChatGPT, Grok)
 
-**Nên dùng:** mỗi người đăng nhập gói của chính mình. Họ mở trang **Models**, chọn thẻ, bấm **Thêm tài khoản** rồi **Lấy link đăng nhập**. Gói đó chỉ họ dùng. Máy chạy ThinkOS phải cài sẵn chương trình của nhà cung cấp đó.
+**Nên dùng:** mỗi người đăng nhập gói của chính mình. Họ mở trang **Models**, chọn thẻ, bấm **Thêm tài khoản** rồi **Lấy link đăng nhập**. Gói đó chỉ họ dùng. Máy chạy ThinkOS phải cài sẵn chương trình của nhà cung cấp đó. Nếu đúng lúc đó bạn cũng bắt đầu đăng nhập trên cùng thẻ, lượt đăng nhập của họ bị hủy và họ làm lại sau.
 
 **Chia sẻ gói của bạn cho người khác:** làm được ở phần quyền, nhưng phải tích ô "Tôi hiểu và vẫn chia sẻ". Nhiều người dùng chung một gói cá nhân nằm ngoài cách dùng thông thường của nhà cung cấp, và **tài khoản có thể bị khóa**.
 
@@ -104,7 +104,7 @@ Muốn một người làm Quản lý thì chọn vai trò đó lúc mời rồi
 Quản lý mở **Nhân viên** và chỉ thấy team mình phụ trách. Họ:
 
 - mời Thành viên vào team đó, tới khi team có 30 người. Mỗi lần như vậy chuông của bạn báo một tin;
-- lấy link mới cho người chưa từng vào;
+- lấy link mới cho người chưa từng vào. Người đó có quyền hay hạn mức riêng, hoặc còn ở một team do người khác phụ trách, thì chỉ bạn lấy link mới được;
 - khóa và mở khóa Thành viên, nếu mọi team của người đó đều do họ phụ trách. Người do bạn khóa thì chỉ bạn mở được.
 
 Quản lý xem được quyền và hạn mức nhưng không sửa được, không tạo thêm Quản lý và không xóa ai.
@@ -131,7 +131,11 @@ Nhắc hẹn và vòng lặp chuyển về bạn ở trạng thái tắt, vẫn 
 
 ## 12. Tắt ThinkOS Business
 
-Ở **Năng lực > Công cụ**, gạt công tắc sang tắt. ThinkOS hỏi lại và nói rõ bao nhiêu tài khoản sẽ không đăng nhập được. Tắt thì mọi người ngoài bạn dừng, nhưng không mất gì: bật lại là họ dùng tiếp như cũ. Ngay sau khi khởi động lại máy chủ, hộp hỏi này có thể không hiện.
+Ở **Năng lực > Công cụ**, gạt công tắc sang tắt. ThinkOS hỏi lại và nói rõ bao nhiêu tài khoản sẽ không đăng nhập được. Tắt thì mọi người ngoài bạn dừng. Tài khoản, quyền, chat và bộ não của họ vẫn còn: bật lại là họ đăng nhập và chat tiếp được.
+
+**Nhắc hẹn và vòng lặp thì khác:** cái nào tới giờ trong lúc đang tắt sẽ bị tạm dừng. Bật lại rồi, từng người phải tự mở trang Nhiệm vụ và gạt công tắc cho chúng chạy lại.
+
+Ngay sau khi khởi động lại máy chủ, hộp hỏi này có thể không hiện.
 
 ## Nên biết trước khi cấp quyền
 
