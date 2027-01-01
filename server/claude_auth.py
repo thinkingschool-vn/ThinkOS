@@ -329,22 +329,33 @@ def on_plan(settings: dict = None) -> bool:
 KEY_ENV = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
 
 
+def without_keys(env: dict) -> dict:
+    """`env` for a `claude` on an account other than account 1, which runs on its own sign-in: a key or token meant for
+    account 1 is emptied. Not removed: the Agent SDK lays `env` over the server's environment, which would bring it
+    back."""
+    return {**env, **{name: "" for name in KEY_ENV if name in env or name in os.environ}}
+
+
 def paid_by_key(settings: dict = None, account: str = None) -> bool:
     """Who pays for a Claude Code turn: True for an API key, False for a plan. The one place that answers this.
 
-    - A key or token in the server's own environment pays for every account of the card: each `claude` starts with that
-      environment (child_env keeps provider keys for the engines, and plan_accounts only replaces the login).
-    - The API key mode of the Models page, with a key saved, pays for account 1. Every turn runs as account 1 then
-      (plan_accounts.in_use); a turn still out on another account when the owner switched is on that account's plan.
-    `account`: the account of the turn, by default the one the current turn was pointed at (ai_accounts), else account 1.
+    - Only account 1 can run on a key. Any other account has a sign-in of its own and starts without the keys below
+      (`without_keys`), so its turn is on that account's plan.
+    - A key or token in the server's own environment pays for account 1 in every mode (child_env keeps provider keys for
+      the engines).
+    - So does the API key mode of the Models page with a key saved. Every turn runs as account 1 then
+      (plan_accounts.in_use).
+    `account`: the account of the turn, by default the one of this card the current turn was pointed at (ai_accounts),
+    else account 1.
     Reads the environment and the settings, never a login file, so it can be asked for every turn."""
-    if any(str(os.environ.get(name) or "").strip() for name in KEY_ENV):
-        return True
     if account is None:
         import ai_accounts
-        account = ai_accounts.current_key().rpartition("|")[2]
+        card, _, noted = ai_accounts.current_key().rpartition("|")
+        account = noted if card == "anthropic-cli" else ""
     if account not in ("", "main"):
         return False
+    if any(str(os.environ.get(name) or "").strip() for name in KEY_ENV):
+        return True
     s = settings if settings is not None else cfgmod.read_settings()
     return che_do(s) == API_KEY and bool(api_key(s))
 

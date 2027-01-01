@@ -10,8 +10,9 @@
 4. What a line counts never depends on the mode of today: the same after a restart and after a switch.
 5. While a key pays, Claude Code is refused to a person with a limit before the turn: what a turn costs is known only when
    it ends, so Stop would get past the limit. Their other granted cards are tried first. Without a limit it runs.
-6. A key or token for the Anthropic API in the server's own environment reaches every `claude`, so it pays for every turn of
-   the card, whatever the mode and the account.
+6. A key or token for the Anthropic API in the server's own environment pays for account 1, whatever the mode. It never
+   reaches a `claude` started on another account: that turn is on that account's own plan.
+7. An account noted for another card says nothing about who pays for Claude Code.
 """
 from _paths import ROOT, SERVER  # noqa: E402,F401
 import asyncio
@@ -230,20 +231,75 @@ check("background work rests with the reason, and no model ran", eng.spend_stopp
 GRANTED["cards"], LIMITED_MODELS["on"] = ("anthropic-cli", "deepseek"), False
 
 # 6. A key in the server's own environment
+def env_of(account):
+    """What a `claude` of this account starts with: the SDK lays its options over the server's environment."""
+    eng = plan_accounts.use(claude_cli.claude_engine(tag="t"), "anthropic-cli", account)
+    return {**os.environ, **(getattr(eng._options(), "env", None) or {})}
+
+
+started_with = []
+
+
+class Cli:
+    """Stands for the `claude` binary: keeps the environment it was started with."""
+    returncode, stdout, stderr = 0, "{}", ""
+
+    def __init__(self, *_a, env=None, **_k):
+        started_with.append(dict(os.environ) if env is None else env)
+
+
+folder = plan_accounts.home("anthropic-cli", "acc_1")
+ACCOUNTS_HELD = {"first": True}
+
+
+def first_account(q):
+    if q.get("kind") == "ai_account" and q.get("account") == "main":
+        return ACCOUNTS_HELD["first"]
+    return provider(q)
+
+
+access.set_provider(first_account, "test", kinds=["spend", "ai_account", "model_limit", "background"])
 mode(claude_auth.SUBSCRIPTION)
+find_before, run_was = claude_cli.find_claude_cli, claude_cli.subprocess.run
 for name in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
     os.environ[name] = "from-the-env"
-    line = record("anthropic-cli", MODEL, 1_000_000, 0, uid="binh", account="acc_1")
-    check(f"{name}: pays in plan mode, for every account", line.get("paid") == "api_key" and close(line["cost"], 2.0), line)
+    line = record("anthropic-cli", MODEL, 1_000_000, 0, uid="binh", account="main")
+    check(f"{name}: pays for account 1 in plan mode", line.get("paid") == "api_key" and close(line["cost"], 2.0), line)
     check(f"{name}: refused to a limited person", account_spend.refusal("an", "anthropic-cli", MODEL) == REFUSED
           and not claude_auth.on_plan() and claude_auth.runs_on() == "api_key")
-    env = {**os.environ, **(getattr(plan_accounts.use(claude_cli.claude_engine(tag="t"), "anthropic-cli", "main")._options(),
-                                    "env", None) or {})}
-    check(f"{name}: it does reach claude", env.get(name) == "from-the-env")
+    check(f"{name}: it does reach claude on account 1", env_of("main").get(name) == "from-the-env")
+    check(f"{name}: it does not on another account", not env_of("acc_1").get(name), env_of("acc_1").get(name))
+    line = record("anthropic-cli", MODEL, 1_000_000, 0, uid="binh", account="acc_1")
+    check(f"{name}: that turn is on the account's plan", "paid" not in line and line["cost"] == 0, line)
+    ACCOUNTS_HELD["first"] = False
+    check(f"{name}: a limited person who cannot get account 1 is not refused",
+          account_spend.refusal("an", "anthropic-cli", MODEL) == "")
+    ACCOUNTS_HELD["first"] = True
+    picks_now, plan_accounts.current = plan_accounts.current, lambda *_a: "acc_1"
+    direct = plan_accounts.claude_env({}, dict(os.environ))
+    plan_accounts.current = picks_now
+    check(f"{name}: nor a voice call on another account",
+          direct.get("CLAUDE_CONFIG_DIR") and not direct.get(name), direct.get("CLAUDE_CONFIG_DIR"))
+    claude_cli.find_claude_cli, claude_cli.subprocess.run = lambda *_a, **_k: "claude", Cli
+    claude_cli.auth_status_folder(folder)
+    claude_cli.find_claude_cli, claude_cli.subprocess.run = find_before, run_was
+    check(f"{name}: nor the check of its sign-in", started_with and not started_with[-1].get(name))
     os.environ[name] = "  "
     check(f"{name}: an empty one is none", claude_auth.on_plan()
           and "paid" not in record("anthropic-cli", MODEL, 1000, 0, uid="binh"))
     del os.environ[name]
+mode(claude_auth.API_KEY)
+ACCOUNTS_HELD["first"] = False
+check("the key mode pays for every turn of the card", account_spend.refusal("an", "anthropic-cli", MODEL) == REFUSED)
+access.set_provider(provider, "test", kinds=["spend", "ai_account", "model_limit", "background"])
+
+# 7. The noted account is another card's
+token = turn_context.bind({"user_id": "binh"})
+box = ai_accounts.track()
+ai_accounts.note("openai-oauth", "acc_1")
+check("another card's account is not Claude's", claude_auth.paid_by_key())
+ai_accounts.untrack(box)
+turn_context.reset(token)
 
 mode(claude_auth.API_KEY)
 # 4. Lines speak for themselves
