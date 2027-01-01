@@ -14,7 +14,7 @@ import localefmt
 import security_log
 
 from . import checks, rules
-from .errors import Refused
+from .errors import Refused, lock_hint
 from .grants import MANAGER, MEMBER
 from .known import OWNER, Known
 from .offboard import Offboard, is_known
@@ -141,16 +141,11 @@ class Actions:
             raise Refused("unknown_person")
         return account, record
 
-    def note_seen(self, view: Mapping) -> Mapping:
-        """Write down what the core does not remember: everybody who has a password by now has joined (nothing here
-        takes that back), and an account that is open was not locked by anybody."""
-        news = {}
-        for account in self._accounts.listed():
-            record = rules.record_of(view, account) or {}
-            if account["has_password"] and record.get("joined") is False:
-                news[account["id"]] = {"joined": True}
-            if account["status"] == self._accounts.ACTIVE and rules.LOCKED_BY in record:
-                news[account["id"]] = {**news.get(account["id"], {}), rules.LOCKED_BY: None}
+    def note_joined(self, view: Mapping) -> Mapping:
+        """Write down everybody who has a password by now as joined: the core does not remember it once the password is
+        taken away, and nothing here ever takes the mark back."""
+        news = {a["id"]: {"joined": True} for a in self._accounts.listed()
+                if a["has_password"] and (rules.record_of(view, a) or {}).get("joined") is False}
         if not news:
             return view
         self._rev = view["rev"]
@@ -163,7 +158,7 @@ class Actions:
         try:
             view, who = self.caller()
             try:
-                return self.note_seen(view), who
+                return self.note_joined(view), who
             except (OSError, Refused) as e:     # the next one writes it; has_password says it meanwhile
                 print(f"[thinkos-business] who came in is not written yet: {type(e).__name__}: {e}", file=sys.stderr)
                 return view, who
@@ -238,7 +233,7 @@ class Actions:
 
     def invite_again(self, body) -> dict:
         view, who = self._begin(body, ("id",), manager=True)
-        view = self.note_seen(view)
+        view = self.note_joined(view)
         account, record = self._target(view, who, body, rules.may_hold_link)
         if rules.joined(record, account):
             raise Refused("joined", status=0 if who.owner else 403)
@@ -261,7 +256,7 @@ class Actions:
 
     def reset_password(self, body) -> dict:
         view, who = self._begin(body, ("id",))
-        view = self.note_seen(view)       # before the password goes: afterwards nobody could tell
+        view = self.note_joined(view)       # before the password goes: afterwards nobody could tell
         account, record = self._target(view, who, body, rules.in_hand)
         link = self._link(account["id"], reset=True)
         if record is not None and "link_by" in record:
@@ -270,35 +265,48 @@ class Actions:
         return {"id": account["id"], **link}
 
     def lock(self, body) -> dict:
-        return self._set_status(body, self._accounts.LOCKED, "lock")
+        """The lock comes first and stands, whatever can be written after it. The owner's needs no note: a lock without
+        one is the owner's. Theirs is made once more over a manager's, which makes that one's note void."""
+        view, who = self._begin(body, ("id",), manager=True)
+        account, record = self._target(view, who, body, rules.in_hand)
+        user_id, by = account["id"], rules.locked_by(record, account, self._accounts)
+        answer = {"id": user_id, "status": self._accounts.LOCKED, "links_ended": [], "locked_by": by or OWNER}
+        if not by or (who.owner and by != OWNER):
+            account = self._accounts.set_status(user_id, self._accounts.LOCKED)
+            self._log(who, f"lock person:{user_id}")
+            answer = {**answer, "locked_by": OWNER}
+            if not who.owner:
+                answer.update(self._note_lock(account))
+        return {**answer, "links_ended": self._end_links(self._store.read())}
+
+    def _note_lock(self, account: Mapping) -> dict:
+        """Write down that a manager made this very lock. When that fails only the owner can open it, and the answer
+        says so."""
+        note = {rules.LOCKED_BY: MANAGER, rules.LOCKED_AT: account["status_changed"]}
+        try:
+            self._store.change(lambda doc: _marked(doc, {account["id"]: note}))
+        except Exception as e:  # noqa: BLE001 - the lock stands
+            print(f"[thinkos-business] note of a lock of {account['id']}: {type(e).__name__}: {e}", file=sys.stderr)
+            return {"hint": lock_hint()}
+        return {"locked_by": MANAGER}
 
     def unlock(self, body) -> dict:
-        return self._set_status(body, self._accounts.ACTIVE, "unlock")
-
-    def _set_status(self, body, status: str, what: str) -> dict:
         view, who = self._begin(body, ("id",), manager=True)
-        view = self.note_seen(view)
-        locks = status == self._accounts.LOCKED
-        account, record = self._target(view, who, body, rules.in_hand if locks else self._may_unlock)
-        ended: list = []
-        # Written before the status changes: if that then fails, a lock counts as the owner's.
-        by = (OWNER if who.owner else MANAGER) if locks else None
-        if record is not None and (account["status"] != status or who.owner):
-            marks = {rules.LOCKED_BY: by} if locks else {rules.LOCKED_BY: None, rules.LEAVING: None}
-            if any(record.get(key) != value for key, value in marks.items()):
-                view = self._change(lambda doc: _marked(doc, {account["id"]: marks}))
-        if account["status"] != status:
-            self._accounts.set_status(account["id"], status)
-            self._log(who, f"{what} person:{account['id']}")
-            ended = self._end_links(view)
-        return {"id": account["id"], "status": status, "links_ended": ended}
+        account, record = self._target(view, who, body, self._may_unlock)
+        marks = {key: None for key in (rules.LEAVING, rules.LOCKED_BY, rules.LOCKED_AT) if key in (record or {})}
+        if marks:       # before it opens: if this fails nothing has changed
+            self._change(lambda doc: _marked(doc, {account["id"]: marks}))
+        if account["status"] != self._accounts.ACTIVE:
+            self._accounts.set_status(account["id"], self._accounts.ACTIVE)
+            self._log(who, f"unlock person:{account['id']}")
+        return {"id": account["id"], "status": self._accounts.ACTIVE, "links_ended": [], "locked_by": None}
 
     def _may_unlock(self, who: rules.Caller, record: Optional[Mapping], account: Mapping) -> bool:
         return rules.may_unlock(who, record, account, self._accounts)
 
     def person(self, body) -> dict:
         view, who = self._begin(body, ("id", "name", "role", "teams", "grants", "spend_usd", "confirm_plan"))
-        view = self.note_seen(view)
+        view = self.note_joined(view)
         account, record = self._target(view, who, body, rules.in_hand)
         user_id, changes, plans = account["id"], {}, []
         name = checks.name(body["name"]) if "name" in body else ""

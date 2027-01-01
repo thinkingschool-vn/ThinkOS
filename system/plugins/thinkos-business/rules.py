@@ -7,8 +7,9 @@ from . import grants
 from .errors import Refused
 from .known import OWNER
 
-# Marks in a person's record. LEAVING: the owner has begun to let them go. LOCKED_BY: OWNER or MANAGER.
-LEAVING, LOCKED_BY = "leaving", "locked_by"
+# Marks in a person's record. LEAVING: the owner has begun to let them go. LOCKED_BY: MANAGER when a manager locked them,
+# and LOCKED_AT which lock that was (`status_changed` of the account): a note about an earlier lock says nothing.
+LEAVING, LOCKED_BY, LOCKED_AT = "leaving", "locked_by", "locked_at"
 
 
 @dataclass(frozen=True)
@@ -60,10 +61,11 @@ def in_hand(who: Caller, record: Optional[Mapping], account: Mapping) -> bool:
 
 
 def locked_by(record: Optional[Mapping], account: Mapping, accounts) -> str:
-    """OWNER or MANAGER for a locked account, "" for an open one. Without a note of it, the owner."""
+    """OWNER or MANAGER for a locked account, "" for an open one. Without a note of this very lock, the owner."""
     if account["status"] == accounts.ACTIVE:
         return ""
-    return grants.MANAGER if (record or {}).get(LOCKED_BY) == grants.MANAGER else OWNER
+    note, at = record or {}, account["status_changed"]
+    return grants.MANAGER if note.get(LOCKED_BY) == grants.MANAGER and note.get(LOCKED_AT) == at > 0 else OWNER
 
 
 def may_unlock(who: Caller, record: Optional[Mapping], account: Mapping, accounts) -> bool:

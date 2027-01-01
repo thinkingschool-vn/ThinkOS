@@ -163,6 +163,18 @@ check("no lock: nothing is done, and it does not say they are out", code(r) == (
       and r.json()["stopped_at"] == "lock" and accounts.get("tv")["status"] == "active" and len(tasks.owned_tasks("tv")) == 1,
       r.text)
 
+# the mark cannot be written: the lock stands, also over a lock of a manager
+call("ql", "api/lock", {"id": "tv"})
+real_change = store.change
+store.change = no_room
+r = call("", "api/offboard", {"id": "tv"})
+store.change = real_change
+check("no mark: locked, and stopped", code(r) == (409, "not_finished") and r.json()["stopped_at"] == "lock"
+      and r.json()["left"] == {} and accounts.get("tv")["status"] == "locked" and len(tasks.owned_tasks("tv")) == 1, r.text)
+check("... a manager cannot open it, though they had locked it", call("ql", "api/unlock", {"id": "tv"}).status_code == 403
+      and accounts.get("tv")["status"] == "locked")
+call("", "api/unlock", {"id": "tv"})
+
 # ---- 4. something left ----
 at = len(lines())
 r = call("", "api/offboard", {"id": "tv"})

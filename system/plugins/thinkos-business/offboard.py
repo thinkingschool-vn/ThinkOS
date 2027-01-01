@@ -8,8 +8,7 @@ from collections.abc import Mapping
 from typing import Callable, Optional
 
 from .errors import Refused
-from .known import OWNER
-from .rules import LEAVING, LOCKED_BY
+from .rules import LEAVING
 
 LOCK, HAND_OVER, AI_ACCOUNTS, REMOVE = "lock", "hand_over", "ai_accounts", "remove"
 
@@ -64,10 +63,11 @@ class Offboard:
     def __init__(self, ctx, store, user_id: str, account: Optional[Mapping], end_links: Callable[[], list]):
         self._ctx, self._store, self._id, self._account, self._end_links = ctx, store, user_id, account, end_links
         self._accounts = ctx.accounts()
+        self._told = {"id": user_id, "private_brains": [], "links_ended": [], "unsupported": []}
 
     def run(self) -> dict:
         """The answer, or Refused with the steps that are done and what is left."""
-        told = {"id": self._id, "private_brains": [], "links_ended": [], "unsupported": []}
+        told = self._told
         done: list = []
         try:
             if self._account is not None:
@@ -90,19 +90,22 @@ class Offboard:
             raise
         except Exception as e:  # noqa: BLE001 - said in the answer, and the next press tries again
             print(f"[thinkos-business] {step} of {self._id}: {type(e).__name__}: {e}", file=sys.stderr)
-            raise Stopped(step, "failed" if step == LOCK else "not_finished", {}) from e
+            now = self._accounts.get(self._id)
+            is_open = now is not None and now["status"] == self._accounts.ACTIVE
+            raise Stopped(step, "failed" if is_open else "not_finished", {}) from e
 
-    def _lock(self) -> dict:
-        """Also ends their sessions, their running turns and the invite link made for them (the core does). The mark is
-        written first: with it nobody but the owner can do anything about them, also after this action stopped."""
-        marks = {LEAVING: True, LOCKED_BY: OWNER}
+    def _lock(self) -> None:
+        """Lock first, whatever can be written: that also ends their sessions, their running turns and the invite link
+        made for them (the core does). It is a new lock even when they were locked already, so no note of a manager's
+        lock holds any more and only the owner can open it. Then the mark, with which nobody else can do anything."""
         record = self._store.read()["people"].get(self._id)
-        if record is not None and any(record.get(key) != value for key, value in marks.items()):
-            self._store.change(lambda doc: {**doc, "people": {
-                **doc["people"], self._id: {**doc["people"][self._id], **marks}}})
-        if self._account["status"] != self._accounts.LOCKED:
+        locked = self._account["status"] == self._accounts.LOCKED
+        if not (locked and record is not None and LEAVING in record):       # else: done by an earlier press
             self._accounts.set_status(self._id, self._accounts.LOCKED)
-        return {"links_ended": self._end_links()}
+        self._told["links_ended"] = self._end_links()
+        if record is not None and LEAVING not in record:
+            self._store.change(lambda doc: {**doc, "people": {
+                **doc["people"], self._id: {**doc["people"][self._id], LEAVING: True}}})
 
     def _hand_over(self) -> dict:
         result = self._ctx.hand_over(self._id, "")

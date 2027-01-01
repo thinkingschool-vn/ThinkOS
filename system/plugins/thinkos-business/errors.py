@@ -67,6 +67,12 @@ CODES = {
 }
 
 
+def lock_hint() -> str:
+    """For a manager whose lock stands although it could not be noted that it was theirs."""
+    return localefmt.chu("Đã khóa, nhưng chưa ghi lại được là bạn khóa. Chỉ chủ máy mở khóa được cho người này.",
+                         "Locked, but it could not be noted that you did it. Only the owner can unlock this person.")
+
+
 class Refused(Exception):
     """`extra` goes into the answer. `words` fill the sentence."""
 

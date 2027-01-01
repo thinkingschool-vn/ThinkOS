@@ -438,6 +438,54 @@ call("", "api/state")
 accounts.set_status("nhanh", "locked")
 check("... also after a manager's lock that was opened outside", call("ql2", "api/unlock", {"id": "nhanh"}).status_code == 403)
 call("", "api/unlock", {"id": "nhanh"})
+call("ql2", "api/lock", {"id": "nhanh"})
+accounts.set_status("nhanh", "active")
+accounts.set_status("nhanh", "locked")
+check("... and when nobody looked in between", call("ql2", "api/unlock", {"id": "nhanh"}).status_code == 403
+      and seen_by("ql2", "nhanh").get("locked_by") == "owner", seen_by("ql2", "nhanh"))
+call("", "api/unlock", {"id": "nhanh"})
+
+# ---- 4e. a lock does not wait for the register ----
+store.change = refuses
+r = call("", "api/lock", {"id": "nhanh"})
+store.change = store_change
+check("the owner's lock stands when nothing can be written", r.status_code == 200 and accounts.get("nhanh")["status"] == "locked"
+      and r.json().get("locked_by") == "owner" and "hint" not in r.json(), r.text)
+call("", "api/unlock", {"id": "nhanh"})
+for before in (False, True):
+    if before:      # an older note of a manager's lock is still there
+        call("ql2", "api/lock", {"id": "nhanh"})
+        accounts.set_status("nhanh", "active")
+    store.change = refuses
+    r = call("ql2", "api/lock", {"id": "nhanh"})
+    store.change = store_change
+    check(f"a manager's lock stands too, and says who can open it (older note: {before})", r.status_code == 200
+          and r.json()["ok"] and r.json()["status"] == "locked" and r.json().get("locked_by") == "owner"
+          and len(r.json().get("hint", "")) > 20, r.text)
+    check("... the manager cannot", call("ql2", "api/unlock", {"id": "nhanh"}).status_code == 403
+          and accounts.get("nhanh")["status"] == "locked")
+    check("... the owner can", call("", "api/unlock", {"id": "nhanh"}).status_code == 200)
+r = call("ql2", "api/lock", {"id": "nhanh"})
+check("with the note: no hint", r.json().get("locked_by") == "manager" and "hint" not in r.json(), r.text)
+store.change = refuses
+r = call("", "api/lock", {"id": "nhanh"})
+store.change = store_change
+check("the owner takes over a manager's lock without writing", r.status_code == 200
+      and call("ql2", "api/unlock", {"id": "nhanh"}).status_code == 403, r.text)
+check("an unlock says nobody holds it", call("", "api/unlock", {"id": "nhanh"}).json().get("locked_by", 0) is None)
+
+# ---- 4f. busy ----
+live = next(iter(_business.part("live")._live.values()))
+people = _business.part("people")
+waits, people.WAIT_S = people.WAIT_S, 0.05
+with live.acting:
+    r = call("", "api/lock", {"id": "nhanh"})
+    check("an action does not wait for ever", code(r) == (409, "busy") and len(r.json()["error"]) > 20
+          and accounts.get("nhanh")["status"] == "active", r.text)
+    check("... one who may not is told only that", code(call("nd1", "api/lock", {"id": "nhanh"}))[0] == 403)
+people.WAIT_S = waits
+check("... and it works afterwards", call("", "api/lock", {"id": "nhanh"}).status_code == 200
+      and call("", "api/unlock", {"id": "nhanh"}).status_code == 200)
 
 # an id used before
 invite("cu", role="manager", teams=["nd"])

@@ -132,6 +132,7 @@ def _load() -> tuple:
             "created": float(rec.get("created") or 0),
             "default_language": "en" if rec.get("default_language") == "en" else "",
             "password_changed": float(rec.get("password_changed") or 0),
+            "status_changed": float(rec.get("status_changed") or 0),
             # Only a name of the form the avatar store gives (profile_picture.py); anything else in the file reads as
             # no picture, and the file is checked again before it is served.
             "avatar": _avatar_name(rec.get("avatar")),
@@ -188,6 +189,7 @@ def _write(records: dict) -> None:
 def _public(rec: dict) -> dict:
     return {"id": rec["id"], "name": rec["name"], "status": rec["status"], "created": rec["created"],
             "has_password": bool(rec["password_hash"]), "avatar": rec.get("avatar") or "",
+            "status_changed": float(rec.get("status_changed") or 0),
             "must_change_password": bool(rec.get("must_change_password"))}
 
 
@@ -383,10 +385,16 @@ def clear_password(user_id) -> dict:
 
 def set_status(user_id, status) -> dict:
     """Lock or reopen an account. Locking ends its sessions at once; its API tokens are refused while it is locked
-    and work again when it is reopened."""
+    and work again when it is reopened. `status_changed` of the record names this very call: it is new every time, also
+    when an account is locked once more, so a note about one lock is never taken for one about another."""
     if status not in STATUSES:
         raise AccountError("bad_status")
-    out = _change(user_id, lambda rec: rec.update(status=status))
+
+    def edit(rec):
+        rec["status"] = status
+        rec["status_changed"] = max(time.time(), float(rec.get("status_changed") or 0) + 0.001)
+
+    out = _change(user_id, edit)
     if status == LOCKED:
         cfgmod.drop_user_sessions(out["id"])
         _closed(out["id"])
