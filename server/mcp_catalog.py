@@ -619,20 +619,25 @@ _SQL_START = __import__("re").compile(r"^\(*\s*(select|with|explain|values|table
 
 def _sql_strip(sql: str) -> str:
     """The query without comments, string literals, dollar-quoted bodies and quoted identifiers (so 'delete' inside a
-    string or a column named "update" is not read as a statement). Unterminated quoting returns "" (refused)."""
+    string or a column named "update" is not read as a statement). Returns "" (refused) when quoting does not end or
+    its end is unclear. `sql.rs` of thinkos-hub goes by the same rules."""
     import re
     s = str(sql or "")
     out, i, n = [], 0, len(s)
     while i < n:
         c = s[i]
+        last = out[-1][-1] if out else ""
         if s.startswith("--", i):
             j = s.find("\n", i)
-            i = n if j < 0 else j
+            j = n if j < 0 else j
+            if "\r" in s[i:j].rstrip("\r"):
+                return ""
+            i = j
             out.append(" ")
             continue
         if s.startswith("/*", i):
             j = s.find("*/", i + 2)
-            if j < 0:
+            if j < 0 or "/*" in s[i + 2:j]:
                 return ""
             i = j + 2
             out.append(" ")
@@ -647,11 +652,15 @@ def _sql_strip(sql: str) -> str:
                     j += 2
                     continue
                 break
+            if c == "'" and last in ("e", "E") and "\\" in s[i + 1:j]:
+                return ""
             i = j + 1
             out.append(" x ")
             continue
         m = re.match(r"\$([A-Za-z_][A-Za-z0-9_]*)?\$", s[i:])
         if c == "$" and m:
+            if last and (last in "$_" or last.isalnum() or not last.isascii()):
+                return ""
             tag = m.group(0)
             j = s.find(tag, i + len(tag))
             if j < 0:

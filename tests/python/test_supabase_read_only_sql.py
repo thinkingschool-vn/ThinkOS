@@ -65,6 +65,11 @@ writes = ["insert into t values (1)", "update t set a = 1", "delete from t", "dr
           "vacuum", "call proc()", "do $$ begin end $$", "", None, "select " + "x," * 12000 + "1"]
 for q in writes:
     check(f"not a read: {str(q)[:60]!r}", not mc.is_read_only_sql(q))
+# Quoting has to be clear.
+for q in [r"select E'a\nb'", "select 1 -- x\r, 2", "select 1 /* /* */ */", "select a$$ b $$"]:
+    check(f"unclear quoting: {q!r}", not mc.is_read_only_sql(q))
+for q in [r"select 'a\nb'", "select 1 -- x\r\n, 2", "select 1 /* a */ /* b */", "select $$ b $$"]:
+    check(f"clear quoting: {q!r}", mc.is_read_only_sql(q))
 
 # ---- 3. classify / allowed -----------------------------------------------------------------------------
 locked = mc.with_server_read_only(None, {"url": LOCKED})
