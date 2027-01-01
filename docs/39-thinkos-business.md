@@ -158,5 +158,5 @@ Ngay sau khi khởi động lại máy chủ, hộp hỏi này có thể không 
 | Nhân viên thấy "Bạn đã dùng hết hạn mức hôm nay" | Nâng hạn mức của họ, hoặc đợi tới 0 giờ |
 | Thiếu model cần cấp | Ở trang Models, mở thẻ đó và bấm vào ô model, rồi quay lại trang quyền |
 | Người ở máy khác không mở được link mời | Mở ThinkOS bằng tên miền rồi tạo link mới |
-| Nhân viên thấy "ThinkOS đang tạm dừng cho tài khoản của bạn" hoặc "Tài khoản này đang tạm dừng" | ThinkOS Business đang tắt. Bật lại ở Năng lực > Công cụ. Trang đang mở của họ tự chạy tiếp sau tối đa một phút |
+| Nhân viên thấy "ThinkOS đang tạm dừng cho tài khoản của bạn", "Tài khoản này đang tạm dừng" hoặc "Tài khoản này hiện không chat được" | ThinkOS Business đang tắt, hoặc tài khoản của họ bị khóa. Nếu đang tắt, bật lại ở Năng lực > Công cụ. Trang đang mở của họ tự chạy tiếp sau tối đa một phút |
 | Trang Nhân viên báo tệp nhân viên và quyền bị hỏng | Không ai ngoài bạn vào được cho tới khi sửa xong. Khôi phục tệp `.business_people.json` từ một bản lưu nằm cạnh nó, rồi bấm **Thử lại** |

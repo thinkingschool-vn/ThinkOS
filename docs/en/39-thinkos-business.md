@@ -158,5 +158,5 @@ Right after the server was restarted, this question may not appear.
 | A person reads "You have used up today's limit" | Raise their limit, or wait until midnight |
 | A model you want to give is missing | On the Models page open that card and press its model box, then come back to the rights |
 | Somebody on another machine cannot open the invite link | Open ThinkOS at its domain and make a new link |
-| A person reads "ThinkOS is paused for your account" or "This account is paused" | ThinkOS Business is off. Turn it on in Capabilities > Plugins. A page they have open goes on by itself within a minute |
+| A person reads "ThinkOS is paused for your account", "This account is paused" or "This account cannot chat right now" | ThinkOS Business is off, or their account is locked. If it is off, turn it on in Capabilities > Plugins. A page they have open goes on by itself within a minute |
 | The Staff page says the file of staff and rights is damaged | Nobody but you can come in until it is repaired. Restore `.business_people.json` from one of the saved copies next to it, then press **Try again** |
