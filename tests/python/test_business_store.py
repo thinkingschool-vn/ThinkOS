@@ -8,6 +8,7 @@ import os
 import stat
 import sys
 import tempfile
+import time
 import json
 from pathlib import Path
 
@@ -105,8 +106,16 @@ if os.name != "nt":
 
 # 4. The snapshot cannot be changed by the caller
 snap = s.read()
-snap["people"]["mallory"] = {"role": "manager"}
-check("the caller cannot change the snapshot", s.read()["people"] == {})
+
+
+def put(target, key, value):
+    target[key] = value
+
+
+check("the caller cannot change the snapshot",
+      raises(TypeError, lambda: put(snap["people"], "mallory", {})) and raises(TypeError, lambda: put(snap, "rev", 0))
+      and s.read()["people"] == {})
+check("reading again gives the very same view", s.read() is snap)
 kept_ref = {}
 
 
@@ -121,6 +130,43 @@ returned["people"].clear()
 kept_ref["data"]["people"].clear()
 check("nor through what change() gave out", list(s.read()["people"]) == ["lan"])
 
+
+def add_team(data):
+    data["teams"]["sales"] = {"managers": ["lan"], "grants": {"channels": ["telegram"]}}
+    return data
+
+
+s.change(add_team)
+view = s.read()
+team = view["teams"]["sales"]
+check("the view is read-only all the way down",
+      raises(TypeError, lambda: put(team["grants"], "x", 1)) and team["managers"] == ("lan",)
+      and team["grants"]["channels"] == ("telegram",))
+data = store.plain(view)
+data["teams"]["sales"]["managers"].append("tam")
+check("plain() gives data of one's own, for JSON", json.loads(json.dumps(store.plain(view)))["rev"] == view["rev"]
+      and s.read()["teams"]["sales"]["managers"] == ("lan",))
+seen = []
+s.change(lambda d: seen.append(type(d["teams"]["sales"]["managers"])) or d)
+check("an edit gets plain, mutable data", seen == [list])
+
+# 4b. What change() returns, what read() gives and what the file holds are one document
+dropped = s.change(lambda d: {k: v for k, v in d.items() if k not in ("default_spend_usd", "company_brain")})
+on_file = json.loads(path.read_text(encoding="utf-8"))
+check("a dropped optional key comes back with its default, everywhere",
+      dropped == store.plain(s.read()) == on_file and on_file["default_spend_usd"] == 1.0 and on_file["company_brain"] == "",
+      (dropped, on_file))
+check("no spending limit is a valid default", s.change(lambda d: {**d, "default_spend_usd": "unlimited"})
+      ["default_spend_usd"] == "unlimited" and s.healthy())
+
+# 4c. change() inside an edit would lose a write
+for label, inner in (("the same store", s), ("another store on the path", Store(path))):
+    before_nested = path.read_bytes()
+    check(f"change() inside an edit is refused: {label}",
+          raises(RuntimeError, lambda: s.change(lambda d: inner.change(set_brain("inner")) and d))
+          and path.read_bytes() == before_nested)
+check("and the next change works", s.change(set_brain("after"))["company_brain"] == "after")
+
 # 5. An edit that raises or makes a bad document changes nothing
 before = path.read_bytes()
 
@@ -131,6 +177,17 @@ def boom(data):
 
 
 check("an edit that raises changes nothing", raises(RuntimeError, lambda: s.change(boom)) and path.read_bytes() == before)
+def nested(depth):
+    value = {}
+    for _ in range(depth):
+        value = {"x": value}
+    return value
+
+
+def doc(**over):
+    return json.dumps({"version": 1, "people": {}, "teams": {}, **over}).encode()
+
+
 BAD_EDITS = {
     "a negative number": lambda d: {**d, "default_spend_usd": -1},
     "an endless number": lambda d: {**d, "teams": {"t": {"spend_usd": float("inf")}}},
@@ -139,6 +196,15 @@ BAD_EDITS = {
     "teams is missing": lambda d: {k: v for k, v in d.items() if k != "teams"},
     "another version": lambda d: {**d, "version": 2},
     "nothing returned": lambda d: None,
+    "no default spend": lambda d: {**d, "default_spend_usd": None},
+    "a default spend in text": lambda d: {**d, "default_spend_usd": "99"},
+    "a default spend of true": lambda d: {**d, "default_spend_usd": True},
+    "a company brain that is no text": lambda d: {**d, "company_brain": 5},
+    "a person that is no object": lambda d: {**d, "people": {"a": "x"}},
+    "a team that is no object": lambda d: {**d, "teams": {"t": None}},
+    "an empty person id": lambda d: {**d, "people": {"": {}}},
+    "a team id that is no text": lambda d: {**d, "teams": {5: {}}},
+    "data nested without end": lambda d: {**d, "people": {"a": nested(5000)}},
 }
 for label, edit in BAD_EDITS.items():
     check(f"change refuses {label}", raises(ValueError, lambda: s.change(edit)) and path.read_bytes() == before)
@@ -161,6 +227,19 @@ for label, broken in {
     "NaN": b'{"version": 1, "default_spend_usd": NaN, "people": {}, "teams": {}}',
     "a rev that is no whole number": b'{"version": 1, "rev": "3", "people": {}, "teams": {}}',
     "not text": b"\xff\xfe\x00\x81",
+    "no default spend": doc(default_spend_usd=None),
+    "a default spend in text": doc(default_spend_usd="99"),
+    "a default spend of true": doc(default_spend_usd=True),
+    "a company brain that is no text": doc(company_brain=5),
+    "a person that is no object": doc(people={"a": "x"}),
+    "a team that is no object": doc(teams={"t": None}),
+    "an empty person id": doc(people={"": {}}),
+    "an empty team id": doc(teams={"": {}}),
+    "a negative rev": doc(rev=-1),
+    "a rev of true": doc(rev=True),
+    "a version of true": doc(version=True),
+    "nested too deep": b'{"version": 1, "teams": {}, "people": {"a": ' + b'{"x": ' * 700 + b"1" + b"}" * 700 + b"}}",
+    "nested far too deep": b"[" * 200000 + b"]" * 200000,
 }.items():
     path.write_bytes(broken)
     copies_before = [copy_path(n).read_bytes() for n in range(1, 6)]
@@ -171,42 +250,138 @@ for label, broken in {
 path.write_bytes(before)
 check("repaired by hand, it reads again", s.healthy() and s.read()["rev"] == json.loads(before)["rev"])
 
+# 7b. A broken file is parsed once, not on every question
+path.write_bytes(b"{ broken")
+real_parse, parsed = store._parse, []
+store._parse = lambda raw: parsed.append(1) or real_parse(raw)
+try:
+    failures = [raises(Unreadable, s.read) for _ in range(5)]
+    check("a broken file is parsed once", all(failures) and not s.healthy() and len(parsed) == 1, len(parsed))
+    path.write_bytes(doc())
+    check("and again once it changes", s.healthy() and len(parsed) == 2, len(parsed))
+finally:
+    store._parse = real_parse
+
+path.write_bytes(doc(company_brain="once"))
+locked = Store(path)
+
+
+def cannot_open():
+    raise Unreadable("held by another program") from PermissionError()
+
+
+locked._load = cannot_open
+first = raises(Unreadable, locked.read)
+del locked._load
+check("a file that could not be opened is tried again", first and locked.read()["company_brain"] == "once")
+
+# 7c. A file replaced by one of the same size and the same timestamp is still noticed
+path.write_bytes(doc(company_brain="aaaa"))
+check("before the swap", s.read()["company_brain"] == "aaaa")
+old_stat = path.stat()
+other = path.with_name("other")
+other.write_bytes(doc(company_brain="bbbb"))
+os.utime(other, ns=(old_stat.st_atime_ns, old_stat.st_mtime_ns))
+os.replace(other, path)
+new_stat = path.stat()
+check("same size and timestamp", (new_stat.st_size, new_stat.st_mtime_ns) == (old_stat.st_size, old_stat.st_mtime_ns))
+check("a swapped file is read again", s.read()["company_brain"] == "bbbb", (old_stat.st_ino, new_stat.st_ino))
+
+
 # 8. A failure while writing
-folder = Path(tempfile.mkdtemp(prefix="javis-business-crash-"))
-path = folder / ".business_people.json"
-s2 = Store(path)
-for name in ("a", "b", "c"):
-    s2.change(set_brain(name))
+def fresh(writes):
+    where = Path(tempfile.mkdtemp(prefix="javis-business-crash-"))
+    made = Store(where / ".business_people.json")
+    for n in range(writes):
+        made.change(set_brain(f"v{n + 1}"))
+    return made
+
+
+def revs(made):
+    out = []
+    for n in range(1, 6):
+        copy_n = made.path.with_name(f"{made.path.name}.{n}")
+        out.append(json.loads(copy_n.read_text(encoding="utf-8"))["rev"] if copy_n.exists() else None)
+    return out
+
+
+def no_tmp(made):
+    return not [p for p in made.path.parent.iterdir() if p.name.endswith(".tmp")]
+
 
 real_replace = os.replace
+attempts = []
 
 
-def crash_on(target_name):
+def failing(target_name, times=10 ** 9, error=OSError):
+    left = [times]
+
     def replace(src, dst):
-        if Path(dst).name == target_name:
-            raise OSError("disk gone")
+        if Path(dst).name == target_name and left[0] > 0:
+            left[0] -= 1
+            attempts.append(1)
+            raise error("held by another program")
         return real_replace(src, dst)
     return replace
 
 
-store.os.replace = crash_on(path.name)
-try:
-    check("a crash while writing raises", raises(OSError, lambda: s2.change(set_brain("d"))))
-finally:
-    store.os.replace = real_replace
-check("a crash while writing leaves the old file", s2.read()["rev"] == 3 and s2.read()["company_brain"] == "c")
-check("and no temporary file", not [p for p in folder.iterdir() if p.name.endswith(".tmp")])
+def with_replace(replace, fn):
+    store.os.replace = replace
+    try:
+        return fn()
+    finally:
+        store.os.replace = real_replace
 
-current = path.read_bytes()
-store.os.replace = crash_on(path.name + ".1")
-try:
-    check("a copy that cannot be made stops the write",
-          raises(OSError, lambda: s2.change(set_brain("e"))) and path.read_bytes() == current)
-finally:
-    store.os.replace = real_replace
+
+s2 = fresh(8)
+check("before the failures", revs(s2) == [7, 6, 5, 4, 3], revs(s2))
+results = with_replace(failing(s2.path.name, error=PermissionError),
+                       lambda: [raises(PermissionError, lambda: s2.change(set_brain("d"))) for _ in range(6)])
+check("a write that keeps failing raises each time", all(results))
+check("and leaves the old file", s2.read()["rev"] == 8 and s2.read()["company_brain"] == "v8")
+check("six failed writes rotate the copies once at most", revs(s2) == [8, 7, 6, 5, 4], revs(s2))
+check("the replace is tried again before giving up", len(attempts) > 6, len(attempts))
+check("and no temporary file", no_tmp(s2))
+s2.change(set_brain("ok"))
+check("then a good write, and still one rotation in all", revs(s2) == [8, 7, 6, 5, 4] and s2.read()["rev"] == 9, revs(s2))
+s2.change(set_brain("ok2"))
+check("the write after that rotates again", revs(s2) == [9, 8, 7, 6, 5], revs(s2))
+
+attempts.clear()
+started = time.monotonic()
+with_replace(failing(s2.path.name, times=2, error=PermissionError), lambda: s2.change(set_brain("later")))
+check("a file held for a moment is written on a retry",
+      s2.read()["company_brain"] == "later" and len(attempts) == 2 and time.monotonic() - started < 1)
+attempts.clear()
+started = time.monotonic()
+with_replace(failing(s2.path.name, error=PermissionError),
+             lambda: raises(PermissionError, lambda: s2.change(set_brain("never"))))
+check("giving up takes under a second", len(attempts) > 1 and time.monotonic() - started < 1)
+
+if os.name == "nt":
+    s3 = fresh(8)
+    with open(s3.path, "rb"):
+        held = [raises(PermissionError, lambda: s3.change(set_brain("d"))) for _ in range(5)]
+    check("a real open handle on Windows: the copies survive",
+          all(held) and revs(s3) == [8, 7, 6, 5, 4] and s3.read()["rev"] == 8, (held, revs(s3)))
+
+s4 = fresh(8)
+with_replace(failing(s4.path.name + ".2"),
+             lambda: [raises(OSError, lambda: s4.change(set_brain("d"))) for _ in range(6)])
+check("a copy that cannot be moved costs the oldest copy at most", [r for r in revs(s4) if r] == [7, 6, 5, 4],
+      revs(s4))
+s4.change(set_brain("ok"))
+check("and the copies fill up again", revs(s4) == [8, 7, 6, 5, 4], revs(s4))
+
+s5 = fresh(3)
+current = s5.path.read_bytes()
+with_replace(failing(s5.path.name + ".1"),
+             lambda: check("a copy that cannot be made stops the write",
+                           raises(OSError, lambda: s5.change(set_brain("e"))) and s5.path.read_bytes() == current))
+check("and leaves no temporary file", no_tmp(s5))
 
 # 9. Two Store objects on one path share one lock
-check("one lock per path", Store(path)._lock is s2._lock and Store(folder / "other.json")._lock is not s2._lock)
+check("one lock per path", Store(s2.path)._lock is s2._lock and Store(folder / "other.json")._lock is not s2._lock)
 
 # 10. The engines are kept away from the file, its copies and its staged files
 for name in ("cat plugin-data/thinkos-business/.business_people.json",
