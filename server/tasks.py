@@ -2564,7 +2564,7 @@ Return ONLY one line of JSON, no markdown:
         if status == "blocked" and str(task.get("block_kind") or "") == task_store.ACCEPTANCE_FAILED:
             await self._report_acceptance_failed(task)
             return
-        if self._limit_asks(task):
+        if TasksFeature._limit_asks(task):
             await self._report_limit_asks(task)
             return
         if status == "blocked":
