@@ -182,7 +182,7 @@ Bỏ mã đã thay, làm bộ cài Windows và Docker, viết hướng dẫn chu
 
 | # | Việc | Đề xuất |
 |---|---|---|
-| 1 | Repo đang công khai, quy trình TKS yêu cầu kho riêng tư | Chuyển sang riêng tư trước Đợt 0 |
+| 1 | Repo công khai hay riêng tư | **Đã chốt 2027-01-01: giữ công khai.** Đây là ngoại lệ so với quy trình TKS (yêu cầu kho riêng tư). Luật đi kèm: `docs/quy-uoc-dev.md`, mục "ThinkOS" |
 | 2 | Tạo `main` từ bản đóng băng, đặt làm nhánh mặc định, bật bảo vệ | Tắt Actions trước, tạo `main`, gộp 0.2, rồi bật lại |
 | 3 | Cài Rust trên máy này | Đồng ý, dùng bộ cài rustup chính thức. Công cụ biên dịch C++ của Microsoft đã có |
 | 4 | Ai là chủ sản phẩm (CSP) | Anh Việt là trưởng kỹ thuật (TKT). Quy trình yêu cầu CSP là người khác |

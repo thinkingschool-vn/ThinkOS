@@ -15,6 +15,10 @@ Phần còn lại của tệp này chép từ dự án gốc Javis OS. Chỗ nà
   `Claude review`, `image-size` và build image của bản gốc đã bỏ. Cả bộ Python chạy khi bấm **Run workflow**.
 - **Không có máy nào đánh số `changelog.d/` sau khi gộp.** Người phát hành chạy `python tools/release.py` bằng tay.
 - **Quét khoá báo nhầm** thì thêm ngoại lệ hẹp, có lý do, vào `.gitleaks.toml`. Khoá thật thì thu hồi trước.
+- **Repo công khai** (trưởng kỹ thuật chốt 2027-01-01). Ai cũng đọc được mã, tài liệu, commit, PR và log CI ngay khi đẩy lên.
+  Không đưa lên: khoá và mật khẩu, địa chỉ máy chủ nội bộ, thông tin học viên hay khách hàng, số liệu kinh doanh, ảnh chụp
+  có dữ liệu thật. Lỗ hổng chưa vá thì báo riêng cho trưởng kỹ thuật, không mô tả trong issue, PR hay tên nhánh.
+- **`gh` phải kèm `--repo thinkingschool-vn/ThinkOS`.** Không ghi thì nó có thể chọn kho của bản gốc.
 - **Không gọi về dịch vụ của tác giả gốc.** `tests/python/test_no_upstream_contact.py` giữ luật này.
 
 ## Việc đầu tiên của phiên: gắn số phiên bản vào tên phiên (từ 2026-11-27)
