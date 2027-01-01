@@ -62,6 +62,15 @@ def read(path: Path, is_good: Callable[[object], bool]) -> tuple:
     return None, True
 
 
+def peek(path: Path, is_good: Callable[[object], bool]):
+    """The content, None when there is no such file. Never moves or writes: a damaged file raises HalfWritten and stays
+    where it is, for the next `read` to deal with."""
+    data, bad = _parse(path, is_good)
+    if bad is not None:
+        raise HalfWritten(f"{path.name} is half written or damaged")
+    return data
+
+
 def _wait_for_the_writer(path: Path, bad: bytes) -> None:
     now, content = time.monotonic(), hashlib.sha256(bad).digest()
     known, since = _suspects.get(str(path), (None, now))

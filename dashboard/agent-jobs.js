@@ -873,47 +873,22 @@
         changed(); load(true);
       }, function () { delete st.ui.cancelling[j.id]; st.ui.note = tw("ajobs.net_err"); draw(); });
     }
-    function postForm(url, fields) {
-      var fd = new FormData();
-      Object.keys(fields).forEach(function (k) { fd.append(k, fields[k]); });
-      return fetch(url, { method: "POST", body: fd })
-        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j2) { return { ok: r.ok && j2.ok !== false, j: j2 }; }); });
-    }
-    // One decision on a Needs you card, through the same routes the Tasks page uses. `what`: send (the text in the
-    // card's box: an answer, a fix note or a change request), accept, approve, grant, retry.
+    // ask-actions.js, loaded just before this file (node: required).
+    var AA = (typeof window !== "undefined" && window.JavisAskActions) || require("./ask-actions.js");
+    var postForm = AA.post;
+    // One decision on a Needs you card: ask-actions.js sends it and announces it, this tab writes its note and reloads.
     var ASK_OK = { answer: "ajobs.ask.ok.answer", fix: "ajobs.ask.ok.fix", change: "ajobs.ask.ok.change", accept: "ajobs.ask.ok.accept",
       approve: "ajobs.ask.ok.approve", grant: "ajobs.ask.ok.grant", retry: "ajobs.ask.ok.retry" };
-    function askDo(j, what) {
-      var a = j.ask || {}, b = opts.brain(), id = a.task_id, req;
-      if (!id || st.ui.busy[j.id]) return;
-      var text = String(st.ui.askDraft[j.id] || "").trim();
-      if (what === "send") what = boxOf(j, st.ui);
-      if (what === "redo") { what = "fix"; text = ""; }
-      if ((what === "answer" || what === "change") && !text) {
-        st.ui.askErr[j.id] = tw("ajobs.ask.need_text"); draw();
+    var asks = AA.create({ brain: function () { return opts.brain(); }, ui: st.ui, draw: draw,
+      needText: function (j) {
         var ta = host.querySelector && host.querySelector("#" + boxId(j)); if (ta && ta.focus) ta.focus();
-        return;
-      }
-      if (what === "grant" && typeof confirm === "function" && !confirm(tw("kanban.confirm_grant"))) return;
-      if (what === "answer" && a.via === "answer") req = postForm("/kanban/task/answer", { id: id, answer: text, brain: b });
-      else if (what === "answer" || what === "change") req = postForm("/kanban/task/followup", { id: id, text: text, brain: b });
-      else if (what === "fix") req = postForm("/kanban/task/acceptance", { id: id, decision: "fix", note: fixNote(j, st.ui, text), brain: b });
-      else if (what === "accept") req = postForm("/kanban/task/acceptance", { id: id, decision: "accept", brain: b });
-      else if (what === "approve") req = postForm("/kanban/task/move", { id: id, status: "done", brain: b });
-      else if (what === "grant") req = postForm("/kanban/task/grant", { id: id, brain: b });
-      else if (what === "retry") req = postForm("/kanban/task/retry", { id: id, brain: b });
-      else return;
-      st.ui.busy[j.id] = true; delete st.ui.askErr[j.id]; draw();
-      req.then(function (res) {
-        delete st.ui.busy[j.id];
-        if (!res.ok) { st.ui.askErr[j.id] = tw("ajobs.action_err", { e: (res.j && res.j.error) || "" }); draw(); return; }
-        delete st.ui.askDraft[j.id]; delete st.ui.askBox[j.id]; delete st.ui.askPick[j.id];
+      },
+      done: function (j, what, res) {
         // Queued is not running: with AI self-running off the job only waits in the queue, so say so.
         st.ui.note = tw(ASK_OK[what], { title: cleanTitle(titleText(j), opts.name) }) +
           (res.j && res.j.orchestration === "off" && what !== "accept" && what !== "approve" ? " " + tw("ajobs.ask.ok_board_off") : "");
-        changed(); load(true);
-      }, function () { delete st.ui.busy[j.id]; st.ui.askErr[j.id] = tw("ajobs.net_err"); draw(); });
-    }
+        load(true);
+      } });
     // AI self-running off: turn it on for the brain (the Tasks page's own switch), or run this one job now.
     function turnOn() {
       st.ui.busy.orch = true; draw();
@@ -939,7 +914,7 @@
       if (!t || !t.classList || !t.classList.contains("aj-ask-ta")) return;
       var j = byId(t.dataset.ajAskTa);
       if (!j) return;
-      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); askDo(j, "send"); return; }
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); asks.run(j, "send"); return; }
       if (e.key === "Escape" && boxOf(j, st.ui) !== "answer") { delete st.ui.askBox[j.id]; draw(); }
     }
     function resumeJob(j) {
@@ -1090,7 +1065,7 @@
           return;
         }
         if (d.ajAskClose) { delete st.ui.askBox[ja.id]; delete st.ui.askErr[ja.id]; draw(); return; }
-        askDo(ja, d.ajAskSend ? "send" : d.ajAskAccept ? "accept" : d.ajAskApprove ? "approve" : d.ajAskGrant ? "grant"
+        asks.run(ja, d.ajAskSend ? "send" : d.ajAskAccept ? "accept" : d.ajAskApprove ? "approve" : d.ajAskGrant ? "grant"
           : d.ajAskRedo ? "redo" : "retry");
         return;
       }
@@ -1163,7 +1138,7 @@
       .then(function (j) { return j && j.ok ? (j.counts || {}) : null; }, function () { return null; });
   }
 
-  var api = { html: html, liveHtml: liveHtml, jobHtml: jobHtml, askHtml: askHtml, askKind: askKind, fixNote: fixNote, waitHtml: waitHtml, cleanTitle: cleanTitle,
+  var api = { html: html, liveHtml: liveHtml, jobHtml: jobHtml, askHtml: askHtml, askKind: askKind, boxOf: boxOf, fixNote: fixNote, tw: tw, waitHtml: waitHtml, cleanTitle: cleanTitle,
     shortPaths: shortPaths, waitText: waitText, toolbarHtml: toolbarHtml, assignHtml: assignHtml,
     confirmHtml: confirmHtml, titleText: titleText, outcomeText: outcomeText, resultText: resultText, badgeHtml: badgeHtml, archiveHtml: archiveHtml, doneHtml: doneHtml, whenText: whenText, repeatText: repeatText, statusOf: statusOf, statusText: statusText, nextText: nextText, reasonText: reasonText, relTime: relTime, mount: mount, loadCounts: loadCounts,
     RELOAD_MS: RELOAD_MS, setStrings: function (o) { STR = o || {}; } };

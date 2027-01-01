@@ -236,7 +236,9 @@ VI = json.loads((ROOT / "dashboard" / "i18n" / "vi.json").read_text(encoding="ut
 check("thẻ nhắc hẹn hiện lần chạy kế tiếp bằng ngày giờ cụ thể",
       'tw("nv.rep.next", { t: it.next ? whenText(it.next) : "-" })' in TASKS
       and "function whenText(sec) { var d = new Date(sec * 1000); return dayLabel(isoOf(d))" in TASKS)
-check("thẻ nhắc hẹn hiện cron bằng lời", "if (r.cron_human) return r.cron_human;" in TASKS)
+# The wording of a schedule is decided in the shared task model.
+TASK_MODEL = (ROOT / "dashboard" / "task-model.js").read_text(encoding="utf-8")
+check("thẻ nhắc hẹn hiện cron bằng lời", "if (r.cron_human) return r.cron_human;" in TASK_MODEL)
 check("nhắc hẹn có Sửa và Xoá", '["edit", "pencil", "nv.a.edit"]' in TASKS and '"/reminders/delete"' in TASKS)
 check("form sửa được nhắc hẹn qua /reminders/update", '"/reminders/update"' in TASKS)
 check("thiếu kênh báo thì hỏi lại chứ không im lặng",

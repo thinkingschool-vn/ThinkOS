@@ -1273,25 +1273,38 @@ class GoalStore:
             if lim:
                 rows += c.execute(f"SELECT * FROM ({union}) WHERE status!='active' ORDER BY updated_at DESC LIMIT ?",
                                   args + (lim,)).fetchall()
-            removed = set()
-            if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='review_migrations'").fetchone():
-                m = c.execute("SELECT detail_json FROM review_migrations WHERE name=?", (REVIEW_REMOVED,)).fetchone()
-                removed = set(json.loads(m["detail_json"]).get("goals") or []) if m else set()
-            out = []
-            for r in rows:
-                rec = self._record(c, r)
-                code = ""
-                if r["status"] == "active" and r["paused"]:
-                    code = REVIEW_REMOVED if r["id"] in removed else "paused"
-                elif r["status"] == "cancelled" and c.execute(
-                        "SELECT 1 FROM goal_events WHERE goal_id=? AND kind='expired' LIMIT 1", (r["id"],)).fetchone():
-                    code = "stuck_closed"
-                out.append({"id": r["id"], "status": r["status"], "run_state": r["run_state"], "reason_code": code,
-                            "block_reason": r["block_reason"], "paused": bool(r["paused"]), "role": r["role"],
-                            "session_id": r["session_id"], "request_ref": r["request_ref"],
-                            "revision": int(r["revision"]), "understanding": rec.understanding,
-                            "updated_at": r["updated_at"]})
-            return out
+            return self._goal_job_rows(c, rows)
+
+    def waiting_goal_rows(self, p: Principal) -> list:
+        """Every open goal of the brain that is blocked or paused, as `agent_goal_rows` gives them plus `agent_key` ("" for
+        a goal given to no assistant). Goals of assistants that are gone or missing are among them."""
+        with closing(self._conn()) as c:
+            rows = c.execute("SELECT g.*, 'owner' AS role, COALESCE(a.agent_key, '') AS agent_key FROM goals g "
+                             "LEFT JOIN goal_agents a ON a.goal_id=g.id WHERE g.brain_id=? AND g.status='active' "
+                             "AND (g.paused OR g.run_state='blocked') ORDER BY g.updated_at", (p.brain_id,)).fetchall()
+            return [{**row, "agent_key": r["agent_key"]} for r, row in zip(rows, self._goal_job_rows(c, rows))]
+
+    def _goal_job_rows(self, c, rows) -> list:
+        """What the Jobs tab needs of goals, without the whole goal record."""
+        removed = set()
+        if c.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='review_migrations'").fetchone():
+            m = c.execute("SELECT detail_json FROM review_migrations WHERE name=?", (REVIEW_REMOVED,)).fetchone()
+            removed = set(json.loads(m["detail_json"]).get("goals") or []) if m else set()
+        out = []
+        for r in rows:
+            rec = self._record(c, r)
+            code = ""
+            if r["status"] == "active" and r["paused"]:
+                code = REVIEW_REMOVED if r["id"] in removed else "paused"
+            elif r["status"] == "cancelled" and c.execute(
+                    "SELECT 1 FROM goal_events WHERE goal_id=? AND kind='expired' LIMIT 1", (r["id"],)).fetchone():
+                code = "stuck_closed"
+            out.append({"id": r["id"], "status": r["status"], "run_state": r["run_state"], "reason_code": code,
+                        "block_reason": r["block_reason"], "paused": bool(r["paused"]), "role": r["role"],
+                        "session_id": r["session_id"], "request_ref": r["request_ref"],
+                        "revision": int(r["revision"]), "understanding": rec.understanding,
+                        "updated_at": r["updated_at"]})
+        return out
 
     def goal_agent_key(self, p: Principal, goal_id: str) -> str:
         """Mã trợ lý làm mục tiêu (chỉ trong đúng brain), rỗng khi không có. Tab Công việc dùng để không giao kiểm

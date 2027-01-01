@@ -27,187 +27,15 @@
   function addDays(iso, n) { var d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() + n); return isoOf(d); }
   function LOC() { return (typeof window !== "undefined" && window.JavisI18n && window.JavisI18n.locale && window.JavisI18n.locale()) || "vi-VN"; }
 
-  // ---------- model: merge the sources into items, recurring jobs and failures (pure) ----------
+  // ---------- model: the sources and the pure merge live in task-model.js (shared with other pages) ----------
+  // In the browser index.html loads it first (lazy group "nhiemvu"); under node it is required.
+  var TM = typeof module !== "undefined" && module.exports ? require("./task-model.js") : (window.JavisTaskModel || {});
+  var model = TM.model, mineModel = TM.mineModel, inList = TM.inList, byTime = TM.byTime, kanbanState = TM.kanbanState, everyMin = TM.everyMin, stamp = TM.stamp;
+  var occursOn = TM.occursOn, nextOcc = TM.nextOcc, prevOcc = TM.prevOcc, repHuman = TM.repHuman, apptState = TM.apptState, tagsOf = TM.tagsOf, WD_KEYS = TM.WD_KEYS;
+
   var CORE = "javis-core";   // Javis Core's slug in GET /agents (server/javis_core.py SLUG)
   var FIN = { done: 1, cancel: 1 };
 
-  function agentOf(card) {
-    var m = card && card.metadata, a = m && m.agent;
-    if (a && a.slug) return a.slug;
-    var k = String((card && card.idempotency_key) || "");
-    var mm = k.match(/^agent:([^:]+):/);
-    return mm ? mm[1] : CORE;
-  }
-  // 0.429.0: a job a chatbot made belongs to the bot's assistant, or to the bot itself when that assistant is not in
-  // this brain. src.bots is GET /tasks/bots ({bots, jobs: {"r:<id>"|"l:<slug>"|"k:<id>": bot id}}).
-  // a reminder or loop made in a partner chat names that assistant (`agent`) and belongs to it.
-  function botWho(src) {
-    var B = src.bots || {}, bots = {}, known = {}, jobs = B.jobs || {};
-    (B.bots || []).forEach(function (b) { bots[b.id] = b; });
-    (src.agents || []).forEach(function (a) { known[a.slug] = 1; });
-    return function (key, createdBy, agent) {
-      if (agent && known[agent]) return agent;
-      var cb = String(createdBy || ""), b = bots[jobs[key] || (cb.indexOf("bot:") === 0 ? cb.slice(4) : "")];
-      if (!b) return CORE;
-      return b.agent && known[b.agent] ? b.agent : "bot:" + b.id;
-    };
-  }
-  function kanbanState(c, now) {
-    var s = c.status;
-    if (s === "running") return "run";
-    if (s === "review") return "ask";
-    if (s === "blocked") {
-      var k = c.block_kind || "";
-      if (k === "needs_input" || k === "capability" || k === "acceptance_failed" || k === "handover") return "ask";
-      if (k === "cancelled") return "cancel";
-      return "calm";
-    }
-    if (s === "done") return "done";
-    if (s === "cancelled" || s === "archived") return "cancel";
-    if (c.not_before && c.not_before > now) return "sched";
-    return "queue";
-  }
-  function stamp(sec) {
-    if (!sec) return { date: null, time: "" };
-    var d = new Date(sec * 1000);
-    return { date: isoOf(d), time: hmOf(d) };
-  }
-  function everyMin(m) {
-    m = Number(m || 0);
-    if (!m) return "";
-    if (m % 1440 === 0) return m === 1440 ? tw("nv.rep.daily") : tw("nv.rep.every_days", { n: m / 1440 });
-    if (m % 60 === 0) return m === 60 ? tw("nv.rep.hourly") : tw("nv.rep.every_hours", { n: m / 60 });
-    return tw("nv.rep.every_min", { n: m });
-  }
-  function repText(r) {
-    if (r.cron_human) return r.cron_human;
-    return everyMin(r.repeat_min);
-  }
-
-  // sources: {kanban, viec, rems, watch, incidents, loopLog}. Returns {items, recurring, fails, log, ask, orch, waiting}.
-  function model(src, nowSec) {
-    var now = nowSec || Math.floor(Date.now() / 1000);
-    var today = isoOf(new Date(now * 1000));
-    var items = [], recurring = [], fails = [], log = [];
-    var kb = src.kanban || {}, ops = kb.operations || {}, whoOf = botWho(src);
-    var seen = {};
-    ["active", "attention", "queue", "handled", "history"].forEach(function (k) {
-      (ops[k] || []).forEach(function (c) {
-        if (!c || seen[c.id]) return;
-        seen[c.id] = 1;
-        var st = kanbanState(c, now);
-        // Finished: the day it finished. Open with a start time (not_before): that time, so one held past its time is overdue.
-        var when = st === "done" || st === "cancel" ? (c.updated_at || c.created_at) : (c.not_before || 0);
-        var ts = stamp(when);
-        var md = c.metadata || {};
-        var it = {
-          id: "k:" + c.id, src: "kanban", ref: c.id, title: c.title || c.intent || "", desc: c.intent || "",
-          who: agentOf(c) === CORE ? whoOf("k:" + c.id, c.created_by) : agentOf(c), st: st, date: ts.date || (FIN[st] ? null : today), time: ts.time, rep: "",
-          result: c.result || "", reason: c.block_reason || "", blockKind: c.block_kind || "", status: c.status,
-          // A queued job of an account that may not start it now: why it waits (server words, already translated).
-          held: st === "queue" || st === "sched" ? String(c.held || "") : "",
-          needsApproval: !!c.needs_approval, unverified: (c.status === "done" || c.status === "review") && String(md.acceptance_check || "") === "unverified",
-          took: Number(md.run_seconds || 0), at: when || c.created_at || 0, raw: c
-        };
-        items.push(it);
-        if (st === "done" || st === "cancel") log.push({ at: it.at, title: it.title, text: it.result, who: it.who, ok: st === "done", ref: it.id });
-        if (st === "calm" && (c.block_kind === "transient" || c.block_kind === "limit")) {
-          fails.push({ id: "kf:" + c.id, ref: it.id, title: it.title, at: c.updated_at || now, why: c.block_reason || "", open: true, self: true });
-        }
-      });
-    });
-    var brains = (src.viec && src.viec.brains) || [];
-    var brainPath = src.brain || "";
-    var mine = brains.filter(function (b) { return !brainPath || b.path === brainPath || b.name === brainPath || (brainPath === "brain" && b.is_default); });
-    if (!mine.length && brains.length) mine = brains.filter(function (b) { return b.is_default; });
-    mine.forEach(function (b) {
-      (b.reminders || []).forEach(function (r) {
-        var rep = repText(r), paused = r.status === "paused", ts = stamp(r.due_at);
-        var title = r.label || r.text || "";
-        var mode = r.mode === "notify" ? "remind" : "do", rwho = whoOf("r:" + r.id, r.created_by, r.agent);
-        if (rep) {
-          // Issue 1480: runs skipped because an earlier one was late or long show next to the schedule.
-          var sc = rep + (Number(r.missed_total) > 0 ? " · " + tw("nv.rep.missed", { n: Number(r.missed_total) }) : "");
-          recurring.push({ id: "r:" + r.id, src: "reminder", ref: r.id, title: title, who: rwho, sc: sc, next: r.due_at || 0,
-            on: !paused, running: !!r.running, mode: mode, raw: r });
-        }
-        if (paused) return;
-        items.push({ id: "r:" + r.id, src: "reminder", ref: r.id, title: title, desc: r.text || "", who: rwho,
-          st: r.running ? "run" : "sched", date: ts.date, time: ts.time, rep: rep, mode: mode,
-          result: r.result || "", reason: r.error || "", at: r.due_at || 0, raw: r });
-      });
-      (b.loops || []).forEach(function (lp) {
-        var paused = !!lp.auto_paused_reason, lwho = whoOf("l:" + lp.slug, "", lp.agent);
-        recurring.push({ id: "l:" + lp.slug, src: "loop", ref: lp.slug, title: lp.name || lp.slug, who: lwho,
-          sc: everyMin(lp.interval_min), next: lp.next_run || 0, on: !!lp.enabled && !paused,
-          running: !!lp.running, mode: "do", raw: lp });
-        if (lp.enabled && lp.next_run && !paused) {
-          var t2 = stamp(lp.next_run);
-          items.push({ id: "l:" + lp.slug, src: "loop", ref: lp.slug, title: lp.name || lp.slug, desc: "", who: lwho,
-            st: lp.running ? "run" : "sched", date: t2.date, time: t2.time, rep: everyMin(lp.interval_min),
-            mode: "do", result: lp.last_summary || "", reason: "", at: lp.next_run, raw: lp });
-        }
-        if (paused || Number(lp.fail_streak || 0) >= 2) {
-          fails.push({ id: "lf:" + lp.slug, ref: "l:" + lp.slug, title: lp.name || lp.slug, at: lp.last_run || now,
-            why: lp.auto_paused_reason || lp.last_status || "", open: true, self: !paused });
-        }
-      });
-    });
-    var hist = (src.rems && src.rems.history) || [];
-    hist.forEach(function (r) {
-      if (r.status !== "done" && r.status !== "failed") return;
-      var ts = stamp(r.fired_at);
-      var title = r.label || r.text || "", hwho = whoOf("r:" + r.id, r.created_by, r.agent);
-      if (r.status === "done") {
-        items.push({ id: "rh:" + r.id, src: "reminder", ref: r.id, title: title, desc: r.text || "", who: hwho, st: "done",
-          date: ts.date, time: ts.time, rep: "", mode: r.mode === "notify" ? "remind" : "do", result: r.result || "", reason: "",
-          at: r.fired_at || 0, raw: r });
-      }
-      log.push({ at: r.fired_at || 0, title: title, text: r.result || r.error || "", who: hwho, ok: r.status === "done", ref: "rh:" + r.id });
-      if (r.status === "failed") fails.push({ id: "rf:" + r.id, ref: "rh:" + r.id, title: title, at: r.fired_at || now, why: r.error || "", open: false });
-    });
-    ((src.watch && src.watch.watches) || []).forEach(function (w) {
-      var on = w.status !== "paused";
-      recurring.push({ id: "w:" + w.id, src: "watch", ref: w.id, title: w.title || w.url || "", who: CORE,
-        sc: everyMin(w.interval_min), next: w.next_at || 0, on: on, running: false, mode: "do", raw: w });
-      if (Number(w.fail_streak || 0) > 0) fails.push({ id: "wf:" + w.id, ref: "w:" + w.id, title: w.title || w.url || "", at: w.last_at || now, why: w.last_error || "", open: true, self: true });
-    });
-    ((src.incidents && src.incidents.incidents) || []).forEach(function (inc) {
-      if (brainPath && inc.brain && inc.brain !== brainPath && !String(brainPath).endsWith(String(inc.brain))) return;
-      var open = inc.status !== "resolved";
-      fails.push({ id: "i:" + inc.id, ref: "", inc: inc.id, title: inc.title || inc.source || "", at: inc.last_at || inc.at || now,
-        why: inc.message || inc.error || "", open: open, needYou: inc.status === "needs_you" });
-    });
-    ((src.loopLog && src.loopLog.entries) || []).forEach(function (e) {
-      var m = String(e).match(/^##\s*\[([^\]]+)\]\s*([^\n]*)\n?([\s\S]*)$/);
-      if (m) log.push({ at: 0, when: m[1], title: m[2], text: m[3].trim(), who: whoOf("l:" + m[2].split(" \u00b7 ")[0].trim()), ok: !/l\u1ed7i|error/i.test(m[2]), ref: "" });
-    });
-    // Overdue: a job that should have started before today and has not.
-    items.forEach(function (it) { it.over = !FIN[it.st] && it.st !== "run" && !!it.date && it.date < today; });
-    fails.sort(function (a, b) { return b.at - a.at; });
-    log.sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
-    var ask = items.filter(function (i) { return i.st === "ask"; });
-    var orch = kb.orchestration || "off";
-    var waiting = items.filter(function (i) { return i.src === "kanban" && i.st === "queue"; }).length;
-    return { items: items, recurring: recurring, fails: fails, log: log, ask: ask, orch: orch, waiting: waiting, today: today, now: now };
-  }
-
-  // Which list an item belongs to, by list id (pure).
-  function inList(it, list, today) {
-    if (list === "all") return !FIN[it.st];
-    if (list === "nodate") return !FIN[it.st] && !it.date;
-    if (list.indexOf("proj:") === 0) return (it.tags || (it.proj ? [it.proj] : [])).indexOf(list.slice(5)) >= 0 && !FIN[it.st];
-    if (list === "today") return it.date === today;
-    if (list === "week") return !FIN[it.st] && !!it.date && it.date > today && it.date <= addDays(today, 8);
-    if (list === "over") return !!it.over;
-    if (list === "done") return FIN[it.st] && it.st === "done";
-    if (list.indexOf("who:") === 0) return it.who === list.slice(4) && !FIN[it.st];
-    return false;
-  }
-  function byTime(a, b) {
-    var ka = (a.date || "9999") + (a.time || "99"), kb = (b.date || "9999") + (b.time || "99");
-    return ka < kb ? -1 : ka > kb ? 1 : 0;
-  }
   // Recurring jobs on the user's day timeline: by next run, switched off last.
   function byTimeline(list) {
     return list.slice().sort(function (a, b) {
@@ -245,66 +73,10 @@
   }
 
   // ---------- the owner's own tasks (tab "Mine", 0.423.0) ----------
-  function dayNum(iso) { return Math.round(new Date(iso + "T12:00:00Z").getTime() / 86400000); }
-  function wdOf(iso) { return new Date(iso + "T12:00:00Z").getUTCDay(); }
-  // Whether a repeat rule {unit, n, days} anchored on `start` falls on day `iso` (pure).
-  function occursOn(rep, start, iso) {
-    if (!rep || !start || iso < start) return false;
-    var n = Math.max(1, rep.n || 1), d0 = dayNum(start), d = dayNum(iso);
-    if (rep.unit === "day") return (d - d0) % n === 0;
-    if (rep.unit === "week") {
-      var days = rep.days && rep.days.length ? rep.days : [wdOf(start)];
-      if (days.indexOf(wdOf(iso)) < 0) return false;
-      var w0 = Math.floor((d0 + 3) / 7), w = Math.floor((d + 3) / 7);   // weeks start on Monday
-      return (w - w0) % n === 0;
-    }
-    var s = start.split("-").map(Number), x = iso.split("-").map(Number);
-    // A day that a month does not have (the 31st, Feb 29) falls on that month's last day.
-    var last = new Date(Date.UTC(x[0], x[1], 0)).getUTCDate(), dayOk = s[2] === x[2] || (s[2] > last && x[2] === last);
-    if (rep.unit === "month") return dayOk && ((x[0] - s[0]) * 12 + (x[1] - s[1])) % n === 0;
-    if (rep.unit === "year") return s[1] === x[1] && dayOk && (x[0] - s[0]) % n === 0;
-    return false;
-  }
-  function nextOcc(rep, start, from) {
-    for (var i = 0, d = from < start ? start : from; i < 800; i++, d = addDays(d, 1)) if (occursOn(rep, start, d)) return d;
-    return null;
-  }
-  // The latest occurrence before `today`, or null (pure).
-  function prevOcc(rep, start, today) {
-    for (var i = 0, d = addDays(today, -1); i < 800 && d >= start; i++, d = addDays(d, -1)) if (occursOn(rep, start, d)) return d;
-    return null;
-  }
-  // Literal keys (the i18n test reads them from the source): weekday short names 0 = Sunday, and repeat units.
-  var WD_KEYS = ["nv.wd.sun", "nv.wd.mon", "nv.wd.tue", "nv.wd.wed", "nv.wd.thu", "nv.wd.fri", "nv.wd.sat"];
+  // Literal keys (the i18n test reads them from the source): the repeat units.
   var RP_KEYS = { min: "nv.rp.u_min", hour: "nv.rp.u_hour", day: "nv.rp.u_day", week: "nv.rp.u_week", month: "nv.rp.u_month", year: "nv.rp.u_year" };
-  function repHuman(rep, time) {
-    if (!rep) return "";
-    var n = rep.n || 1, at = time ? " " + tw("nv.rep.at", { t: time }) : "", s;
-    if (rep.unit === "day") s = n === 1 ? tw("nv.rep.daily") : tw("nv.rep.every_days", { n: n });
-    else if (rep.unit === "week") {
-      var names = (rep.days || []).slice().sort(function (a, b) { return ((a + 6) % 7) - ((b + 6) % 7); }).map(function (d) { return tw(WD_KEYS[d]); });
-      s = (n === 1 ? tw("nv.rep.weekly") : tw("nv.rep.every_weeks", { n: n })) + (names.length ? " (" + names.join(", ") + ")" : "");
-    } else if (rep.unit === "month") s = n === 1 ? tw("nv.rep.monthly") : tw("nv.rep.every_months", { n: n });
-    else s = n === 1 ? tw("nv.rep.yearly") : tw("nv.rep.every_years", { n: n });
-    return s + at;
-  }
-  // Items for the "Mine" tab from GET /my-tasks (pure). A repeating task gives its next occurrence from today,
-  // plus its latest missed occurrence (overdue, tickable) when that one was not done.
-  // An appointment on `date` from `time` to `end`: "past" once it ended, "live" while it runs, else "todo" (pure).
-  function apptState(date, time, end, today, nowHM) {
-    if (!date || date < today) return date ? "past" : "todo";
-    if (date > today) return "todo";
-    if (end && nowHM >= end) return "past";
-    if (time && nowHM >= time) return "live";
-    return "todo";
-  }
-  // 0.463.0: a task's tags (several allowed; a store from before keeps one `project`), its subtasks in the order
-  // they are drawn (open ones first, ticked ones sink to the bottom, each keeps its stored index), and the links in
-  // its notes ([[note]] to the brain, plain https:// links). All pure.
-  function tagsOf(t) {
-    if (t && Array.isArray(t.tags)) return t.tags.filter(function (x, i, a) { return x && a.indexOf(x) === i; });
-    return t && t.project ? [t.project] : [];
-  }
+  // 0.463.0: a task's subtasks in the order they are drawn (open ones first, ticked ones sink to the bottom, each keeps
+  // its stored index), and the links in its notes ([[note]] to the brain, plain https:// links). All pure.
   function subOrder(subs) {
     var L = (subs || []).map(function (x, i) { return i; });
     return L.filter(function (i) { return !subs[i].done; }).concat(L.filter(function (i) { return subs[i].done; }));
@@ -322,69 +94,6 @@
     }
     return out;
   }
-  function mineModel(store, today, nowHM) {
-    var items = [], recurring = [], hm = nowHM || "00:00";
-    var start = function (t) { return t.date || (t.created_at ? isoOf(new Date(t.created_at * 1000)) : today); };
-    ((store && store.tasks) || []).forEach(function (t) {
-      var base = { src: "mine", ref: t.id, title: t.title, desc: t.notes || "", who: "me", proj: tagsOf(t)[0] || "", tags: tagsOf(t), time: t.time || "",
-        kind: t.kind || "task", fromJavis: !!t.from_javis, raw: t, end: t.end || "" };
-      if (t.kind === "appt") {
-        // Appointments are not ticked: they turn "past" on their own once their time is over.
-        // A time skipped on purpose ("Skip this time") is not shown; the next one is.
-        var skA = t.skip_dates || {}, nextA = function (from) { var d = nextOcc(t.repeat, start(t), from); for (var g = 0; d && skA[d] && g < 50; g++) d = nextOcc(t.repeat, start(t), addDays(d, 1)); return d; };
-        var first = t.repeat ? nextA(today) : t.date;
-        var occs = [first];
-        if (t.repeat && first === today && apptState(today, t.time, t.end, today, hm) === "past") occs.push(nextA(addDays(today, 1)));
-        occs.forEach(function (d, i) {
-          if (!d) return;
-          var as = apptState(d, t.time, t.end, today, hm);
-          items.push(Object.assign({}, base, { id: i || !t.repeat ? (i ? "mn:" + t.id + ":" + d : "m:" + t.id) : (d === today ? "m:" + t.id : "mn:" + t.id + ":" + d),
-            date: d, st: as === "past" ? "done" : "todo", live: as === "live", appt: true, rep: t.repeat ? repHuman(t.repeat) : "", occ: d, over: false }));
-        });
-        if (t.repeat) recurring.push(Object.assign({}, base, { id: "m:" + t.id, sc: repHuman(t.repeat, t.time), nextDate: first, on: true, appt: true, habit: false }));
-        return;
-      }
-      if (!t.repeat) {
-        var done = t.status === "done";
-        items.push(Object.assign({}, base, { id: "m:" + t.id, date: t.date || null, st: done ? "done" : t.status === "cancelled" ? "cancel" : "todo",
-          doneAt: t.done_at || 0, over: !done && !!t.date && t.date < today && t.kind !== "appt" }));
-        return;
-      }
-      var st0 = start(t), dd = t.done_dates || {};
-      var next = nextOcc(t.repeat, st0, today), skd = t.skip_dates || {};
-      for (var sg = 0; next && skd[next] && !dd[next] && sg < 50; sg++) next = nextOcc(t.repeat, st0, addDays(next, 1));
-      recurring.push(Object.assign({}, base, { id: "m:" + t.id, sc: repHuman(t.repeat, t.time), nextDate: next, on: true,
-        habit: !!(t.habit && !t.habit.off), doneToday: !!dd[today], sched: occursOn(t.repeat, st0, today) }));
-      // Today's occurrence keeps the task's own id (its row ticks today); a later one gets its own id with its date.
-      if (next) items.push(Object.assign({}, base, { id: next === today ? "m:" + t.id : "mn:" + t.id + ":" + next, date: next, st: next === today && dd[today] ? "done" : "todo",
-        rep: repHuman(t.repeat), occ: next, over: false }));
-      var miss = prevOcc(t.repeat, st0, today);
-      if (miss && !dd[miss] && !(t.skip_dates || {})[miss] && t.kind !== "appt") items.push(Object.assign({}, base, { id: "mo:" + t.id + ":" + miss, date: miss, st: "todo",
-        rep: repHuman(t.repeat), occ: miss, over: true }));
-      Object.keys(dd).forEach(function (d) {
-        if (d !== today) items.push(Object.assign({}, base, { id: "md:" + t.id + ":" + d, date: d, st: "done", rep: repHuman(t.repeat), occ: d, doneAt: dd[d].at || 0, over: false }));
-      });
-    });
-    // 0.427.0: read-only events from a connected Google Calendar sit next to the appointments.
-    ((store && store.gcal) || []).forEach(function (e) {
-      var c = calWhen(e);
-      if (!c.date) return;
-      var as = apptState(c.date, c.time, c.end, today, hm);
-      items.push({ id: "g:" + e.id, src: "gcal", ref: e.id, title: e.title, desc: "", who: "me", proj: "", time: c.time, end: c.end, kind: "appt",
-        raw: { location: e.location || "", link: e.link || "", source: e.source || "", all_day: !!e.all_day }, appt: true, gcal: true,
-        date: c.date, st: as === "past" ? "done" : "todo", live: as === "live", rep: "", occ: c.date, over: false });
-    });
-    return { items: items, recurring: recurring };
-  }
-  // Local date and times of a calendar event: an all-day one has no time, a timed one is read in the browser's zone.
-  function calWhen(e) {
-    if (e.all_day || /^\d{4}-\d{2}-\d{2}$/.test(e.start || "")) return { date: String(e.start || "").slice(0, 10), time: "", end: "" };
-    var a = new Date(e.start), b = e.end ? new Date(e.end) : null;
-    if (isNaN(a)) return { date: "", time: "", end: "" };
-    var endHm = b && !isNaN(b) ? (isoOf(b) === isoOf(a) ? hmOf(b) : "23:59") : "";
-    return { date: isoOf(a), time: hmOf(a), end: endHm };
-  }
-
   // ---------- habits (0.424.0) ----------
   // A habit is a repeating task of mine with `habit` set. Only SCHEDULED days count: a day the repeat does not fall
   // on is a rest day (no freeze, no break, no count). One missed session freezes the streak; a second missed
@@ -557,12 +266,14 @@
   async function load() {
     var b = brain(), enc = encodeURIComponent(b);
     var st = S;
-    var res = await Promise.all([
-      getJSON("/kanban?brain=" + enc + "&history=40"), getJSON("/viec/all"), getJSON("/reminders?brain=" + enc),
-      getJSON("/watch?brain=" + enc), getJSON("/incidents?limit=50"), getJSON("/loops/log?brain=" + enc + "&limit=60"),
-      S.agents ? Promise.resolve(null) : getJSON("/agents?brain=" + enc + "&prompt=0&system=1"),
-      getJSON("/my-tasks?brain=" + enc), getJSON("/tasks/bots?brain=" + enc), getJSON("/schedules/this-machine")
+    // The URLs live in task-model.js. The bodies are kept as getJSON returns them: this page treats a failed source
+    // as empty and reads the reminders' own error from its answer.
+    var raw = {}, want = ["kanban", "viec", "rems", "watch", "incidents", "loopLog", "my", "machine"].concat(S.agents ? [] : ["agents"]);
+    var got = await Promise.all([
+      TM.loadSources(b, want, async function (url, name) { return (raw[name] = await getJSON(url)); }),
+      getJSON("/tasks/bots?brain=" + enc)
     ]);
+    var res = [raw.kanban, raw.viec, raw.rems, raw.watch, raw.incidents, raw.loopLog, raw.agents, raw.my, got[1], raw.machine];
     if (!S || S !== st) return;   // the page closed (or opened again) while these were on their way
     if (res[6]) S.agents = (res[6].agents || res[6] || []).filter(function (a) { return a && a.slug; });
     S.brains = ((res[1] && res[1].brains) || []).map(function (x) { return { name: x.label || x.name, path: x.path, def: x.is_default }; });
@@ -584,7 +295,8 @@
   }
   // 0.427.0: Google Calendar events (read-only) arrive after the page is up, then the Mine lists redraw.
   async function loadCal() {
-    var r = await getJSON("/my-tasks/calendar?brain=" + encodeURIComponent(brain()) + "&days=14");
+    var r = null;
+    await TM.loadSources(brain(), ["calendar"], async function (url) { return (r = await getJSON(url)); });
     if (!S || !r || !r.connected) return;
     S.gcal = r.events || [];
     S.me = mineModel(Object.assign({}, S.my, { gcal: S.gcal }), S.ai.today, hmOf(new Date()));
@@ -1044,7 +756,7 @@
       + (f.inc && f.open ? '<button type="button" class="nv-btn sm" data-act="resolve" data-id="' + esc(f.inc) + '">' + esc(tw("nv.a.resolve")) + "</button>" : "") + "</div>";
   }
   function logHtml() {
-    var L = S.ai.log.slice(0, 80).filter(function (e) { return !q() || (e.title + " " + e.text).toLowerCase().indexOf(q()) >= 0; });
+    var L = S.ai.log.filter(function (e) { return !q() || (e.title + " " + e.text).toLowerCase().indexOf(q()) >= 0; });
     if (!L.length) return '<div class="nv-empty">' + esc(tw("nv.empty.log")) + "</div>";
     return L.map(function (e) {
       var when = e.at ? (function () { var d = new Date(e.at * 1000); return dayLabel(isoOf(d)) + " " + hmOf(d); })() : (e.when || "");

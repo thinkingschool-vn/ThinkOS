@@ -38,7 +38,9 @@ def _conn() -> sqlite3.Connection:
 
 
 def marks(brain: str) -> Dict[str, dict]:
-    """{job_id: {"state", "at"}} for one brain."""
+    """{job_id: {"state", "at"}} for one brain. Before the first mark there is no store, and a read does not make one."""
+    if _path is not None and not _path.is_file():
+        return {}
     with _lock, closing(_conn()) as c:
         return {r["job_id"]: {"state": r["state"], "at": r["at"]}
                 for r in c.execute("SELECT job_id, state, at FROM job_marks WHERE brain=?", (str(brain),))}
