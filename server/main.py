@@ -3268,6 +3268,7 @@ aux_engine.CONNECTED_IDS = lambda cfg: _routing_connected_ids(cfg)
 ai_accounts.API_CARDS = _routing_key_fields()
 ai_accounts.CONNECTED = lambda cfg: _routing_connected_ids(cfg)
 ai_accounts.FIRST_OUT = lambda prov: _first_account_out(prov)
+ai_accounts.MODELS = lambda prov: _card_models(cfgmod.read_settings().get("model"), prov)
 aux_engine.LINK_EFFORT = lambda eng, prov, level: _link_effort(eng, prov, level)
 
 

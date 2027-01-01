@@ -22,6 +22,7 @@ _live: dict = {}        # data folder -> Live
 class Live:
     def __init__(self, folder, accounts, listing: Callable[[], list]):
         self.store = Store(folder / FILE_NAME)
+        self.acting = threading.Lock()      # one action of people.py at a time
         self.sign_ins = SignIns(listing)
         self.provider = provider.make(self.store, accounts, self.sign_ins)
 

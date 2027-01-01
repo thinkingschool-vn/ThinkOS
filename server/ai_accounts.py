@@ -53,6 +53,8 @@ API_CARDS: dict = {}
 CONNECTED: Optional[Callable] = None
 # Set by main.py: whether account 1 of a plan card is known to be signed out (callable(card) -> bool).
 FIRST_OUT: Optional[Callable] = None
+# Set by main.py: the model names known for a card, as its Models page lists them (callable(card) -> [name]).
+MODELS: Optional[Callable] = None
 
 _lock = threading.Lock()
 _last_stamp = [0.0]
@@ -454,6 +456,15 @@ def chatgpt_creds() -> dict:
 
 
 # ---------------------------------------------------------------- the list the plugin reads
+
+def models(provider) -> list:
+    """The model names known for a card, [] when that cannot be told."""
+    try:
+        return list(MODELS(provider)) if callable(MODELS) else []
+    except Exception as e:  # noqa: BLE001 - a list to pick from, never a reason to fail the page
+        print(f"[ai accounts] models of {provider}: {type(e).__name__}: {e}", file=sys.stderr)
+        return []
+
 
 def _connected(settings) -> set:
     fn = CONNECTED

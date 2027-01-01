@@ -8932,6 +8932,7 @@
   "sec.ev.invite_refused": "Refused an invite link",
   "sec.ev.invite_expired": "An invite link ran out",
   "sec.ev.invite_revoked": "Took back an invite link",
+  "sec.ev.people_changed": "Changed staff, teams or rights",
   "sec.ev.invite_failures": "Many failed invite links in a short time",
   "sec.ev.temporary_password_set": "Gave an account a temporary password",
   "sec.ev.account_password_set": "An account set its own password",
