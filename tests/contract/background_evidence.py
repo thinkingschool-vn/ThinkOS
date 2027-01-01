@@ -19,14 +19,14 @@ from chat_world import until
 
 CALM_S = 6.5 if CLOCK else 3.0      # longer than a round of the clock, which would show a second run
 CALM_AT_MOST_S = 90
-INCIDENT = "incident"
+NOTICES = ("incident", "schedules")      # words about a job that are no report of it
 
 
 def bell(world: BackgroundWorld, job: Job) -> list:
     """Every report of this job, also those the page does not show because a chat has them. The word of ThinkOS Core about
-    a job that failed is another notice, not a report."""
+    a job that failed, or about loops that begin after an update, is another notice, not a report."""
     items = world.read(world.root / "state" / "inbox.json", {"items": []})["items"]
-    return [item for item in items if job.name in item["title"] + item["body"] and item["source"] != INCIDENT]
+    return [item for item in items if job.name in item["title"] + item["body"] and item["source"] not in NOTICES]
 
 
 def chat_copies(world: BackgroundWorld, job: Job) -> list:

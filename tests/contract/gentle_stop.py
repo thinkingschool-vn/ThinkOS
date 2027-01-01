@@ -20,8 +20,12 @@ def _press_ctrl_break(pid: int) -> bool:
     import ctypes
     console = ctypes.windll.kernel32
     console.FreeConsole()
-    # The server leads a process group of its own. This process is not in it.
-    return bool(console.AttachConsole(pid) and console.GenerateConsoleCtrlEvent(signal.CTRL_BREAK_EVENT, pid))
+    if not console.AttachConsole(pid):
+        return False
+    # The server leads a process group of its own. Should the key reach this process as well, it does not end by it.
+    ignore = ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.c_uint)(lambda _event: 1)
+    console.SetConsoleCtrlHandler(ignore, 1)
+    return bool(console.GenerateConsoleCtrlEvent(signal.CTRL_BREAK_EVENT, pid))
 
 
 if __name__ == "__main__":

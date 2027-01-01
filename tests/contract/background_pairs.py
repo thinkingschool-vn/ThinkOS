@@ -90,6 +90,7 @@ def one_brains_folder() -> dict:
             done(first, [*jobs, theirs], 30)
             calm(first, [*jobs, theirs])
             first.kill()
+            second.allow(brain)
             second.make_due(theirs)
             later = set_up(second, brain, "notify")
             takes_over = done(second, [later], TAKES_OVER_S) and done(second, [theirs], LOOP_FOLLOWS_S)
@@ -106,6 +107,7 @@ def told_by_the_next_server() -> dict:
             return {"clock": False}
         with BackgroundWorld(share=first, extra={"BRAINS_DIR": str(first.root / "brains")}) as second:
             job = wait_for(first, first.new_brain("Não"), "task", "last")
+            second.allow(job.brain)
             first.stop_at("before inbox.json")
             job.let_go()
             until(first.stands_still, 60)

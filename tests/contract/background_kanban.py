@@ -127,6 +127,7 @@ def one_brains_folder() -> dict:
         with BackgroundWorld(share=first, extra={"BRAINS_DIR": str(first.root / "brains")}) as second:
             brain = board(first)
             switch_board_on(second, brain)
+            second.allow(brain)
             jobs = [(world, queue(world, brain)) for world in (first, second)]
             for world, job in jobs:
                 done(world, [job], 40)

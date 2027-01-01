@@ -152,6 +152,7 @@ class BackgroundWorld(World):
         self._process, self.server, self.owner, self.cookie = None, None, None, {}
         self.control = self.root / f"control-{uuid.uuid4().hex[:6]}"
         self.control.mkdir(parents=True)
+        self.before_first_start = lambda _state, _brains: None
         self.extra = {"PYTHONPATH": str(HOOKS), "THINKOS_TEST_HOOKS": str(self.control), "THINKOS_TEST_TICK": str(tick),
                       "THINKOS_TEST_BREAK": json.dumps(mistakes or {}),
                       "JAVIS_BG_LEAN_PROMPT": "0",      # otherwise one background run in ten gets another prompt
@@ -159,7 +160,7 @@ class BackgroundWorld(World):
 
     def __enter__(self) -> "BackgroundWorld":
         try:
-            self.start(prepare=lambda *_: None)
+            self.start(prepare=self.before_first_start)
             self._settle_in()
         except BaseException:
             self.__exit__()
@@ -225,6 +226,12 @@ class BackgroundWorld(World):
         answer = self.owner.post("/brains/new", data={"name": name}).json()
         assert answer.get("ok"), answer
         return answer["path"]
+
+    def allow(self, brain: str) -> dict:
+        """The button of the Tasks page: the work of this brain may start by itself on this server."""
+        answer = self.owner.post("/brains/allow-background", data={"brain": brain}).json()
+        assert answer.get("ok"), answer
+        return answer
 
     def _play(self, job: Job) -> None:
         job.script = self.provider.play(*itertools.repeat(job.answer, 200), marker=job.mark)
