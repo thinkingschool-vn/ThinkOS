@@ -19,8 +19,12 @@ publish = false
 aes = "0.9"
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
 base64 = "0.22"
+brotli-decompressor = "5"
 bytes = "1"
 cbc = { version = "0.2", features = ["alloc"] }
+# Replaces the standard handles on Windows without unsafe code of ours.
+filedescriptor = "0.8"
+encoding_rs = "0.8"
 flate2 = "1"
 form_urlencoded = "1"
 futures-util = { version = "0.3", default-features = false }
@@ -37,15 +41,27 @@ libtest-mimic = "0.8"
 md-5 = "0.11"
 multer = "3"
 pbkdf2 = "0.13"
+percent-encoding = "2"
+process-wrap = { version = "11.1", default-features = false, features = ["creation-flags", "tokio1", "job-object", "process-group"] }
+# Without system-proxy: Python says which proxy to use, see thinkos-http.
+reqwest = { version = "0.13", default-features = false, features = ["brotli", "cookies", "deflate", "gzip", "rustls", "socks", "stream"] }
+regex = "1"
 # bundled: the SQLite with FTS5 is the same on every machine.
 rusqlite = { version = "0.44", features = ["bundled", "cache", "hooks"] }
 # preserve_order: tool inputs keep the key order the model wrote, as Python dicts do.
-serde_json = { version = "1", features = ["preserve_order"] }
+# arbitrary_precision: a number keeps its digits, as an int of Python does. Serde then hands numbers to tagged and
+# flattened types in a shape that only Value reads: see thinkos-types/src/exact.rs.
+serde_json = { version = "1", features = ["arbitrary_precision", "preserve_order"] }
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
+rustls-webpki = { version = "0.103", default-features = false, features = ["std"] }
+rustix = { version = "1", features = ["process"] }
 serde = { version = "1", features = ["derive"] }
 sha1 = "0.11"
 sha2 = "0.11"
 socket2 = { version = "0.6", features = ["all"] }
 subtle = "2"
+# Only the process list. Without the default features it starts no threads of its own.
+sysinfo = { version = "0.37", default-features = false, features = ["system"] }
 tempfile = "3"
 thiserror = "2"
 tokio = { version = "1", features = [
@@ -63,10 +79,14 @@ thinkos-brain = { path = "crates/thinkos-brain" }
 thinkos-config = { path = "crates/thinkos-config" }
 thinkos-store = { path = "crates/thinkos-store" }
 thinkos-types = { path = "crates/thinkos-types" }
+tokio-rustls = { version = "0.26", default-features = false, features = ["aws_lc_rs", "tls12"] }
 tower-service = "0.3"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 unicode-normalization = "0.1"
+url = "2"
+# Job Objects without unsafe code: process-wrap cannot take back "kill on close".
+win32job = "2"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

@@ -2,6 +2,10 @@
 
 pub mod bridge;
 mod event;
+pub mod exact;
+mod frame;
+pub mod line;
 pub mod plan;
 
 pub use event::{EngineEvent, ErrorEvent, FinalEvent, TextEvent, ToolCallEvent, ToolResultEvent};
+pub use frame::FromLine;

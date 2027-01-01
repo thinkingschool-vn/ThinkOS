@@ -7,6 +7,8 @@ use std::sync::{
 
 use serde::{Deserialize, Serialize};
 
+use crate::exact::plain;
+
 /// Sent with a request: this server can do the work of this kind.
 pub const CAN_HEADER: &str = "x-thinkos-can";
 /// On the answer that is a [`Plan`] and not for the caller.
@@ -17,14 +19,19 @@ pub const PLAN_CONTENT_TYPE: &str = "application/x-thinkos-plan";
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind")]
 pub enum Plan {
+    #[serde(deserialize_with = "plain")]
     #[serde(rename = "sessions.list")]
     SessionsList(SessionsList),
+    #[serde(deserialize_with = "plain")]
     #[serde(rename = "sessions.search")]
     SessionsSearch(SessionsSearch),
+    #[serde(deserialize_with = "plain")]
     #[serde(rename = "sessions.get")]
     SessionsGet(SessionsGet),
+    #[serde(deserialize_with = "plain")]
     #[serde(rename = "files.search")]
     FilesSearch(FilesSearch),
+    #[serde(deserialize_with = "plain")]
     #[serde(rename = "graph")]
     Graph(Graph),
 }
