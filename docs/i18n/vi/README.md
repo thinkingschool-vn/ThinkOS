@@ -283,7 +283,7 @@ Mở Javis → bộ cài đặt sẽ dẫn bạn qua:
 
 > 📚 **Tài liệu chi tiết:** xem thư mục **[docs/](../../../docs/README.md)** - hướng dẫn từng chức năng (mở ở đâu, bấm gì, dùng thế nào). Bảng dưới là bản đồ nhanh; cột **Chi tiết** dẫn tới trang hướng dẫn tương ứng.
 
-Menu bên trái có **6 mục**: Trò chuyện, Công việc, Khách hàng, Đội AI, Tri thức, Cài đặt. Mỗi mục gom các trang liên quan thành hàng tab trên đầu trang. Bảng dưới xếp các trang theo chức năng:
+Menu bên trái có **7 mục**: Hôm nay, Trò chuyện, Công việc, Khách hàng, Đội AI, Tri thức, Cài đặt. Mỗi mục gom các trang liên quan thành hàng tab trên đầu trang. Bảng dưới xếp các trang theo chức năng:
 
 | Nhóm | Mục | Làm gì | Chi tiết |
 |---|---|---|---|

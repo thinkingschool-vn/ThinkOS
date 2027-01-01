@@ -29,7 +29,7 @@
   function pageWord(id, part) { return word({ labelKey: "page." + id + "." + part }); }
   function byId(list, id) { return list.filter(function (x) { return x.id === id; })[0]; }
 
-  function sections() { return host ? M.build(Object.assign({ hasToday: false }, host.env())) : []; }
+  function sections() { return host ? M.build(Object.assign({ hasToday: true }, host.env())) : []; }
   // The same sections as the menu template draws them.
   function menu() {
     return sections().map(function (s) { return Object.assign({}, s, { label: word(s), svg: window.ic(s.icon) }); });

@@ -70,11 +70,13 @@ const PLUGIN = (group, more) => ({ id: "ext:x", slug: "x", path: "/ext/x/", labe
 
 // ---- links, menu, last tab ----
 let p = load();
-check("the menu has six sections until Today exists", ids(p.nav.sections) === "chat,work,customers,team,knowledge,settings", ids(p.nav.sections));
+check("the menu has seven sections, Today first", ids(p.nav.sections) === "today,chat,work,customers,team,knowledge,settings", ids(p.nav.sections));
 check("deep link lights section and tab", p.go("learn") === "knowledge/learn", p.lit());
 check("menu click opens the last tab used", (p.go("share"), p.go("chat"), p.S.openSection("knowledge"), p.nav.active) === "share", p.nav.active);
 check("the last tab is kept per section in this browser", p.store.get("javis_section_tab.knowledge") === "share");
 check("a section never opened starts on its first tab", (p.S.openSection("team"), p.nav.active) === "workspace");
+check("Today opens its page and has no row of tabs", p.S.openSection("today") && p.nav.active === "today" && p.head() === "");
+p.go("workspace");
 check("an unknown section opens nothing", p.S.openSection("nope") === false && p.nav.active === "workspace");
 p = load({ saved: { "javis_section_tab.knowledge": "gone" }, active: "chat" });
 check("a saved tab that can no longer open falls back", (p.S.openSection("knowledge"), p.nav.active) === "files", p.nav.active);
@@ -186,6 +188,9 @@ check("a row opens its page", p.nav.active === "logins");
 p = load({ member: ["chat", "account"], active: "chat" });
 check("a member with two pages has two sections", ids(p.nav.sections) === "chat,settings", ids(p.nav.sections));
 check("one page left in a section: it opens straight, with no tab row", (p.S.openSection("settings"), p.settle(), p.nav.active) === "account" && !/data-tab/.test(p.head()));
+p.nav.go("today"); p.settle();
+check("a member has no Today page, by link or voice either", p.nav.active === "owner-only" && p.drawn.pop() === "owner-only", p.nav.active);
+p.nav.go("account"); p.settle();
 check("a voice group the member has nothing in is refused", p.box.JavisNav.openGroup("viec") === false && p.nav.active === "account");
 p.go("terminal");
 check("a page only the owner can open lights nothing", p.nav.active === "owner-only" && p.lit() === "/" && p.head() === "", p.lit());
@@ -200,8 +205,8 @@ check("a member's partners page follows the two tabs as well", redrawn.join() ==
 
 // ---- plugins and locked items ----
 p = load({ plugins: [PLUGIN("viec")], locked: [{ id: "lock:staff", slot: "staff", group: "he_thong", after: "account", icon: "users" }], active: "files" });
-check("a plugin of Work stands alone under Customers, with its own words", ids(p.nav.sections) === "chat,work,customers,ext:x,team,knowledge,settings"
-  && p.nav.sections[3].label === "Members", ids(p.nav.sections));
+check("a plugin of Work stands alone under Customers, with its own words", ids(p.nav.sections) === "today,chat,work,customers,ext:x,team,knowledge,settings"
+  && p.nav.sections[4].label === "Members", ids(p.nav.sections));
 check("its page lights it", p.go("ext:x") === "ext:x/ext:x" && /<h1[^>]*>Members<\/h1>/.test(p.head()));
 p.go("models");
 check("a locked tab carries its lock", /data-tab="lock:staff">[^<]*<span class="uk-lock"/.test(p.head()), p.head());

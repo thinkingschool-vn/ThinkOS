@@ -218,11 +218,11 @@
   function tell(x) { queue.push(x); pumpIn(GATHER_MS); }
 
   // background-strip.js, after each answer of the server: `count` jobs of the brain `where` only wait, because
-  // self-driving is off. People read that as "it is running", so until the Today page says it, each such stall is told
-  // once: not again while jobs of that brain keep waiting, here or after a reload, and again after it was back to zero.
+  // self-driving is off. People read that as "it is running", so each such stall is told once: not again while jobs of
+  // that brain keep waiting, here or after a reload, and again after it was back to zero.
   var STALL_KEY = "javis.stallTold.";   // + brain
   var stalled = { brain: "", count: 0 }, waiting = "";   // the last answer; the brain whose toast is in the queue
-  function onTasks() { try { return window.Alpine.store("nav").active === "tasks"; } catch (e) { return false; } }
+  function saidOnPage() { try { return ["tasks", "today"].indexOf(window.Alpine.store("nav").active) >= 0; } catch (e) { return false; } }
   function stall(where, count) {
     var key = STALL_KEY + where, told = "";
     stalled = { brain: where, count: count };
@@ -232,13 +232,13 @@
     } catch (e) {}
     if (!count || told || waiting === where) return;
     var done = function () { waiting = ""; try { localStorage.setItem(key, "1"); } catch (e) {} };
-    if (onTasks()) { done(); return; }   // that page says it itself
+    if (saidOnPage()) { done(); return; }   // these pages say it themselves
     waiting = where;
     window.JavisStatusLine.tell({ id: "stall:" + where,
       text: function () { return t("nv.orch.waiting", { n: stalled.count }); },
       open: function () { window.JavisShell.openTab("tasks"); },
       still: function () {
-        var yes = stalled.brain === where && stalled.count > 0 && !onTasks();
+        var yes = stalled.brain === where && stalled.count > 0 && !saidOnPage();
         if (!yes) waiting = "";
         return yes;
       },

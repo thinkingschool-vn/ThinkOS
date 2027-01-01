@@ -137,7 +137,8 @@ function load({ member = null, plugins = [], platform = "Win32", lazyFails = fal
     .every((id) => ids(mine).includes(id)), ids(mine));
   check("no page is listed twice", new Set(ids(mine)).size === mine.length);
   const first = (q) => ids(G.match(q, mine))[0];
-  check("new names", first("cong viec") === "tasks" && first("doi ai") === "workspace" && first("nang cao") === "advanced", first("doi ai"));
+  check("new names", first("cong viec") === "tasks" && first("doi ai") === "workspace" && first("nang cao") === "advanced"
+    && first("hom nay") === "today" && first("tong quan") === "today" && first("trang chu") === "home", first("doi ai"));
   check("old names", first("nhiem vu") === "tasks" && first("cong cu") === "plugins" && first("cap nhat") === "logs", first("cap nhat"));
   check("spoken aliases", first("kanban") === "tasks" && first("telegram") === "channels" && first("no ron") === "home");
   check("workflow words go to the workflow tab", first("quy trinh") === "workspace:workflow" && first("workflow") === "workspace:workflow", first("workflow"));
@@ -279,7 +280,7 @@ function load({ member = null, plugins = [], platform = "Win32", lazyFails = fal
   p.press("Enter", { isComposing: true });
   check("Enter and arrows of an input method are not ours", !!p.overlay() && p.went.length === 0);
   p.press("Enter");
-  check("and the choice has not moved", p.went.join() === "chat", p.went);
+  check("and the choice has not moved", p.went.join() === "today", p.went);   // the first page of the list
 
   // ---- a press on the box keeps the cursor in it ----
   p = load();

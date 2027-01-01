@@ -23,9 +23,9 @@
   function agentOf(card) {
     var m = card && card.metadata, a = m && m.agent;
     if (a && a.slug) return a.slug;
-    var k = String((card && card.idempotency_key) || "");
-    var mm = k.match(/^agent:([^:]+):/);
-    return mm ? mm[1] : CORE;
+    // "agent:<code>:<slug>:<nonce>" (server/agent_jobs.py assign_key); an older one is "agent:<slug>:<nonce>".
+    var k = String((card && card.idempotency_key) || "").split(":");
+    return k[0] === "agent" && k.length > 2 && k[1] ? (k.length > 3 && k[2]) || k[1] : CORE;
   }
   // 0.429.0: a job a chatbot made belongs to the bot's assistant, or to the bot itself when that assistant is not in
   // this brain. src.bots is GET /tasks/bots ({bots, jobs: {"r:<id>"|"l:<slug>"|"k:<id>": bot id}}).
@@ -79,13 +79,26 @@
   }
 
   // The time of a loop log heading ("YYYY-MM-DD HH:MM", server/self_improve.py) in epoch seconds, 0 when unreadable.
-  function logTime(text) {
+  // It is written in the owner's time zone: `tz` its name, without one (or with an unknown one) the browser's is used.
+  function logTime(text, tz) {
     var m = String(text).trim().match(/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})$/);
     var t = m ? new Date(m[1] + "T" + m[2] + ":00").getTime() : NaN;
-    return isNaN(t) ? 0 : t / 1000;
+    if (isNaN(t)) return 0;
+    try { if (tz) t = zoned(Date.parse(m[1] + "T" + m[2] + ":00Z"), tz); } catch (e) { /* not a time zone */ }
+    return t / 1000;
+  }
+  // The moment when clocks in `tz` show what clocks in UTC show at `wall` (milliseconds).
+  function zoned(wall, tz) {
+    var f = new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" });
+    var ahead = function (at) {
+      var p = {};
+      f.formatToParts(new Date(at)).forEach(function (x) { p[x.type] = Number(x.value); });
+      return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - at;
+    };
+    return wall - ahead(wall - ahead(wall));   // twice: the clocks may change in between
   }
 
-  // sources: {kanban, viec, rems, watch, incidents, loopLog}. Returns {items, recurring, fails, log, ask, orch, waiting}.
+  // sources: {kanban, viec, rems, watch, incidents, loopLog, tz}. Returns {items, recurring, fails, log, ask, orch, waiting}.
   function model(src, nowSec) {
     var now = nowSec || Math.floor(Date.now() / 1000);
     var today = isoOf(new Date(now * 1000));
@@ -181,7 +194,7 @@
     });
     ((src.loopLog && src.loopLog.entries) || []).forEach(function (e) {
       var m = String(e).match(/^##\s*\[([^\]]+)\]\s*([^\n]*)\n?([\s\S]*)$/);
-      if (m) log.push({ at: logTime(m[1]), when: m[1], title: m[2], text: m[3].trim(), who: whoOf("l:" + m[2].split(" \u00b7 ")[0].trim()), ok: !/l\u1ed7i|error/i.test(m[2]), ref: "" });
+      if (m) log.push({ at: logTime(m[1], src.tz), when: m[1], title: m[2], text: m[3].trim(), who: whoOf("l:" + m[2].split(" \u00b7 ")[0].trim()), ok: !/l\u1ed7i|error/i.test(m[2]), ref: "" });
     });
     // Overdue: a job that should have started before today and has not.
     items.forEach(function (it) { it.over = !FIN[it.st] && it.st !== "run" && !!it.date && it.date < today; });

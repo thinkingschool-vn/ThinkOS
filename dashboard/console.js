@@ -26,6 +26,7 @@
   const VIEW_ICON = {
     // 2026-11-05 (owner): the graph page is named "Neural network" (Mạng nơ-ron), with Javis's own 2-3-2 network icon
     // (RIENG in icons.js, the owner picked it over Lucide's brain-circuit and network).
+    today: "sun",
     home: "neural-net",
     chat: "message-circle",
     settings: "settings",
@@ -96,7 +97,7 @@
   // Every page id, in the order server/ui_targets.py and ui-actions.js list them. Labels come from the dictionary at read
   // time. Where a page sits in the menu is nav-map.js.
   const RAIL_ITEMS = [
-    "home", "chat", "settings", "workspace", "teams", "skills", "chatbots", "conversations", "files",
+    "today", "home", "chat", "settings", "workspace", "teams", "skills", "chatbots", "conversations", "files",
     "terminal", "coding", "browser", "tasks", "webhooks", "learn", "models", "resources", "channels", "mcp", "plugins",
     "packs", "logs", "account", "usage", "logins", "pet", "share",
   ].map(id => ({ id, get label() { return t(`page.${id}.label`); } }));
@@ -257,7 +258,7 @@
   //
   // `page.<id>.title` cho phép tiêu đề trang KHÁC nhãn trên rail khi cần (rail chật nên
   // "Việc", trang rộng nên "Việc (Kanban)"); thiếu key đó thì tự rơi về `page.<id>.label`.
-  const VIEW_META = Object.fromEntries(["home", "chat", "settings", "workspace", "teams", "skills", "files", "terminal", "coding", "browser", "tasks", "webhooks", "chatbots", "conversations", "learn", "models", "resources", "channels", "mcp", "plugins", "packs", "logs", "account", "usage", "pet", "share", "logins"].map(id => [id, {
+  const VIEW_META = Object.fromEntries(["today", "home", "chat", "settings", "workspace", "teams", "skills", "files", "terminal", "coding", "browser", "tasks", "webhooks", "chatbots", "conversations", "learn", "models", "resources", "channels", "mcp", "plugins", "packs", "logs", "account", "usage", "pet", "share", "logins"].map(id => [id, {
     icon: VIEW_ICON[id],
     get label() {
       const rieng = t(`page.${id}.title`);
@@ -828,7 +829,7 @@
   const NHOM_TRANG = {
     workspace: ["congviec"], teams: ["congviec", "teams"], packs: ["packs"], plugins: ["packs"], mcp: ["packs", "apps"],
     conversations: ["hoithoai"], chatbots: ["hoithoai"], usage: ["usage", "settings"], webhooks: ["webhooks"],
-    tasks: ["nhiemvu"],
+    tasks: ["nhiemvu"], today: ["today"],
     // 2026-11-23: studio.js and workspace.js load with "congviec", so every page in STUDIO_PAGES waits for it too.
     skills: ["congviec"],
     browser: ["browser"],
@@ -1014,6 +1015,10 @@
     if (id === "files")    return renderFiles(el);
     if (id === "coding")   return renderCoding(el);
     if (CODE_PAGES.includes(id)) return renderCode(el, id);
+    if (id === "today" && window.JavisToday) {
+      _pageLeave = () => JavisToday.unmount();
+      return JavisToday.mount(el);
+    }
     if (id === "tasks") {
       // 0.422.0: the Tasks page lives in tasks.js (lazy group "nhiemvu").
       if (!window.JavisTasks) {
