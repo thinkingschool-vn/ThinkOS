@@ -219,9 +219,9 @@ def _append_event(provider: str, model: str, tin: int, tout: int, cost, **metada
     rec = None
     try:
         if "who" not in metadata:
-            stamp = who()
-            if stamp:
-                metadata["who"] = stamp
+            metadata["who"] = who()
+        if not metadata["who"]:
+            del metadata["who"]
         now = datetime.now(timezone.utc)
         rec = {"ts": int(now.timestamp()), "day": _today(),
                "provider": provider or "?", "model": model or "?",
@@ -238,7 +238,10 @@ def _append_event(provider: str, model: str, tin: int, tout: int, cost, **metada
 
 def _log_call(provider: str, model: str, tin: int, tout: int, cost, **metadata) -> None:
     """Append the usage line and add it to the account's day (account_spend) as one step, so a total read from the
-    file in between never counts the call twice."""
+    file in between never counts the call twice. Whose call it is is read first: naming the brain may walk the disk,
+    and every account's question waits for that step."""
+    if "who" not in metadata:
+        metadata["who"] = who()
     try:
         import account_spend
         guard = account_spend.writing()

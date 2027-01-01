@@ -49,7 +49,7 @@ cfg = c.read_settings()
 cfg["auth"] = {"username": "admin", **dict(zip(("password_hash", "salt"), c.hash_password("matkhau-chu-1")))}
 c.write_settings(cfg)
 PEOPLE = ("an", "anh", "binh", "chi", "dung", "giang", "hoa", "khanh", "linh", "mai", "nam", "oanh", "phuc", "quan",
-          "son", "thu")
+          "son", "thu", "uyen")
 for uid in PEOPLE:
     accounts.create(uid, uid.title())
 LIMITS = {uid: 1.0 for uid in PEOPLE}
@@ -117,6 +117,8 @@ spend.add("an", 0.1)
 check("at the limit stops",
       spend.refusal("an") == "Bạn đã dùng hết hạn mức hôm nay. Hạn mức mở lại lúc 0 giờ, hoặc nhờ chủ máy nâng.",
       spend.refusal("an"))
+spend.add("uyen", 1.1)
+check("one amount that reaches the limit is not told as almost", told("uyen") == [], NOTICES)
 LIMITS["an"] = 5.0
 check("the limit is read fresh: raising it lets the account run again at once", spend.refusal("an") == "")
 spend.add("an", 3.5)
@@ -239,6 +241,18 @@ with stderr() as err:
 audit.rmdir()
 check("an audit log that cannot be opened still answers []",
       got == [] and err.getvalue().startswith("[account activity] audit: "), (got, err.getvalue()))
+older = audit.with_suffix(".jsonl.1")
+CALL = json.dumps({"ts": 1000, "user_id": "chi", "conn_id": "pos", "tool": "list"}) + "\n"
+for name, readable, broken_log in (("newest", older, audit), ("older", audit, older)):
+    broken_log.mkdir()
+    readable.write_text(CALL, encoding="utf-8")
+    with stderr() as err:
+        got = account_activity.connection_audit(None)
+    broken_log.rmdir()
+    readable.unlink()
+    check(f"only the {name} audit file unreadable: the other one's entries stay",
+          [e["connection"] for e in got] == ["pos"] and "[account activity] audit: " in err.getvalue(),
+          (got, err.getvalue()))
 
 # ---- record() reads the log only for a limited account ----
 asked_chat = []
@@ -370,6 +384,33 @@ together(lambda: (record_as("khanh", 0.01), spend.spent_today("khanh")), 30)
 check("many records at once add up once", close(spend.spent_today("khanh"), 0.3), spend.spent_today("khanh"))
 
 
+# Naming the brain of a line may walk the disk: nobody else's question waits for it.
+free = []
+
+
+def slow_label(raw):
+    def ask():
+        if spend._lock.acquire(timeout=1):
+            spend._lock.release()
+            free.append(True)
+    asker = threading.Thread(target=ask)
+    asker.start()
+    asker.join()
+    return "Kho"
+
+
+turn = identity.stamp_turn(turn_context.make("dashboard"), identity.user("thu", "session"), "")
+turn["brain"] = "kho-hang"
+token = turn_context.bind(turn)
+try:
+    with patch.object(usage_store, "BRAIN_LABEL", slow_label):
+        usage_store.record("openrouter", "m/x", 100, 20, 0.01)
+finally:
+    turn_context.reset(token)
+check("the brain's name is looked up before the lock", free == [True] and lines()[-1]["who"]["brain"] == "Kho",
+      (free, lines()[-1]))
+
+
 def failing(rec):
     raise RuntimeError("count broke")
 
@@ -399,7 +440,11 @@ check("unpriced model refused with a limit",
       spend.refusal("an", "openrouter", "no-such-model") ==
       "Model no-such-model chưa có trong bảng giá nên không tính được hạn mức. Chọn model khác hoặc nhờ chủ máy.",
       spend.refusal("an", "openrouter", "no-such-model"))
-check("an empty model name shows the provider", "Model openrouter " in spend.refusal("an", "openrouter", ""))
+check("an empty model name shows the provider of a card with no default",
+      "Model openai-compat " in spend.refusal("an", "openai-compat", ""), spend.refusal("an", "openai-compat", ""))
+for card in ("openai", "gemini", "anthropic-api", "deepseek"):
+    check(f"{card} with no picked model runs on its priced default", spend.refusal("an", card, "") == "",
+          spend.refusal("an", card, ""))
 check("unpriced model allowed without one", spend.refusal("binh", "openrouter", "no-such-model") == "")
 check("a plan card is not unpriced", not spend.unpriced("anthropic-cli", "opus"))
 check("a free model is not unpriced", not spend.unpriced("openrouter", "x/y:free"))

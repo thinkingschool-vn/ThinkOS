@@ -10,6 +10,7 @@ module counts and answers. Only the days' totals are kept, in memory:
   so no call is counted twice.
 - record() reads the log only for an account with a limit; anyone else's total is read when it is first asked for.
 - A line the log did not take (a full disk) is kept in memory and counted, so it does not open the limit.
+- An empty model name is the card's default (engine.running_model), which is what runs and what is billed.
 - Money is read from the line as account_activity reads it (plan cards, local models and unpriced calls are 0), so a
   total is the same before and after a restart.
 
@@ -181,6 +182,9 @@ def refusal(user_id: str, provider: str = "", model: str = "") -> str:
         return localefmt.chu(
             "Bạn đã dùng hết hạn mức hôm nay. Hạn mức mở lại lúc 0 giờ, hoặc nhờ chủ máy nâng.",
             "You have used up today's limit. It opens again at midnight, or ask the owner to raise it.")
+    if provider:
+        import engine                # heavy, and only a limited account gets here
+        model = engine.running_model(provider, model)
     if provider and unpriced(provider, model):
         return localefmt.chu(
             "Model {model} chưa có trong bảng giá nên không tính được hạn mức. Chọn model khác hoặc nhờ chủ máy.",
@@ -191,7 +195,7 @@ def refusal(user_id: str, provider: str = "", model: str = "") -> str:
 
 def _settle(noted) -> None:
     """After an amount was taken in: read the total of a limited account that had none yet, and tell the account, once
-    a day, when the amount took it past the warning share of its limit. Call without the lock: the limit is asked of
+    a day, when the amount took it past the warning share of its limit but not to the limit itself. Call without the lock: the limit is asked of
     the provider and the notifier is not ours. Never raises."""
     if noted is None:
         return
@@ -209,7 +213,7 @@ def _settle(noted) -> None:
             return
         before = round(after - usd, 8)
         if (access.spend_verdict(limit, before) != access.SPEND_OK
-                or access.spend_verdict(limit, after) == access.SPEND_OK):
+                or access.spend_verdict(limit, after) != access.SPEND_WARN):
             return
         with _lock:
             if uid in _told:

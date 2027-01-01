@@ -81,6 +81,15 @@ def _records_backwards(paths: Iterable[Path]) -> Iterator[dict]:
                 yield rec
 
 
+def _audit_records() -> Iterator[dict]:
+    """The audit lines, newest first. A file that cannot be read does not hide what the other one holds."""
+    for path in _audit_paths():
+        try:
+            yield from _records_backwards([path])
+        except OSError as e:
+            print(f"[account activity] audit: {type(e).__name__}: {e}", file=__import__("sys").stderr)
+
+
 def _wanted(user_ids) -> Optional[set]:
     """The set of account ids asked for; None asks for every account. Ids that are not ids are dropped, so a list of
     nothing but bad ids asks for nobody."""
@@ -135,7 +144,7 @@ def connection_audit(user_ids=None, since=None, limit: int = 200) -> list:
     only calls at or after it. `limit`: at most this many, clamped to 1..1000 (0 gives 1). `ts` is epoch
     seconds. `level` is the access level the call ran at (readonly, safe, full, or a team gate), `kind` what the call
     was classed as (read, write...), `ok` whether it was allowed and did not fail. No arguments, error text or result.
-    Never raises: a log that cannot be read gives an empty list."""
+    Never raises: a log file that cannot be read gives nothing, the other one's entries stay."""
     try:
         want = _wanted(user_ids)
         if want is not None and not want:
@@ -143,7 +152,7 @@ def connection_audit(user_ids=None, since=None, limit: int = 200) -> list:
         limit = max(1, min(int(200 if limit is None else limit), MAX_AUDIT_LIMIT))
         start = _epoch(since)
         out = []
-        for rec in _records_backwards(_audit_paths()):
+        for rec in _audit_records():
             ts = _epoch(rec.get("ts"))
             if ts is None:
                 continue
