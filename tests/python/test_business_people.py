@@ -21,6 +21,8 @@ env = _business.boot()
 accounts, store, config = env.accounts, env.store, env.config
 
 import access               # noqa: E402
+import ai_accounts          # noqa: E402
+import inbox                # noqa: E402
 import invites              # noqa: E402
 import own_sub_brain        # noqa: E402
 import security_log         # noqa: E402
@@ -236,6 +238,49 @@ codes = [call("ql", "api/invite", {"id": uid, "name": uid, **more}).status_code 
     ("m4", {"teams": []}), ("m5", {"teams": ["kd", "nd"]}), ("m6", {"teams": ["gone"]}), ("m7", {}))]
 check("into their own teams only, as a member only", codes == [200, 403, 403, 403, 403, 403, 403], codes)
 check("... nothing made for the refused", [a for a in accounts.listed() if a["id"] in ("m2", "m3", "m4", "m5", "m6", "m7")] == [])
+
+
+# ---- 3b. the owner hears of it, and there is a bound ----
+def notices():
+    return [n for n in inbox.danh_sach(200, True, user="owner") if n.get("source") == "thinkos-business"]
+
+
+told = notices()
+words = json.dumps(told, ensure_ascii=False)
+check("one notice in the owner's bell: who invited whom into what", len(told) == 1 and "m1" in words and "ql" in words
+      and "Kinh doanh" in words, words)
+check("... without the link", "invite#" not in words and "/invite" not in words, words)
+real_notice = ai_accounts.notify_owner
+ai_accounts.notify_owner = fails
+r = call("ql", "api/invite", {"id": "m8", "name": "m8", "teams": ["kd"]})
+ai_accounts.notify_owner = real_notice
+check("a notice that fails does not undo the invite", r.status_code == 200 and accounts.get("m8") is not None, r.text)
+
+
+def fill(team, upto):
+    """Members with a record in `team` until it has `upto` people, and one record whose account is gone."""
+    have = [a["id"] for a in accounts.listed() if team in store.read()["people"].get(a["id"], {}).get("teams", ())]
+    extra = [f"day{n}" for n in range(upto - len(have))]
+    made_now = {uid: {"since": accounts.create(uid, uid)["created"], "joined": True, "role": "member", "teams": [team],
+                      "grants": {}, "spend_usd": None} for uid in extra}
+    gone = {"da-nghi": {"since": 5.0, "joined": True, "role": "member", "teams": [team], "grants": {}, "spend_usd": None}}
+    store.change(lambda doc: {**doc, "people": {**doc["people"], **made_now, **gone}})
+    return extra
+
+
+extra = fill("kd", 29)
+check("29 people: a manager may add one, somebody who left does not count",
+      call("ql", "api/invite", {"id": "m30", "name": "x", "teams": ["kd"]}).status_code == 200)
+r = call("ql", "api/invite", {"id": "m31", "name": "x", "teams": ["kd"]})
+check("30 people: no more", code(r) == (409, "team_full") and "30" in r.json()["error"] and accounts.get("m31") is None, r.text)
+r = call("ql2", "api/invite", {"id": "m31", "name": "x", "teams": ["nd", "kd"]})
+check("... nor with another team", code(r) == (409, "team_full"), r.text)
+n_told = len(notices())
+check("the owner has no bound, and no notice of their own doing",
+      call("", "api/invite", {"id": "m31", "name": "x", "teams": ["kd"]}).status_code == 200 and len(notices()) == n_told)
+for uid in (*extra, "m30", "m31"):
+    accounts.remove(uid)
+store.change(lambda doc: {**doc, "people": {k: v for k, v in doc["people"].items() if k not in (*extra, "m30", "m31", "da-nghi")}})
 
 # ---- 4. lock, unlock, links ----
 steps = [call("ql", "api/" + what, {"id": "tv"}) for what in ("lock", "unlock")]

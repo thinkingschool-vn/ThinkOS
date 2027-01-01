@@ -28,6 +28,8 @@ CODES = {
     "bad_id": (400, "Mã đăng nhập chỉ gồm chữ thường không dấu, số, gạch nối, tối đa 40 ký tự.",
                "A sign-in name has lowercase letters without accents, digits and hyphens, at most 40."),
     "taken": (409, "Mã đăng nhập này đã có người dùng.", "This sign-in name is taken."),
+    "team_full": (409, "Team đã đủ 30 người. Nhờ chủ máy thêm.",
+                  "The team has 30 people already. Ask the owner to add more."),
     "bad_name": (400, "Tên phải có từ 1 đến 60 ký tự, trên một dòng.", "A name has 1 to 60 characters on one line."),
     "bad_role": (400, "Vai trò phải là quản lý hoặc thành viên.", "A role is manager or member."),
     "unknown_person": (404, "Không có người này.", "There is no such person."),

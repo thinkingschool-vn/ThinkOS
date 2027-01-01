@@ -1478,7 +1478,7 @@ def auth_login_ui_start(env: Optional[dict] = None, who: str = "", preempt: bool
         penv = {**os.environ, **env} if env else None
         if penv and env.get("CLAUDE_CONFIG_DIR"):
             import claude_auth
-            penv = claude_auth.without_keys(penv)      # an extra account signs in to its own plan
+            penv = claude_auth.own_sign_in(penv)       # an extra account signs in to its own plan
         proc = subprocess.Popen(
             [cli, "auth", "login", "--claudeai"],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,

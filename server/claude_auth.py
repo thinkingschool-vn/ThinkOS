@@ -336,6 +336,15 @@ def without_keys(env: dict) -> dict:
     return {**env, **{name: "" for name in KEY_ENV if name in env or name in os.environ}}
 
 
+def own_sign_in(env: dict, token: str = "") -> dict:
+    """`env` for a `claude` on an account other than account 1: nothing of account 1's or the server's that the CLI
+    would run or bill on, and the account's own long-lived `token` when it has one."""
+    out = {name: value for name, value in without_keys(env).items() if name != TOKEN_ENV}
+    if token:
+        return {**out, TOKEN_ENV: token}
+    return {**out, TOKEN_ENV: ""} if TOKEN_ENV in os.environ else out
+
+
 def paid_by_key(settings: dict = None, account: str = None) -> bool:
     """Who pays for a Claude Code turn: True for an API key, False for a plan. The one place that answers this.
 

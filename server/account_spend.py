@@ -186,14 +186,15 @@ def unmeasured(user_id: str, provider: str) -> bool:
 
 
 def _may_run_on_account_1(user_id: str) -> bool:
-    """Only account 1 of Claude Code runs on a key. Somebody who may use it is taken to run on it, whatever other
-    accounts they have: a turn moves on to it when those run out."""
+    """Only account 1 of Claude Code runs on a key. Somebody with a limit and another account there never runs on it
+    (ai_accounts.keep)."""
     import ai_accounts
     import config as cfgmod
     import plan_accounts
     if not plan_accounts.in_use("anthropic-cli"):
         return True                  # the key mode: every turn of the card runs as account 1
-    return ai_accounts.allowed(cfgmod.read_settings().get("model") or {}, "anthropic-cli", plan_accounts.MAIN, user_id)
+    m = cfgmod.read_settings().get("model") or {}
+    return bool(ai_accounts.keep(m, "anthropic-cli", [{"id": plan_accounts.MAIN}], user_id))
 
 
 def used_up(user_id: str) -> str:

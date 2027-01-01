@@ -10,6 +10,7 @@ from typing import Callable, Optional
 import config
 import identity
 import invites
+import localefmt
 import security_log
 
 from . import checks, rules
@@ -19,6 +20,7 @@ from .known import Known
 from .store import Conflict, Unreadable, plain
 
 EVENT = "people_changed"
+MANAGER_TEAM_MAX = 30       # a manager invites into a team up to this many people; the sentence of "team_full" says it
 
 
 def _stripped(doc: Mapping, user_id: str, keep: Optional[set] = None) -> dict:
@@ -143,6 +145,8 @@ class Actions:
         company = view["company_brain"]
         if company not in self.known.brains:
             raise Refused("no_company_brain")
+        if not who.owner and any(self._size(view, team) >= MANAGER_TEAM_MAX for team in teams):
+            raise Refused("team_full")
         undo: list = []
         try:
             account = self._accounts.create(user_id, name)
@@ -161,7 +165,25 @@ class Actions:
             _take_back(user_id, undo)
             raise
         self._log(who, f"invite person:{user_id} role={role} teams={','.join(teams)}")
+        if not who.owner:
+            self._tell_owner(view, who, name, user_id, teams)
         return {"id": user_id, "private_brain": brain["folder"], **link}
+
+    def _size(self, view: Mapping, team: str) -> int:
+        """How many people are in a team now. A record whose account is gone is nobody."""
+        records = (rules.record_of(view, account) for account in self._accounts.listed())
+        return sum(1 for record in records if record is not None and team in (record.get("teams") or ()))
+
+    def _tell_owner(self, view: Mapping, who: rules.Caller, name: str, user_id: str, teams: list) -> None:
+        by = (self._accounts.get(who.id) or {}).get("name") or who.id
+        words = {"by": f"{by} ({who.id})", "name": f"{name} ({user_id})",
+                 "teams": ", ".join(str(view["teams"][team].get("name") or team) for team in teams)}
+        try:
+            self._ctx.notify_owner(
+                localefmt.chu("Có người mới được mời", "Somebody was invited"),
+                localefmt.chu("{by} đã mời {name} vào team {teams}.", "{by} invited {name} into the team {teams}.", **words))
+        except Exception as e:  # noqa: BLE001 - the invite stands, and the security log has it too
+            print(f"[thinkos-business] notice of an invite: {type(e).__name__}: {e}", file=sys.stderr)
 
     def _forget_record(self, user_id: str, since: float) -> None:
         row = self._store.read()["people"].get(user_id)

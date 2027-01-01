@@ -13,6 +13,7 @@
 6. A key or token for the Anthropic API in the server's own environment pays for account 1, whatever the mode. It never
    reaches a `claude` started on another account: that turn is on that account's own plan.
 7. An account noted for another card says nothing about who pays for Claude Code.
+8. A person with a limit and a plan of their own runs on that plan, never on account 1 while a key pays for it.
 """
 from _paths import ROOT, SERVER  # noqa: E402,F401
 import asyncio
@@ -288,6 +289,40 @@ for name in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
     check(f"{name}: an empty one is none", claude_auth.on_plan()
           and "paid" not in record("anthropic-cli", MODEL, 1000, 0, uid="binh"))
     del os.environ[name]
+# 8. An own plan goes before account 1 while a key pays for that one
+def first_pick(uid, background=False):
+    m = cfgmod.read_settings()["model"]
+    with ai_accounts.acting_as(uid, background=background):
+        return plan_accounts.current(m, "anthropic-cli")
+
+
+kept_model = json.dumps(cfgmod.read_settings()["model"])
+plan_accounts.save_claude_token(folder, "sk-ant-oat01-" + "Own1_-" * 15 + "AAAA")
+with cfgmod._SETTINGS_LOCK:
+    cfg = cfgmod.read_settings()
+    plan_accounts.add(cfg["model"], "anthropic-cli", "acc_1", "")
+    ai_accounts.put(cfg["model"], "anthropic-cli", "acc_1", "an")
+    cfgmod.write_settings(cfg)
+check("no key: as before, account 1 in the card's order", first_pick("an") == "main")
+os.environ["ANTHROPIC_API_KEY"] = "from-the-env"
+check("a limited person runs on their own plan, in the background too",
+      [first_pick("an"), first_pick("an", True)] == ["acc_1", "acc_1"])
+check("... and is not refused", account_spend.refusal("an", "anthropic-cli", MODEL) == "")
+check("without a limit nothing changes", first_pick("tudo") == "main")
+model_routing.mark_rest("anthropic-cli", "acc_1", 900)
+check("... nor does it move on to account 1 when that plan rests", first_pick("an") == "acc_1")
+model_routing.clear_rest("anthropic-cli", "acc_1")
+plan_accounts.save_claude_token(folder, "")
+(Path(folder) / plan_accounts._CLAUDE_TOKEN).unlink(missing_ok=True)
+check("an own plan that is signed out is none: refused as before",
+      account_spend.refusal("an", "anthropic-cli", MODEL) == REFUSED)
+del os.environ["ANTHROPIC_API_KEY"]
+cfgmod.update_settings({"model": json.loads(kept_model)})
+with cfgmod._SETTINGS_LOCK:
+    cfg = cfgmod.read_settings()
+    cfg["model"] = json.loads(kept_model)
+    cfgmod.write_settings(cfg)
+
 mode(claude_auth.API_KEY)
 ACCOUNTS_HELD["first"] = False
 check("the key mode pays for every turn of the card", account_spend.refusal("an", "anthropic-cli", MODEL) == REFUSED)

@@ -385,9 +385,34 @@ def keep(m, provider, accs, user=None) -> list:
     mine = [a for a in accs if allowed(m, provider, a.get("id"), who)]
     if who in ("", OWNER):
         return mine
-    if any(a.get("id") == MAIN for a in mine) and _first_is_out(m, provider, who):
+    if any(a.get("id") == MAIN for a in mine) and (
+            _first_is_out(m, provider, who) or _first_is_on_a_key(m, provider, who)):
         mine = [a for a in mine if a.get("id") != MAIN]
     return _in_their_order(m, provider, mine, who)
+
+
+def _has_another(m, provider, who) -> bool:
+    """Whether the person has an account besides account 1 on a plan card, switched on and signed in."""
+    import plan_accounts
+    return any(a["id"] != MAIN and a["enabled"] and plan_accounts.signed_in(provider, a["id"])
+               and allowed(m, provider, a["id"], who) for a in plan_accounts.accounts(m, provider))
+
+
+def _first_is_on_a_key(m, provider, who) -> bool:
+    """Whether account 1 of Claude Code is paid by an API key, which somebody with a daily limit may not use
+    (account_spend.unmeasured), while they have another account there: they run on that one only."""
+    if provider != "anthropic-cli":
+        return False
+    import account_spend
+    import claude_auth
+    import plan_accounts
+    try:
+        # In the key mode of the Models page every turn runs as account 1: there is no other to run on.
+        return (plan_accounts.in_use(provider) and claude_auth.paid_by_key({"model": m or {}}, MAIN)
+                and account_spend.capped(who) and _has_another(m, provider, who))
+    except Exception as e:  # noqa: BLE001 - account 1 stays, and the limit refuses the turn
+        print(f"[ai accounts] key of {provider}: {type(e).__name__}: {e}", file=sys.stderr)
+        return False
 
 
 def _first_is_out(m, provider, who) -> bool:
@@ -396,11 +421,8 @@ def _first_is_out(m, provider, who) -> bool:
     as signed in always, its own card says when it is not."""
     if provider not in PLAN_CARDS or not callable(FIRST_OUT):
         return False
-    import plan_accounts
     try:
-        return any(a["id"] != MAIN and a["enabled"] and plan_accounts.signed_in(provider, a["id"])
-                   and allowed(m, provider, a["id"], who) for a in plan_accounts.accounts(m, provider)) \
-            and bool(FIRST_OUT(provider))
+        return _has_another(m, provider, who) and bool(FIRST_OUT(provider))
     except Exception as e:  # noqa: BLE001 - unknown keeps account 1
         print(f"[ai accounts] account 1 of {provider}: {type(e).__name__}: {e}", file=sys.stderr)
         return False
