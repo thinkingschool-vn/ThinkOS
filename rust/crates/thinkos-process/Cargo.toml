@@ -1,0 +1,35 @@
+[package]
+name = "thinkos-process"
+description = "Child processes whose whole tree can be ended"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+thinkos-types.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+rustix.workspace = true
+sysinfo.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+filedescriptor.workspace = true
+process-wrap.workspace = true
+win32job.workspace = true
+
+[dev-dependencies]
+libtest-mimic.workspace = true
+sysinfo.workspace = true
+
+# Its own main: started again with a role, it plays the program, the guard or the dying server instead of running tests.
+[[test]]
+name = "process"
+path = "tests/process/main.rs"
+harness = false
+
+[lints]
+workspace = true
