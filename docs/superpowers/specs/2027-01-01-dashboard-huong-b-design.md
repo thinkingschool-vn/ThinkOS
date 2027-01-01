@@ -170,7 +170,7 @@ Bỏ chấm xanh cạnh tên model, vì không có nguồn nào xác nhận mode
 | Bề rộng | Nội dung đọc tối đa 820px, trang tổng quan 1180px, danh sách và khung nhiều cột dùng hết chỗ. Căn trái |
 | Bo góc | 4px cho nút và ô nhập, 8px cho thẻ |
 
-Mỗi trang chuyển sang bộ này khi tới lượt ở mục 8. Thêm một test đếm số cỡ chữ và kiểu bo góc trong CSS: con số chỉ được giảm. Mốc ban đầu là 43 cỡ chữ và 49 kiểu bo góc.
+Mỗi trang chuyển sang bộ này khi tới lượt ở mục 8. Thêm một test đếm số cỡ chữ và kiểu bo góc trong CSS: con số chỉ được giảm. Mốc ban đầu là 43 cỡ chữ và 40 kiểu bo góc.
 
 ## 8. Thứ tự làm
 

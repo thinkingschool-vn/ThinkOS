@@ -97,4 +97,26 @@ const css = viTri("ui-kit.css"), js = viTri("ui-kit.js");
 check("index.html loads the kit css after style.css", css > viTri("style.css"));
 check("index.html loads the kit js after icons.js", js > viTri("icons.js") && js < 1e9);
 
+// Phones: every control of the kit is at least 44px tall. The height that counts is the last one the stylesheet gives it,
+// desktop rules first, then the 860px block on top.
+const sheet = fs.readFileSync(path.join(ROOT, "dashboard", "ui-kit.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+const phoneAt = sheet.indexOf("@media (max-width: 860px)");
+const phoneBlock = sheet.slice(phoneAt, sheet.indexOf("\n}", phoneAt)).replace(/^@media[^{]*\{/, "");
+const desktop = sheet.replace(/@[a-z-]+[^{]*\{(?:[^{}]*\{[^{}]*\})*\s*\}/g, "");
+function tall(selector) {
+  let px = 0;
+  for (const m of (desktop + phoneBlock).matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (!m[1].split(/,(?![^(]*\))/).map((x) => x.trim()).includes(selector)) continue;
+    const h = /(?:^|[;\s])(?:min-)?height\s*:\s*(\d+)px/.exec(m[2]);
+    if (h) px = +h[1];
+  }
+  return px;
+}
+for (const control of [".uk-tab", ".uk-seg-btn", ".uk-chip", ".uk-btn", ".uk-field", ".uk-row", ".uk-toast button"]) {
+  check("phone target at least 44px: " + control, tall(control) >= 44, tall(control) + "px");
+}
+// A class the builders put on a button must be in the list above (a variant rides on its base class).
+const drawn = [...fs.readFileSync(path.join(ROOT, "dashboard", "ui-kit.js"), "utf8").matchAll(/button\("(uk-[a-z-]+)"/g)].map((m) => m[1]);
+check("every button the kit draws is covered", drawn.length > 0 && drawn.every((c) => tall("." + c) >= 44), drawn);
+
 process.exit(fails ? 1 : 0);

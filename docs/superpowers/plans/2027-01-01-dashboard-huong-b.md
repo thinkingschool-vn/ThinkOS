@@ -89,7 +89,7 @@ check("radius values do not grow", count.radii <= base.radii, count.radii);
 check("kit uses the scale only", kitSizes.every(s => [13, 14, 16, 20, 28, 36].includes(s)), kitSizes);
 ```
 
-Cách đếm: số giá trị `font-size: <số>px` khác nhau, và số giá trị `border-radius` khác nhau sau khi bỏ khoảng trắng thừa. `ui_ratchet.json` ghi số đo được trên `main` lúc làm; mốc dự kiến là 43 và 49.
+Cách đếm: số giá trị `font-size: <số>px` khác nhau, và số giá trị `border-radius` khác nhau sau khi bỏ khoảng trắng thừa. `ui_ratchet.json` ghi số đo được trên `main` lúc làm; mốc đo được là 43 và 40.
 
 - [ ] **Step 2:** `python tests/run.py ui_ -v`. Expected: đỏ vì chưa có `ui-kit.js`.
 - [ ] **Step 3:** Viết `ui-kit.js` và `ui-kit.css` theo bảng thành phần ở mục 7 của thiết kế và hình dáng trong bản mẫu (`.tabs`, `.chip`, `.btn`, `.row`, `.none`, `.toast`).

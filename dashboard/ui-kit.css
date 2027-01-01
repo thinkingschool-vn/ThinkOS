@@ -25,9 +25,10 @@
 .uk-lock { display: inline-flex; color: var(--text3); }
 
 /* one of two to four modes */
-.uk-seg { display: inline-flex; border: 1px solid var(--btn-line); border-radius: 4px; overflow: hidden; }
+/* The outline is an inset shadow, so the control is exactly as tall as its buttons. */
+.uk-seg { display: inline-flex; box-shadow: inset 0 0 0 1px var(--btn-line); border-radius: 4px; overflow: hidden; }
 .uk-seg-btn {
-  height: 38px; padding: 0 16px; background: none; border: 0; cursor: pointer; white-space: nowrap;
+  height: 40px; padding: 0 16px; background: none; border: 0; cursor: pointer; white-space: nowrap;
   font-size: 14px; font-weight: 500; color: var(--text2);
 }
 .uk-seg-btn + .uk-seg-btn { border-left: 1px solid var(--btn-line); }
@@ -106,7 +107,7 @@ button.uk-row { cursor: pointer; }
 
 @media (max-width: 860px) {
   .uk-btn, .uk-chip, .uk-field, .uk-toast button { height: 44px; }
-  .uk-seg-btn { height: 42px; min-width: 44px; }
+  .uk-seg-btn { height: 44px; min-width: 44px; }
   .uk-tab { min-width: 44px; justify-content: center; }
   .uk-toast-x { width: 44px; }
   .uk-toast { width: calc(100vw - 32px); bottom: calc(76px + env(safe-area-inset-bottom)); }
