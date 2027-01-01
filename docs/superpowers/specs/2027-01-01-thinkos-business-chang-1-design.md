@@ -1,6 +1,6 @@
 # ThinkOS Business, chặng 1: Người và quyền
 
-Ngày: 2027-01-01. Trạng thái: **chờ duyệt**. Nền: `origin/main` `a7697e34`.
+Ngày: 2027-01-01. Trạng thái: **đã duyệt 2027-01-01**. Nền: `origin/main` `a7697e34`.
 
 ## 1. Mục đích
 
@@ -102,7 +102,7 @@ Chủ cấp cho **team** hoặc cho **từng người**. Quyền của một ng�
 
 ### Trả lời câu hỏi của lõi
 
-Nhà cấp quyền nhận `question` và chỉ trả `True` (hoặc số, với `spend`) khi chắc chắn. Loại khai trong `kinds`: `background`, `spend`, `agent`, `ai_account`.
+Nhà cấp quyền nhận `question` và chỉ trả `True` (hoặc số, với `spend`) khi chắc chắn. Loại khai trong `kinds`: `background`, `spend`, `agent`, `ai_account` và loại mới `model_limit` (mục 4).
 
 | `need` / `kind` | Trả lời |
 |---|---|
@@ -118,6 +118,7 @@ Nhà cấp quyền nhận `question` và chỉ trả `True` (hoặc số, với 
 | `agent` `use` | Mở được bộ não đó; với `what: "workflow"` là không. `edit`, `delete`, `share`: không ở chặng 1, trừ bộ não riêng do lõi tự quyết |
 | `background` | Mức được cấp lớn hơn hoặc bằng `level` |
 | `channel` | Theo ô kênh chat |
+| `model_limit` | Có |
 | `spend` | Trần của người đó, tính bằng USD mỗi ngày |
 | `engine` và mọi thứ còn lại | Không |
 
@@ -193,7 +194,7 @@ Giao diện theo màu và phông ThinkOS đang có, chạy được trên điệ
 
 ## 11. Dữ liệu và lỗi
 
-Một tệp `people.json` trong `ctx.data_dir`, ngoài bộ não, được thêm vào `secret_guard` cùng các bản lưu để engine không đọc hay sửa được. Ghi nguyên tử, có khóa, có `version`.
+Một tệp `.business_people.json` trong `ctx.data_dir`, ngoài bộ não, được thêm vào `secret_guard` cùng các bản lưu để engine không đọc hay sửa được. Ghi nguyên tử, có khóa, có `version`.
 
 ```json
 {
@@ -234,7 +235,7 @@ Viết test trước. Mỗi luật có cả ca được và ca bị từ chối.
 2. **Hợp quyền:** hai team khác mức, gỡ một team, mã dùng lại. Model mặc định ngoài danh sách, thẻ dự phòng ngoài danh sách.
 3. **Leo thang:** Quản lý gọi thẳng từng route chỉ dành cho Chủ; Quản lý với team khác; Quản lý xin link cho người đã đặt lại mật khẩu; Thành viên mở trang Nhân viên.
 4. **Chi tiêu:** dưới, 80%, chạm, dừng giữa hai vòng, bấm Dừng sau vài vòng vẫn tính tiền, tổng không đếm hai lần, qua nửa đêm, khởi động lại, model không giá, cả ba đường chạy, cả ba loại việc nền.
-5. **Hỏng:** `people.json` hỏng hoặc không đọc được, plugin ném lỗi.
+5. **Hỏng:** `.business_people.json` hỏng hoặc không đọc được, plugin ném lỗi.
 6. **Một người dùng:** plugin tắt thì bộ test cũ không đổi.
 7. **Trên trình duyệt:** chủ mời, người mới nhận link, chat, chạm trần, bị khóa. Ở 375px và 1440px.
 
