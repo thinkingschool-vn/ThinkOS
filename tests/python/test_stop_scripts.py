@@ -148,3 +148,7 @@ def test_a_server_that_cannot_be_ended_stops_the_update(play):
 def test_systemd_tells_only_the_server_to_stop(name):
     """By default it signals the AI engines too, and their work is then cut for nothing."""
     assert "\nKillMode=mixed\n" in (ROOT / name).read_text("utf-8")
+
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-q"]))
