@@ -1513,6 +1513,20 @@ class LoopFeature:
 
     # ══════════════════════ helpers cho API/automations ══════════════════════
 
+    def paused_views(self, brain: str) -> tuple:
+        """(views, lost) of the loops that are on but paused themselves, without repairing or writing anything: `views`
+        as `loop_view`, `lost` the names of paused loops whose file is there but cannot be read (`list_loops` skips
+        those). Raises when the state file cannot be read, so "no paused loop" is never a guess."""
+        st_all = damaged_store.peek(self._state_path(brain), _is_state) or {}
+        paused = [slug for slug, st in st_all.items() if st.get("auto_paused_reason")]
+        if not paused:
+            return [], []
+        loops = {lp["slug"]: lp for lp in self.list_loops(brain)}
+        views = [self.loop_view(brain, loops[slug], st_all) for slug in paused
+                 if slug in loops and loops[slug]["enabled"]]
+        lost = [slug for slug in paused if slug not in loops and (self._loops_dir(brain) / f"{slug}.md").is_file()]
+        return views, lost
+
     def loop_view(self, brain: str, lp: dict, st_all: Optional[dict] = None) -> dict:
         """Định nghĩa + state + next_run + running - cho GET /loops và tab Lịch."""
         st = (st_all if st_all is not None else self.read_state(brain)).get(lp["slug"], {})

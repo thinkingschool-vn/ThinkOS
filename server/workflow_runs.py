@@ -217,11 +217,36 @@ class WorkflowRunStore:
                 out += [self._row(r, True) for r in rows]
         return out
 
+    def open_runs_to_ask_about(self, brain: str) -> "OpenRuns":
+        """The runs of the brain not finished (running, waiting), full steps, newest first, in one query without a limit,
+        except a Kanban job's run that waits for an approval. That job asks the owner, and the run is not told of the
+        answer: it still says `waiting` while the approved job runs, and for good after a request for changes, which
+        starts a new run. The source of a run is set when it starts and only the Kanban worker writes "kanban".
+
+        For a question about all assistants at once: `runs_of_agent` searches the steps of the whole history each time
+        it is asked."""
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT * FROM workflow_runs WHERE brain=? AND (status='running' OR (status='waiting' AND "
+                "source<>'kanban')) ORDER BY started_at DESC, rowid DESC", (str(brain),)).fetchall()
+        return OpenRuns([self._row(r, True) for r in rows])
+
     def moc_moi_nhat_theo_slug(self, brain: str) -> Dict[str, float]:
         with self._lock:
             rows = self._db.execute("SELECT slug, MAX(started_at) AS m FROM workflow_runs WHERE brain=? GROUP BY slug",
                                     (str(brain),)).fetchall()
         return {r["slug"]: float(r["m"] or 0) for r in rows}
+
+
+class OpenRuns:
+    """Open runs read ahead, in the place of the store for agent_jobs: finished runs are not among them."""
+
+    def __init__(self, rows: List[Dict[str, Any]]):
+        self.rows = rows
+
+    def runs_of_agent(self, brain: str, agent_slug: str, *, finished_limit: int = 0) -> List[Dict[str, Any]]:
+        return [r for r in self.rows if r["brain"] == str(brain)
+                and any(s.get("agent_slug") == agent_slug for s in r["steps"])]
 
 
 _STORE: Optional[WorkflowRunStore] = None

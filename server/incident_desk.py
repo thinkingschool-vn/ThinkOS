@@ -139,13 +139,20 @@ class IncidentDesk:
     def _path(self) -> Path:
         return Path(self.deps.state_dir()) / "incidents.json"
 
+    def read(self) -> list:
+        """Every incident, oldest first. Raises when the store cannot be read, for a caller that must tell "no
+        incident" from "could not read" (attention.py)."""
+        p = self._path()
+        if not p.exists():
+            return []
+        d = json.loads(p.read_text(encoding="utf-8"))
+        if not (isinstance(d, dict) and isinstance(d.get("incidents"), list)):
+            raise ValueError("incidents.json does not hold a list of incidents")
+        return d["incidents"]
+
     def _load(self) -> list:
         try:
-            p = self._path()
-            if p.exists():
-                d = json.loads(p.read_text(encoding="utf-8"))
-                if isinstance(d, dict) and isinstance(d.get("incidents"), list):
-                    return d["incidents"]
+            return self.read()
         except Exception as e:
             print(f"[incidents] could not read store: {type(e).__name__}: {e}", file=sys.stderr)
         return []

@@ -263,7 +263,8 @@ check("incident post routes to the job's chat", "await _notify_owner(chat, text,
 check("reminders and loops get the assistant prompt", main_src.count("build_agent_prompt=_background_agent_prompt") == 2)
 tasks_src = (SERVER / "tasks.py").read_text(encoding="utf-8")
 check("a blocked Kanban job tells the desk its chat", 'chat=str(task.get("chat_id") or "")' in tasks_src)
-js = (ROOT / "dashboard" / "tasks.js").read_text(encoding="utf-8")
+# The Tasks page files its rows through the shared task model.
+js = (ROOT / "dashboard" / "task-model.js").read_text(encoding="utf-8")
 check("Tasks page files reminders and loops under their assistant",
       "if (agent && known[agent]) return agent;" in js and "whoOf(\"l:\" + lp.slug, \"\", lp.agent)" in js)
 

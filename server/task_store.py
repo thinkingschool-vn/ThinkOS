@@ -466,6 +466,12 @@ class TaskStore:
             ).fetchone()
         return str(row["orchestration"] if row else "off")
 
+    def read_board_mode(self, brain_root: str) -> str:
+        """board_mode without making the board's row: for a caller that must write nothing."""
+        with self._lock:
+            row = self._db.execute("SELECT orchestration FROM boards WHERE brain_root=?", (str(brain_root),)).fetchone()
+        return str(row["orchestration"] if row else "off")
+
     def count_queued(self, brain_root: str) -> int:
         with self._lock:
             row = self._db.execute("SELECT COUNT(*) AS n FROM tasks WHERE brain_root=? AND status IN ('triage','ready')",
@@ -2808,6 +2814,15 @@ class TaskStore:
             f"""SELECT * FROM tasks INDEXED BY idx_tasks_team_done
                 WHERE lane='team' AND team_id=? AND status IN ('done','cancelled'){when}
                 ORDER BY updated_at DESC LIMIT ?""", (team_id, *args, limit)).fetchall()
+
+    def blocked_team_jobs(self, brain_root: str) -> list[dict]:
+        """Every blocked team job of the brain, whichever team or member it waits on, members who are gone included."""
+        with self._lock:
+            rows = self._db.execute(
+                """SELECT * FROM tasks INDEXED BY idx_tasks_board_status
+                   WHERE brain_root=? AND status='team_blocked' AND lane='team' ORDER BY updated_at""",
+                (str(brain_root),)).fetchall()
+        return [self._task_from_row(r, []) for r in rows]
 
     def team_live_rows(self, team_ids: list, done_since: float, per_team: int) -> dict:
         """{team_id: {"queue": <as team_queue>, "history": [job, ...]}} for the teams among `team_ids` that have a job
