@@ -303,6 +303,14 @@ check("text sizes and corners are those of the kit", () => {
 });
 
 // ---- beside the dashboard ----
+check("an open page looks again by itself, but never under somebody who is doing something", () => {
+  const calm = { state: true, hidden: false, dialog: false, typing: false, busy: false, tab: "people" };
+  assert.equal(P.looksAgain(calm), true);
+  assert.equal(P.looksAgain({ ...calm, tab: "teams" }), true);
+  [{ state: false }, { hidden: true }, { dialog: true }, { typing: true }, { busy: true }, { tab: "settings" }]
+    .forEach((now) => assert.equal(P.looksAgain({ ...calm, ...now }), false, JSON.stringify(now)));
+  assert.match(read("page-app.js"), /setInterval\(/);
+});
 check("a list of models says where the missing ones come from", () => {
   assert.equal(WORDS.vi.models_more, "Thiếu model? Ở trang Models, mở thẻ {card} và bấm vào ô model để tải danh sách mới, rồi quay lại đây.");
   ["models_more", "models_unknown"].forEach((k) => assert.match(read("page-rights.js"), new RegExp(`w\\("${k}", \\{ card: `)));

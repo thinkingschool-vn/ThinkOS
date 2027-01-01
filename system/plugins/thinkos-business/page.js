@@ -304,6 +304,12 @@
     }).map(accountKey);
   }
 
+  // May the page load again on its own now? A manager invites and people spend while the owner looks. Not while a dialog is
+  // open, something is typed or an action runs: drawing anew would take it away. The settings are a form.
+  function looksAgain(now) {
+    return !!now.state && !now.hidden && !now.dialog && !now.typing && !now.busy && now.tab !== "settings";
+  }
+
   // The dashboard around this page keeps its own list of brains: a brain made here is asked for again there.
   function reloadBrains(view) {
     try { view.parent.JavisBrains.reload(); } catch (e) { /* the page stands on its own: nobody to tell */ }
@@ -316,7 +322,7 @@
     isLocalOrigin: isLocalOrigin, suggestId: suggestId, idProblem: idProblem, routeOf: routeOf, hashOf: hashOf, stateOf: stateOf,
     whyNot: whyNot, accountKey: accountKey, accountOf: accountOf, providerName: providerName, grantRows: grantRows,
     teamRows: teamRows, givenByTeams: givenByTeams, limitFrom: limitFrom, draftOf: draftOf, bodyOf: bodyOf, differs: differs, mergeDraft: mergeDraft,
-    newPlans: newPlans, reloadBrains: reloadBrains,
+    newPlans: newPlans, reloadBrains: reloadBrains, looksAgain: looksAgain,
   };
   if (root) root.ThinkStaff = api;
   else module.exports = api;

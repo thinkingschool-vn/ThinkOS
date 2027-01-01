@@ -6,6 +6,7 @@
 
   var P = root.ThinkStaff, el = P.el, w = P.w;
   var host = document.getElementById("stHost");
+  var LOOK_AGAIN_MS = 30000;
   var phone = root.matchMedia("(max-width: 860px)");
   // state: api/state; options: api/options, the owner's only; failed: why there is no state; notices: what has to be read.
   var S = P.S = { state: null, options: null, owner: false, failed: null, notices: [], route: P.routeOf(root.location.hash), stepped: false };
@@ -15,13 +16,15 @@
   // ---- talking to the server ----
 
   var loads = 0;
-  P.reload = function () {
-    var mine = ++loads;
+  // `quiet`: nobody asked for this look, so an answer that failed or says the same changes nothing on the page.
+  P.reload = function (quiet) {
+    var mine = quiet ? loads : ++loads;      // a quiet look never takes the place of one that was asked for
     return P.get("api/state").then(function (r) {
       var owner = r.ok && r.role === "owner";
       return (owner ? P.get("api/options") : Promise.resolve(null)).then(function (o) {
         if (mine !== loads) return;             // a later look is on its way: that one is newer
         var bad = !r.ok ? r : o && !o.ok ? o : null;
+        if (quiet && (bad || !mayLookAgain() || JSON.stringify([r, o]) === JSON.stringify([S.state, S.options]))) return;
         if (bad && S.state && bad.code !== "store_broken" && bad.status !== 401 && bad.status !== 403) {
           P.notice("error", bad.error);         // what is on the page stays, and the line says it may be old
           return;
@@ -194,6 +197,11 @@
   phone.addEventListener("change", draw);
   root.addEventListener("javis:i18n", draw);
   root.addEventListener("storage", function (e) { if (e.key === "javis.ui_lang" && e.newValue) root.JavisI18n.init(e.newValue); });
+  function mayLookAgain() {
+    return P.looksAgain({ state: S.state, hidden: document.hidden, dialog: document.querySelector("dialog[open]"), busy: S.busy,
+      typing: document.activeElement && document.activeElement.matches("input, textarea, select"), tab: S.route.tab });
+  }
+  setInterval(function () { if (mayLookAgain()) P.reload(true); }, LOOK_AGAIN_MS);
   document.addEventListener("visibilitychange", function () {       // money and links go on while nobody looks
     if (!document.hidden && S.state && !document.querySelector("dialog[open]")) P.reload();
   });
