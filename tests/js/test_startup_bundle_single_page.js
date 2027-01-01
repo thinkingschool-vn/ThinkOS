@@ -208,7 +208,9 @@ check("the partners group is first in the background load", /UU_TIEN = \["congvi
 //    each fit alone.
 //    2897 (2027-01-01, +5.0 KB): the shared dashboard components (ui-kit.js). The menu and the Today page that come
 //    next draw with them on the first screen, so this is start-up code by nature.
-const CEILING = 2897 * 1024;
+//    2898 (2027-01-01, +1.0 KB): the Plugins page asks before turning off or removing the plugin that holds the other
+//    accounts. The page's toggle and remove live in console.js, so the question has to be there too.
+const CEILING = 2898 * 1024;
 const size = eager.reduce((sum, f) => sum + fs.statSync(path.join(ROOT, "dashboard", f)).size, 0);
 check("start-up JS stays under " + Math.round(CEILING / 1024) + " KB (3,572 KB before 2026-11-23, 3,208 KB after)", size <= CEILING,
   Math.round(size / 1024) + " KB in " + eager.length + " files");
