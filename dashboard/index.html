@@ -94,7 +94,7 @@
   <link rel="stylesheet" href="/static/ui-kit.css?v=2">
   <link rel="stylesheet" href="/static/pin-bar.css?v=1">
   <link rel="stylesheet" href="/static/console.css?v=162">
-  <link rel="stylesheet" href="/static/app-shell.css?v=2">
+  <link rel="stylesheet" href="/static/app-shell.css?v=3">
   <!-- Áp tông đã lưu TRƯỚC khi vẽ để không nháy tối rồi mới đổi sang sáng.
        Giá trị cũ "dim" (tông tối-nhạt, gỡ ở 0.9.250) quy về tối; theme.js sẽ ghi đè lại.
        Chưa chọn gì thì SÁNG (2026-11-05; trước đó là "auto"). Chế độ "auto" (0.74.0) tính theo khung giờ "HH:MM-HH:MM", cùng quy tắc với lightAt() trong
@@ -121,6 +121,8 @@
           <line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/>
         </svg>
       </button>
+      <!-- Phones: "go to page" (go-to.js); a computer has the box at the top of the menu. -->
+      <button class="hud-icon-btn goto-phone" type="button" data-goto title="Tìm hoặc đi tới" aria-label="Tìm hoặc đi tới" data-i18n-title="goto.open" data-i18n-aria="goto.open"><i data-ic="search"></i></button>
       <!-- NHÓM TRÁI: thương hiệu + chọn brain + số liệu (bám trái) -->
       <div class="hud-top-left">
         <div class="brand"><span class="brand-icon"><img src="/brand-logo" alt="" style="width:22px;height:22px;border-radius:5px;vertical-align:middle;object-fit:cover"></span> <span class="brand-text">ThinkOS</span></div>
@@ -783,6 +785,8 @@
            vật (xem veDauAn), nên chữ phải nằm ngoài ô đó, không thì mỗi lần đổi hình dáng hay
            bảng màu là chữ bị xoá theo. .brand .brand-icon trên thanh trên cũng cùng vai trò. -->
       <div class="rail-brand"><span class="brand-mark"><img src="/brand-logo" alt="ThinkOS" style="width:30px;height:30px;border-radius:8px;display:block;object-fit:cover"></span><span class="rail-brand-text">Think<i>OS</i></span></div>
+      <!-- "Go to page" (Ctrl K, go-to.js). The menu's top is not drawn on a phone: the header has its own button. -->
+      <button type="button" class="rail-search" data-goto title="Tìm hoặc đi tới" aria-label="Tìm hoặc đi tới" data-i18n-title="goto.open" data-i18n-aria="goto.open"><i data-ic="search"></i><span data-i18n="goto.open">Tìm hoặc đi tới</span><kbd id="goToKey">Ctrl K</kbd></button>
     </div>
     <!-- The menu's sections (app-shell.js, nav-map.js). Settings stays at the foot; the rest scrolls when the window is short.
          Labels read i18nTick: the dictionary is not reactive, and a row kept by its key would stay on the raw word. -->
@@ -1171,6 +1175,9 @@
  "share": [
   "/static/share-page.js?v=1"
  ],
+ "goto": [
+  "/static/go-to.js?v=1"
+ ],
  "locked": [
   "/static/locked-page.css?v=1",
   "/static/locked-page.js?v=2"
@@ -1373,7 +1380,7 @@
   <script src="/static/icons.js?v=3"></script>
   <script src="/static/ui-kit.js?v=2"></script>
   <!-- The menu's sections and the header above each page. -->
-  <script src="/static/app-shell.js?v=4"></script>
+  <script src="/static/app-shell.js?v=5"></script>
   <script src="/static/info-tip.js?v=2"></script>
   <!-- Timezone picker shared by the first-run setup and Settings (tz-picker.js, 0.443.0). -->
   <script src="/static/tz-picker.js?v=1"></script>

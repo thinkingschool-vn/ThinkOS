@@ -138,11 +138,29 @@
     }).join("") + "</div>";
   }
 
+  // ---- "go to page": Ctrl K (Cmd K on a Mac) or a search button. go-to.js is fetched on first use. ----
+  function isMac() { return /Mac|iP(hone|ad)/.test((window.navigator || {}).platform); }
+  function goTo(how) {
+    if (!window.JavisNapCham) return;
+    window.JavisNapCham.goi("goto", function () {
+      if (window.JavisGoTo) window.JavisGoTo[how]();
+      else UK.toast(window.t("goto.failed"));
+    });
+  }
+  document.addEventListener("keydown", function (e) {
+    if (!(isMac() ? e.metaKey : e.ctrlKey) || e.shiftKey || e.altKey || String(e.key).toLowerCase() !== "k") return;
+    // The editor (its link command), the terminal and the remote browser keep this key.
+    if (e.target.closest && e.target.closest(".ne-body, .term-host, .bw-frame")) return;
+    e.preventDefault();
+    if (!e.repeat) goTo("toggle");
+  });
+
   document.addEventListener("click", function (e) {
     var near = function (sel) { return e.target.closest ? e.target.closest(sel) : null; }, b;
     if ((b = near(".sec-head [data-tab]"))) openTab(b.dataset.tab);
     else if (near(".sec-head [data-back]")) openTab("advanced");
     else if ((b = near(".adv-list [data-adv]"))) host.nav.go(b.dataset.adv);
+    else if (near("[data-goto]")) goTo("open");
     else if (near(".sec-head .sec-act button") && actions[host.nav.active] && actions[host.nav.active].run) actions[host.nav.active].run(e);
   });
   // workspace.js: the tab it shows, and which of the two holds an unread chat ({kind, unread}; unread null: it closed).
@@ -237,10 +255,12 @@
 
   function connect(h) {
     host = h;
+    if (isMac()) document.getElementById("goToKey").textContent = "Cmd K";
     window.Alpine.effect(relocate);
   }
 
   window.JavisShell = { connect: connect, sections: sections, menu: menu, word: word, lit: lit, landing: landing, savedKind: savedKind,
     tabUnread: tabUnread, openTab: openTab, openSection: openSection, setAction: setAction, mainButton: mainButton,
+    canOpen: function (id) { return !!host && host.env().canOpen(id); },
     relocate: relocate, renderAdvanced: renderAdvanced, phoneItems: phoneItems, closeMore: closeMore };
 })();

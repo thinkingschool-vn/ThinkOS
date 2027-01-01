@@ -13,7 +13,12 @@ tới trang plugins.
 """
 from __future__ import annotations
 
+import json
+import logging
 import unicodedata
+from pathlib import Path
+
+log = logging.getLogger(__name__)
 
 # Trang hợp lệ = RAIL_ITEMS trong dashboard/console.js và PAGES trong dashboard/ui-actions.js.
 # Thêm trang mới thì thêm ở cả ba chỗ.
@@ -23,69 +28,30 @@ PAGES = (
     "packs", "logs", "account", "usage", "logins", "pet", "share",
 )
 
-# Bí danh người dùng hay nói, ánh xạ về id trang. Thường hoá không dấu trước khi tra, nên viết
-# khoá ở đây KHÔNG DẤU. Nhãn tiếng Việt đang hiện trên thanh bên phải có mặt trong bảng này.
-ALIASES = {
-    # 0.422.0: Kanban and Scheduled became the Tasks page ("Nhiem vu"); the old ids stay as aliases.
-    "viec": "tasks", "cong viec": "tasks", "bang viec": "tasks", "task": "tasks", "tasks": "tasks",
-    "nhiem vu": "tasks", "kanban": "tasks", "selfimprove": "tasks", "lap lai": "tasks", "thoi quen": "tasks",
-    "tep": "files", "tep tin": "files", "file": "files", "thu muc": "files", "brain": "files",
-    "cai dat": "settings", "setting": "settings", "thiet lap": "settings",
-    "tai nguyen may": "resources", "machine resources": "resources",
-    "mo hinh": "models", "model": "models", "bo nao": "models", "engine": "models",
-    "ket noi": "mcp", "nguon": "mcp", "connect": "mcp", "nguon du lieu": "mcp",
-    # 2026-12-14 (owner): the page is labelled "Ứng dụng" (Apps); the old name keeps working.
-    "ung dung": "mcp", "apps": "mcp", "app": "mcp",
-    "goi": "packs", "kho": "packs", "store": "packs", "pack": "packs", "javis store": "packs", "thinkos store": "packs",
-    "kenh": "channels", "telegram": "channels", "zalo": "channels",
-    "muc dung": "usage", "token": "usage", "chi phi": "usage",
-    "tro chuyen": "chat", "hoi thoai": "chat", "trang chu": "home", "javis": "home", "thinkos": "home",
-    "do thi": "home", "graph": "home", "mang no ron": "home", "mang no-ron": "home", "no ron": "home", "no-ron": "home", "neural network": "home", "khoang nao": "home", "do thi tri thuc": "home",
-    "linh vat": "pet", "mascot": "pet", "con pet": "pet", "pet": "pet", "thu cung": "pet",
-    "chia se": "share", "share": "share", "link chia se": "share", "duong link": "share",
-    "shared links": "share", "quan ly chia se": "share",
-    "tu hoc": "tasks", "self improve": "tasks", "hoc": "learn",
-    "viec dinh ky": "tasks", "nhac hen": "tasks",
-    "webhook": "webhooks", "webhooks": "webhooks", "hook": "webhooks",
-    # 2026-11-09: the page also holds the API tokens of the CLI. 2026-12-14 (owner): labelled "Webhook & API";
-    # the old name "Tích hợp" (Integrations) keeps working.
-    "tich hop": "webhooks", "integration": "webhooks", "integrations": "webhooks", "token api": "webhooks",
-    "api token": "webhooks", "api": "webhooks", "webhook & api": "webhooks", "webhook api": "webhooks",
-    "kho dang nhap": "logins", "dang nhap": "logins", "cookie": "logins", "cookies": "logins",
-    "logins": "logins", "login vault": "logins", "tai khoan dang nhap": "logins",
-    "trinh duyet": "browser", "browser": "browser", "chrome": "browser", "chromium": "browser",
-    "duyet web": "browser", "luot web": "browser",
-    "code": "terminal", "ma": "terminal", "nhat ky": "logs", "log": "logs",
-    # "code" trần GIỮ NGUYÊN nghĩa cũ là Terminal: người dùng đã quen từ 0.32, đổi
-    # nghĩa một bí danh đang dùng là lấy đi thứ họ gõ hàng ngày để tặng một trang mới.
-    "coding": "coding", "lap trinh": "coding", "sua code": "coding", "repo": "coding",
-    "cap nhat": "logs", "phien ban": "logs",
-    "tai khoan": "account", "quy trinh": "workspace", "workflow": "workspace",
-    "ky nang": "skills", "skill": "skills", "agent": "workspace", "chatbot": "chatbots", "bot": "chatbots",
-    # Nhãn thanh bên sau khi Việt hoá (0.57.6) - nói sao thấy vậy thì mở được.
-    "tro ly": "workspace", "tro ly rieng": "workspace", "vai": "workspace",
-    "cong cu": "plugins", "plugin": "plugins", "tien ich": "plugins",
-    "bot tra loi khach": "chatbots", "tra loi khach": "chatbots",
-    # Trang Hội thoại (hộp thư khách, Chatbot V2). "hoi thoai" trần vẫn là trang Trò chuyện
-    # (bí danh cũ, người dùng quen nói vậy); phải nói rõ "khách" hoặc "hộp thư" mới tới đây.
-    "hoi thoai khach": "conversations", "hop thu khach": "conversations",
-    "tin nhan khach": "conversations", "conversations": "conversations", "inbox khach": "conversations",
-    "hop thu hoi thoai": "conversations", "khach nhan": "conversations",
-    # Nhãn mới của trang và ba tab (0.62.5): thanh bên gọi trang này là "Chatbot", ba tab là
-    # Hòm thư bot / Tài khoản bot / Tạo chatbot. Nói sao thấy vậy.
-    "hom thu bot": "conversations", "tai khoan bot": "conversations",
-    # Tab đổi tên "Tài khoản bot" -> "Kênh của bot" (0.64.80); tên cũ giữ để lệnh quen tay không chết.
-    "kenh cua bot": "conversations", "kenh bot": "conversations",
-    "tao chatbot": "chatbots",
-    # Trang Trợ lý và Quy trình gộp thành Cộng sự ở 0.59.0, bí danh cũ giữ để lệnh nói quen tay
-    # không chết.
-    "cong su": "workspace", "workspace": "workspace", "tro ly va quy trinh": "workspace",
-    # Id trang số nhiều cũ (trước 0.59.0) - prompt/bookmark cũ gọi thẳng "agents"/"workflows"
-    # vẫn phải ra đúng trang, không chỉ id chuẩn "workspace".
-    "agents": "workspace", "workflows": "workspace",
-    # Trang Nhóm (nhóm chat team, 0.140.0): thanh bên gọi là "Nhóm". "nhom" trơn KHÔNG nằm ở đây (xem _EXACT_PAGE).
-    "nhom chat": "teams", "team": "teams", "teams": "teams",
-}
+# Words people say or type for a page -> page id. The table is dashboard/page-aliases.json, which the dashboard's page
+# finder (go-to.js) fetches too, so there is one table. Keys are written without accents, as khong_dau leaves them, and
+# every Vietnamese label on the menu has to be in it. Old names stay when a page is renamed, so a command people are
+# used to keeps working. Things to know before editing it:
+#   - "hoi thoai" alone is the Chat page; the customer inbox needs "khach" or "hop thu".
+#   - "code" alone stays Terminal, its meaning since 0.32; the Coding page has its own words.
+#   - "nhom" is not in it (see _EXACT_PAGE).
+ALIAS_FILE = Path(__file__).resolve().parent.parent / "dashboard" / "page-aliases.json"
+
+
+def load_aliases(path: Path) -> dict[str, str]:
+    """The table in `path`, without entries that lead to no page. A missing or broken file gives an empty table and a
+    warning: the server starts, voice commands open pages by their id only and the page finder by their names."""
+    try:
+        table = json.loads(path.read_text("utf-8"))
+        if not isinstance(table, dict):
+            raise ValueError("not a table")
+    except (OSError, ValueError) as exc:
+        log.warning("page aliases unavailable (%s): %s", path, exc)
+        return {}
+    return {word: page for word, page in table.items() if page in PAGES}
+
+
+ALIASES = load_aliases(ALIAS_FILE)
 
 # Bí danh chỉ khớp khi CẢ CÂU (sau khi bỏ "mở", "trang"...) đúng bằng nó, không khớp cụm con. "nhom" khớp cụm con thì cướp
 # mọi câu nói về nhóm thanh bên ("nhóm việc" -> Việc, "nhóm code" -> Code), làm hỏng lệnh nói quen tay (review 0.140.0).
@@ -110,6 +76,8 @@ GROUP_ALIASES = {
     "viec": "viec", "cong viec": "viec", "lam viec": "viec", "work": "viec", "task": "viec",
     "ket noi": "ket_noi", "connect": "ket_noi", "ket noi va model": "ket_noi",
     "he thong": "he_thong", "system": "he_thong", "cai dat chung": "he_thong",
+    # The section names the menu shows. "Cài đặt" stands for both ket_noi and he_thong, which open the same section.
+    "doi ai": "nang_luc", "tri thuc": "bo_nao", "cai dat": "he_thong",
 }
 
 # Tiền tố người nói hay kèm theo. Lột LẶP LẠI: "mở trang kỹ năng" có hai lớp, lột một lớp thì

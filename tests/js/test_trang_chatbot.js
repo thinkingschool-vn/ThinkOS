@@ -34,7 +34,8 @@ const CON = D("console.js");
 const HTML = D("index.html");
 const CSS = D("style.css");
 // Bảng bí danh lệnh nói ở server: nhãn đổi thì nói tên mới cũng phải mở được đúng trang.
-const SRV2 = fs.readFileSync(path.join(ROOT, "server", "ui_targets.py"), "utf8");
+// The page alias table: ui_targets.py and the page finder both read this file.
+const ALIASES = JSON.parse(fs.readFileSync(path.join(ROOT, "dashboard", "page-aliases.json"), "utf8"));
 // 0.55.14 đưa chữ tiếng Việt của dashboard vào từ điển i18n: chatbots.js gọi `window.t("khoa")`,
 // câu chữ nằm ở vi.json. Nên mọi khẳng định về LỜI trang nói phải soi ĐỦ HAI VẾ - giao diện gọi
 // đúng khoá, VÀ khoá đó mang đúng câu. Soi một vế thôi là test hở: chỉ kiểm khoá thì đổi nội
@@ -514,8 +515,8 @@ check("tab đúng tên mới (Chatbot v5: Hội thoại, Bot, Kênh, Thống kê
   VI["ib.tab_inbox"] === "Hội thoại" && VI["ht.tab_bot"] === "Bot" && VI["ib.tab_kenh"] === "Kênh" &&
   VI["ht.tab_kenh"] === undefined && VI["ht.tab_chatbot"] === undefined);
 check("nói tên mới cũng mở đúng trang",
-  SRV2.includes('"hom thu bot": "conversations"') && SRV2.includes('"tai khoan bot": "conversations"') && SRV2.includes('"kenh cua bot": "conversations"') &&
-  SRV2.includes('"tao chatbot": "chatbots"'));
+  ALIASES["hom thu bot"] === "conversations" && ALIASES["tai khoan bot"] === "conversations" && ALIASES["kenh cua bot"] === "conversations" &&
+  ALIASES["tao chatbot"] === "chatbots");
 
 // ============================================================
 // 7. Luật chung của dashboard

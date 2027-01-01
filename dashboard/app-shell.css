@@ -85,3 +85,62 @@
   .bar-lbl { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .bar-item .rail-dot { position: absolute; top: 8px; left: calc(50% + 8px); }
 }
+
+/* ---- go to page (go-to.js): the search box of the menu, the phone header's button, the list ---- */
+.rail-search {
+  display: flex; align-items: center; gap: 8px; width: 100%; height: 40px; margin: 8px 0; padding: 0 10px;
+  background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px; cursor: pointer;
+  font-family: var(--font-ui); font-size: 14px; color: var(--text2); text-align: left;
+}
+.rail-search:hover { color: var(--text); border-color: var(--accent); }
+.rail-search:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.rail-search .ic { width: 18px; height: 18px; flex: none; }
+.rail-search span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rail-search kbd { flex: none; font-family: var(--font-ui); font-size: 13px; color: var(--text3); }
+.goto-phone { display: none; }
+/* --vv-top and --vv-h are set while a phone's keyboard is up (mobile-chat.js): the box stays above it. */
+.goto-scrim {
+  position: fixed; left: 0; right: 0; top: var(--vv-top, 0px); height: var(--vv-h, 100%); z-index: 9000;
+  display: flex; align-items: flex-start; justify-content: center; padding: 12vh 16px 16px; background: var(--scrim);
+}
+.pal {
+  display: flex; flex-direction: column; width: min(600px, 100%); max-height: 100%; overflow: hidden;
+  background: var(--panel-solid); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow-3);
+}
+.pal-q { display: flex; flex: none; align-items: center; gap: 12px; padding: 0 8px 0 16px; border-bottom: 1px solid var(--border); }
+.pal-q > .ic { width: 20px; height: 20px; flex: none; color: var(--text3); }
+.pal-in {
+  flex: 1; min-width: 0; height: 56px; background: none; border: 0; outline: 0;
+  font-family: var(--font-ui); font-size: 16px; color: var(--text);
+}
+.pal-x {
+  display: grid; place-items: center; flex: none; width: 40px; height: 40px;
+  background: none; border: 0; border-radius: 4px; cursor: pointer; color: var(--text2);
+}
+.pal-x .ic { width: 20px; height: 20px; }
+.pal-x:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.pal-list { min-height: 0; max-height: 46vh; overflow-y: auto; overscroll-behavior: contain; padding: 8px; }
+.pal-list:empty { display: none; }
+.pal-row {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 10px 12px;
+  background: none; border: 0; border-radius: 4px; cursor: pointer; text-align: left;
+  font-family: var(--font-ui); font-size: 16px; color: var(--text);
+}
+.pal-row:hover, .pal-row.on { background: var(--accent-wash-2); }
+.pal-row span { margin-left: auto; font-size: 14px; color: var(--text3); text-align: right; }
+.pal-none { padding: 16px; font-size: 14px; color: var(--text2); }
+.pal-none[hidden] { display: none; }
+
+@media (min-width: 861px) {
+  .rail.collapsed .rail-search { justify-content: center; padding: 0; }
+  .rail.collapsed .rail-search span, .rail.collapsed .rail-search kbd { display: none; }
+}
+@media (max-width: 860px) {
+  .hud-top .goto-phone { display: inline-flex; align-items: center; justify-content: center; flex: none; order: 1; width: 44px; height: 44px; }
+  .goto-phone .ic { width: 20px; height: 20px; }
+  .hud-top .notification-trigger { order: 2; }   /* it stays at the end of the header */
+  /* A sheet from the foot of the screen. */
+  .goto-scrim { align-items: flex-end; padding: 8px; }
+  .pal-x { width: 44px; height: 44px; }
+  .pal-list { max-height: 60vh; }
+}

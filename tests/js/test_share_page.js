@@ -445,7 +445,8 @@ const tokensOf = (h) => (h.match(/data-token="([^"]*)"/g) || []).map((x) => x.sl
     check("share-page.js is the lazy group the share page waits for", /\bshare: \["share"\]/.test(consoleSrc)
       && /"share": \[\s*"\/static\/share-page\.js\?v=\d+"\s*\]/.test(html) && /window\.JavisSharePage = \{ render: renderSharePage \}/.test(pageSrc));
     check("ui-actions.js lists the share page", /"pet", "share"\]/.test(ui));
-    check("ui_targets.py lists the share page and its spoken name", /"pet", "share",/.test(py) && /"chia se": "share"/.test(py));
+    const aliases = JSON.parse(fs.readFileSync(path.join(ROOT, "dashboard", "page-aliases.json"), "utf8"));
+    check("ui_targets.py lists the share page and its spoken name", /"pet", "share",/.test(py) && aliases["chia se"] === "share");
     // 2027-01-01: Sharing is a tab of Knowledge, beside Files (it was in the Work group from 2026-12-21).
     check("Sharing is a tab of the Knowledge section", require("../../dashboard/nav-map.js").SECTIONS.find((s) => s.id === "knowledge").tabs.includes("share"));
     const used = new Set((body.match(/t\("(share\.[a-z0-9_.]+)"/g) || []).map((x) => x.slice(3, -1)));

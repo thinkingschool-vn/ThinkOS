@@ -146,7 +146,8 @@ check("console.js: pet có trong VIEW_META",
 check("console.js: renderPage định tuyến pet", /if \(id === "pet"\) return CS\.renderPetPage\(el\);/.test(console_js));   // 2026-12-13: through console-settings.js
 check("ui-actions.js: pet trong PAGES", trongDanhSach(uiActions, "PAGES", "pet"));
 check("ui_targets.py: pet trong PAGES", trongDanhSach(uiTargets, "PAGES", "pet"));
-check("ui_targets.py: bí danh 'linh vat' trỏ về pet", /"linh vat": "pet"/.test(uiTargets));
+// The page alias table moved to page-aliases.json, which ui_targets.py and the page finder both read.
+check("page-aliases.json: bí danh 'linh vat' trỏ về pet", JSON.parse(read("dashboard/page-aliases.json"))["linh vat"] === "pet");
 check("ui_targets.py: nhóm tro_ly đã bỏ", !/"tro_ly", "bo_nao"/.test(uiTargets));
 check("ui_targets.py: bí danh 'tro ly' của NHÓM nay trỏ sang bo_nao", /"tro ly": "bo_nao"/.test(uiTargets));
 
