@@ -57,7 +57,8 @@ module = plugins_host._import_entry(SLUG, "bundled", PDIR / "plugin.py")
 store = importlib.import_module(module.__name__ + ".store")
 ctx = plugins_host.PluginContext(SLUG, "bundled", PDIR, None)
 module.register(ctx)
-check("register adds nothing", not ctx._tools and not ctx._hooks and not ctx._http)
+check("register adds no tool, hook or route", not ctx._tools and not ctx._hooks and not ctx._http)
+access.clear_provider(SLUG)    # the answers have their own test, business_provider
 
 Conflict, Unreadable, Store = store.Conflict, store.Unreadable, store.Store
 
