@@ -1,6 +1,7 @@
 """What this install has now that can be given to somebody. Made for one request; each list is read when first asked
 for."""
 import os
+from collections import Counter
 from functools import cached_property
 from pathlib import Path
 
@@ -21,11 +22,14 @@ class Known:
 
     @cached_property
     def brains(self) -> dict:
-        """{folder name: its label} of the main brains of the brain list that are nobody's own. {} when the folder of
-        the brains cannot be read."""
+        """{folder name: what it is called} of the main brains of the brain list that are nobody's own. {} when the
+        folder of the brains cannot be read. Two that are called the same get their folder behind the name."""
         own = self._ctx.own_sub_brains()
-        return {path.name: brain_label.display(path) for path in _folders()
-                if sub_brain.parent_root(path) is None and not own.claimed_by_name(path.name)}
+        names = {path.name: brain_label.display(path) for path in _folders()
+                 if sub_brain.parent_root(path) is None and not own.claimed_by_name(path.name)}
+        often = Counter(label.casefold() for label in names.values())
+        return {folder: f"{label} ({folder})" if often[label.casefold()] > 1 else label
+                for folder, label in names.items()}
 
     def private_brains_elsewhere(self, company: str) -> int:
         """How many people have a brain of their own that is not under `company`."""

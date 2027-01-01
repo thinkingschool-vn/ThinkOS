@@ -30,7 +30,8 @@
   }
 
   function list(openId) {
-    var people = P.S.state.people.slice().sort(byName);
+    var people = P.S.state.people.slice().sort(byName), left = leftovers();
+    if (!people.length && left) return left;
     if (!people.length) {
       var ready = P.mayInvite();
       return P.empty(P.S.owner ? w("people_none") : w(Object.keys(P.S.state.teams).length ? "people_none_manager" : "teams_none_manager"),
@@ -43,10 +44,19 @@
       P.fill(rows, found.length ? found.map(function (p) { return personRow(p, p.id === openId); }) : P.empty(w("search_none")));
     }
     draw();
-    if (people.length <= SEARCH_FROM) { typed = ""; draw(); return rows; }
+    if (people.length <= SEARCH_FROM) { typed = ""; draw(); return [left, rows]; }
     var box = P.input({ "aria-label": w("people_search"), placeholder: w("people_search"), "data-k": "search", value: typed,
       on: { input: function () { typed = box.value; draw(); } } });
-    return [el("div", { class: "st-search" }, box), rows];
+    return [left, el("div", { class: "st-search" }, box), rows];
+  }
+  // People let go whose record could not be taken away at the very end: no account, so nothing but going on.
+  function leftovers() {
+    var ids = (P.S.state.leftovers || []).map(function (l) { return l.id; });
+    return ids.length ? el("div", { class: "st-leftovers" }, ids.map(function (id) {
+      return el("div", { class: "st-leftover" }, el("div", { class: "st-row-main" }, el("span", { class: "st-row-name" }, id),
+        el("span", { class: "st-state st-state-expired" }, P.icon("warn"), w("leftover_state"))),
+        P.button(w("go_on"), "", function () { P.finishLeave(id); }, { "data-k": "left-" + id }));
+    })) : null;
   }
   function plain(text) { return String(text).replace(/[đĐ]/g, "d").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim(); }
 

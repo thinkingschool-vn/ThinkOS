@@ -159,6 +159,28 @@ check("where the limit comes from", () => {
   assert.equal(P.limitFrom({ ...AN, sources: { ...AN.sources, spend_usd: "kinh-doanh" } }, OPT), "Kinh doanh");
 });
 
+check("what the teams give anyway, for the form", () => {
+  const given = P.givenByTeams(AN, OPT);
+  assert.equal(given["conn:c1"], "Kinh doanh: Ghi nháp");
+  assert.equal(given["brain:Shop"], "Kinh doanh: Sửa");
+  assert.equal(given["ai:" + P.accountKey(KEY)], "Kinh doanh: m1, m2");
+  assert.equal(given.background, "Kinh doanh: Nhắc hẹn và vòng lặp");
+  assert.equal(given["channel:telegram"], "Kinh doanh: Được dùng");
+  assert.equal(given["brain:Gone"], undefined, "their own right is in the form itself");
+});
+check("... and the limit without one of their own", () => {
+  const at = (...limits) => {
+    const teams = {};
+    limits.forEach((usd, i) => { teams["t" + i] = { name: "T" + i, managers: [], grants: NONE, spend_usd: usd }; });
+    return P.givenByTeams({ ...AN, teams: Object.keys(teams) }, { ...OPT, teams, default_spend_usd: 1 }).limit;
+  };
+  assert.equal(at(), "Mức chung: 1 USD mỗi ngày");
+  assert.equal(at(null), "Mức chung: 1 USD mỗi ngày");
+  assert.equal(at(2, 5, null), "T1: 5 USD mỗi ngày", "the highest counts");
+  assert.equal(at(2, "unlimited"), "T1: Không giới hạn");
+  assert.equal(at(0.5), "T0: 0,5 USD mỗi ngày", "a team's limit counts also when it is lower");
+});
+
 // ---- the rights form ----
 const SENT = { brains: { Shop: "edit" }, connections: { c1: "safe" }, ai_accounts: [KEY], models: { openrouter: ["m1", "m2"] },
   background: "loop", channels: ["telegram"] };

@@ -241,9 +241,14 @@ r = call("", "api/offboard", {"id": "tv"})
 store.change = real_change
 check("a record that cannot be written", code(r) == (409, "not_finished") and r.json()["left"] == {"record": ["tv"]}
       and accounts.get("tv") is None and "tv" in store.read()["people"], r.text)
+s = call("", "api/state").json()
+check("somebody whose account is gone and whose record is not is still on the owner's page", s["leftovers"] == [{"id": "tv"}]
+      and "tv" not in [p["id"] for p in s["people"]], s.get("leftovers"))
+check("... and a manager is not told", "leftovers" not in call("ql", "api/state").json())
 r = call("", "api/offboard", {"id": "tv"})
 check("pressed again it goes on, with no account left", r.status_code == 200 and r.json()["ok"]
       and "tv" not in store.read()["people"], r.text)
+check("... and then nothing is left over", call("", "api/state").json()["leftovers"] == [])
 check("... and then there is nobody", code(call("", "api/offboard", {"id": "tv"})) == (404, "unknown_person"))
 whose = tasks._db.execute("SELECT user_id, status FROM tasks WHERE id=?", (JOB,)).fetchone()
 check("the job that had run is the owner's and waits for them", not whose["user_id"] and whose["status"] == "blocked",
@@ -274,6 +279,27 @@ check("no account, no record, no sign-in", accounts.get("hai") is None and "hai"
 for folder in (BRAIN, B2):
     check(f"the private brain {folder} stays, the owner's only", (env.brains / folder).is_dir()
           and not access.brain_allowed("ql", folder) and access.brain_allowed("owner", folder))
+
+# ---- a manager's lock, and the accounts cannot be written when the owner lets them go ----
+invite("kho")
+check("locked by a manager", call("ql", "api/lock", {"id": "kho"}).json().get("locked_by") == "manager")
+real_status = accounts.set_status
+accounts.set_status = fails
+r = call("", "api/offboard", {"id": "kho"})
+check("the lock cannot be made anew: it stops there", code(r) == (409, "not_finished") and r.json()["stopped_at"] == "lock"
+      and r.json()["done"] == [], r.text)
+accounts.set_status = real_status
+row = next(p for p in call("", "api/state").json()["people"] if p["id"] == "kho")
+check("... with the leaving written down, so the manager cannot open it", row["leaving"] is True
+      and call("ql", "api/unlock", {"id": "kho"}).status_code == 403 and accounts.get("kho")["status"] == "locked", row)
+call("", "api/unlock", {"id": "kho"})
+accounts.set_status = fails
+r = call("", "api/offboard", {"id": "kho"})
+accounts.set_status = real_status
+row = next(p for p in call("", "api/state").json()["people"] if p["id"] == "kho")
+check("an open account that cannot be locked is not called leaving", code(r) == (500, "failed") and row["leaving"] is False
+      and row["status"] == "active", (r.text, row))
+check("... pressed again it goes through", call("", "api/offboard", {"id": "kho"}).status_code == 200)
 
 # ---- a manager leaves ----
 held = invite("cho", by="ql", joined=False)

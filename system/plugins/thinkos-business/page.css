@@ -50,6 +50,9 @@
 .st-search { padding: 8px 0; }
 .st-search .uk-field { width: 100%; }
 
+.st-leftover { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+.st-under-tick { padding-left: 32px; }
+
 /* a state is a sign and a word; the colour only helps */
 .st-state { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; line-height: 24px; font-weight: 500; white-space: nowrap; color: var(--text2); }
 .st-state .st-ic { width: 16px; height: 16px; }

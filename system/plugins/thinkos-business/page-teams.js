@@ -47,9 +47,12 @@
     ];
   }
 
-  // The name and who runs it. id "": a new team.
-  function openTeam(id) {
-    var team = id ? P.S.state.teams[id] : { name: "", managers: [] }, chosen = team.managers.slice(), base = team.managers.slice();
+  // The name and who runs it. id "": a new team. `also`: somebody ticked already, who does not run it yet.
+  function openTeam(id, also) {
+    var team = id ? P.S.state.teams[id] : { name: "", managers: [] };
+    if (!team) return;
+    var chosen = team.managers.slice(), base = team.managers.slice();
+    if (also && chosen.indexOf(also) < 0) chosen.push(also);
     var managers = P.S.state.people.filter(function (p) { return p.role === "manager" && p.record; }).sort(P.byName);
     var name = P.field(w("team_name"), P.input({ maxlength: 60, autofocus: true, value: team.name, on: { input: function () { name.say(""); } } }));
     P.dialog({ title: w(id ? "team_edit" : "team_new"), body: [name.node,

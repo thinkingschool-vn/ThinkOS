@@ -56,8 +56,9 @@
 
   // ---- lines that stay until they are closed ----
 
-  P.notice = function (kind, text) {
-    S.notices = S.notices.filter(function (n) { return n.text !== text; }).concat([{ kind: kind, text: text }]);
+  // `action`: {label, run}, a button in the line; pressing it closes the line.
+  P.notice = function (kind, text, action) {
+    S.notices = S.notices.filter(function (n) { return n.text !== text; }).concat([{ kind: kind, text: text, action: action }]);
     drawNotices();
   };
   // Invite links that a change took back: their owners are named, since a new one has to be made.
@@ -72,8 +73,9 @@
     var box = document.getElementById("stNotices");
     if (!box) return;
     P.fill(box, S.notices.map(function (n) {
-      var line = P.note(n.kind, n.text);
-      line.append(P.iconButton("x", w("close"), function () { S.notices = S.notices.filter(function (m) { return m !== n; }); drawNotices(); }));
+      function gone() { S.notices = S.notices.filter(function (m) { return m !== n; }); drawNotices(); }
+      var line = P.note(n.kind, n.text, n.action ? P.button(n.action.label, "", function () { gone(); n.action.run(); }) : null);
+      line.append(P.iconButton("x", w("close"), gone));
       return line;
     }));
   }

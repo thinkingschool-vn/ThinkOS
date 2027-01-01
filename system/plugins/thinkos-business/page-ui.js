@@ -143,6 +143,8 @@
   // run returns a promise: true closes the dialog, a function is called once the press is over, anything else leaves it
   // open. While it runs nothing closes it.
   function dialog(opts) {
+    var old = document.querySelector(".uk-toast-x");
+    if (old) old.click();           // words about the action before this one
     var title = el("h2", { id: newId(), tabindex: "-1" }, opts.title), says = el("div", { class: "st-dlg-says" });
     var body = el("div", { class: "st-dlg-body" }, opts.body), foot = el("div", { class: "st-dlg-foot" });
     var busy = false, go = null, focused = null, from = document.activeElement && document.activeElement.getAttribute("data-k");

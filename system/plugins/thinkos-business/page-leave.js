@@ -15,6 +15,12 @@
     }));
   }
 
+  // Somebody whose account is gone already: nothing of theirs is left to look at, only the record to take away.
+  function finishLeave(id) {
+    P.dialog({ title: w("leave_title", { name: id }), body: [el("p", {}, w("leftover"))],
+      action: { label: w("go_on"), kind: "danger", run: function (dlg) { return run(dlg, { id: id, name: id }); } } });
+  }
+
   function openLeave(person) {
     var again = person.leaving;
     var dlg = P.dialog({ title: w("leave_title", { name: person.name }), body: [P.loading(3)], action: null });
@@ -82,5 +88,5 @@
     dlg.node.querySelector(".st-dlg-foot button:last-child").focus();
   }
 
-  Object.assign(P, { openLeave: openLeave });
+  Object.assign(P, { openLeave: openLeave, finishLeave: finishLeave });
 })(window);

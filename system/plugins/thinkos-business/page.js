@@ -210,6 +210,37 @@
     place[teamId] = ctx.teams[teamId].grants;
     return rowsOf(sourcesOf(place), labels({}, ctx), ctx);
   }
+  // What a person has from their teams whatever their own rights say, by the keys of a draft: "Kinh doanh: Ghi nháp".
+  // `limit`: what counts for them without a limit of their own.
+  function givenByTeams(person, ctx) {
+    var lang = ctx.lang, out = {}, places = {}, best = null;
+    person.teams.forEach(function (id) {
+      var team = ctx.teams[id], usd = team ? team.spend_usd : null;
+      if (!team) return;
+      places[id] = team.grants;
+      if (usd !== null && (!best || rank(usd) > rank(best.usd))) best = { usd: usd, name: team.name };
+    });
+    var all = sourcesOf(places);
+    function rank(usd) { return isOpen(usd) ? Infinity : usd; }
+    function say(key, by, level) {
+      out[key] = Object.keys(by).map(function (id) { return ctx.teams[id].name + ": " + level(by[id], id); }).join("; ");
+    }
+    function named(kind) { return function (level) { return word(kind + "_" + level, null, lang); }; }
+    function asTable(list) { var by = {}; list.forEach(function (id) { by[id] = true; }); return by; }
+    Object.keys(all.brains).forEach(function (id) { say("brain:" + id, all.brains[id], named("brain")); });
+    Object.keys(all.connections).forEach(function (id) { say("conn:" + id, all.connections[id], named("connection")); });
+    all.ai_accounts.forEach(function (a) {
+      say("ai:" + accountKey(a), asTable(a.from), function (_on, id) {
+        return modelsText({ one: all.models[a.provider][id] }, lang);
+      });
+    });
+    if (Object.keys(all.background).length) say("background", all.background, named("background"));
+    Object.keys(all.channels).forEach(function (c) {
+      say("channel:" + c, asTable(all.channels[c]), function () { return word("channel_on", null, lang); });
+    });
+    out.limit = (best ? best.name : word("from_default", null, lang)) + ": " + limitText(best ? best.usd : ctx.default_spend_usd, lang);
+    return out;
+  }
   function limitFrom(person, ctx) {
     var source = person.sources && person.sources.spend_usd;
     if (!source) return "";
@@ -279,7 +310,7 @@
     word: word, has: has, isOpen: isOpen, money: money, limitText: limitText, parseLimit: parseLimit, limitInput: limitInput, inviteUrl: inviteUrl,
     isLocalOrigin: isLocalOrigin, suggestId: suggestId, idProblem: idProblem, routeOf: routeOf, hashOf: hashOf, stateOf: stateOf,
     whyNot: whyNot, accountKey: accountKey, accountOf: accountOf, providerName: providerName, grantRows: grantRows,
-    teamRows: teamRows, limitFrom: limitFrom, draftOf: draftOf, bodyOf: bodyOf, differs: differs, mergeDraft: mergeDraft,
+    teamRows: teamRows, givenByTeams: givenByTeams, limitFrom: limitFrom, draftOf: draftOf, bodyOf: bodyOf, differs: differs, mergeDraft: mergeDraft,
     newPlans: newPlans,
   };
   if (root) root.ThinkStaff = api;

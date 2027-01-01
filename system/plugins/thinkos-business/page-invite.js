@@ -64,6 +64,14 @@
       }
       return (who.role === "manager" ? letRun(who) : Promise.resolve([])).then(function (notRun) {
         dlg.close();
+        // The dialog with the link has the reason; the line that stays under it leads straight to the team, with this
+        // person ticked already.
+        notRun.forEach(function (x) {
+          P.notice("warn", w("not_run_line", { name: who.name, team: x.team }), { label: w("give_team"), run: function () {
+            P.go({ tab: "teams", id: x.id });
+            P.openTeam(x.id, who.id);
+          } });
+        });
         showLink(who.name, r, false, notRun);
         P.go({ tab: "people", id: who.id });
         return P.reload();
@@ -76,7 +84,7 @@
       return before.then(function (failed) {
         var team = P.S.state.teams[teamId];
         return P.act("api/team", { id: teamId, managers: team.managers.concat([who.id]) }).then(function (r) {
-          return r.ok ? failed : failed.concat([{ team: team.name, error: r.error }]);
+          return r.ok ? failed : failed.concat([{ id: teamId, team: team.name, error: r.error }]);
         });
       });
     }, Promise.resolve([]));

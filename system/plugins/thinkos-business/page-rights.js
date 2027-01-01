@@ -37,6 +37,7 @@
   }
 
   function parts(form) {
+    form.given = form.kind === "person" ? P.givenByTeams(form.place, P.ctx()) : {};
     return [
       section(w("grp_brains"), levelRows(form, "brain", P.S.options.brains.map(function (b) { return { id: b.name, label: b.label }; }), form.place.grants.brains)),
       section(w("grp_connections"), levelRows(form, "conn", P.S.options.connections.map(function (c) {
@@ -46,14 +47,18 @@
       section(w("grp_more"), [
         P.choice(w("grp_background"), [["", w("level_none")]].concat(P.BACKGROUND_LEVELS.map(function (l) { return [l, w("background_" + l)]; })),
           form.draft.background, function (v) { set(form, "background", v); }),
+        anyway(form, "background"),
         el("fieldset", { class: "st-group" }, el("legend", {}, w("channels")), Object.keys(P.CHANNELS).map(function (c) {
-          return P.check(P.CHANNELS[c], !!form.draft["channel:" + c], function (on) { set(form, "channel:" + c, on || undefined); });
+          return P.check(P.CHANNELS[c], !!form.draft["channel:" + c], function (on) { set(form, "channel:" + c, on || undefined); }, anywayText(form, "channel:" + c));
         })),
       ]),
       section(w("limit"), P.limitField(form.draft.limit, form.limitText, form.kind === "team" ? w("limit_next_team") : w("limit_next_person"),
-        function (value, text) { set(form, "limit", value); form.limitText = text; }, function (f) { form.limitField = f; })),
+        function (value, text) { set(form, "limit", value); form.limitText = text; }, function (f) { form.limitField = f; }, form.given.limit ? w("limit_anyway", { given: form.given.limit }) : "")),
     ];
   }
+  // A right of their own is added to what their teams give: said here, so "none" is not read as "has nothing".
+  function anywayText(form, key) { return form.given[key] ? w("anyway", { given: form.given[key] }) : ""; }
+  function anyway(form, key) { var text = anywayText(form, key); return text ? el("p", { class: "st-hint" }, text) : null; }
   function section(title, content) { return el("section", { class: "st-part" }, el("h3", {}, title), content); }
 
   // ---- brains and connections: one line each with its levels ----
@@ -75,7 +80,8 @@
       warn();
       return el("div", { class: "st-level" },
         P.choice(item.label, items, form.draft[key] || "", function (v) { set(form, key, v || undefined); warn(); }),
-        all ? el("p", { class: "st-hint" }, w("brain_for_all")) : item.meta ? el("p", { class: "st-hint" }, item.meta) : null, warning);
+        all ? el("p", { class: "st-hint" }, w("brain_for_all")) : item.meta ? el("p", { class: "st-hint" }, item.meta) : null,
+        anyway(form, key), warning);
     }, gone.map(function (id) { return goneRow(given[id].label, form, kind + ":" + id); }));
   }
   function goneRow(label, form, key) {
@@ -120,7 +126,8 @@
           form.yes[id] = false;
           ask();
           drawModels(form, models);
-        }, P.providerName(a.provider) + " · " + w(a.kind === "plan" ? "kind_plan" : "kind_api") + (a.signed_in ? "" : " · " + w("signed_out"))), yes);
+        }, P.providerName(a.provider) + " · " + w(a.kind === "plan" ? "kind_plan" : "kind_api") + (a.signed_in ? "" : " · " + w("signed_out"))),
+          el("div", { class: "st-under-tick" }, anyway(form, key)), yes);
       }),
       models,
     ];
@@ -199,8 +206,8 @@
   // ---- a daily limit, here and in the settings ----
 
   // `next`: what an empty limit means, "" where there has to be one. onChange(value, text), and `take` gets {ok()}, which
-  // says what is wrong with a number that is not one.
-  function limitField(value, text, next, onChange, take) {
+  // says what is wrong with a number that is not one. `also`: a line of its own under the choices.
+  function limitField(value, text, next, onChange, take, also) {
     var kind = value === null ? "next" : P.isOpen(value) ? "open" : "usd";
     var usd = P.field(w("limit_usd"), P.input({ inputmode: "decimal", value: text, on: { input: function () { usd.say(""); tell(); } } }));
     var items = [["usd", w("limit_number")], ["open", w("limit_open")]];
@@ -216,7 +223,7 @@
       return false;
     } });
     return [P.radios(w("limit_per_day"), items, kind, function (v) { kind = v; show(); tell(); if (v === "usd") usd.input.focus(); }),
-      usd.node, el("p", { class: "st-hint" }, w("warn_limit"))];
+      usd.node, also ? el("p", { class: "st-hint" }, also) : null, el("p", { class: "st-hint" }, w("warn_limit"))];
   }
 
   Object.assign(P, { openRights: openRights, limitField: limitField });

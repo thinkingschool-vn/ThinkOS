@@ -32,6 +32,9 @@ class Views:
             "company_brain": {"name": company, **self._brain(company)} if company else None,
             "default_spend_usd": view["default_spend_usd"],
             "people": [self._person(view, who, a) for a in self._accounts.listed()],
+            # Letting them go stopped at the very end: the account is gone, its record is not. Only offboard takes them.
+            "leftovers": [{"id": uid} for uid, record in view["people"].items()
+                          if rules.LEAVING in record and self._accounts.get(uid) is None],
             "teams": {tid: {**self._team(view, tid), "spend_usd": team.get("spend_usd")}
                       for tid, team in view["teams"].items()},
         }
