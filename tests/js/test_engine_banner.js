@@ -34,8 +34,7 @@ const FN = SRC.slice(start, end);
 // ---- 1. Khong duoc nhac ten engine hay bat mo terminal ----
 check("khong noi 'Bo nao' trong dai bao", FN.indexOf('"Bộ não') === -1);
 check("khong bat mo terminal go /login", FN.indexOf("/login") === -1);
-check("khong ghep cau bao loi cua server vao dai bao",
-  FN.indexOf("esc(message") === -1 && FN.indexOf('<p title="' + FN) === -1);
+// Checked on the drawn HTML in part 7: the server's message is in the tooltip, not in the words on screen.
 
 // ---- 2. Phai noi dung viec can lam ----
 // 2027-01-02 (design of 2027-01-01, section 6): one sentence and one button over the content, not a pressable label.
@@ -71,7 +70,7 @@ check("khong con bang tra ENGINE_FIX_UI cu", SRC.indexOf("ENGINE_FIX_UI") === -1
   let dict = null;   // null = the dictionary has not arrived yet
   const banner = { innerHTML: "", offsetHeight: 0 };
   const win = {
-    t: (k) => (dict && dict[k]) || k,
+    t: (k, v) => ((dict && dict[k]) || k).replace(/\{(\w+)\}/g, (m, n) => (v && n in v ? v[n] : m)),
     addEventListener: (ev, fn) => { (listeners[ev] = listeners[ev] || []).push(fn); },
     dispatchEvent() {},
   };
@@ -92,6 +91,11 @@ check("khong con bang tra ENGINE_FIX_UI cu", SRC.indexOf("ENGINE_FIX_UI") === -1
   check("the tooltip is drawn with words too", banner.innerHTML.indexOf("cs.eng_") === -1 && banner.innerHTML.indexOf('title="Chưa') !== -1,
     banner.innerHTML);
   check("the redraw asks the server nothing", fetches === 1);
+  const tip = (banner.innerHTML.match(/ title="([^"]*)"/) || [])[1] || "";
+  const seen = banner.innerHTML.replace(/<[^>]*>/g, " ");
+  check("khong ghep cau bao loi cua server vao dai bao",
+    tip.indexOf("not signed in") !== -1 && seen.indexOf("not signed in") === -1 && seen.indexOf("Mất kết nối AI") !== -1,
+    banner.innerHTML);
 
   console.log();
   if (fails.length) {

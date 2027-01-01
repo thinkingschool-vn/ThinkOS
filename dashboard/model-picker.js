@@ -278,7 +278,8 @@
     const runP = fb ? state.providers.find((x) => x.id === fb.provider) : null;
     // The AI warning's signal, for the model this chat shows: a red dot with words in place of the name.
     const health = window.JavisAiHealth;
-    const down = !!health && health.down() && health.provider() === shown().provider;
+    const down = !!health && health.down() && health.provider() === shown().provider
+      && window.t("cs.ai_not_connected") !== "cs.ai_not_connected";
     if (mt) {
       // 0.180.0 (owner): the chip shows the model name only, like "Opus 5.5" in the Claude app. The provider moves to
       // the tooltip; the pin state shows as an icon (below).

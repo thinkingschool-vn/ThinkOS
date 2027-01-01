@@ -101,6 +101,12 @@ function strip({ member = false, page = "chat", card = null } = {}) {
   check("a slow answer that a newer one overtook changes nothing", s.bar.innerHTML === "" && !s.win.JavisAiHealth.down());
 
   s = strip();
+  const older = s.api.ask(), newer = s.api.ask();
+  await s.answer(newer, {}, { fail: true });
+  await s.answer(older, DEAD, { at: 0 });
+  check("a newer read that failed does not throw away the older answer", s.win.JavisAiHealth.down() && s.bar.innerHTML !== "");
+
+  s = strip();
   s.noWords(true);
   await s.say(DEAD);
   check("before the dictionary it waits, so no raw key is read out", s.bar.innerHTML === "");
@@ -145,7 +151,8 @@ function strip({ member = false, page = "chat", card = null } = {}) {
     && /\.phone-top \{[^}]*height: var\(--head-h\)/s.test(CSS) && /\.ai-banner \{[^}]*top: var\(--head-h\)/s.test(CSS));
 
   // ---- the model chip (model-picker.js) ----
-  async function chip({ down, main = "anthropic-cli" }) {
+  async function chip({ down, main = "anthropic-cli", words = true }) {
+    const dict = { here: words }, say = (k, v) => (dict.here ? t(k, v) : k);
     const node = () => {
       const cls = new Set();
       return { textContent: "", title: "", hidden: false, style: {}, attrs: {}, cls,
@@ -154,7 +161,7 @@ function strip({ member = false, page = "chat", card = null } = {}) {
     };
     const ids = { mbModelTxt: node(), mbOpen: node() }, listeners = {};
     const health = { d: false, down: () => health.d, provider: () => (health.d ? "anthropic-cli" : "") };
-    const win = { t, JavisAiHealth: health, matchMedia: () => ({ matches: false, addEventListener() {} }),
+    const win = { t: say, JavisAiHealth: health, matchMedia: () => ({ matches: false, addEventListener() {} }),
       addEventListener: (ev, fn) => { (listeners[ev] = listeners[ev] || []).push(fn); } };
     const doc = { readyState: "loading", getElementById: (id) => ids[id] || null, addEventListener() {}, querySelector: () => null };
     const ctx = { window: win, document: doc, console, setTimeout, clearTimeout, ic: () => "",
@@ -166,7 +173,10 @@ function strip({ member = false, page = "chat", card = null } = {}) {
     const before = { text: ids.mbModelTxt.textContent, down: ids.mbOpen.cls.has("is-down") };
     health.d = down;
     (listeners["javis:ai-health"] || []).forEach((f) => f({ detail: { down } }));
-    return { before, text: ids.mbModelTxt.textContent, down: ids.mbOpen.cls.has("is-down"), aria: ids.mbOpen.attrs["aria-label"] };
+    const now = () => ({ before, text: ids.mbModelTxt.textContent, down: ids.mbOpen.cls.has("is-down"), aria: ids.mbOpen.attrs["aria-label"] });
+    const first = now();
+    first.arrive = () => { dict.here = true; (listeners["javis:i18n"] || []).forEach((f) => f()); return now(); };
+    return first;
   }
   let c = await chip({ down: false });
   check("healthy: the model's name, no dot", c.text === "Opus 5" && !c.down, c);
@@ -174,6 +184,10 @@ function strip({ member = false, page = "chat", card = null } = {}) {
   check("down: a red dot with words, at once", c.text === VI["cs.ai_not_connected"] && c.down && c.aria.startsWith(VI["cs.ai_not_connected"]), c);
   c = await chip({ down: true, main: "openrouter" });
   check("a chat on a model the signal does not speak of keeps its name", c.text === "Opus 5" && !c.down, c);
+  c = await chip({ down: true, words: false });
+  check("down before the dictionary: no raw key on the chip", !/cs\.ai_/.test(c.text + c.aria), c);
+  c = c.arrive();
+  check("... and the words come with the dictionary", c.text === VI["cs.ai_not_connected"] && c.down, c);
   const dot = (CSS.match(/\n\.mb-dot \{[^}]*\}/) || [""])[0];
   check("no green dot: the dot is not drawn on a healthy chip", /display: none/.test(dot) && !/--green/.test(dot), dot);
   check("the red one is", /\.mb-chip\.is-down \.mb-dot \{[^}]*background: var\(--red\)/.test(CSS)
@@ -181,25 +195,33 @@ function strip({ member = false, page = "chat", card = null } = {}) {
 
   // ---- the notice with the same cause (status-line.js) ----
   const DOWN = { id: "e", source: "engine", level: "urgent", title: "ThinkOS chưa dùng được", ts: 5 };
-  async function floated(down, ...items) {
+  // One page load, with `items` already in the inbox. `store` is the browser's localStorage, kept from load to load.
+  async function load(down, items, store = {}) {
     const on = {}, timers = [], toasts = [], opened = { asked: 0 };
-    let inbox = [];
+    let inbox = items.slice(), up = null;
     const health = { d: false, down: () => health.d, check: () => { opened.asked++; health.d = down; return Promise.resolve(); } };
     const w = { console, Promise, JSON, Date, setInterval() {}, clearTimeout() {}, t, JavisAiHealth: health,
-      setTimeout: (f) => { timers.push(f); return timers.length; }, localStorage: { getItem: () => null, setItem() {} },
+      setTimeout: (f) => { timers.push(f); return timers.length; },
+      localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } },
       document: { hidden: false, readyState: "complete", hasFocus: () => true, addEventListener() {} },
       addEventListener: (ev, f) => (on[ev] = on[ev] || []).push(f),
       fetch: () => Promise.resolve({ json: () => Promise.resolve({ ok: true, items: [] }) }),
-      JavisUiKit: { toast: (text, o) => { toasts.push(text); }, toastOpen: () => false }, JavisShell: { menuOpen: () => false },
+      JavisUiKit: { toast: (text, o) => { toasts.push(text); up = o; }, toastOpen: () => !!up }, JavisShell: { menuOpen: () => false },
       JavisInbox: { items: () => inbox, isOpen: () => false } };
     w.window = w; vm.createContext(w);
     vm.runInContext(read("dashboard/status-line.js"), w);
-    await tick();
-    inbox = items;
-    (on["javis:inbox"] || []).forEach((f) => f({ detail: { items: inbox } }));
-    for (let i = 0; i < 4; i++) { await tick(); for (const f of timers.splice(0)) f(); }
-    return { toasts, inbox, asked: opened.asked };
+    const run = async () => { for (let i = 0; i < 4; i++) { await tick(); for (const f of timers.splice(0)) f(); } };
+    const arrive = async (more) => {
+      inbox = inbox.concat(more);
+      (on["javis:inbox"] || []).forEach((f) => f({ detail: { items: inbox } }));
+      await run();
+    };
+    await run();
+    // The toast on screen runs out, with the person there.
+    const end = async () => { const o = up; up = null; o.onEnd("time"); await run(); };
+    return { toasts, store, arrive, end, get inbox() { return inbox; }, get asked() { return opened.asked; } };
   }
+  const floated = (down, ...items) => load(down, items);
   let f = await floated(true, DOWN);
   check("the matching notice is not floated while the banner shows", f.toasts.length === 0 && f.asked === 1, f);
   check("the notice stays in the inbox", f.inbox.some((x) => x.id === "e"));
@@ -208,6 +230,23 @@ function strip({ member = false, page = "chat", card = null } = {}) {
   f = await floated(true, { id: "k", source: "engine", level: "important", title: "Token sắp hết hạn", ts: 6 },
     { id: "c", source: "connections", level: "important", title: "Gmail lỗi", ts: 7 });
   check("other causes still float", f.toasts.length === 1 && /Token|Gmail/.test(f.toasts[0]), f.toasts);
+  // A reload after the AI is fixed: what the strip covered is not told again, being no longer true.
+  let page = await load(true, [DOWN]);
+  page = await load(false, [DOWN], page.store);
+  check("reconnect and reload: the covered notice does not float", page.toasts.length === 0, page.toasts);
+  check("... and is still unread in the inbox", page.inbox.length === 1 && !page.inbox[0].read);
+  const OLDER = { id: "o", source: "connections", level: "important", title: "Gmail lỗi", ts: 4 };
+  page = await load(true, [OLDER, DOWN]);
+  page = await load(false, [OLDER, DOWN], page.store);
+  check("an older unread notice still floats", page.toasts.length === 1 && /Gmail/.test(page.toasts[0]), page.toasts);
+  const AGAIN = { id: "e2", source: "engine", level: "urgent", title: "ThinkOS lại chưa dùng được", ts: 9 };
+  page = await load(false, [DOWN], { ...page.store });
+  await page.arrive([AGAIN]);
+  check("a new outage's notice is judged afresh: no strip, it floats", page.toasts.length === 1 && /lại/.test(page.toasts[0]), page.toasts);
+  page = await load(true, [DOWN, AGAIN], page.store);
+  check("... with the strip up it does not", page.toasts.length === 0, page.toasts);
+  page = await load(false, [DOWN, AGAIN], page.store);
+  check("... nor after that reconnect and reload", page.toasts.length === 0, page.toasts);
   check("the server still marks that notice this way",
     /on_engine_down = lambda text: _loop_notify\(text, source="engine", level="urgent"\)/.test(read("server/main.py")));
 

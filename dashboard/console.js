@@ -6281,15 +6281,15 @@
     });
   }
 
-  // The AI warning (design of 2027-01-01, section 6): a strip over every page while the chat's model is not connected.
+  // AI warning (design of 2027-01-01, section 6): a strip on every page while the chat's model is not connected.
   let _engineDead = [];
-  let _engineRead = 0, _engineHtml = "", _engineState = "|", _bannerH = "0px";
+  let _engineRead = 0, _engineDone = 0, _engineHtml = "", _engineState = "|", _bannerH = "0px";
   // The AI tab's card of the dead engine, or "".
   function aiProvider() {
     const name = _engineDead.length ? _engineDead[0][0] : "";
     return { claude: "anthropic-cli", codex: "openai-oauth" }[name] || name;
   }
-  // `shared` (2026-12-13): the start-up read shares the + menu's request. A failed or overtaken read changes nothing.
+  // `shared` (2026-12-13): the start-up read shares the + menu's request. A failed or old read changes nothing.
   async function refreshEngineBanner(shared) {
     // /connect/health is the owner's (member dashboard, 2026-12-17).
     if (window.JavisAccount && window.JavisAccount.member()) return;
@@ -6300,12 +6300,13 @@
       if (!r.ok) return;
       d = await r.json();
     } catch (e) { return; }
-    if (read !== _engineRead) return;
+    if (read < _engineDone) return;
+    _engineDone = read;
     _engineDead = Object.entries(d.engines || {}).filter(([, rec]) => rec && rec.ok === false);
     drawEngineBanner();
   }
 
-  // A live region: written only on a change, never with a raw key (answers can beat words).
+  // A live region: written only on a change, never with a raw key.
   function drawEngineBanner() {
     const bar = document.getElementById("aiBanner");
     if (!bar) return;
@@ -6321,22 +6322,22 @@
     _engineState = name + "|" + message;
     window.dispatchEvent(new CustomEvent("javis:ai-health", { detail: { down: !!rec, engine: name, message: message } }));
   }
-  // --banner-h is part of --topbar-h: pages start below the strip.
+  // --banner-h is part of --topbar-h, above every page.
   function sizeEngineBanner() {
     const bar = document.getElementById("aiBanner"), h = bar.offsetHeight + "px";
     if (h === _bannerH) return;
     document.documentElement.style.setProperty("--banner-h", _bannerH = h);
-    window.dispatchEvent(new Event("resize"));   // the graph and the popovers measure again
+    window.dispatchEvent(new Event("resize"));   // graph and popovers measure again
   }
-  // Its button opens the AI tab; already there, it brings the card to sign in again into view.
+  // Its button opens the AI tab; already there, it shows the card to sign in.
   function fixAi() {
     if (Alpine.store("nav").active !== "models") return navigateTo("models");
     const pid = aiProvider(), find = (s) => body().querySelector(s);
     const card = find('.ord-card[data-p="' + pid + '"]') || find('[data-offp="' + pid + '"]');
     if (!card) { const tab = find('[data-mtab="cloud"]'); if (tab) tab.click(); return; }
-    if (card.closest("#ordOff[hidden]")) find("#ordMore").click();   // folded with the ones not signed in
+    if (card.closest("#ordOff[hidden]")) find("#ordMore").click();   // folded: not signed in
     card.scrollIntoView({ block: "center" });
-    // "See" opens the card's sign-in; any other button is only focused, so no sign-in starts by itself.
+    // "See" opens the sign-in; other buttons only get focus, not a press.
     const see = card.querySelector("[data-panel-open]"), first = see || card.querySelector("button");
     if (see) see.click(); else if (first) first.focus({ preventScroll: true });
   }

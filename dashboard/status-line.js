@@ -113,6 +113,20 @@
   }
   function wasSeen(x) { var ts = Number(x && x.ts) || 0; return ts > 0 && ts <= seenTs; }
 
+  // The AI notices the strip covered, by id (seenTs would also silence older ones still waiting). They stay unread in
+  // the inbox, and are not floated after a reload either: once the AI is back, what they say is no longer true.
+  var COVERED_KEY = "javis.statusLine.covered", covered = [];
+  try { covered = [].concat(JSON.parse(localStorage.getItem(COVERED_KEY)) || []); } catch (e) {}
+  function isCovered(x) { return covered.indexOf(String(x.id)) >= 0; }
+  function underStrip(x) {
+    if (!isAiNotice(x) || !window.JavisAiHealth || !window.JavisAiHealth.down()) return false;
+    if (!isCovered(x)) {
+      covered = covered.concat(String(x.id)).slice(-20);
+      try { localStorage.setItem(COVERED_KEY, JSON.stringify(covered)); } catch (e) {}
+    }
+    return true;
+  }
+
   var seen = new Set(), primed = false, queue = [], timer = null;
   function pumpIn(ms) { clearTimeout(timer); timer = setTimeout(pump, ms); }
   function isApptNotice(x) { return x.source === "mytask" && /^appt:/.test(String(x.dedup || "")); }
@@ -124,7 +138,7 @@
       // The first load learns what is already there and shows the newest notice not seen yet.
       primed = true;
       items.forEach(function (x) { if (x && x.id != null) seen.add(String(x.id)); });
-      fresh = [latestUnread(items.filter(function (x) { return x && !isApptNotice(x); }), seenTs, viewingSid())].filter(Boolean);
+      fresh = [latestUnread(items.filter(function (x) { return x && !isApptNotice(x) && !isCovered(x); }), seenTs, viewingSid())].filter(Boolean);
     }
     if (fresh.some(isApptNotice)) pollAppt();
     add(fresh.filter(function (x) { return !isApptNotice(x) && !isAiNotice(x); }));
@@ -133,6 +147,7 @@
     if (cause.length) Promise.resolve(health && health.check()).then(function () { add(cause); });
   }
   function add(fresh) {
+    fresh = fresh.filter(function (x) { return !underStrip(x); });   // the strip already says it
     if (!fresh.length) return;
     if (bellOpen()) { markSeen(fresh); return; }   // right there in the open list
     // Oldest first, so they show in the order they came.
@@ -148,8 +163,7 @@
     var vs = viewingSid(), have = inboxItems();
     queue = queue.filter(function (x) {
       if (x.still) return x.still();
-      // The strip already says it; the notice stays in the inbox.
-      if (isAiNotice(x) && window.JavisAiHealth && window.JavisAiHealth.down()) return false;
+      if (underStrip(x)) return false;   // the strip came up while it waited
       var now = have.filter(function (y) { return String(y.id) === String(x.id); })[0];
       return !(now && now.read) && !wasSeen(x) && !(vs && x.session_id && String(x.session_id) === String(vs));
     });
