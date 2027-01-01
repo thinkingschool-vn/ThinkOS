@@ -31,6 +31,7 @@ import localefmt
 import openrouter_models   # the OpenRouter card's default, and what a model that ended becomes
 import openai_responses as oar   # OpenAI: the Responses API beside Chat Completions, and the card's default model
 import provider_presets   # sellers that need a per-conversation header (OpenCode Go)
+import round_meter      # what each model round used, for a turn with a spending limit
 import vision_input
 import steer_inbox   # 0.206.0: messages the owner sends while a turn runs
 import tool_result_reuse   # 2026-11-17: repeated results become references, JSON compact
@@ -2812,7 +2813,8 @@ async def _cc_tool_loop(url, headers, model, messages, mcp_tools, mcp_route, rea
             ),
         })
         requirement_pending = False
-    if transport is None and openai_switch is None and thinkos_line.available("engine"):
+    if (transport is None and openai_switch is None and thinkos_line.available("engine")
+            and not round_meter.active()):
         job = _rust_job("cc", label, label, url, headers, model, msgs, tools, reasoning_extra,
                         thinking_fallback=thinking_fallback if thinking_on else None,
                         required_tool=requirement if requirement_pending else None,
@@ -2880,8 +2882,16 @@ async def _cc_tool_loop(url, headers, model, messages, mcp_tools, mcp_route, rea
                     if (choice.get("finish_reason") in (None, "stop") and not msg.get("content")
                             and not msg.get("tool_calls") and not msg.get("refusal")
                             and not msg.get("reasoning") and not msg.get("reasoning_content")):
-                        usage_in += (empty.get("usage") or {}).get("prompt_tokens") or 0
-                        usage_out += (empty.get("usage") or {}).get("completion_tokens") or 0
+                        tin = (empty.get("usage") or {}).get("prompt_tokens") or 0
+                        tout = (empty.get("usage") or {}).get("completion_tokens") or 0
+                        if round_meter.active():
+                            stop = round_meter.note(tin, tout)
+                            if stop:
+                                yield {"type": "spend_stop", "content": stop}
+                                return
+                        else:
+                            usage_in += tin
+                            usage_out += tout
                         r = await _gui()
             else:
                 r = await _gui_vong(_gui, label)
@@ -2962,11 +2972,22 @@ async def _cc_tool_loop(url, headers, model, messages, mcp_tools, mcp_route, rea
             yield ev_loi_exc(_c(f"{label} lỗi", f"{label} error"), e)
             return
         u = data.get("usage") or {}   # cộng dồn token mọi vòng (kể cả vòng gọi tool)
-        usage_in += u.get("prompt_tokens", 0) or 0
-        usage_out += u.get("completion_tokens", 0) or 0
+        tin, tout = u.get("prompt_tokens", 0) or 0, u.get("completion_tokens", 0) or 0
+        stop = ""
+        if round_meter.active():   # the meter takes the round, so the turn's total stays 0
+            stop = round_meter.note(tin, tout)
+        else:
+            usage_in += tin
+            usage_out += tout
         msg = ((data.get("choices") or [{}])[0]).get("message") or {}
         tcs = msg.get("tool_calls") or []
         if tcs:
+            if stop:
+                text = msg.get("content") or ""
+                if text:
+                    yield {"type": "text", "content": text, "streamed": bool(vong_hien) and vong_hien == text}
+                yield {"type": "spend_stop", "content": stop}
+                return
             requirement_pending = False
             _asst = {"role": "assistant", "content": msg.get("content") or "", "tool_calls": tcs}
             if thinking_on and msg.get("reasoning_content"):
@@ -3005,6 +3026,9 @@ async def _cc_tool_loop(url, headers, model, messages, mcp_tools, mcp_route, rea
         if requirement_pending:
             ignored_required += 1
             if ignored_required < 2:
+                if stop:   # asking again would be one more paid round
+                    yield {"type": "spend_stop", "content": stop}
+                    return
                 msgs.append({
                     "role": "system",
                     "content": (
@@ -3590,7 +3614,7 @@ async def anthropic_chat_with_mcp(api_key, model, messages, reasoning, mcp_tools
     fast_h, fast_b = fast_mode.anthropic_params(model or "claude-sonnet-4-6", fast_mode.current())   # Fast mode (0.164.0)
     if compat:
         fast_h, fast_b = {}, {}   # an Anthropic beta header; a reseller may reject it
-    if thinkos_line.available("engine"):
+    if thinkos_line.available("engine") and not round_meter.active():
         job = _rust_job("anthropic", label, lprov, url, headers, model or "claude-sonnet-4-6", conv, tools, extras,
                         system=sys_txt, fast_headers=[[k, v] for k, v in fast_h.items()], fast_body=fast_b,
                         thinking_binding=not compat and lprov not in _THINKING_BINDING_OFF)
@@ -3684,12 +3708,24 @@ async def anthropic_chat_with_mcp(api_key, model, messages, reasoning, mcp_tools
                 yield {"type": "error", "content": _c(f"{label} trả về không phải JSON.", f"{label} did not return JSON.")}
                 return
             _u = data.get("usage") or {}   # cộng dồn token mọi vòng tool
-            usage_in += ((_u.get("input_tokens") or 0) + (_u.get("cache_read_input_tokens") or 0)
-                         + (_u.get("cache_creation_input_tokens") or 0))
-            usage_out += _u.get("output_tokens") or 0
+            tin = ((_u.get("input_tokens") or 0) + (_u.get("cache_read_input_tokens") or 0)
+                   + (_u.get("cache_creation_input_tokens") or 0))
+            tout = _u.get("output_tokens") or 0
+            stop = ""
+            if round_meter.active():   # the meter takes the round, so the turn's total stays 0
+                stop = round_meter.note(tin, tout)
+            else:
+                usage_in += tin
+                usage_out += tout
             blocks = data.get("content") or []
             tool_uses = [b for b in blocks if b.get("type") == "tool_use"]
             if tool_uses and data.get("stop_reason") == "tool_use":
+                if stop:
+                    text = "".join(b.get("text", "") for b in blocks if b.get("type") == "text")
+                    if text:
+                        yield {"type": "text", "content": text, "streamed": bool(vong_hien) and vong_hien == text}
+                    yield {"type": "spend_stop", "content": stop}
+                    return
                 # Giữ NGUYÊN blocks (kể cả thinking) - API yêu cầu khi tiếp tục sau tool_use
                 conv.append({"role": "assistant", "content": blocks})
                 results = []

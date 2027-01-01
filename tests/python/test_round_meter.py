@@ -1,0 +1,241 @@
+"""An API turn reports what each model round used, and a meter can stop it between rounds.
+
+    python tests/run.py round_meter     (no network: the fake provider runs on localhost)
+"""
+from _paths import ROOT, SERVER  # noqa: E402,F401
+import asyncio
+import json
+import os
+import sys
+import tempfile
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+os.environ["JAVIS_STATE_DIR"] = tempfile.mkdtemp(prefix="javis-meter-")
+os.environ.pop("JAVIS_API_STREAM_TOOLS", None)
+
+import engine  # noqa: E402
+import round_meter  # noqa: E402
+import thinkos_line  # noqa: E402
+
+fails = []
+
+
+def check(name, cond, extra=None):
+    print(("ok   " if cond else "FAIL ") + name + ("" if cond or extra is None else f"  [{extra}]"))
+    if not cond:
+        fails.append(name)
+
+
+SEEN = []   # request bodies received
+PLAN = []   # one reply per request: (content_type, body bytes)
+
+
+def as_json(obj):
+    return "application/json", json.dumps(obj).encode()
+
+
+def as_sse(events):
+    raw = b"".join(b"data: " + json.dumps(e).encode() + b"\n\n" for e in events)
+    return "text/event-stream", raw + b"data: [DONE]\n\n"
+
+
+class _Fake(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def do_POST(self):
+        SEEN.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+        ctype, raw = PLAN.pop(0) if PLAN else as_json({})
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+
+_srv = ThreadingHTTPServer(("127.0.0.1", 0), _Fake)
+threading.Thread(target=_srv.serve_forever, daemon=True).start()
+BASE = f"http://127.0.0.1:{_srv.server_address[1]}"
+engine.OPENAI_URL = BASE + "/v1/chat/completions"
+engine.ollama_local_url = lambda: BASE + "/ollama/v1/chat/completions"
+engine.ANTHROPIC_URL = BASE + "/v1/messages"
+engine.GROQ_URL = BASE + "/groq/v1/chat/completions"
+
+TOOLS = [{"fn": "look_up", "server": "javis", "name": "look_up", "description": "look up",
+          "schema": {"type": "object", "properties": {"id": {"type": "string"}}}}]
+CALLS = []
+
+
+async def _call(args):
+    CALLS.append(args.get("id"))
+    return "found"
+
+
+ROUTE = {"look_up": {"call": _call}}
+ASK = [{"role": "user", "content": "hello there"}]
+
+
+def cc_round(text="", tool=None, tin=100, tout=10):
+    msg = {"role": "assistant", "content": text}
+    if tool:
+        msg["tool_calls"] = [{"id": tool, "type": "function",
+                              "function": {"name": "look_up", "arguments": json.dumps({"id": tool})}}]
+    return as_json({"choices": [{"message": msg}], "usage": {"prompt_tokens": tin, "completion_tokens": tout}})
+
+
+def an_round(text="", tool=None, tin=100, tout=10):
+    blocks = [{"type": "text", "text": text}] if text else []
+    if tool:
+        blocks.append({"type": "tool_use", "id": tool, "name": "look_up", "input": {"id": tool}})
+    return as_json({"content": blocks, "stop_reason": "tool_use" if tool else "end_turn",
+                    "usage": {"input_tokens": tin, "output_tokens": tout}})
+
+
+LOOPS = {
+    "openai": (cc_round, lambda: engine.openai_chat_with_mcp("k", "gpt-test", ASK, "off", TOOLS, ROUTE)),
+    "anthropic": (an_round,
+                  lambda: engine.anthropic_chat_with_mcp("k", "claude-test", ASK, "off", TOOLS, ROUTE)),
+}
+
+
+async def turn(run, replies, meter=None):
+    PLAN[:] = replies
+    SEEN.clear()
+    CALLS.clear()
+    token = round_meter.bind(meter) if meter else None
+    try:
+        return [ev async for ev in run()]
+    finally:
+        if token is not None:
+            round_meter.reset(token)
+
+
+def usages(evs):
+    return [(e["input"], e["output"]) for e in evs if e["type"] == "usage"]
+
+
+def texts(evs):
+    return [e["content"] for e in evs if e["type"] == "text"]
+
+
+def kinds(evs):
+    return [e["type"] for e in evs]
+
+
+def meter(heard, stop_at=0, why="Daily limit reached"):
+    def fn(tin, tout):
+        heard.append((tin, tout))
+        return why if len(heard) == stop_at else ""
+    return fn
+
+
+def three(make):
+    return [make(tool="t1"), make(text="looking", tool="t2"), make(text="done")]
+
+
+def broken(tin, tout):
+    raise RuntimeError("ledger is gone")
+
+
+async def both_loops():
+    for name, (make, run) in LOOPS.items():
+        evs = await turn(run, three(make))
+        check(f"{name}: no meter, one usage event with the whole turn", usages(evs) == [(300, 30)], usages(evs))
+        check(f"{name}: no meter, both tools run", CALLS == ["t1", "t2"] and texts(evs) == ["done"], CALLS)
+
+        heard = []
+        evs = await turn(run, three(make), meter(heard))
+        check(f"{name}: the meter hears every round", heard == [(100, 10)] * 3, heard)
+        check(f"{name}: nothing is reported twice", usages(evs) == [], usages(evs))
+        check(f"{name}: a meter that never stops changes nothing else",
+              CALLS == ["t1", "t2"] and texts(evs) == ["done"] and "spend_stop" not in kinds(evs), kinds(evs))
+
+        evs = await turn(run, three(make), meter([], stop_at=2))
+        check(f"{name}: stops before that round's tools run", CALLS == ["t1"], CALLS)
+        check(f"{name}: says why, and never asks the model again",
+              evs[-1] == {"type": "spend_stop", "content": "Daily limit reached"} and len(SEEN) == 2,
+              (evs[-1], len(SEEN)))
+        check(f"{name}: the text of the stopped round is still given", texts(evs) == ["looking"], texts(evs))
+        check(f"{name}: a stopped turn reports no usage of its own", usages(evs) == [], usages(evs))
+
+        evs = await turn(run, three(make), meter([], stop_at=3))
+        check(f"{name}: a finished answer is still given",
+              texts(evs) == ["done"] and "spend_stop" not in kinds(evs), kinds(evs))
+
+        heard = []
+        evs = await turn(run, [make(tool="t1", tin=0, tout=0), make(text="done")], meter(heard))
+        check(f"{name}: a round without tokens is not noted", heard == [(100, 10)], heard)
+
+        evs = await turn(run, three(make), broken)
+        check(f"{name}: a meter that fails stops the turn",
+              CALLS == [] and evs[-1]["type"] == "spend_stop" and bool(evs[-1]["content"]), evs[-1])
+
+        real_requirement = engine._tool_requirement
+        engine._tool_requirement = lambda *a: "required"
+        try:
+            evs = await turn(run, [make(text="no tool"), make(text="again")], meter([], stop_at=1))
+        finally:
+            engine._tool_requirement = real_requirement
+        if name == "openai":   # only this loop asks again when a required tool is ignored
+            check("openai: a rejected answer is not asked again past the limit",
+                  kinds(evs)[-1] == "spend_stop" and len(SEEN) == 1 and texts(evs) == [], (kinds(evs), len(SEEN)))
+
+
+async def ollama_empty_retry():
+    def run():
+        return engine.ollama_local_chat_with_mcp("k", "llama-test", ASK, "off", TOOLS, ROUTE)
+
+    empty = as_sse([{"choices": [{"index": 0, "delta": {"role": "assistant"}, "finish_reason": "stop"}]},
+                    {"choices": [], "usage": {"prompt_tokens": 40, "completion_tokens": 1}}])
+    evs = await turn(run, [empty, cc_round(text="done")])
+    check("ollama: no meter, the empty try is added to the turn", usages(evs) == [(140, 11)], usages(evs))
+
+    heard = []
+    evs = await turn(run, [empty, cc_round(text="done")], meter(heard))
+    check("ollama: the meter hears the empty try too", heard == [(40, 1), (100, 10)], heard)
+    check("ollama: nothing is reported twice", usages(evs) == [] and texts(evs) == ["done"], usages(evs))
+
+    evs = await turn(run, [empty, cc_round(text="done")], meter([], stop_at=1))
+    check("ollama: no retry past the limit", kinds(evs)[-1] == "spend_stop" and len(SEEN) == 1,
+          (kinds(evs), len(SEEN)))
+
+
+async def rust_stays_out():
+    opened = []
+
+    async def open_line(kind, job):
+        opened.append(kind)
+        return None
+
+    real = thinkos_line.available, thinkos_line.open_line
+    thinkos_line.available, thinkos_line.open_line = (lambda kind: True), open_line
+    try:
+        # "openai" itself never goes to Rust (its rounds may move to the Responses API); Groq shares the loop
+        offered = {"chat completions": (cc_round, lambda: engine.groq_chat_with_mcp(
+            "k", "llama-test", ASK, "off", TOOLS, ROUTE)), "anthropic": LOOPS["anthropic"]}
+        for name, (make, run) in offered.items():
+            opened.clear()
+            await turn(run, [make(text="done")])
+            check(f"{name}: without a meter the Rust engine is offered the turn", opened == ["engine"], opened)
+            opened.clear()
+            await turn(run, [make(text="done")], meter([]))
+            check(f"{name}: a metered turn stays in Python", opened == [], opened)
+    finally:
+        thinkos_line.available, thinkos_line.open_line = real
+
+
+async def main():
+    await both_loops()
+    await ollama_empty_retry()
+    await rust_stays_out()
+    check("reset leaves no meter behind", not round_meter.active() and round_meter.note(5, 5) == "")
+
+
+asyncio.run(main())
+_srv.shutdown()
+
+if fails:
+    print(f"\nFAIL - {len(fails)} check(s): {fails}")
+    sys.exit(1)
+print("\nALL OK - test_round_meter")
