@@ -8,6 +8,8 @@ module counts and answers. Only the days' totals are kept, in memory:
   round without reading the file again.
 - `writing()` holds the lock across "append the line, add it to the total", and the first read holds the same lock,
   so no call is counted twice.
+- record() reads the log only for an account with a limit; anyone else's total is read when it is first asked for.
+- A line the log did not take (a full disk) is kept in memory and counted, so it does not open the limit.
 - Money is read from the line as account_activity reads it (plan cards, local models and unpriced calls are 0), so a
   total is the same before and after a restart.
 
@@ -29,7 +31,8 @@ import usage_parsers
 
 _lock = threading.RLock()
 _day = ""
-_totals: dict = {}     # user_id -> USD spent on _day
+_totals: dict = {}     # user_id -> USD spent on _day, once read
+_unwritten: dict = {}  # user_id -> USD of _day that is in no line of the log
 _told: set = set()     # accounts told on _day that they are close to the limit
 _events: dict = {}     # (user_id, event_id) -> USD: a replayed observation of a run replaces its first amount
 _notifier: Optional[Callable[[str, str, str], None]] = None
@@ -54,6 +57,7 @@ def _roll() -> str:
     if today != _day:
         _day = today
         _totals.clear()
+        _unwritten.clear()
         _told.clear()
         _events.clear()
     return today
@@ -61,77 +65,80 @@ def _roll() -> str:
 
 def _read(uid: str) -> Optional[float]:
     """Today's total of one account from the usage log, None when it cannot be told."""
-    data = account_activity.usage_for([uid], days=1)
+    data = account_activity.usage_for([uid], days=1, last_used=False)
     if data.get("from") != _day:      # usage_for failed (""), or the day turned while it read
         return None
     entry = data["accounts"].get(uid)
     return float(entry["total"]["cost_usd"]) if entry else 0.0
 
 
+def _load(uid: str) -> Optional[float]:
+    """Today's total, read from the log the first time. Call with the lock held, after `_roll`."""
+    if uid not in _totals:
+        spent = _read(uid)
+        if spent is None:
+            return None               # not kept: the next question reads again
+        _totals[uid] = round(spent + _unwritten.get(uid, 0.0), 8)
+    return _totals[uid]
+
+
 def _total(uid: str) -> Optional[float]:
     with _lock:
         _roll()
-        if uid not in _totals:
-            spent = _read(uid)
-            if spent is None:
-                return None           # not kept: the next question reads again
-            _totals[uid] = spent
-        return _totals[uid]
+        return _load(uid)
 
 
-def _increase(uid: str, usd: float, logged: bool):
-    """Add to a total and give (uid, before, after), None when the total cannot be told. `logged`: the amount is
-    already a line of the usage log, so a total read from the log now has it. Call with the lock held."""
-    _roll()
+def _note(day: str, uid: str, usd: float, logged: bool):
+    """Take in one amount of `day`: (day, uid, usd, total), the total None while it was never read. `logged`: the
+    amount is a line of the log, which a later read finds there. Call with the lock held."""
+    if not logged:
+        _unwritten[uid] = _unwritten.get(uid, 0.0) + usd
     if uid in _totals:
-        before = _totals[uid]
-    else:
-        spent = _read(uid)
-        if spent is None:
-            return None
-        before = max(0.0, spent - usd) if logged else spent
-    _totals[uid] = round(before + usd, 8)
-    return uid, before, _totals[uid]
+        _totals[uid] = round(_totals[uid] + usd, 8)
+    return day, uid, usd, _totals.get(uid)
 
 
-def _count(rec):
-    """Count one usage line just written. Never raises."""
+def _count(line):
+    """Count one usage line just appended, given as (record, written). Never raises."""
     try:
-        if not isinstance(rec, dict) or rec.get("event_kind") in ("cli_detail", "execution"):
+        rec, written = line
+        if rec is None or rec.get("event_kind") in ("cli_detail", "execution"):
             return None
         uid = _account((rec.get("who") or {}).get("user"))
-        if not uid or rec.get("day") != _roll():
+        day = _roll()
+        if not uid or rec.get("day") != day:
             return None
         usd = max(0.0, account_activity._cost_of(rec)[0])
         event_id = rec.get("event_id")
         if event_id:
             usd, _events[(uid, event_id)] = usd - _events.get((uid, event_id), 0.0), usd
-        return _increase(uid, usd, logged=True) if usd else None
-    except Exception as e:  # noqa: BLE001 - the line is written; counting it must not break the turn
+        return _note(day, uid, usd, logged=written) if usd else None
+    except Exception as e:  # noqa: BLE001 - counting must not break the turn
         print(f"[account spend] count: {type(e).__name__}: {e}", file=sys.stderr)
         return None
 
 
 @contextmanager
 def writing():
-    """Hold the totals while a usage line is appended, and count it: `with writing() as count: count(line)`."""
+    """Hold the totals while a usage line is appended, and count it: `with writing() as count: count(line)`, `line`
+    being (record, written)."""
     lines: list = []
     with _lock:
         yield lines.append
-        changes = [_count(rec) for rec in lines]
-    for change in changes:
-        _tell(change)
+        noted = [_count(line) for line in lines]
+    for item in noted:
+        _settle(item)
 
 
 def add(user_id: str, usd: float) -> None:
-    """Add an amount that has no usage line to today's total (read from the log first when needed). Logged calls are
-    counted by `writing()`, never by this. Nothing for the owner, nobody, or an amount that is not above zero."""
+    """Add an amount that has no usage line to today's total. Logged calls are counted by `writing()`, never by this.
+    Nothing for the owner, nobody, or an amount that is not above zero."""
     uid = _account(user_id)
     if not uid or not (math.isfinite(usd) and usd > 0):
         return
     with _lock:
-        change = _increase(uid, float(usd), logged=False)
-    _tell(change)
+        noted = _note(_roll(), uid, float(usd), logged=False)
+    _settle(noted)
 
 
 def spent_today(user_id: str) -> float:
@@ -182,14 +189,25 @@ def refusal(user_id: str, provider: str = "", model: str = "") -> str:
     return ""
 
 
-def _tell(change) -> None:
-    """Tell an account, once a day, that a spend took it past the warning share of its limit. Call without the lock:
-    the limit is asked of the provider and the notifier is not ours."""
-    if change is None or _notifier is None:
+def _settle(noted) -> None:
+    """After an amount was taken in: read the total of a limited account that had none yet, and tell the account, once
+    a day, when the amount took it past the warning share of its limit. Call without the lock: the limit is asked of
+    the provider and the notifier is not ours. Never raises."""
+    if noted is None:
         return
-    uid, before, after = change
+    day, uid, usd, after = noted
     try:
         limit = _limit(uid)
+        if limit is None:
+            return                    # nothing to warn about; a later question reads the log
+        if after is None:
+            with _lock:
+                if _roll() != day:
+                    return
+                after = _load(uid)    # has this amount: from the log, or from _unwritten
+        if after is None or _notifier is None:
+            return
+        before = round(after - usd, 8)
         if (access.spend_verdict(limit, before) != access.SPEND_OK
                 or access.spend_verdict(limit, after) == access.SPEND_OK):
             return

@@ -9,9 +9,12 @@ Contract:
 3. record() appends the line and adds to the total as one step, so a rebuild never counts a call twice.
 4. One notice per account and day, when a spend crosses 80% of the limit.
 5. At the limit, with a total that cannot be told, or with a model that has no price, a capped account is refused.
+6. record() reads the log only for an account with a limit. A line the log did not take is still counted.
 """
 from _paths import ROOT, SERVER  # noqa: E402,F401
+import contextlib
 import importlib
+import io
 import json
 import os
 import tempfile
@@ -45,7 +48,8 @@ def check(name, cond, detail=""):
 cfg = c.read_settings()
 cfg["auth"] = {"username": "admin", **dict(zip(("password_hash", "salt"), c.hash_password("matkhau-chu-1")))}
 c.write_settings(cfg)
-PEOPLE = ("an", "anh", "binh", "chi", "dung", "giang", "hoa", "khanh")
+PEOPLE = ("an", "anh", "binh", "chi", "dung", "giang", "hoa", "khanh", "linh", "mai", "nam", "oanh", "phuc", "quan",
+          "son", "thu")
 for uid in PEOPLE:
     accounts.create(uid, uid.title())
 LIMITS = {uid: 1.0 for uid in PEOPLE}
@@ -82,6 +86,10 @@ def record_as(uid, usd, provider_id="openrouter", model="m/x"):
         usage_store.record(provider_id, model, 100, 20, usd)
     finally:
         turn_context.reset(token)
+
+
+def stderr():
+    return contextlib.redirect_stderr(io.StringIO())
 
 
 def lines():
@@ -133,8 +141,10 @@ def broken_notifier(uid, title, text):
 
 spend.set_notifier(broken_notifier)
 try:
-    spend.add("anh", 0.9)
+    with stderr() as err:
+        spend.add("anh", 0.9)
     check("a notifier that raises is ignored", close(spend.spent_today("anh"), 0.9))
+    check("and printed", err.getvalue() == "[account spend] notice: RuntimeError: no bell\n", err.getvalue())
 except RuntimeError as e:
     check("a notifier that raises is ignored", False, e)
 restart()
@@ -174,11 +184,150 @@ with patch.object(account_activity, "usage_for",
     check("and lets an account without a limit run", spend.refusal("binh") == "")
 check("the failure is not cached", spend.spent_today("chi") > 0.8)
 
+# ---- a log that cannot be read ----
+events = usage_store._EVENTS_PATH
+aside = events.with_name("events.aside")
+UNCHECKED = "Chưa kiểm được hạn mức."
+restart()
+events.rename(aside)
+events.mkdir()                          # a directory at the log's path: it really cannot be opened
+try:
+    with stderr() as err:
+        answer = spend.refusal("chi")
+    check("a log that cannot be opened refuses a capped account", answer == UNCHECKED, answer)
+    check("and nothing is kept", "chi" not in spend._totals, spend._totals)
+    check("and it says why", err.getvalue().startswith("[account activity] usage: "), err.getvalue())
+finally:
+    events.rmdir()
+    aside.rename(events)
+check("it runs again once the log is readable",
+      spend.refusal("chi") == "" and spend.spent_today("chi") > 0.8, spend.refusal("chi"))
+
+
+class HalfRead:
+    """A log that opens and then fails on the first read."""
+
+    def __init__(self, fh):
+        self.fh = fh
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.fh.close()
+
+    def seek(self, *args):
+        return self.fh.seek(*args)
+
+    def tell(self):
+        return self.fh.tell()
+
+    def read(self, *args):
+        raise OSError("disk error")
+
+
+restart()
+with patch.object(account_activity, "open", lambda *a, **k: HalfRead(open(*a, **k)), create=True), stderr() as err:
+    answer = spend.refusal("chi")
+check("a read that fails half way refuses too", answer == UNCHECKED and "chi" not in spend._totals, answer)
+check("and it says why", err.getvalue() == "[account activity] usage: OSError: disk error\n", err.getvalue())
+
+audit = _STATE / "mcp_audit.jsonl"
+audit.mkdir()
+with stderr() as err:
+    got = account_activity.connection_audit(None)
+audit.rmdir()
+check("an audit log that cannot be opened still answers []",
+      got == [] and err.getvalue().startswith("[account activity] audit: "), (got, err.getvalue()))
+
+# ---- record() reads the log only for a limited account ----
+asked_chat = []
+with patch.object(account_activity, "_last_chat", asked_chat.append):
+    restart()
+    spend.spent_today("chi")
+    check("reading a total asks nothing about chats", asked_chat == [], asked_chat)
+    account_activity.usage_for(["chi"], days=1)
+    check("usage_for still does by default", asked_chat == ["chi"], asked_chat)
+
+access.clear_provider()
+access.set_provider(provider, "team")
+restart()
+with patch.object(account_activity, "usage_for", wraps=account_activity.usage_for) as read:
+    record_as("linh", 0.25)
+    check("no provider declaring spend: record() reads nothing", not read.called)
+declare()
+LIMITS["mai"] = True
+restart()
+with patch.object(account_activity, "usage_for", wraps=account_activity.usage_for) as read:
+    record_as("mai", 0.25)
+    record_as("mai", 0.25)
+    check("an account without a limit: record() reads nothing", not read.called)
+LIMITS["mai"] = 0.5
+check("a limit given later the same day sees what was spent",
+      close(spend.spent_today("mai"), 0.5) and "hết hạn mức" in spend.refusal("mai"), spend.spent_today("mai"))
+
+
+# ---- a line the log did not take ----
+def full_disk(path, mode="r", *args, **kwargs):
+    if "a" in mode:
+        raise OSError(28, "No space left on device")
+    return open(path, mode, *args, **kwargs)
+
+
+def record_unwritten(uid, usd):
+    before = len(lines())
+    with patch.object(usage_store, "open", full_disk, create=True):
+        record_as(uid, usd)
+    assert len(lines()) == before
+
+
+restart()
+record_as("nam", 0.25)
+record_unwritten("nam", 0.25)
+check("an unwritten line is added to a loaded total", close(spend.spent_today("nam"), 0.5), spend.spent_today("nam"))
+restart()
+record_as("oanh", 0.25)
+restart()
+record_unwritten("oanh", 0.25)
+check("and on top of a total rebuilt in the same step", close(spend.spent_today("oanh"), 0.5),
+      spend.spent_today("oanh"))
+LIMITS["phuc"] = True
+record_unwritten("phuc", 0.25)
+LIMITS["phuc"] = 1.0
+check("and is not forgotten before the total is first read", close(spend.spent_today("phuc"), 0.25),
+      spend.spent_today("phuc"))
+
 # ---- days ----
 _now = localefmt.now
 with patch.object(localefmt, "now", lambda: _now() + timedelta(days=1)):
     check("a new day starts at zero without a restart", spend.spent_today("chi") == 0.0, spend.spent_today("chi"))
     check("past days are dropped", set(spend._totals) == {"chi"}, spend._totals)
+
+
+def midnight_during_record(uid):
+    """record() one call, with midnight passing right after the day is first looked up."""
+    passed = []
+
+    def clock():
+        return _now() + timedelta(days=1 if passed else 0)
+
+    def today():
+        day = clock().strftime("%Y-%m-%d")
+        passed.append(day)
+        return day
+
+    with patch.object(localefmt, "now", clock), patch.object(localefmt, "today_str", today):
+        record_as(uid, 0.25)
+        return spend.spent_today(uid)
+
+
+restart()
+spend.spent_today("quan")
+got = midnight_during_record("quan")
+check("yesterday's amount never lands on today (loaded total)", got == 0.0, got)
+restart()
+got = midnight_during_record("son")
+check("yesterday's amount never lands on today (not loaded)", got == 0.0, got)
 
 # ---- threads ----
 restart()
@@ -226,9 +375,10 @@ def failing(rec):
 
 
 before = len(lines())
-with patch.object(account_activity, "_cost_of", failing):
+with patch.object(account_activity, "_cost_of", failing), stderr() as err:
     record_as("khanh", 0.01)
 check("a failure in the counting never loses the usage line", len(lines()) == before + 1)
+check("and is printed", err.getvalue() == "[account spend] count: RuntimeError: count broke\n", err.getvalue())
 
 # A replayed observation (same event id written again) is counted once, as usage_for reads it.
 restart()
@@ -271,7 +421,12 @@ def raising(q):
 
 access.clear_provider()
 access.set_provider(raising, "team", kinds=["spend"])
-check("a provider that raises stops", "hết hạn mức hôm nay" in spend.refusal("an"), spend.refusal("an"))
+with stderr() as err:
+    answer = spend.refusal("an")
+check("a provider that raises stops", "hết hạn mức hôm nay" in answer, answer)
+check("and is printed",
+      err.getvalue() == "[access] cannot tell a spend limit, answering 0: RuntimeError: provider down\n",
+      err.getvalue())
 
 if _fails:
     raise SystemExit(f"{len(_fails)} FAILED: " + "; ".join(_fails[:6]))

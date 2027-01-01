@@ -46,10 +46,11 @@ def _state_dir() -> Path:
 
 
 def _lines_backwards(path: Path) -> Iterator[bytes]:
-    """The lines of a file, last first, read in blocks from the end. A missing file gives nothing."""
+    """The lines of a file, last first, read in blocks from the end. A missing file gives nothing; a file that is
+    there but cannot be read raises OSError, so a reader never takes it for an empty log."""
     try:
         fh = open(path, "rb")
-    except OSError:
+    except FileNotFoundError:
         return
     with fh:
         fh.seek(0, os.SEEK_END)
@@ -234,7 +235,7 @@ def _last_chat(user_id: str) -> Optional[float]:
         return None
 
 
-def usage_for(user_ids=None, days: int = 7) -> dict:
+def usage_for(user_ids=None, days: int = 7, *, last_used: bool = True) -> dict:
     """Usage of the given accounts over the last `days` days (today included, clamped to 1..90), from usage-events.jsonl.
 
     {"from": "YYYY-MM-DD", "to": "YYYY-MM-DD", "accounts": {user_id: {"days": {day: {...}}, "total": {...},
@@ -247,7 +248,8 @@ def usage_for(user_ids=None, days: int = 7) -> dict:
     made. `last_used` is the newest of the account's last usage
     line in the window and its newest chat. Every
     account asked for has an entry, even with no use. `user_ids` None gives every account seen in the window. Days
-    follow the configured time zone. Never raises."""
+    follow the configured time zone. `last_used=False` leaves the chats unasked, for a caller that only wants the
+    numbers. Never raises: a log that cannot be read gives {"from": "", "to": "", "accounts": {}}."""
     try:
         import localefmt
         days = max(1, min(int(7 if days is None else days), MAX_USAGE_DAYS))
@@ -299,7 +301,7 @@ def usage_for(user_ids=None, days: int = 7) -> dict:
                 if entry["last_used"] is None or ts > entry["last_used"]:
                     entry["last_used"] = ts
         for uid, entry in accounts.items():
-            chat = _last_chat(uid)
+            chat = _last_chat(uid) if last_used else None
             if chat is not None and (entry["last_used"] is None or chat > entry["last_used"]):
                 entry["last_used"] = chat
             if entry["last_used"] is not None:

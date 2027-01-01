@@ -213,7 +213,10 @@ def _append_event(provider: str, model: str, tin: int, tout: int, cost, **metada
     """Ghi them 1 dong vao usage-events.jsonl (append-only) cho indexer dashboard token doc.
     Best-effort: loi thi bo qua, KHONG duoc lam hong luong chat. Nhanh API (openrouter/openai/
     anthropic) khong co log tho nen day la nguon DUY NHAT cho chung; claude/codex indexer lay
-    tu log tho nen dong claude/codex o day chi bi indexer bo qua (tranh dem trung)."""
+    tu log tho nen dong claude/codex o day chi bi indexer bo qua (tranh dem trung).
+
+    Returns (line, written): the line as a dict (None when it could not be made) and whether the file took it."""
+    rec = None
     try:
         if "who" not in metadata:
             stamp = who()
@@ -227,10 +230,10 @@ def _append_event(provider: str, model: str, tin: int, tout: int, cost, **metada
                "cost": None if cost is None else round(float(cost), 8), **metadata}
         with open(_EVENTS_PATH, "a", encoding="utf-8") as fh:
             fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
-        return rec
+        return rec, True
     except Exception:
         note_telemetry_error(metadata.get("execution"))
-        return None
+        return rec, False
 
 
 def _log_call(provider: str, model: str, tin: int, tout: int, cost, **metadata) -> None:
