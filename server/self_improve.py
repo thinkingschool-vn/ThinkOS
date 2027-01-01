@@ -1140,8 +1140,10 @@ class LoopFeature:
 
     async def cho_viec_nen(self) -> None:
         """Đợi vòng loop đang chạy nền xong (test và lúc tắt máy chủ)."""
-        while self._viec_nen:
-            await asyncio.gather(*list(self._viec_nen), return_exceptions=True)
+        # Only the unfinished ones: gather of finished tasks never gives control back, so the callbacks that empty
+        # the set would never run and this would spin for ever.
+        while running := [t for t in self._viec_nen if not t.done()]:
+            await asyncio.gather(*running, return_exceptions=True)
 
     async def run_cycle(self, brain: str, slug: str, reason: str = "manual") -> dict:
         """1 vòng của 1 loop: dựng prompt theo goal → chạy CLI cô lập → (mode auto) kiểm chứng

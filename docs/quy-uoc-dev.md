@@ -437,7 +437,7 @@ trước khi có loại đó trả "không" cho thứ nó không biết, hỏi n
 - `spend` trả số chứ không trả có/không: số thực hữu hạn từ 0 trở lên (int, float, Decimal, Fraction, số numpy) là
   hạn mức theo USD, nên `1` là một đô còn `True` là không giới hạn (vô cực cũng vậy); còn lại (`False`, `None`, chữ,
   số âm, NaN, số quá lớn cho float) là `0.0`, để nhà cấp quyền quên `return` thành dừng chứ không thành thả cửa. `access.spend_state(who, spent_today)` trả `ok`, `warn` (từ 80%, `SPEND_WARN_RATIO`) hay `stop` (chạm hạn mức;
-  hạn mức 0 là dừng ngay); `access.spend_verdict(limit, spent)` là phần tính thuần. Việc đếm tiền đã tiêu làm ở C3.
+  hạn mức 0 là dừng ngay); `access.spend_verdict(limit, spent)` là phần tính thuần. Tiền đã tiêu đếm ở `server/account_spend.py`, xem mục "ThinkOS Business".
 - Nhà cấp quyền ném lỗi: `""`, `""`, không, và `0.0` cho `spend` (chỉ xảy ra khi đã khai, vì loại không khai không bao
   giờ được hỏi). Lỗi trong lõi khi tính hạn mức: `0.0` nếu đã khai `spend`, ngược lại `None`, để gói cũ không chặn chat.
 - `background`: áp ở `server/account_background.py` (C7, mục "Việc nền của tài khoản" bên dưới). Việc Kanban đã xếp
@@ -454,7 +454,7 @@ trước khi có loại đó trả "không" cho thứ nó không biết, hỏi n
   Lõi cũ không hỏi loại mới nào, nên đường lùi không mất gì.
 - Chỗ áp quyền đến cùng tính năng ở các việc C3 đến C8; hợp đồng plugin (`plugin_api.contract()`) đã ghi các loại,
   khoá và cấp bậc mới. `inbox` đã áp ở C6 (mục "Hộp thư khách của tài khoản"), `background` ở C7 (mục "Việc nền của
-  tài khoản"); hai loại còn lại chưa chỗ nào gọi ngoài test (`tests/python/test_access_kinds.py`).
+  tài khoản"); `spend` và `model_limit` ở mục "ThinkOS Business"; `share` chưa chỗ nào gọi ngoài test (`tests/python/test_access_kinds.py`).
 
 ## Người quản trị một brain (từ 2026-12-30)
 
@@ -1224,6 +1224,62 @@ Nhóm chat team trước chỉ có chủ và agent. Giờ chủ thêm được n
   `team_decisions` không bao giờ trả tin của người và route ghim từ chối ghim nó. Tin của người không mở lượt agent,
   phán xử, việc hay đính kèm (`TeamRunner.post_member` chỉ lưu, phát và trả danh sách người cần báo).
 - Còn để sau: giao diện cho người, agent trả lời người bằng quyền của chính người gọi, đính kèm file của người.
+
+## ThinkOS Business: plugin `thinkos-business` (từ 2027-01-02)
+
+Plugin đi kèm, tắt sẵn. Nó là một nhà cấp quyền như mọi nhà cấp quyền khác: lõi hỏi, nó trả lời từ sổ của nó. Cách dùng
+cho người dùng ở [39 - ThinkOS Business](39-thinkos-business.md). Mã ở `system/plugins/thinkos-business/`.
+
+| Tệp | Giữ gì |
+|---|---|
+| `plugin.py`, `live.py` | Đăng ký với lõi; một sổ và một nhà cấp quyền cho cả tiến trình; gỡ quyền khi bộ não hay tài khoản AI mất |
+| `store.py` | Sổ `.business_people.json` trong `ctx.data_dir`: ghi nguyên tử, giữ 5 bản cũ, có `rev` |
+| `grants.py`, `provider.py` | Gộp quyền riêng với quyền các team; trả lời câu hỏi của lõi |
+| `rules.py`, `checks.py`, `errors.py` | Ai được làm gì với ai; kiểm đầu vào; câu báo lỗi và mã lỗi |
+| `people.py`, `offboard.py`, `own_ai.py` | Mời, khóa, cấp quyền, team; cho nghỉ; gói AI của chính người đó |
+| `known.py`, `views.py`, `sign_ins.py` | Những gì đang có trên máy; dữ liệu cho trang; ai đã đăng nhập gói của mình |
+| `routes.py`, `pages.py`, `page*.js`, `page.css`, `page.html` | Route `/ext/thinkos-business/` và trang Nhân viên, không có bước build |
+| `ai.js` | `window.JBAI` cho trang Models (khuôn ở `dashboard/ai-share-slot.js`) |
+
+**Trả lời câu hỏi nào.** Khai `background`, `spend`, `agent`, `ai_account`, `model_limit`. Trả lời thêm các loại cũ `route`,
+`socket`, `brain`, `brain_write`, `connection`, `model`, `channel`. Không khai `inbox`, `share`, `channel_account`,
+`brain_admin`, nên lõi tự trả "không". Chỉ `True` mới là được; không chắc thì "không". Sổ hỏng thì mọi người trừ chủ đều bị
+từ chối, riêng `model_limit` vẫn là có, vì "không" ở đó nghĩa là bỏ giới hạn. Thêm một loại câu hỏi thì thêm vào `KINDS`
+và vào `_member`, kèm test cả ca được lẫn ca bị từ chối.
+
+**`model_limit`.** Mọi lượt của nhân viên được giữ trong danh sách model đã cấp (`main._member_limited_cfg`). Danh sách chủ
+chọn (`ai_accounts.models`) là tên **thật sự được gửi đi**: model đã ngừng hiện bằng tên bản thay thế, vì cấp tên cũ thì
+lượt chạy bằng tên mới và bị từ chối. Model lõi chưa biết thì không đoán, từ chối.
+
+**Đồng hồ từng vòng (`server/round_meter.py`).** Vòng lặp công cụ ở `engine.py` báo mỗi vòng gọi model cho đồng hồ đã
+`bind`; hàm nhận ghi một dòng mức dùng, hỏi lại hạn mức và trả về lý do phải dừng. Vòng không có `usage` hay bị cắt giữa
+chừng thì ước lượng. Đồng hồ nghỉ trong lúc một công cụ chạy (`paused`), vì lượt gọi model bên trong có đường ghi riêng. Chỉ
+người có hạn mức mới có đồng hồ, và lượt của họ chạy engine Python, không qua Rust. Engine API mới hay vòng lặp mới phải gọi
+`begin`, `note` như các vòng đang có, nếu không người có hạn mức tiêu mà không ai đếm.
+
+**Đếm tiền (`server/account_spend.py`).** Tổng hôm nay lấy từ `usage-events.jsonl` một lần rồi cộng dồn trong bộ nhớ.
+`refusal(uid, provider, model)` là câu hỏi duy nhất trước và trong một lượt. `unpriced`: model không có giá trong
+`usage_pricing.json`. `unmeasured`: Claude Code đang trả bằng khóa API, chỉ biết tiền khi lượt đã xong. Khoảng trống đã biết:
+Grok và Codex chạy bằng khóa đặt trong môi trường tính là 0; lượt của bot không hỏi hạn mức, nên nhà cấp quyền nào mở
+`brain_admin` hay `channel_account` cho nhân viên phải tính tới điều đó.
+
+**Việc nền chờ hạn mức.** `account_background.spend_wait` hỏi trước khi chạy, `spend_stop` cho biết một lượt vừa bị hạn mức
+chặn hay dừng. Việc bảng và nhắc hẹn một lần ở nguyên trạng thái chờ và tự chạy lại; vòng lặp và nhắc hẹn lặp bỏ qua lần đó.
+Không lần nào tính là lỗi. Việc một lần bị dừng giữa chừng ba lần (`SPEND_STOPS_MAX`) thì dừng hẳn và hỏi người đặt một lần:
+việc bảng là `blocked` với `block_kind: limit`, nhắc hẹn là `paused`. Nhắc hẹn một lần đang `paused` hiện ở danh sách Lặp lại
+của trang Nhiệm vụ, vì đó là chỗ duy nhất có công tắc bật lại.
+
+**Gói của chính người đó.** Route `/plan-accounts/login-*` là của lõi; `ai_account` với `action: add` cho phép Claude, ChatGPT,
+Grok và không bao giờ cho Antigravity. Quyền trên một tài khoản AI gắn với `added_at`: đăng nhập lại dưới mã cũ không thừa
+hưởng quyền đã cấp. Cũng vậy, hồ sơ một người gắn với `since` của tài khoản.
+
+**Khoảng trống.** Bộ não bị xóa trong lúc plugin tắt thì quyền trên nó còn trong sổ; tạo lại đúng tên đó là quyền cũ có hiệu
+lực. Ngay sau khi khởi động lại, trang Công cụ có thể không hỏi trước khi tắt plugin.
+
+**Kiểm thử.** `python tests/run.py business` chạy cả phần Python và JS. `tests/python/_business.py` dựng một máy tạm với plugin
+bật: `boot()` cho `client(user_id)` để gọi route như một người thật. Sửa vào đường tiền thì chạy thêm `account_spend`,
+`round_meter`, `model_limit`. Thử bằng tay thì dùng thư mục dữ liệu tạm, **thư mục nhà rỗng** (không thì trang Models đọc đăng
+nhập Claude, ChatGPT thật của máy) và một nhà cung cấp giả chạy tại máy.
 
 ## Đếm số máy cài Javis (E5b, từ 2026-12-14)
 

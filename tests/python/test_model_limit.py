@@ -347,6 +347,36 @@ def broken(q):
 access.set_provider(broken, name="broken", kinds=("model_limit",))
 check("6. a provider that raises: limited", access.model_limited("lan") is True)
 
+# 7. What the owner picks from (ctx.ai_accounts): the names a turn really sends. A retired name runs its successor, so a
+# grant of it would refuse every turn.
+import ai_accounts        # noqa: E402
+
+set_model(catalog={"openrouter": ["google/gemini-2.0-flash", "cheap/model", "google/gemini-3.5-flash-lite"],
+                   "anthropic-cli": ["claude-opus-5-6", "opus"]})
+check("7. a retired name is offered as its successor, once",
+      ai_accounts.models("openrouter") == ["google/gemini-3.5-flash-lite", "cheap/model"], ai_accounts.models("openrouter"))
+check("7. any other name stays as it is", ai_accounts.models("anthropic-cli")
+      == main._card_models(cfgmod.read_settings()["model"], "anthropic-cli") != [], ai_accounts.models("anthropic-cli"))
+
+# 8. To staff a "bộ não" is a place for notes, and so are its rights: a model is called a model.
+import localefmt          # noqa: E402
+
+_was = localefmt.dat_ngon_ngu_yeu_cau("vi")
+said = [main._member_model_not_granted(), main._member_model_refusal("lan", {"model": {}}, "no-such-card"),
+        main._member_model_refusal("lan", cfgmod.read_settings(), "openai-oauth")]
+check("8. a refusal of a model does not speak of a brain", not any("bộ não" in s.lower() for s in said)
+      and all("model" in s.lower() for s in said), said)
+
+# 9. What a person reads names the page where rights are given, not a "user management" nobody finds in the menu.
+import mcp_hub            # noqa: E402
+import member_chat        # noqa: E402
+
+for source in (main, mcp_hub, member_chat):
+    text = Path(source.__file__).read_text(encoding="utf-8")
+    check(f"9. {source.__name__} names the Staff page", "phần quản lý người dùng" not in text
+          and "in user management" not in text and "turn user management" not in text)
+check("9. the two refusals", "trang Nhân viên" in mcp_hub._NOT_GRANTED[0] and "the Staff page" in mcp_hub._NOT_GRANTED[1])
+
 print()
 if _fails:
     print("FAIL:", len(_fails), _fails)

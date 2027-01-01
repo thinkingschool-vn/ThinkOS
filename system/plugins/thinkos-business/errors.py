@@ -56,6 +56,8 @@ CODES = {
                            "This connection is gone or cannot be given: {name}."),
     "unknown_ai_account": (400, "Tài khoản AI này không còn hoặc không cấp được: {name}.",
                            "This AI account is gone or cannot be given: {name}."),
+    "not_your_sign_in": (404, "Không có tài khoản AI này trong số tài khoản bạn tự đăng nhập.",
+                         "This is not one of the AI accounts you signed in yourself."),
     "models_without_account": (400, "Chọn model của thẻ {name} thì phải cấp một tài khoản AI của thẻ đó ở cùng chỗ.",
                                "To choose models of {name}, give an AI account of it in the same place."),
     "plan_needs_confirm": (400, "Nhiều người dùng chung một gói cá nhân nằm ngoài cách dùng thông thường của nhà cung "

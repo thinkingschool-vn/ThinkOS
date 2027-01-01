@@ -1077,6 +1077,7 @@ window.addEventListener("javis:i18n", () => {
 });
 
 function connect() {
+  if (_accountPaused) return;      // _lookIfStillPaused goes on when the account is open again
   // Chống nối trùng: connect() giờ được gọi từ HAI đường (chuỗi retry 3s của onclose, và
   // bộ hồi sức sau khi app màn hình chính bị iOS đóng băng nền). Hai đường cùng chạy mà
   // không có chốt này là hai socket song song, mọi tin nhắn về gấp đôi.
@@ -1144,11 +1145,37 @@ async function _checkLoginAfterRefusal() {
   if (Date.now() - _loginCheckAt < 15000) return;
   _loginCheckAt = Date.now();
   const s = await _fetchAuthStatus(1, 0);
+  if (s && s.authed && s.paused) { _pauseAccount(); return; }
   if (!(s && s.auth_required && !s.authed)) return;
   baoDutMang(false);
   await initAuthGate();
   const err = document.getElementById("authErr");
   if (_authedThisPage && err && authOverlay && authOverlay.classList.contains("open")) err.textContent = window.t("app.ws_login_lost");
+}
+// Signed in, but the account is paused: the app that manages people is off (2027-01-02). The server refuses the socket
+// then, which looked like a lost connection for ever. Say why, stop knocking, look once a minute.
+const PAUSE_LOOK_MS = 60000;
+let _accountPaused = false;
+function _pauseAccount() {
+  _accountPaused = true;
+  clearTimeout(_dutMangTimer); _dutMangTimer = null;
+  _sayPaused();
+  setTimeout(_lookIfStillPaused, PAUSE_LOOK_MS);
+}
+function _sayPaused() {
+  _dangBaoDutMang = true;          // hello and the sign-in form take this line away, as the one of a lost connection
+  showActivity(Icons.warn(window.t("app.account_paused")), true);
+  // Nothing is under way: no moving dots, no seconds.
+  activityEl?.querySelectorAll(".act-dots, .act-time").forEach(n => { n.style.display = "none"; });
+}
+// The refusal can come before the words do, and the language can change meanwhile.
+window.addEventListener("javis:i18n", () => { if (_accountPaused) _sayPaused(); });
+async function _lookIfStillPaused() {
+  const s = await _fetchAuthStatus(1, 0);
+  if (!s || (s.authed && s.paused)) { _pauseAccount(); return; }
+  _accountPaused = false;
+  // The menu, the brains and the chats were refused too: a new page has them all. Not over unsent text.
+  if (String(chatInput.value || "").trim()) connect(); else location.reload();
 }
 // The same check when an HTTP call gets 401 while the socket is still open (fetch-gop.js raises the event): the
 // session expired mid-use, so chat still answered but images and lists failed silently (2026-11-10).
@@ -1850,6 +1877,7 @@ let _luotDaDung = {}, _luotSeq = 0;
 let _dutMangTimer = null, _dangBaoDutMang = false;
 function baoDutMang(dut) {
   if (dut) {
+    if (_accountPaused) return;
     if (_dutMangTimer || _dangBaoDutMang) return;
     _dutMangTimer = setTimeout(() => {
       _dutMangTimer = null;
@@ -2123,6 +2151,7 @@ function sendMessage(text, opts) {
     else { try { newChat(); } catch (e) {} }   // new | reset -> hội thoại mới trên web
     return;
   }
+  if (_accountPaused) { chatInput.value = msg; ghiChuThoang(window.t("app.account_paused")); return; }
   if (!ws || ws.readyState !== WebSocket.OPEN) { if(opts && opts.adaptive){chatInput.value=msg;ghiChuThoang(window.t("app.ws_mat_ket_noi"));return;} giuTinKhiDutMang(msg); return; }
   // File còn ĐANG TẢI LÊN thì đợi nó xong rồi gửi, KHÔNG gửi thiếu. Trước đây dòng lọc
   // `a.path` bên dưới lặng lẽ bỏ file chưa tải xong: dán ảnh hay một đoạn văn dài rồi gõ câu
@@ -2158,6 +2187,7 @@ function sendMessage(text, opts) {
     ghiChuThoang(window.t("mpick.saving"));
     return;
   }
+  if (memberMustWait(msg)) return;
   // Trích dẫn (0.171.0): đoạn trích đứng ở đầu tin dạng "> ...", là một phần chữ của tin. Chỉ gắn vào
   // tin thường, không gắn vào lệnh "/" và lượt tự động, rồi xoá chip để tin sau không mang theo nữa.
   if (_quote && window.JavisQuote && _slash.type === "passthrough" && !(opts && opts.adaptive)) {
@@ -3316,6 +3346,14 @@ function appendUserMessage(text, attachments, ts, via) {
   vaAnhHong(div);
   chatAppend(div); scrollBottom(true);
   return div;   // 2026-11-30: callers draw on it (the assistant's emoji chips, the voice receipt)
+}
+// A staff account cannot add to a running answer (member_chat.ACTIONS): its message was refused and gone. It stays in the
+// box, with the reason.
+function memberMustWait(msg) {
+  if (_tuGiong || handsFree || !window.JavisAccount?.member() || !(savedSessionId && turns[savedSessionId]?.running)) return false;
+  if (!chatInput.value.trim()) chatInput.value = msg;
+  ghiChuThoang(window.t("app.wait_for_answer"));
+  return true;
 }
 // 0.206.0: send more while Javis is working. The message is stored and shown at once; its small status line follows
 // what the server reports: read by the running turn, or waiting to run right after it.

@@ -61,6 +61,11 @@
     var d = new Date(sec * 1000);
     return { date: isoOf(d), time: hmOf(d) };
   }
+  function momentOf(sec) {
+    var I = typeof window !== "undefined" && window.JavisI18n;
+    return sec ? new Date(sec * 1000).toLocaleString((I && I.locale && I.locale()) || "vi-VN",
+      { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
+  }
   function everyMin(m) {
     m = Number(m || 0);
     if (!m) return "";
@@ -121,9 +126,9 @@
         var rep = repText(r), paused = r.status === "paused", ts = stamp(r.due_at);
         var title = r.label || r.text || "";
         var mode = r.mode === "notify" ? "remind" : "do", rwho = whoOf("r:" + r.id, r.created_by, r.agent);
-        if (rep) {
+        if (rep || paused) {      // a paused one-off is listed here too, or nothing could turn it on again
           // Issue 1480: runs skipped because an earlier one was late or long show next to the schedule.
-          var sc = rep + (Number(r.missed_total) > 0 ? " · " + tw("nv.rep.missed", { n: Number(r.missed_total) }) : "");
+          var sc = (rep || momentOf(r.due_at)) + (Number(r.missed_total) > 0 ? " · " + tw("nv.rep.missed", { n: Number(r.missed_total) }) : "");
           recurring.push({ id: "r:" + r.id, src: "reminder", ref: r.id, title: title, who: rwho, sc: sc, next: r.due_at || 0,
             on: !paused, running: !!r.running, mode: mode, raw: r });
         }

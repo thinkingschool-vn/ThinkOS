@@ -2295,6 +2295,8 @@
       fd.append("brain", fbrain());
       try { return await (await fetch(url, { method: "POST", body: fd })).json(); } catch (e) { return { error: e.message }; }
     };
+    // A plugin may bring its own page: the menu gets or loses the item now, not at the next reload.
+    const menuAgain = () => window.JavisReloadPluginMenu && window.JavisReloadPluginMenu();
     async function toggle(p, btn, confirmed) {
       if (p.enabled && p.holds_accounts && !confirmed) { holderSheet(p, false); return; }
       if (btn) btn.disabled = true;
@@ -2304,6 +2306,7 @@
       else if (r && r.note) alert(r.note);
       else toast(tt(p.enabled ? "cs.pl_t_off" : "cs.pl_t_on", { ten: p.name }));
       await load();
+      menuAgain();
     }
     // Remove does not delete the files of the install: the code tree is read-only on Docker, and a git pull would bring
     // them back. The plugin is marked removed and its tools leave every brain.
@@ -2314,6 +2317,7 @@
       if (removed) toast(tt("cs.pl_t_removed", { ten: p.name }), () => setRemoved(p, false));
       else toast(tt("cs.pl_t_restored", { ten: p.name }));
       await load();
+      menuAgain();
     }
     async function machineAction(id, what) {
       try {

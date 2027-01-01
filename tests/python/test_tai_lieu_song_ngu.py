@@ -29,6 +29,7 @@ R = pathlib.Path(ROOT)
 
 # Cặp bản gốc <-> bản dịch. Thêm một trang dịch = thêm một dòng ở đây.
 CAP = [
+    ("docs/39-thinkos-business.md", "docs/en/39-thinkos-business.md"),
     # ThinkOS: README gốc là tiếng Việt, bản tiếng Anh nằm cạnh.
     ("README.md", "README.en.md"),
     ("QUICKSTART.md", "QUICKSTART.en.md"),
