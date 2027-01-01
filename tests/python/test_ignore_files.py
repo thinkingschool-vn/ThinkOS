@@ -131,6 +131,20 @@ sot_git = [p for p in NHAY_CAM + CHAY + NANG if not git_ignore(p)]
 check(f"git bỏ qua hết {len(NHAY_CAM + CHAY + NANG)} đường dẫn trên"
       + (f" (SÓT: {sot_git})" if sot_git else ""), not sot_git)
 
+# One list, kept twice: what the server writes into server/ (STATE_DIR by default) belongs in neither git nor the image.
+git_lines, docker_lines = ({line.strip() for line in text if line.startswith("server/")}
+                           for text in ((ROOT / ".gitignore").read_text(encoding="utf-8").split("\n"), DOCKERIGNORE))
+one_side = sorted(git_lines ^ docker_lines)
+check(f"the {len(git_lines)} lines for server/ are the same in .gitignore and .dockerignore"
+      + (f" (ONLY IN ONE: {one_side})" if one_side else ""), not one_side)
+state_names = ["server/firings.sqlite3-wal", "server/login_vault.sqlite3", "server/customer_conversations.sqlite3",
+               "server/.setup_token", "server/webhooks.json", "server/tool_results.sqlite3", "server/browsers/x"]
+loose_names = [p for p in state_names if not git_ignore(p) or not docker_loai(p, DOCKERIGNORE)]
+check("both lists cover them" + (f" (MISSING: {loose_names})" if loose_names else ""), not loose_names)
+source = subprocess.run(["git", "ls-files", "server"], cwd=ROOT, capture_output=True, text=True).stdout.split()
+lost = [p for p in source if docker_loai(p, DOCKERIGNORE) and p != "server/share_links.json"]
+check("the image gets all source of server/" + (f" (LEFT OUT: {lost[:5]})" if lost else ""), not lost)
+
 # Every state file secret_guard.py refuses the AI is a secret by definition, so it must also stay out of git and the
 # image. Read from secret_guard itself: .auth_stamp.json, .sessions_meta.json and the security log were added there
 # (2026-11-09) without ignore entries, and the gap only showed as a flaky "untracked artifact" failure in CI.

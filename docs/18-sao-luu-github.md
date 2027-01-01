@@ -73,6 +73,8 @@ Mỗi lượt đồng bộ làm 4 việc theo thứ tự:
 3. **Áp kết quả** về thư mục brains của máy (file vừa sửa tay ngay trong lúc đồng bộ sẽ không bị đè - máy giữ bản của bạn, vòng sau tự hoà tiếp).
 4. **Đẩy lên** GitHub (đẩy thường, KHÔNG force). Nếu máy khác vừa đẩy chen ngang, Javis tự kéo về hoà tiếp rồi đẩy lại.
 
+Lần đầu một lượt đồng bộ mang việc tự chạy (vòng lặp, nhắc hẹn, việc trên trang Việc) từ máy khác vào một bộ não, bộ não đó chờ bạn cho phép trên máy này: mở trang **Việc** và bấm **Cho phép tự chạy**. Các lượt sau không hỏi lại.
+
 Ghi chú an toàn của cơ chế:
 
 - Token **không** được lưu vào brain hay đẩy lên repo. Nó nằm trong `settings.json` nội bộ (đã git bỏ qua). Thông báo lỗi cũng tự che token.
@@ -131,10 +133,12 @@ Không cần thao tác git tay: cài Javis, vào **Tự học → ⇅ Đồng b�
 
 ## Xử lý file .conflict-*
 
-Khi hai máy sửa cùng một file giữa hai lần đồng bộ, bạn sẽ thấy thêm file dạng `ten-file.conflict-local-20260702-101530.md` cạnh file gốc:
+Khi hai máy sửa cùng một file giữa hai lần đồng bộ, bạn sẽ thấy thêm file dạng `ten-file.conflict-local-20260702-101530-1a2b3c4d.md` cạnh file gốc:
 
 - File gốc = bản THẮNG (bản có lần sửa mới hơn).
 - File `.conflict-*` = bản THUA, giữ nguyên nội dung để bạn so và gộp tay nếu cần.
+- Bạn sửa một file đúng lúc đồng bộ đang chạy thì bản của bạn giữ nguyên, bản từ máy kia lưu thành file `.conflict-*`.
+- Bản `.conflict-*` của một vòng lặp không bao giờ tự chạy.
 - Xem xong thì xoá file `.conflict-*` đi (nó cũng đồng bộ giữa các máy như file thường).
 
 ## Lưu ý an toàn

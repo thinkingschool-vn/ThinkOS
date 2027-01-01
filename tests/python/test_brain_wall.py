@@ -323,11 +323,16 @@ else:
     bw.set_shared(B, True)
     check("a shared brain is read, not changed", run("cat", str(B / "notes/x.md"))[0] == 0
           and run("sh", "-c", f"echo x > '{B}/new.md'")[0] != 0 and not (B / "new.md").exists())
+    for name in ("accepted_brains.json", "accepted_brains.made", "brains-backup.sent", "update_state.json"):
+        (STATE / name).write_text("{}", encoding="utf-8")
+        check(f"{name} is written by Javis alone", run("sh", "-c", f"echo x > '{STATE / name}'")[0] != 0
+              and run("rm", str(STATE / name))[0] != 0 and (STATE / name).read_text("utf-8") == "{}")
     bw.set_shared(C, True)
     TOMBS = BRAINS / ".javis-tombstones"
     TOMBS.mkdir(exist_ok=True)
+    before = {f.name: f.read_bytes() for f in TOMBS.iterdir()}       # the sync above may have brought some here
     check("nor deleted through the sync, with every other brain open", run("sh", "-c", f"echo x > '{TOMBS}/Brain.json'")[0] != 0
-          and not list(TOMBS.iterdir()) and run("cat", str(STATE / "conversations.db"))[0] != 0)
+          and {f.name: f.read_bytes() for f in TOMBS.iterdir()} == before and run("cat", str(STATE / "conversations.db"))[0] != 0)
     bw.set_shared(C, False)
     bw.set_shared(B, False)
     check("a folder the owner attached", run("sh", "-c", "cat x.md && echo 1 > y && rm y", cwd=C / "notes")[0] == 0

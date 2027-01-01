@@ -588,6 +588,7 @@ def create(user_id, parent, name="", brains_dir=None) -> dict:
             raise OwnSubBrainError("no_name")
         root = base / folder
         root.mkdir(parents=True)
+        was_accepted = accepted_brains.accepts_name(folder)
         try:
             scaffold = _hooks.get("scaffold")
             if scaffold is not None:
@@ -599,7 +600,8 @@ def create(user_id, parent, name="", brains_dir=None) -> dict:
             _write_key(root, {"id": uid, "since": since})
             _set_record(root, {"id": uid, "since": since, "ino": _ino(root)})
         except BaseException:
-            accepted_brains.forget(folder)
+            if not was_accepted:
+                accepted_brains.forget(folder)
             raise
         finally:
             changed = _hooks.get("changed")

@@ -161,6 +161,7 @@ import ops_index_watch   # keeps every brain's Javis/index.md current, cheaply
 import plugins_host   # hệ PLUGIN: thư mục Python thả vào, tự thêm tool/hook cho mọi engine qua hub
 import locked_slots   # 2026-12-21: locked menu items for paid features, and their intro page state
 import web_security   # chống CSRF-to-localhost + DNS-rebinding cho web API cục bộ
+import self_starting  # what in a brain would start by itself, read from its files
 import security_log   # account security log: sign-ins, account changes, outside edits (2026-11-09)
 import login_guard   # who a wrong password is counted against, and a rush of them (2026-12-23)
 import session_sockets  # an open WebSocket ends with the sign-in session that opened it (2026-12-21)
@@ -11663,6 +11664,11 @@ async def _settings_set(section, data, ai_box):
 # Dùng được nhiều máy (local + VPS) chung 1 repo: các máy tự khớp nhau qua repo.
 # UI + hướng dẫn ở trang Tự học (console.js renderLearn). Token lưu settings.json (gitignored).
 # ============================================================
+def _sync_mirror() -> Path:
+    """The copy of the brains that the GitHub sync works with (apart from the git of each brain)."""
+    return cfgmod.STATE_DIR / "brains-backup"
+
+
 def _do_backup(brain: str = "") -> dict:
     """Đồng bộ 2 CHIỀU toàn bộ thư mục brains với repo GitHub. Tham số brain giữ cho
     tương thích chữ ký cũ nhưng KHÔNG dùng - luôn đồng bộ cả BRAINS_DIR.
@@ -11673,7 +11679,7 @@ def _do_backup(brain: str = "") -> dict:
     if not (b.get("repo_url") and tok):
         return {"ok": False, "error": localefmt.chu("Chưa chọn repository để đồng bộ. Kết nối GitHub rồi chọn một repository riêng tư.",
                                                     "No repository to sync with yet. Connect GitHub, then pick a private repository.")}
-    mirror = str(cfgmod.STATE_DIR / "brains-backup")   # repo mirror riêng (tránh nested git từng brain)
+    mirror = str(_sync_mirror())
     res = git_brain.sync_brains(BRAINS_DIR, mirror, b["repo_url"], tok, b.get("branch") or "main",
                                 trash_dir=str(cfgmod.STATE_DIR / "brain-trash"),
                                 protected_names={_default_brain_dir().name},
@@ -11692,6 +11698,8 @@ def _do_backup(brain: str = "") -> dict:
             bits.append(f"{len(res['conflicts'])} xung đột (giữ cả 2 bản)")
         if res.get("restored"):
             bits.append("khôi phục từ backup")
+        if res.get("not_copied"):
+            bits.append(f"⚠ {res['not_copied']} mục chưa đọc được nên chưa sao lưu: " + ", ".join(res["not_copied_sample"][:2]))
         detail = (" · " + ", ".join(bits)) if bits else ""
         cfg["backup"]["last_status"] = "✓ Đồng bộ 2 chiều " + localefmt.now().strftime("%H:%M %d/%m") + detail
     else:
@@ -13546,13 +13554,12 @@ async def new_brain(name: str = Form(...), parent: str = Form("")):
             }.get(why) or localefmt.chu("Bộ não chính không hợp lệ", "Invalid main brain")
             return JSONResponse({"ok": False, "error": msg, "code": why}, status_code=404 if why == "missing" else 400)
     try:
-        ACCEPTED_BRAINS.made_here(root)
         _ensure_brain_scaffold(root)
         if parent_folder:
             sub_brain.write_parent(root, parent_folder)
         brain_wall.accept_parent(root, new=True)
+        ACCEPTED_BRAINS.made_here(root)     # last: a brain that could not be made changes nothing in the list
     except Exception as e:
-        ACCEPTED_BRAINS.forget(safe)
         return JSONResponse({"ok": False, "error": str(e)}, status_code=500)
     finally:
         _brain_paths_changed()
@@ -13861,12 +13868,8 @@ def brain_export_file(id: str = Query("")):
 
 def _after_brain_import(res: dict) -> None:
     git_brain.clear_tombstone(BRAINS_DIR, res["name"])   # a brain once deleted under this name must not be swept again
+    _ensure_brain_scaffold(Path(res["path"]))
     ACCEPTED_BRAINS.made_here(res["path"])     # the import has switched its loops, reminders and plugins off
-    try:
-        _ensure_brain_scaffold(Path(res["path"]))
-    except Exception:
-        ACCEPTED_BRAINS.forget(res["name"])
-        raise
 
 
 def _brain_import_error(e: Exception):
@@ -21710,6 +21713,8 @@ def _waiting_brains() -> list:
     for root in _known_roots():
         try:
             count = 0 if ACCEPTED_BRAINS.accepts(root) else _self_running_work(str(Path(root).resolve()))
+            if not count and ACCEPTED_BRAINS.waits_since_sync(root):
+                count = len(self_starting.items(root))      # also a job of a board that is switched off here
             if count:
                 out.append({"path": root, "label": brain_label.display(Path(root)), "count": count})
         except Exception as e:  # noqa: BLE001 - one brain that cannot be read does not hide the others
@@ -21721,6 +21726,9 @@ def _seed_accepted_brains() -> None:
     """The first start with the list of accepted brains on a server that was used before. What ran goes on. Loops only ran
     in brains that were registered (loop_config.json), so in others an enabled one has to wait, or is named to the owner
     when its brain had other work that ran."""
+    synced = git_brain.brains_in(_sync_mirror())
+    if ACCEPTED_BRAINS.needs_synced:
+        ACCEPTED_BRAINS.remember_synced(synced)
     if not ACCEPTED_BRAINS.needs_seed:
         return
     registered = {str(Path(_brain_root(b)).resolve()) for b in loop_feature.scheduler_brains()}
@@ -21741,7 +21749,7 @@ def _seed_accepted_brains() -> None:
             begin += [f"{name} ({brain_label.display(Path(folder))})" for name in loops]
         else:
             left_out.append(folder)
-    ACCEPTED_BRAINS.seed(seeded, left_out)
+    ACCEPTED_BRAINS.seed(seeded, left_out, [*registered, *boards, *(Path(BRAINS_DIR) / name for name in synced)], synced)
     if begin:
         names = ", ".join(begin)
         damaged_store.say(localefmt.chu(
@@ -21775,9 +21783,18 @@ def _self_running_work(root: str) -> int:
 
 
 async def _tell_of_waiting_brains() -> None:
-    """The bell, once for each brain, when something in it would have started by now."""
+    """The bell, once for each brain: when something in it would have started by now, or the sync has brought work into it."""
     for brain in await asyncio.to_thread(_waiting_brains):
-        if await _has_due_work(str(Path(brain["path"]).resolve())) and await asyncio.to_thread(ACCEPTED_BRAINS.first_time_told, brain["path"]):
+        if await asyncio.to_thread(ACCEPTED_BRAINS.waits_since_sync, brain["path"]):
+            if await asyncio.to_thread(ACCEPTED_BRAINS.first_time_told, brain["path"]):
+                name = brain["label"]
+                await _loop_notify(localefmt.chu(
+                    f"Đồng bộ GitHub đã mang việc tự chạy từ máy khác vào bộ não {name}, nên bộ não này đang chờ bạn cho phép "
+                    "trên máy này. Mở trang Việc và bấm Cho phép tự chạy.",
+                    f"The GitHub sync brought work that runs by itself from another machine into the brain {name}, so this brain "
+                    "waits for you to allow it on this machine. Open the Tasks page and press Allow automatic runs."),
+                    source="schedules")
+        elif await _has_due_work(str(Path(brain["path"]).resolve())) and await asyncio.to_thread(ACCEPTED_BRAINS.first_time_told, brain["path"]):
             name = brain["label"]
             await _loop_notify(localefmt.chu(
                 f"Bộ não {name} có việc tới giờ chạy nhưng đang chờ bạn cho phép trên máy này. Mở trang Việc và bấm Cho "

@@ -63,8 +63,10 @@ LIB = LAUNCHER.with_name("brain_lib")         # what Python programs behind the 
 _JOB_CHANNELS = frozenset({"background", "reminder", "kanban", "loop", "team", "pulse", "scout"})
 # What the state folder keeps of every brain in one place: these, and every database directly in it (chats, inbox, Kanban,
 # Teams, workflow runs, the search indexes...). The server reads them; no engine does.
-_STORES = ("brains-backup", "brain-trash", "purge-trash", "chatbot-logs", "chat_jobs.json", "inbox.json",
-           "gate-transcripts.json", "gate-notes.json", "gate-jobs.json", "zalo_voice_transcripts.json")
+_STORES = ("backup", "brains-backup", "brain-trash", "purge-trash", "chatbot-logs", "chat_jobs.json", "inbox.json",
+           "gate-transcripts.json", "gate-notes.json", "gate-jobs.json", "zalo_voice_transcripts.json",
+           # what only Javis writes: who may run work by itself, how far the sync and an update got
+           "accepted_brains.json", "accepted_brains.made", "brains-backup.sent", "update_state.json")
 _DATABASES = ("conversations.db", "customer_conversations.sqlite3", "kanban.sqlite3", "team.sqlite3",
               "workflow_runs.sqlite3", "tool_results.sqlite3", "memory_index.db", "wiki_recall.db", "agent_recall.db")
 _DATABASE = re.compile(r"^(.+\.(?:db|sqlite3?))(?:[-.].*)?$")
