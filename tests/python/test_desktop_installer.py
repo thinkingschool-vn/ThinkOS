@@ -57,9 +57,11 @@ check("javis-setup.iss starts with a UTF-8 BOM (Vietnamese messages)", iss_raw.s
 
 # ---- open without restarting ----
 server_up = vbs.split("Function ServerUp()", 1)[-1].split("End Function", 1)[0]
-check("CANARY: open-javis.vbs only calls start-javis.vbs (which kills the running server) when /health fails",
+answers = vbs.split("Function Answers(path)", 1)[-1].split("End Function", 1)[0]
+check("CANARY: open-javis.vbs only calls start-javis.vbs (which kills the running server) when neither /healthz nor /health answers",
       re.search(r'If ServerUp\(\) Then\s+OpenWindow\s+Else\s+sh\.Run "wscript\.exe //nologo """ & root & "\\start-javis\.vbs"" /open"',
-                vbs) is not None and "/health" in server_up and "http.Status = 200" in server_up)
+                vbs) is not None and 'Answers("/healthz")' in server_up and 'Answers("/health")' in server_up
+      and "http.Status = 200" in answers)
 check("open-javis.vbs opens an app window (--app=) with a default-browser fallback",
       "--app=" in vbs and "sh.Run url, 1, False" in vbs)
 check("open-javis.vbs honours JAVIS_PORT", "JAVIS_PORT" in vbs)

@@ -26,22 +26,38 @@ Else
   sh.Run "wscript.exe //nologo """ & root & "\start-javis.vbs"" /open", 0, False
 End If
 
+' thinkos-server answers /healthz from its first moment, /health only once Python is ready behind it. Starting
+' ThinkOS again in between would end the one that is starting.
 Function ServerUp()
+  ServerUp = Answers("/healthz")
+  If Not ServerUp Then ServerUp = Answers("/health")
+End Function
+
+Sub WaitReady()
+  Dim i
+  For i = 1 To 45
+    If Answers("/health") Then Exit Sub
+    WScript.Sleep 1000
+  Next
+End Sub
+
+Function Answers(path)
   Dim http
-  ServerUp = False
+  Answers = False
   On Error Resume Next
   Set http = CreateObject("MSXML2.ServerXMLHTTP.6.0")
   http.setTimeouts 2000, 2000, 2000, 2000
-  http.Open "GET", url & "/health", False
+  http.Open "GET", url & path, False
   http.Send
   If Err.Number = 0 Then
-    If http.Status = 200 Then ServerUp = True
+    If http.Status = 200 Then Answers = True
   End If
   Err.Clear
   On Error GoTo 0
 End Function
 
 Sub OpenWindow()
+  WaitReady
   ' App window (no address bar, own taskbar entry): Edge ships with every Windows 10/11,
   ' then Chrome, then whatever the default browser is.
   Dim cands, c

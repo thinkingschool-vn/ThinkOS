@@ -56,7 +56,7 @@ with patch.dict(os.environ, {"JAVIS_NAME": "javis"}):
         check("has_systemd: the exact unit is found", updater.has_systemd() is True)
 
 if hasattr(os, "getuid"):
-    a = SimpleNamespace(old_sha="abc123", old_version="0.1.0", target="0.2.0", port="7778", server_pid=42)
+    a = SimpleNamespace(old_sha="abc123", old_version="0.1.0", target="0.2.0", port="7778", server_pid=42, no_backup=False)
     cmd = updater._systemd_worker_command(a, "javis-shop")
     check("worker: started as its own transient unit, outside the service's cgroup",
           cmd[0] == "systemd-run" and any(x.startswith("--unit=javis-update-") for x in cmd))
@@ -66,6 +66,9 @@ if hasattr(os, "getuid"):
     check("worker: same arguments plus --systemd-worker, so it does not split again",
           cmd[-1] == "--systemd-worker" and cmd[cmd.index("--old-sha") + 1] == "abc123"
           and cmd[cmd.index("--target") + 1] == "0.2.0" and cmd[cmd.index("--server-pid") + 1] == "42")
+    a.no_backup = True
+    check("worker: the choice to go without a backup goes along",
+          "--no-backup" in updater._systemd_worker_command(a, "javis-shop"))
 
     ran = []
     with patch.object(updater, "service_mode", lambda *x, **k: "systemd"), \
@@ -107,7 +110,7 @@ if hasattr(os, "getuid"):
 
     OK = SimpleNamespace(returncode=0, stdout="", stderr="")
     NO_BUS = SimpleNamespace(returncode=1, stdout="", stderr="Failed to connect to bus: No medium found")
-    a = SimpleNamespace(old_sha="abc123", old_version="0.1.0", target="0.2.0", port="7777", server_pid=42)
+    a = SimpleNamespace(old_sha="abc123", old_version="0.1.0", target="0.2.0", port="7777", server_pid=42, no_backup=False)
 
     seen = []
     with patch.object(updater.os, "geteuid", lambda: 1000), \
