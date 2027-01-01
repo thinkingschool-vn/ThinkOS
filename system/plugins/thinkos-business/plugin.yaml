@@ -6,7 +6,7 @@ description: Mời người khác vào dùng chung ThinkOS. Chia team, chọn ai
 description_en: "Invite other people into your ThinkOS. Make teams, choose who may use what, and set a daily spending limit. Turn it on, then open Staff in the System menu."
 author: ThinkOS (bundled)
 enabled: false
-min_mode: readonly
+min_mode: full
 tools: []
 hooks: []
 page: ""
