@@ -163,8 +163,15 @@ def validate_cron(expr: str) -> str:
 
 def cron_next(expr: str, after_epoch: float, tz: tzinfo) -> float:
     """Epoch (giây) của lần chạy kế tiếp sau 'after_epoch', tính theo timezone tz."""
-    after = datetime.fromtimestamp(float(after_epoch), tz)
-    return CronExpr(expr).next_after(after).timestamp()
+    cron, now = CronExpr(expr), float(after_epoch)
+    at = datetime.fromtimestamp(now, tz)
+    while True:
+        at = cron.next_after(at)
+        # When the clocks go back one hour comes twice, and the first of the two may have passed already.
+        for fold in (0, 1):
+            then = at.replace(fold=fold).timestamp()
+            if then > now:
+                return then
 
 
 # ── Đọc cron thành lời ────────────────────────────────────────────────────────

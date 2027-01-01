@@ -572,7 +572,12 @@ async def cancel(uid, kind, brain, item_id) -> dict:
         def go_loop():
             lp = lf.get_loop(root, item_id)
             return bool(lp) and mine(lp, uid) and lf.delete_loop(root, item_id)
-        return {"ok": True} if await asyncio.to_thread(go_loop) else missing
+        try:
+            return {"ok": True} if await asyncio.to_thread(go_loop) else missing
+        except OSError as e:
+            print(f"[loops] {item_id} is not deleted: {type(e).__name__}: {e}", file=sys.stderr)
+            return {"ok": False, "error": localefmt.chu("Chưa xoá được, tệp đang được dùng. Thử lại sau.",
+                                                        "Could not delete it, the file is in use. Try again later.")}
     return missing
 
 

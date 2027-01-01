@@ -52,10 +52,13 @@ from __future__ import annotations
 
 import localefmt   # múi giờ theo cấu hình, thay UTC+7 nhúng cứng
 import asyncio
+import contextlib
 import sys
 import json
 import kept
 import re
+import secrets
+import threading
 import time
 import unicodedata
 from dataclasses import dataclass
@@ -68,6 +71,10 @@ import fastyaml
 from fastapi import APIRouter, Form, Query
 
 from claude_cli import claude_engine, cancel_all, _empty_mcp_file
+import accepted_brains
+import damaged_store
+import schedule_clock
+import thinkos_line
 import aux_engine   # engine viec nen theo model phu nguoi dung chon
 import job_scorecard
 import install_ping   # daily install count (on activity)
@@ -78,6 +85,9 @@ import verify_rubric   # the six criteria of every independent check (after Harn
 import memory_control   # #1165: background writers are not stamped with a chat source
 import channel_context   # bóc khối JAVIS_* trước khi báo Telegram - kênh chữ, không phải web
 
+# One reader and writer of loop-state.json at a time: both happen on worker threads.
+_STATE_LOCK = threading.RLock()
+_TO_RESET: set = set()      # damaged state files that no new one could be written for yet
 LEGACY_SLUG = "vong-lap-goc"
 # Dấu "đã migrate loop_config.json" ghi thẳng vào chính file đó. Có dấu này thì KHÔNG dựng lại
 # loop legacy nữa, kể cả khi người dùng đã xoá nó (xem ensure_migrated).
@@ -152,6 +162,18 @@ def _in_quiet_hours(spec: str, hour: int) -> bool:
     return (a <= hour < b) if a < b else (hour >= a or hour < b)
 
 
+def _slot(st: dict) -> str:
+    """Names one round of a loop: the end of the round before it, and which loop of this name it is (`_born`)."""
+    last = str(float(st.get("last_run") or 0))
+    return f"{last}@{st['born']}" if st.get("born") else last
+
+
+def _born() -> dict:
+    """The state of a loop that has none yet. Its id tells a loop that is made again under an old name from the deleted
+    one."""
+    return {"born": secrets.token_hex(8)}
+
+
 def _accepts(fn, name: str) -> bool:
     """`fn` takes keyword `name` (or **kwargs). Lets a report hook gain fields without breaking test fakes."""
     import inspect
@@ -160,6 +182,10 @@ def _accepts(fn, name: str) -> bool:
     except (TypeError, ValueError):
         return False
     return any(p.name == name or p.kind is p.VAR_KEYWORD for p in ps)
+
+
+def _is_state(data) -> bool:
+    return isinstance(data, dict) and all(isinstance(entry, dict) for entry in data.values())
 
 
 @dataclass
@@ -196,6 +222,8 @@ class LoopDeps:
     # verification run stays on the background model. None = the background model, as before.
     agent_job_spec: Optional[Callable[[str, str], Optional[dict]]] = None
     aux_swap_spec: Optional[Callable] = None
+    # () -> the brains in which work may start by itself (main._background_brains). None = those that are known here.
+    brains: Optional[Callable[[], List[str]]] = None
 
 
 _AGENT_SLUG = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,119}")
@@ -239,6 +267,7 @@ class LoopFeature:
         }
         self.lock = asyncio.Lock()           # THỰC THI TUẦN TỰ: 1 vòng/lúc trên toàn hệ
         self._viec_nen: set = set()   # vòng loop đang chạy nền (xem _chay_nen)
+        self._skipped: set = set()      # loops whose state cannot be read and has been logged
         self._running: Optional[Tuple[str, str]] = None   # (brain_root_resolved, slug) đang chạy
         self._migrated = False
         self.router = self._make_router()
@@ -471,12 +500,23 @@ class LoopFeature:
         fp = self._loop_path(brain, slug)   # chặn traversal: chỉ xoá file NGAY TRONG loops/
         if fp is None or not fp.exists():
             return False
-        fp.unlink()
-        st = self.read_state(brain)
-        if slug in st:
-            st.pop(slug, None)
-            self._write_state(brain, st)
+        with _STATE_LOCK:
+            # The state first: one that stayed would be taken for the state of the next loop of this name.
+            before = self.read_state(brain)
+            self._forget_state(brain, slug)
+            try:
+                fp.unlink()
+            except OSError:
+                if slug in before:          # the loop is still there: without its state it would run at once
+                    self._write_state(brain, before)
+                raise
         return True
+
+    def _forget_state(self, brain: str, slug: str) -> None:
+        with _STATE_LOCK:
+            state = self.read_state(brain)
+            if slug in state:
+                self._write_state(brain, {name: st for name, st in state.items() if name != slug})
 
     def move_loop(self, from_brain: str, to_brain: str, slug: str) -> dict:
         """Dời 1 loop (file .md) sang brain khác, giữ NGUYÊN tên file + nội dung + trạng thái.
@@ -514,43 +554,67 @@ class LoopFeature:
                                                         f"could not write the target file: {type(e).__name__}: {e}")}
         # Dời entry state runtime (last_run/runs_today/fail_streak) để đích không nổ lại ngay.
         try:
-            src_state = self.read_state(from_brain)
-            entry = src_state.get(slug)
-            if entry is not None:
-                dst_state = self.read_state(to_brain)
-                dst_state[slug] = entry
-                self._write_state(to_brain, dst_state)
+            with _STATE_LOCK:
+                src_state = self.read_state(from_brain)
+                entry = src_state.get(slug)
+                if entry is not None:
+                    dst_state = self.read_state(to_brain)
+                    dst_state[slug] = entry
+                    self._write_state(to_brain, dst_state)
         except Exception:
             pass   # state phù du: dời không được thì đích chạy như loop mới, không sao
-        self.delete_loop(from_brain, slug)   # xoá file + entry state nguồn (đích đã ghi xong)
+        try:
+            self.delete_loop(from_brain, slug)   # xoá file + entry state nguồn (đích đã ghi xong)
+        except OSError as e:
+            try:
+                dst_fp.unlink(missing_ok=True)       # not in two brains at once: both would run
+                self._forget_state(to_brain, slug)
+            except OSError as left:
+                e = f"{e}; {left}"
+            return {"ok": False, "error": localefmt.chu(f"không xoá được ở brain nguồn: {e}",
+                                                        f"could not remove it from the source brain: {e}")}
         self.register_brain(to_brain)
         return {"ok": True}
 
     # ══════════════════════ state runtime: Javis/loop-state.json ══════════════════════
 
     def read_state(self, brain: str) -> dict:
-        try:
-            p = self._state_path(brain)
-            if p.exists():
-                data = json.loads(p.read_text(encoding="utf-8"))
-                if isinstance(data, dict):
-                    return data
-        except Exception:
-            pass
-        return {}
+        """A damaged file is put aside (damaged_store.py). The loops then wait one interval, or all of them would be due
+        at once. OSError when the file cannot be read, so that no caller writes an empty state over it."""
+        path = self._state_path(brain)
+        with _STATE_LOCK:
+            data, damaged = damaged_store.read(path, _is_state)
+            if damaged:
+                _TO_RESET.add(path)
+            if path in _TO_RESET:
+                now = time.time()
+                data = {lp["slug"]: {"last_run": now, **_born()} for lp in self.list_loops(brain)}
+                self._write_state(brain, data)
+                _TO_RESET.discard(path)
+        return data or {}
 
     def _write_state(self, brain: str, state: dict) -> None:
-        try:
-            self.deps.atomic_write_text(self._state_path(brain), json.dumps(state, ensure_ascii=False, indent=2))
-        except Exception as e:
-            print(f"[loop state write] {e}", file=__import__('sys').stderr)
+        """Raises when it cannot: a round whose state is not written is not over."""
+        self.deps.atomic_write_text(self._state_path(brain), json.dumps(state, ensure_ascii=False, indent=2))
 
     def _update_state(self, brain: str, slug: str, **patch) -> dict:
-        state = self.read_state(brain)
-        st = state.setdefault(slug, {})
-        st.update(patch)
-        self._write_state(brain, state)
-        return st
+        with _STATE_LOCK:
+            state = self.read_state(brain)
+            st = state.setdefault(slug, {})
+            st.update(patch)
+            self._write_state(brain, state)
+            return st
+
+    def _named_state(self, brain: str, slugs: List[str]) -> dict:
+        """The state, in which each of these loops can be told from an older one of the same name."""
+        with _STATE_LOCK:
+            state = self.read_state(brain)
+            known = {slug for slug, st in state.items() if st.get("last_run") or st.get("born")}
+            new = [slug for slug in slugs if slug not in known]
+            if new:
+                state.update({slug: {**state.get(slug, {}), **_born()} for slug in new})
+                self._write_state(brain, state)
+            return state
 
     # ══════════════════════ migration 1 lần từ loop_config.json ══════════════════════
 
@@ -627,7 +691,18 @@ class LoopFeature:
         """Các brain mà scheduler quét loop: legacy brain + brain đã đăng ký (khi user
         tạo/toggle loop trên brain khác) + brain mặc định. Dedup theo root đã resolve."""
         cfg = self._read_legacy_raw()
-        cands = list(cfg.get("brains") or []) + [cfg.get("brain") or "brain", "brain"]
+        return self._each_folder_once(list(cfg.get("brains") or []) + [cfg.get("brain") or "brain", "brain"])
+
+    def visited_brains(self) -> List[str]:
+        """Where the scheduler looks for loops: in the brains that `deps.brains` names, under the name that is known here."""
+        if not self.deps.brains:
+            return self.scheduler_brains()
+        brains = self.deps.brains()
+        folders = {kept.resolved(self.deps.brain_root(brain)) for brain in brains}
+        known = [brain for brain in self.scheduler_brains() if kept.resolved(self.deps.brain_root(brain)) in folders]
+        return self._each_folder_once(known + brains)
+
+    def _each_folder_once(self, cands: List[str]) -> List[str]:
         out, seen = [], set()
         for b in cands:
             try:
@@ -641,7 +716,8 @@ class LoopFeature:
         return out
 
     def register_brain(self, brain: str) -> None:
-        """Ghi nhớ brain có loop để scheduler quét (gọi khi tạo/toggle/run-now)."""
+        """Remember a brain outside BRAINS_DIR that holds work, so that the Tasks page finds it. Whether anything starts there
+        by itself is decided by accepted_brains.py."""
         try:
             root = str(Path(self.deps.brain_root(brain)).resolve())
             cfg = self._read_legacy_raw()
@@ -655,6 +731,20 @@ class LoopFeature:
         except Exception:
             pass
 
+    def _waits(self, brain: str, is_on: bool) -> dict:
+        """For the answer of a route: why a loop that is switched on does not start by itself yet."""
+        why = accepted_brains.waits(self.deps.brain_root(brain)) if is_on else ""
+        return {"waits": why} if why else {}
+
+    def has_due(self, brain: str) -> bool:
+        """Whether a loop would run now. Changes nothing."""
+        now, hour, states = time.time(), _now_vn().hour, self.read_state(brain)
+        for loop in self.list_loops(brain):
+            with contextlib.suppress(TypeError, ValueError, OverflowError):
+                if self._eligible_overdue(loop, states.get(loop["slug"], {}), now, hour) is not None:
+                    return True
+        return False
+
     def _eligible_overdue(self, loop: dict, st: dict, now_ts: float, hour: int) -> Optional[float]:
         """None = không đủ điều kiện; số >= 0 = đã quá hạn bấy nhiêu giây."""
         if not loop["enabled"] or st.get("auto_paused_reason"):
@@ -665,32 +755,87 @@ class LoopFeature:
             runs = int(st.get("runs_today", 0)) if st.get("day") == _today() else 0
             if runs >= loop["max_runs_per_day"]:
                 return None
-        overdue = now_ts - float(st.get("last_run", 0)) - loop["interval_min"] * 60
+        overdue = now_ts - float(st.get("last_run") or 0) - loop["interval_min"] * 60
         return overdue if overdue >= 0 else None
 
-    def _pick_due(self) -> Optional[Tuple[str, dict]]:
-        now, hour = time.time(), _now_vn().hour
-        best = None
-        for brain in self.scheduler_brains():
+    def _due(self, brain: str) -> List[Tuple[float, dict, dict]]:
+        """(seconds overdue, loop, its state) of every loop of one brain that may run now."""
+        now, hour, loops = time.time(), _now_vn().hour, self.list_loops(brain)
+        states, found = self.read_state(brain) if loops else {}, []
+        for lp in loops:
             try:
-                loops = self.list_loops(brain)
-                if not loops:
-                    continue
-                st_all = self.read_state(brain)
-            except Exception:
+                overdue = self._eligible_overdue(lp, states.get(lp["slug"], {}), now, hour)
+                if overdue is not None:
+                    found.append((overdue, lp))
+            except (TypeError, ValueError, OverflowError) as exc:
+                self._skip(brain, lp["slug"], exc)
+        named = self._named_state(brain, [lp["slug"] for _overdue, lp in found]) if found else {}
+        return [(overdue, lp, named[lp["slug"]]) for overdue, lp in found]
+
+    def _skip(self, brain: str, slug: str, why) -> None:
+        """The state of one loop, written wrongly by a person or an assistant. Said once, and the others go on."""
+        if (brain, slug, str(why)) not in self._skipped:
+            self._skipped.add((brain, slug, str(why)))
+            print(f"[loops] {slug} of {brain} is skipped, its state cannot be read: {why}", file=sys.stderr)
+
+    def _pick_due(self) -> Optional[Tuple[str, dict]]:
+        best = None
+        for brain in self.visited_brains():
+            try:
+                due = self._due(brain)
+            except Exception as exc:  # noqa: BLE001 - one unreadable brain does not stop the others
+                print(f"[loops] {brain}: {type(exc).__name__}: {exc}", file=sys.stderr)
                 continue
-            for lp in loops:
-                ov = self._eligible_overdue(lp, st_all.get(lp["slug"], {}), now, hour)
-                if ov is not None and (best is None or ov > best[2]):
-                    best = (brain, lp, ov)
+            for overdue, lp, _st in due:
+                if best is None or overdue > best[2]:
+                    best = (brain, lp, overdue)
         return (best[0], best[1]) if best else None
+
+    # ── for the clock of the Rust server (schedule_work.py) ──
+
+    def due_rounds(self, brain: str) -> List[Tuple[float, str, str]]:
+        """(due since, slug, slot) of every loop of one brain that may run now."""
+        self.ensure_migrated()
+        now = time.time()
+        return [(now - overdue, lp["slug"], _slot(st)) for overdue, lp, st in self._due(brain)]
+
+    def due_round(self, brain: str, slug: str, slot: str) -> Optional[dict]:
+        """The loop whose round `slot` is still to run, None when it was switched off, paused or changed."""
+        return next((lp for _overdue, lp, st in self._due(brain) if lp["slug"] == slug and _slot(st) == slot), None)
+
+    def cut_short(self, brain: str, slug: str, slot: str, attempts: int) -> Optional[dict]:
+        """The outcome of a round that the server went down in `attempts` times, None when that round is over."""
+        loop, st = self.get_loop(brain, slug), self.read_state(brain).get(slug, {})
+        if loop is None or _slot(st) != slot:
+            return None
+        out = self._outcome(loop, slot, "scheduled", "Lỗi: " + localefmt.chu(
+            f"ThinkOS bị tắt giữa chừng {attempts} lần khi đang chạy vòng này, nên bỏ qua vòng này",
+            f"ThinkOS went down {attempts} times during this round, so the round is skipped"), "", True)
+        return {**out, "report": f"{slot}:cut"}
+
+    def ran_before(self, brain: str, slug: str, slot: str) -> Optional[dict]:
+        """An outcome that tells nothing and only moves on to the next time: this round ran and was written, and now an
+        old copy of the file says that it is due."""
+        loop, st = self.get_loop(brain, slug), self.read_state(brain).get(slug, {})
+        if loop is None or _slot(st) != slot:
+            return None
+        return self._outcome(loop, slot, "scheduled", str(st.get("last_summary") or ""), "", False, skipped=True)
+
+    def is_over(self, brain: str, slug: str, out: dict) -> bool:
+        path = self._loop_path(brain, slug)     # not `get_loop`: a file that somebody is writing is not gone
+        return path is None or not path.exists() or self._is_filed(self.read_state(brain).get(slug, {}), out)
+
+    def _is_filed(self, st: dict, out: dict) -> bool:
+        """The state holds this round, or a later one of the same loop."""
+        is_same_loop = str(st.get("born") or "") == out["slot"].partition("@")[2]
+        return is_same_loop and _slot(st) != out["slot"] and float(st.get("last_run") or 0) >= out["ended_at"]
 
     async def tick(self) -> None:
         """Scheduler gọi mỗi ~30s: chọn TỐI ĐA 1 loop quá hạn lâu nhất rồi chạy (tuần tự)."""
         self.ensure_migrated()
-        if self.lock.locked():
+        if self.lock.locked() or thinkos_line.is_stopping():
             return
-        target = self._pick_due()
+        target = await asyncio.to_thread(self._pick_due)
         if target:
             # Chạy NỀN: một vòng loop có thể mất 20-30 phút (chạy + kiểm chứng). Await ngay
             # trong tick là cả vòng scheduler (nhắc hẹn 7h, Kanban) đứng chờ nó. `self.lock`
@@ -702,7 +847,7 @@ class LoopFeature:
         self.ensure_migrated()
         if self.lock.locked():
             return {"ok": False, "error": localefmt.chu("Đang chạy một vòng khác", "Another cycle is running")}
-        target = self._pick_due()
+        target = await asyncio.to_thread(self._pick_due)
         if not target:
             return {"ok": True, "summary": localefmt.chu("Không có loop nào đến hạn.", "No loop is due.")}
         return await self.run_cycle(target[0], target[1]["slug"], reason)
@@ -1004,169 +1149,109 @@ class LoopFeature:
         if self.lock.locked():
             return {"ok": False, "error": localefmt.chu("Đang chạy một vòng khác", "Another cycle is running")}
         async with self.lock:
-            loop = self.get_loop(brain, slug)
+            loop = await asyncio.to_thread(self.get_loop, brain, slug)
             if not loop:
                 return {"ok": False, "error": localefmt.chu(f"Không tìm thấy loop '{slug}'", f"Loop '{slug}' not found")}
-            self._running = (str(Path(self.deps.brain_root(brain)).resolve()), slug)
-            try:
-                # #1165: memories this loop writes are not stamped with a chat open at the same time.
-                with memory_control.background_writer(self.deps.brain_root(brain), loop.get("mode") or "full"):
-                    # Scored per loop (job_scorecard.py): its verify run is what tells a model that is too
-                    # weak for THIS loop from one that is enough.
-                    with job_scorecard.run(f"loop:{slug}@{brain}", "loop", str(loop.get("name") or slug)[:80]):
-                        # A loop is background work, never the owner's chat, even when "Run now" starts it from the
-                        # dashboard: owner-only tools such as the Mine tab read the turn (29/11/2026).
-                        _turn = turn_context.make("loop")
-                        _turn["brain"] = str(brain or "")   # E4a: usage lines name the brain the loop ran in
-                        _turn.update(assistant=loop.get("agent", ""), job_chat=loop.get("owner_chat", ""),
-                                     origin_chat=loop.get("origin_chat", ""), by_bot=loop.get("bot_id", ""))
-                        if loop.get("account"):
-                            # C7: an account's loop runs as that account, after the hold check of every round
-                            # (open, same account record, level "loop", its own Sub Brain). Held: paused with the
-                            # reason, never run with the owner's reach.
-                            held = await asyncio.to_thread(account_background.hold_reason, loop["account"], "loop",
-                                                           self.deps.brain_root(brain), loop.get("account_since"))
-                            if held:
-                                self._update_state(brain, slug, auto_paused_reason=held)
-                                return {"ok": False, "error": held, "auto_paused": True}
-                            identity.stamp_turn(_turn, identity.user(loop["account"], "system"),
-                                                self.deps.brain_root(brain))
-                        install_ping.poke("activity")   # a turn begins: real activity for the daily install count
-                        tok = turn_context.bind(_turn)
-                        try:
-                            return await self._run_cycle_inner(brain, slug, loop, reason)
-                        finally:
-                            turn_context.reset(tok)
-            finally:
-                self._running = None
+            with self.marked_running(brain, slug):
+                outcome = await self.run_round(brain, slug, loop, reason)
+                if "ended_at" not in outcome:       # nothing ran: its account is held, or there is no engine
+                    return outcome
+                if thinkos_line.is_stopping() and schedule_clock.is_unfinished(outcome):
+                    # Its state stays as it was, so the round is still due after the restart.
+                    return {"ok": False, "error": localefmt.chu("ThinkOS đang tắt nên vòng này bị cắt ngang",
+                                                                "ThinkOS is stopping, so this round was cut short")}
+                return await self.settle_round(brain, outcome)
+
+    @contextlib.contextmanager
+    def marked_running(self, brain: str, slug: str):
+        self._running = (str(Path(self.deps.brain_root(brain)).resolve()), slug)
+        try:
+            yield
+        finally:
+            self._running = None
+
+    def _ledger_job(self, brain: str, slug: str, slot: str, reason: str) -> str:
+        """Key of ONE round in once_ledger.py: a round that a restart cut short runs again under the same key, so an
+        outside action that went through is not repeated. A round started by hand is always a new one."""
+        root = str(Path(self.deps.brain_root(brain)).resolve())
+        return f"loop:{root}:{slug}:" + (f"hand-{secrets.token_hex(6)}" if reason == "manual" else slot)
+
+    # ── first half: run ──
+
+    async def run_round(self, brain: str, slug: str, loop: dict, reason: str) -> dict:
+        """Do one round and return what came of it, as JSON (`_outcome`). Nothing is reported or written yet. An answer
+        without `ended_at` says why it did not run. The caller holds `lock`."""
+        # #1165: memories this loop writes are not stamped with a chat open at the same time.
+        slot = _slot((await asyncio.to_thread(self.read_state, brain)).get(slug, {}))
+        with memory_control.background_writer(self.deps.brain_root(brain), loop.get("mode") or "full"):
+            # Scored per loop (job_scorecard.py): its verify run is what tells a model that is too
+            # weak for THIS loop from one that is enough.
+            with job_scorecard.run(f"loop:{slug}@{brain}", "loop", str(loop.get("name") or slug)[:80]):
+                # A loop is background work, never the owner's chat, even when "Run now" starts it from the
+                # dashboard: owner-only tools such as the Mine tab read the turn (29/11/2026).
+                _turn = turn_context.make("loop", job=self._ledger_job(brain, slug, slot, reason))
+                _turn["brain"] = str(brain or "")   # E4a: usage lines name the brain the loop ran in
+                _turn.update(assistant=loop.get("agent", ""), job_chat=loop.get("owner_chat", ""),
+                             origin_chat=loop.get("origin_chat", ""), by_bot=loop.get("bot_id", ""))
+                if loop.get("account"):
+                    # C7: an account's loop runs as that account, after the hold check of every round
+                    # (open, same account record, level "loop", its own Sub Brain). Held: paused with the
+                    # reason, never run with the owner's reach.
+                    held = await asyncio.to_thread(account_background.hold_reason, loop["account"], "loop",
+                                                   self.deps.brain_root(brain), loop.get("account_since"))
+                    if held:
+                        await asyncio.to_thread(self._update_state, brain, slug, auto_paused_reason=held)
+                        return {"ok": False, "error": held, "auto_paused": True}
+                    identity.stamp_turn(_turn, identity.user(loop["account"], "system"),
+                                        self.deps.brain_root(brain))
+                install_ping.poke("activity")   # a turn begins: real activity for the daily install count
+                tok = turn_context.bind(_turn)
+                try:
+                    return await self._run_cycle_inner(brain, slug, loop, reason)
+                finally:
+                    turn_context.reset(tok)
+
+    def _outcome(self, loop: dict, slot: str, reason: str, summary: str, verify: str, failed: bool,
+                 skipped: bool = False) -> dict:
+        return {"loop": {**loop, "body": str(loop.get("body") or "")[:1500]}, "slot": slot, "reason": reason,
+                "summary": summary, "verify": verify, "failed": failed, "skipped": skipped, "day": _today(),
+                "ended_at": time.time()}
 
     async def _run_cycle_inner(self, brain: str, slug: str, loop: dict, reason: str) -> dict:
+        st0 = (await asyncio.to_thread(self._named_state, brain, [slug]))[slug]
+        slot, day = _slot(st0), _today()
+        # Run now thủ công = user chủ động → xoá auto-pause + reset chuỗi lỗi
+        if reason == "manual" and (st0.get("auto_paused_reason") or st0.get("fail_streak")):
+            await asyncio.to_thread(self._update_state, brain, slug, auto_paused_reason="", fail_streak=0)
+
+        def finish(summary: str, verify_line: str, failed: bool, skipped: bool = False) -> dict:
+            return {**self._outcome(loop, slot, reason, summary, verify_line, failed, skipped), "day": day}
+
+        try:
+            return await self._do_round(brain, slug, loop, finish)
+        except Exception as e:
+            # A failed round, counted like one: without its state the loop would start again at once, for ever.
+            print(f"[loops] {slug}: {type(e).__name__}: {e}", file=sys.stderr)
+            return finish(f"Lỗi: {type(e).__name__}: {e}"[:200], "", True)
+
+    async def _do_round(self, brain: str, slug: str, loop: dict, finish: Callable[..., dict]) -> dict:
         vault_root = self.deps.brain_root(brain)
         goal, mode = loop["goal"], loop["mode"]
-        today = _today()
-
-        # Run now thủ công = user chủ động → xoá auto-pause + reset chuỗi lỗi
-        st0 = self.read_state(brain).get(slug, {})
-        if reason == "manual" and (st0.get("auto_paused_reason") or st0.get("fail_streak")):
-            self._update_state(brain, slug, auto_paused_reason="", fail_streak=0)
-
-        def _finish(summary: str, verify_line: str, failed: bool) -> dict:
-            st = self.read_state(brain).get(slug, {})
-            runs = (int(st.get("runs_today", 0)) if st.get("day") == today else 0) + 1
-            streak = (int(st.get("fail_streak", 0)) + 1) if failed else 0
-            patch = {
-                "last_run": time.time(), "last_summary": summary[:1000],
-                "last_status": verify_line or ("lỗi" if failed else "ok"),
-                "runs_today": runs, "day": today, "fail_streak": streak,
-            }
-            paused_now = False
-            if streak >= 3 and not st.get("auto_paused_reason"):
-                patch["auto_paused_reason"] = (f"Tự tạm dừng {_now_vn().strftime('%d/%m %H:%M')}: "
-                                               "3 lần lỗi/kiểm chứng không đạt liên tiếp")
-                paused_now = True
-            self._update_state(brain, slug, **patch)
-            if slug == LEGACY_SLUG:
-                self._sync_legacy_state(patch)
-            title = f"{slug} · loop ({goal}/{mode}) - {reason}"
-            body = summary + (f"\n\n**Kiểm chứng:** {verify_line}" if verify_line else "")
-            if paused_now:
-                body += f"\n\n⚠ **{patch['auto_paused_reason']}** - bật lại hoặc bấm Chạy ngay để tiếp tục."
-            self._log_append(brain, {"title": title, "body": body})
-            # BÁO CÁO mỗi vòng cho NGƯỜI YÊU CẦU loop (mặc định của Javis; đặt notify: false
-            # trong frontmatter để tắt loop nào quá ồn). owner_chat rỗng → Javis Core của brain loop
-            # (0.186.0; trước đây là ID Telegram đầu tiên).
-            report_sent = False
-            # Thẻ cho khung chat web (dashboard/chat-viec.js, 0.64.49): dòng đầu thẻ đã nói
-            # trạng thái và tên loop, nên bản web bỏ câu đầu có emoji.
-            viec = {"kind": "loop", "id": slug, "title": str(loop.get("name") or slug)[:160],
-                    "status": "blocked" if paused_now else ("failed" if failed else "done")}
-            bat_lai = localefmt.chu(" - bật lại hoặc bấm Chạy ngay để tiếp tục.",
-                                    " - turn it back on or press Run now to continue.")
-            # C7: an account's loop reports to that account only (its chat and bell), never to the owner.
-            to_acct = ({"user_id": loop["account"]} if loop.get("account") and self.deps.report
-                       and _accepts(self.deps.report, "user_id") else {})
-            if loop.get("notify", True) and self.deps.report:
-                head = "⚠" if failed else "✅"
-                parts = [localefmt.chu(f"{head} Loop '{loop['name']}' vừa chạy ({reason}).",
-                                      f"{head} Loop '{loop['name']}' just ran ({reason}).")]
-                if summary:
-                    parts.append(summary[:1500])
-                if verify_line:
-                    parts.append(localefmt.chu("Kiểm chứng: ", "Verification: ") + verify_line)
-                if paused_now:
-                    parts.append("⚠ " + patch["auto_paused_reason"] + bat_lai)
-                try:
-                    # Telegram là kênh chữ thuần: lọc khối JAVIS_METRICS/JAVIS_ASK trước khi báo,
-                    # kẻo lộ nguyên cụm "<!-- JAVIS_...: ... -->" (system prompt loop dùng chung
-                    # CLAUDE.md nên có thể sinh các khối này).
-                    #
-                    # `quiet` cho vòng chạy TRÓT LỌT: tin vẫn về đủ kênh (khung chat đã giao
-                    # việc, Telegram/Zalo) và vẫn vào hòm thư, chỉ không nổi chấm đỏ trên
-                    # chuông và không rung thông báo đẩy. Một loop chạy 15 phút một lần mà
-                    # vòng nào cũng đẩy một thông báo lên điện thoại thì người dùng tắt hẳn
-                    # thông báo - lúc đó cái đáng báo (loop hỏng, loop tự tạm dừng) cũng mất
-                    # theo. Đây đúng luật việc Kanban đã theo từ 01/09/2026: chỉ thứ CẦN
-                    # người dùng ra tay mới được kêu.
-                    # 0.186.0: the loop's own brain (an empty owner_chat lands in that brain's Javis Core) and a key
-                    # per run, so a retried report is filed once.
-                    kw = {}
-                    if _accepts(self.deps.report, "brain"):
-                        kw = {"brain": vault_root, "dedup": f"loop:{vault_root}:{slug}:{patch['last_run']}"}
-                    # #2184: a JAVIS_ASK / JAVIS_CARD buttons block becomes tap buttons on the owner's Telegram.
-                    btns = channel_context.reply_buttons("\n\n".join(parts))
-                    if btns and _accepts(self.deps.report, "buttons"):
-                        kw["buttons"] = btns
-                    asyncio.create_task(self.deps.report(
-                        loop.get("owner_chat", ""),
-                        channel_context.strip_control_blocks("\n\n".join(parts)),
-                        quiet=not (failed or paused_now), viec=viec,
-                        web=channel_context.strip_control_blocks("\n\n".join(parts[1:]) or parts[0]), **kw, **to_acct))
-                    report_sent = True
-                except Exception:
-                    pass
-            # Auto-pause: broadcast tới MỌI admin (sự kiện an toàn hiếm). Bỏ nếu báo-mỗi-vòng đã
-            # gửi chủ loop rồi (tránh nhắn trùng ở setup 1 người dùng).
-            # C7: an account's loop is not handed to the owner's incident desk or broadcast to admins: its report
-            # above already went to the account.
-            if paused_now and self.deps.incident_hook and not loop.get("account"):
-                try:
-                    self.deps.incident_hook("loop", f"{vault_root}::{slug}", brain=vault_root,
-                                            title=str(loop.get("name") or slug), error=summary[:1500],
-                                            request=str(loop.get("body") or "")[:1500],
-                                            chat=str(loop.get("owner_chat") or ""))
-                except Exception:
-                    pass
-            if paused_now and self.deps.notify and not report_sent and not loop.get("account"):
-                try:
-                    asyncio.create_task(self.deps.notify(
-                        localefmt.chu(f"⚠ Loop '{loop['name']}' ({slug}) đã tự tạm dừng sau 3 lần lỗi liên tiếp. "
-                                      "Mở trang Việc định kỳ để xem log.",
-                                      f"⚠ Loop '{loop['name']}' ({slug}) paused itself after 3 failures in a row. "
-                                      "Open the Recurring work page to see the log.")))
-                except Exception:
-                    pass
-            return {"ok": not failed, "summary": summary, "verify": verify_line,
-                    "auto_paused": bool(patch.get("auto_paused_reason") or (st.get("auto_paused_reason") and not paused_now))}
 
         # Workspace: vault (mặc định) | đường dẫn tuyệt đối (loop code)
         if loop["workspace"] and loop["workspace"] != "vault":
             ws = Path(loop["workspace"])
             if not ws.is_dir():
-                return _finish(f"Lỗi: workspace '{loop['workspace']}' không tồn tại", "", True)
+                return finish(f"Lỗi: workspace '{loop['workspace']}' không tồn tại", "", True)
             cwd = str(ws)
         else:
             cwd = vault_root
 
         prompt, skip = await self._build_prompt(loop)
         if skip:
-            self._log_append(brain, {"title": f"{slug} · loop ({goal}/{mode}) - {reason}", "body": skip})
-            # KHÔNG ghi day (skip không tiêu quota ngày): ghi day mà không reset runs_today
-            # sẽ gán số đếm hôm QUA cho hôm nay → chặn nhầm max_runs_per_day cả ngày.
-            self._update_state(brain, slug, last_run=time.time(), last_summary=skip[:200],
-                               last_status="no-data")
-            return {"ok": True, "summary": skip}
+            return finish(skip, "no-data", False, skipped=True)
         # Read the tail BEFORE this round is logged, so it holds earlier rounds only.
-        prompt += self._previous_rounds_block(brain, slug)
+        prompt += await asyncio.to_thread(self._previous_rounds_block, brain, slug)
 
         sysprompt, as_agent = None, ""
         if loop.get("agent") and self.deps.build_agent_prompt:
@@ -1187,7 +1272,7 @@ class LoopFeature:
         else:
             gcli = self._make_cli(loop, cwd, sysprompt, brain=brain)
         if gcli is None:
-            return _finish("Lỗi: không tạo được file MCP rỗng để cô lập (profile code từ chối chạy)", "", True)
+            return finish("Lỗi: không tạo được file MCP rỗng để cô lập (profile code từ chối chạy)", "", True)
         if not gcli.is_available():
             return {"ok": False, "error": localefmt.chu("Claude CLI chưa cài", "Claude CLI is not installed")}
         # Trần thời gian như mọi việc nền khác (Kanban, nhắc hẹn): không có thì một vòng treo
@@ -1214,7 +1299,7 @@ class LoopFeature:
             except Exception as _e:
                 print(f"[loops] {slug}: assistant run log failed: {type(_e).__name__}: {_e}", file=sys.stderr)
 
-        verify_line, verify_failed = "", False
+        verify_line, verify_failed, verify_broke = "", False, False
         if mode in ("auto", "full") and summary and not summary.startswith("Lỗi:") \
                 and "không có việc mới" not in summary.lower():
             # Independent, read-only check of the round against the six criteria (verify_rubric.py) and this loop's focus.
@@ -1222,11 +1307,25 @@ class LoopFeature:
             if vcli is not None:
                 focus = verify_rubric.loop_focus(loop["tools_profile"], goal, mode)
                 vprompt = verify_rubric.loop_verifier(summary, focus)
-                v_out = ""
-                async for ev in vcli.query(vprompt):
-                    if ev["type"] == "final":
-                        v_out = ev.get("content", "") or v_out
+                v_out = v_error = ""
+                try:
+                    async for ev in vcli.query(vprompt):
+                        if ev["type"] == "final":
+                            v_out = ev.get("content", "") or v_out
+                        elif ev["type"] == "error":
+                            v_error = str(ev.get("content") or "error")
+                except Exception as _e:
+                    # Its state must be written all the same, or the loop would start again at once, for ever.
+                    print(f"[loops] {slug}: verification failed: {type(_e).__name__}: {_e}", file=sys.stderr)
+                    verify_failed = verify_broke = True
+                    v_out = ""
+                    verify_line = localefmt.chu("✗ Không kiểm chứng được: ", "✗ Could not be verified: ") \
+                        + f"{type(_e).__name__}: {_e}"[:200]
                 vm = re.search(r"\{.*\}", v_out, re.DOTALL)
+                if (v_error or verify_broke or not vm) and await thinkos_line.server_goes():
+                    # The check was cut off by the stop, so this round has not come to its end.
+                    return finish("Lỗi: " + localefmt.chu("ThinkOS tắt khi đang kiểm chứng vòng này",
+                                                          "ThinkOS stopped while it checked this round"), "", True)
                 if vm:
                     try:
                         vj = json.loads(vm.group(0))
@@ -1238,13 +1337,152 @@ class LoopFeature:
         failed = (not summary) or summary.startswith("Lỗi:") or verify_failed
         _score = job_scorecard.active()
         if _score:
-            if verify_failed:
+            if verify_broke:
+                _score.fail(job_scorecard.CAUSE_OTHER, verify_line[:120])
+            elif verify_failed:
                 _score.fail(job_scorecard.CAUSE_MODEL, verify_line[:120])      # the work did not pass its own check
             elif failed:
                 _score.fail(job_scorecard.CAUSE_OTHER, (summary or "không phản hồi")[:120])
             else:
                 _score.ok()
-        return _finish(summary or "Lỗi: fork không phản hồi", verify_line, failed)
+        return finish(summary or "Lỗi: fork không phản hồi", verify_line, failed)
+
+    # ── second half: report and write ──
+
+    async def settle_round(self, brain: str, out: dict) -> dict:
+        """Report one round, then write its state and its log. Doing it twice with the same outcome is doing it once: the
+        report has a key that the inbox files once, and the state says when it holds this round."""
+        loop, slug, failed = out["loop"], out["loop"]["slug"], out["failed"]
+        st = (await asyncio.to_thread(self.read_state, brain)).get(slug, {})
+        answer = {"ok": not failed, "summary": out["summary"], "verify": out["verify"],
+                  "auto_paused": bool(st.get("auto_paused_reason"))}
+        if self._is_filed(st, out):
+            return answer
+        if out["skipped"]:
+            # KHÔNG ghi day (skip không tiêu quota ngày): ghi day mà không reset runs_today
+            # sẽ gán số đếm hôm QUA cho hôm nay → chặn nhầm max_runs_per_day cả ngày.
+            patch = {"last_run": out["ended_at"], "last_summary": out["summary"][:200], "last_status": "no-data"}
+            await asyncio.to_thread(self._file_round, brain, out, patch, out["summary"])
+            return {"ok": True, "summary": out["summary"]}
+        patch = self._next_state(st, out)
+        paused_now = "auto_paused_reason" in patch
+        report_sent = await self._report_round(brain, out, patch.get("auto_paused_reason", ""))
+        body = out["summary"] + (f"\n\n**Kiểm chứng:** {out['verify']}" if out["verify"] else "")
+        if paused_now:
+            body += f"\n\n⚠ **{patch['auto_paused_reason']}** - bật lại hoặc bấm Chạy ngay để tiếp tục."
+        await asyncio.to_thread(self._file_round, brain, out, patch, body)
+        # C7: an account's loop is not handed to the owner's incident desk or broadcast to admins: its report
+        # above already went to the account. After the state is written, or each new try to write it would tell again.
+        if paused_now and not loop.get("account"):
+            await self._tell_paused(self.deps.brain_root(brain), loop, out["summary"], report_sent)
+        return {**answer, "auto_paused": answer["auto_paused"] or paused_now}
+
+    def _next_state(self, st: dict, out: dict) -> dict:
+        runs = (int(st.get("runs_today", 0)) if st.get("day") == out["day"] else 0) + 1
+        streak = (int(st.get("fail_streak", 0)) + 1) if out["failed"] else 0
+        patch = {
+            "last_run": out["ended_at"], "last_summary": out["summary"][:1000],
+            "last_status": out["verify"] or ("lỗi" if out["failed"] else "ok"),
+            "runs_today": runs, "day": out["day"], "fail_streak": streak,
+        }
+        if streak >= 3 and not st.get("auto_paused_reason"):
+            patch["auto_paused_reason"] = (f"Tự tạm dừng {_now_vn().strftime('%d/%m %H:%M')}: "
+                                           "3 lần lỗi/kiểm chứng không đạt liên tiếp")
+        return patch
+
+    def _file_round(self, brain: str, out: dict, patch: dict, body: str) -> None:
+        loop, slug = out["loop"], out["loop"]["slug"]
+        # Another last run (a round by hand, a new state file) is newer than this round: that one stays.
+        with _STATE_LOCK:
+            is_same = _slot(self.read_state(brain).get(slug, {})) == out["slot"]
+            if is_same:
+                self._update_state(brain, slug, **patch)
+        if is_same:
+            if slug == LEGACY_SLUG and not out["skipped"]:
+                self._sync_legacy_state(patch)
+        self._log_append(brain, {"title": f"{slug} · loop ({loop['goal']}/{loop['mode']}) - {out['reason']}", "body": body})
+
+    async def _report_round(self, brain: str, out: dict, paused_reason: str) -> bool:
+        loop, slug, summary, verify_line = out["loop"], out["loop"]["slug"], out["summary"], out["verify"]
+        failed, paused_now, vault_root = out["failed"], bool(paused_reason), self.deps.brain_root(brain)
+        # BÁO CÁO mỗi vòng cho NGƯỜI YÊU CẦU loop (mặc định của Javis; đặt notify: false
+        # trong frontmatter để tắt loop nào quá ồn). owner_chat rỗng → Javis Core của brain loop
+        # (0.186.0; trước đây là ID Telegram đầu tiên).
+        report_sent = False
+        # Thẻ cho khung chat web (dashboard/chat-viec.js, 0.64.49): dòng đầu thẻ đã nói
+        # trạng thái và tên loop, nên bản web bỏ câu đầu có emoji.
+        viec = {"kind": "loop", "id": slug, "title": str(loop.get("name") or slug)[:160],
+                "status": "blocked" if paused_now else ("failed" if failed else "done")}
+        # C7: an account's loop reports to that account only (its chat and bell), never to the owner.
+        to_acct = ({"user_id": loop["account"]} if loop.get("account") and self.deps.report
+                   and _accepts(self.deps.report, "user_id") else {})
+        if loop.get("notify", True) and self.deps.report:
+            parts = self._report_parts(out, paused_reason)
+            try:
+                # Telegram là kênh chữ thuần: lọc khối JAVIS_METRICS/JAVIS_ASK trước khi báo,
+                # kẻo lộ nguyên cụm "<!-- JAVIS_...: ... -->" (system prompt loop dùng chung
+                # CLAUDE.md nên có thể sinh các khối này).
+                #
+                # `quiet` cho vòng chạy TRÓT LỌT: tin vẫn về đủ kênh (khung chat đã giao
+                # việc, Telegram/Zalo) và vẫn vào hòm thư, chỉ không nổi chấm đỏ trên
+                # chuông và không rung thông báo đẩy. Một loop chạy 15 phút một lần mà
+                # vòng nào cũng đẩy một thông báo lên điện thoại thì người dùng tắt hẳn
+                # thông báo - lúc đó cái đáng báo (loop hỏng, loop tự tạm dừng) cũng mất
+                # theo. Đây đúng luật việc Kanban đã theo từ 01/09/2026: chỉ thứ CẦN
+                # người dùng ra tay mới được kêu.
+                # 0.186.0: the loop's own brain (an empty owner_chat lands in that brain's Javis Core) and a key
+                # per run, so a retried report is filed once.
+                kw = {}
+                if _accepts(self.deps.report, "brain"):
+                    kw = {"brain": vault_root, "dedup": f"loop:{vault_root}:{slug}:{out.get('report') or out['slot']}"}
+                # #2184: a JAVIS_ASK / JAVIS_CARD buttons block becomes tap buttons on the owner's Telegram.
+                btns = channel_context.reply_buttons("\n\n".join(parts))
+                if btns and _accepts(self.deps.report, "buttons"):
+                    kw["buttons"] = btns
+                # Awaited, so that the state is written only once the report is out.
+                await self.deps.report(
+                    loop.get("owner_chat", ""),
+                    channel_context.strip_control_blocks("\n\n".join(parts)),
+                    quiet=not (failed or paused_now), viec=viec,
+                    web=channel_context.strip_control_blocks("\n\n".join(parts[1:]) or parts[0]), **kw, **to_acct)
+                report_sent = True
+            except Exception as e:
+                print(f"[loops] {slug}: not reported: {type(e).__name__}: {e}", file=sys.stderr)
+        return report_sent
+
+    def _report_parts(self, out: dict, paused_reason: str) -> List[str]:
+        name, reason, head = out["loop"]["name"], out["reason"], "⚠" if out["failed"] else "✅"
+        parts = [localefmt.chu(f"{head} Loop '{name}' vừa chạy ({reason}).", f"{head} Loop '{name}' just ran ({reason}).")]
+        if out["summary"]:
+            parts.append(out["summary"][:1500])
+        if out["verify"]:
+            parts.append(localefmt.chu("Kiểm chứng: ", "Verification: ") + out["verify"])
+        if paused_reason:
+            parts.append("⚠ " + paused_reason + localefmt.chu(" - bật lại hoặc bấm Chạy ngay để tiếp tục.",
+                                                              " - turn it back on or press Run now to continue."))
+        return parts
+
+    async def _tell_paused(self, vault_root: str, loop: dict, summary: str, report_sent: bool) -> None:
+        name, slug = loop["name"], loop["slug"]
+        if self.deps.incident_hook:
+            try:
+                self.deps.incident_hook("loop", f"{vault_root}::{slug}", brain=vault_root,
+                                        title=str(name or slug), error=summary[:1500],
+                                        request=str(loop.get("body") or "")[:1500],
+                                        chat=str(loop.get("owner_chat") or ""))
+            except Exception:
+                pass
+        # Auto-pause: broadcast tới MỌI admin (sự kiện an toàn hiếm). Bỏ nếu báo-mỗi-vòng đã
+        # gửi chủ loop rồi (tránh nhắn trùng ở setup 1 người dùng).
+        if self.deps.notify and not report_sent:
+            try:
+                await self.deps.notify(
+                    localefmt.chu(f"⚠ Loop '{name}' ({slug}) đã tự tạm dừng sau 3 lần lỗi liên tiếp. "
+                                  "Mở trang Việc định kỳ để xem log.",
+                                  f"⚠ Loop '{name}' ({slug}) paused itself after 3 failures in a row. "
+                                  "Open the Recurring work page to see the log."))
+            except Exception:
+                pass
 
     # ══════════════════════ helpers cho API/automations ══════════════════════
 
@@ -1274,8 +1512,8 @@ class LoopFeature:
         lp["enabled"] = not lp["enabled"]
         if lp["enabled"]:   # bật lại = user chủ động → xoá auto-pause
             self._update_state(brain, slug, auto_paused_reason="", fail_streak=0)
+            self.register_brain(brain)
         self.save_loop(brain, lp)
-        self.register_brain(brain)
         return lp
 
     # ══════════════════════ API router ══════════════════════
@@ -1290,9 +1528,6 @@ class LoopFeature:
             self.ensure_migrated()
             st_all = self.read_state(brain)
             loops = [self.loop_view(brain, lp, st_all) for lp in self.list_loops(brain)]
-            if loops:
-                # brain có loop (kể cả loop do CHAT ghi file trực tiếp) → đăng ký cho scheduler
-                self.register_brain(brain)
             return {"loops": loops, "running": self.lock.locked(),
                     "running_slug": self._running[1] if self._running else ""}
 
@@ -1356,28 +1591,31 @@ class LoopFeature:
                 "account_since": old.get("account_since", 0) if old else 0,
             })
             self.register_brain(brain)
-            return {"ok": True, "loop": self.loop_view(brain, loop)}
+            return {"ok": True, "loop": self.loop_view(brain, loop), **self._waits(brain, loop["enabled"])}
 
         @router.post("/loops/toggle")
         async def loops_toggle(slug: str = Form(...), brain: str = Form("brain")):
             self.ensure_migrated()
-            lp = self.toggle(brain, slug)
+            lp = await asyncio.to_thread(self.toggle, brain, slug)
             if not lp:
                 return {"ok": False, "error": "not found"}
             return {"ok": True, "enabled": lp["enabled"],
-                    "status": "active" if lp["enabled"] else "paused"}
+                    "status": "active" if lp["enabled"] else "paused", **self._waits(brain, lp["enabled"])}
 
         @router.post("/loops/delete")
         async def loops_delete(slug: str = Form(...), brain: str = Form("brain")):
-            if not self.delete_loop(brain, slug):
-                return {"ok": False, "error": "not found"}
-            return {"ok": True}
+            try:
+                found = await asyncio.to_thread(self.delete_loop, brain, slug)
+            except OSError as e:
+                return {"ok": False, "error": localefmt.chu(f"không xoá được, tệp đang được dùng hoặc bị khoá: {e}",
+                                                            f"could not delete it, the file is in use or locked: {e}")}
+            return {"ok": True} if found else {"ok": False, "error": "not found"}
 
         @router.post("/loops/move")
         async def loops_move(slug: str = Form(...), from_brain: str = Form(...),
                              to_brain: str = Form(...)):
             self.ensure_migrated()
-            return self.move_loop(from_brain, to_brain, slug)
+            return await asyncio.to_thread(self.move_loop, from_brain, to_brain, slug)
 
         @router.post("/loops/run-now")
         async def loops_run_now(slug: str = Form(...), brain: str = Form("brain")):

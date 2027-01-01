@@ -15,6 +15,7 @@ import asyncio
 import json
 import os
 import re
+import signal
 import sys
 
 import httpx
@@ -26,7 +27,7 @@ OFF = "off"                # why a kind is refused that THINKOS_RUST_ENGINE leav
 
 # The names of the parts in THINKOS_RUST_ENGINE. The Rust server reads that variable too, but not from the .env file.
 SWITCH = "THINKOS_RUST_ENGINE"
-_PARTS = {"engine": "api", "mcp": "mcp", "process": "process"}
+_PARTS = {"engine": "api", "mcp": "mcp", "process": "process", "clock": "jobs"}
 _ALL_ON = ("", "1", "true", "yes", "on")
 _ONLY_BY_NAME = ("process",)     # off until it is named, as in rust_engine.rs
 
@@ -36,7 +37,9 @@ _RUST_NUMBER = b'"$serde_json::private::Number":'
 _DEFAULT_PORTS = {"http": 80, "https": 443, "socks5": 1080, "socks5h": 1080}
 
 _door = None               # (port, key) of this run
-_off: set = set()          # kinds the Rust server was told to leave to Python: asked once
+_had_door = False
+_off: set = set()          # parts the Rust server was told to leave to Python: asked once
+_stopping = False          # this process is about to end
 
 
 class LineLost(Exception):
@@ -44,21 +47,73 @@ class LineLost(Exception):
 
 
 def configure(port, key: str) -> None:
-    global _door
-    _door = (int(port), key) if port and key else None
+    global _door, _had_door, _stopping
+    _door, _stopping = (int(port), key) if port and key else None, False
+    _had_door = _had_door or _door is not None
     _off.clear()
 
 
+def server_gone() -> bool:
+    """The Rust server has ended, so this process is about to stop too."""
+    return _had_door and _door is None
+
+
+async def server_goes(wait: float = 1.0) -> bool:
+    """For work that just failed: this process is about to end, so the failure says nothing. A line breaks a moment before
+    thinkos_bridge.py hears of the end of the Rust server, so that is waited for, `wait` seconds at most."""
+    for _ in range(round(wait / 0.05)):
+        if _door is None or _stopping:
+            break
+        await asyncio.sleep(0.05)
+    return _stopping or server_gone()
+
+
+def stop() -> None:
+    """Called the moment this process is told to end. Engines may be ended by the same signal, long before the shutdown
+    step of main.py: what fails from now on says nothing about the work."""
+    global _stopping
+    _stopping = True
+
+
+def heed_signals() -> None:
+    """Have `stop` called when a signal to end arrives, before the handler of uvicorn, which still runs. For `python
+    main.py` and `uvicorn main:app`; thinkos_bridge.py has a server of its own that does it. Needs the main thread."""
+    for name in ("SIGINT", "SIGTERM", "SIGBREAK"):         # the last one is Ctrl+Break on Windows
+        number = getattr(signal, name, None)
+        handler = signal.getsignal(number) if number else None
+        if callable(handler):
+            signal.signal(number, _stop_before(handler))
+
+
+def _stop_before(handler):
+    def heard(number, frame):
+        stop()
+        return handler(number, frame)
+    return heard
+
+
+def leave() -> None:
+    """The Rust server is gone. Nothing may be sent to its port any more."""
+    global _door
+    stop()
+    _door = None
+
+
+def is_stopping() -> bool:
+    return _stopping
+
+
 def available(kind: str) -> bool:
-    """Whether it is worth preparing a job of this kind: `engine`, `mcp` or `process`."""
-    return _door is not None and kind not in _off and _wanted(kind)
+    """Whether it is worth preparing a job of this kind: `engine`, `mcp`, `process` or `clock`, or the name of its part."""
+    part = _PARTS.get(kind, kind)
+    return _door is not None and part not in _off and _wanted(part)
 
 
-def _wanted(kind: str) -> bool:
+def _wanted(part: str) -> bool:
     """Turned on, or not said and on by default. The Rust server still has the last word about a part that is on here. Its
     own variable is in the environment of this process, so a part that is off there is not even asked for."""
     said = os.environ.get(SWITCH, "").strip().lower()
-    return said in _ALL_ON and kind not in _ONLY_BY_NAME or _PARTS[kind] in (part.strip() for part in said.split(","))
+    return said in _ALL_ON and part not in _ONLY_BY_NAME or part in (name.strip() for name in said.split(","))
 
 
 def net_for(url: str):
@@ -208,7 +263,7 @@ async def _open(kind: str, port: int, first: bytes):
         return line
     line.close()
     if answer.get("why") == OFF:
-        _off.add(kind)
+        _off.add(_PARTS[kind])
     else:
         print(f"[thinkos-line] {kind} refused: {str(answer.get('why'))[:200]}", file=sys.stderr)
     return None

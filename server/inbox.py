@@ -39,6 +39,7 @@ from pathlib import Path
 
 from config import STATE_DIR
 import identity
+import replace_file
 from notice_text import plain_links  # a title keeps a markdown link's words only (22/11/2026)
 
 STORE = STATE_DIR / "inbox.json"
@@ -93,7 +94,7 @@ def _save(d: dict) -> bool:
         STORE.parent.mkdir(parents=True, exist_ok=True)
         tmp = STORE.with_suffix(".json.tmp")
         tmp.write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
-        tmp.replace(STORE)
+        replace_file.replace(tmp, STORE)
         return True
     except OSError as e:
         print(f"[inbox] ghi {STORE.name} lỗi: {type(e).__name__}: {e}", file=sys.stderr)

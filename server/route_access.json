@@ -456,6 +456,7 @@
 "POST /backup/test": "owner",
 "POST /batch": "owner",
 "POST /brain/migrate": "owner",
+"POST /brains/allow-background": "owner",
 "POST /brains/default": "owner",
 "POST /brains/delete": "owner",
 "POST /brains/export/start": "owner",
