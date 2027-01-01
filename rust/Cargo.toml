@@ -5,6 +5,7 @@ members = [
     "crates/thinkos-config",
     "crates/thinkos-store",
     "crates/thinkos-brain",
+    "crates/thinkos-http",
     "crates/thinkos-server",
 ]
 
@@ -77,6 +78,7 @@ tokio = { version = "1", features = [
 ] }
 thinkos-brain = { path = "crates/thinkos-brain" }
 thinkos-config = { path = "crates/thinkos-config" }
+thinkos-http = { path = "crates/thinkos-http" }
 thinkos-store = { path = "crates/thinkos-store" }
 thinkos-types = { path = "crates/thinkos-types" }
 tokio-rustls = { version = "0.26", default-features = false, features = ["aws_lc_rs", "tls12"] }
