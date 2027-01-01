@@ -27,8 +27,9 @@ const cases = {
 };
 Object.keys(cases).forEach((id) => check("model name: " + id + " -> " + cases[id], pretty(id) === cases[id], pretty(id)));
 
+// 2027-01-02: with the AI not connected the chip says so instead of the name (tests/js/test_ai_banner.js).
 check("chip text is the model name only, provider and pin move to the tooltip",
-  /mt\.textContent = fb \? chipLabel\(\{ provider: fb\.provider, model: fb\.model \}, runP\) : chipLabel\(eff, p\);/.test(mp)
+  /mt\.textContent = down \? window\.t\("cs\.ai_not_connected"\)\s+: fb \? chipLabel\(\{ provider: fb\.provider, model: fb\.model \}, runP\) : chipLabel\(eff, p\);/.test(mp)
   && !/mt\.textContent = \(p \? provShort/.test(mp) && /: \(p \? p\.label \+ " · "/.test(mp));
 // 0.355.0: no model set names the provider's default model when the server knows it, else the provider name stands in.
 check("no model set: the default model's name, else the provider name",

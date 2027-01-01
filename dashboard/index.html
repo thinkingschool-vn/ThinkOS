@@ -90,11 +90,11 @@
   <!-- Biến --ic-* cho icon dùng trong content: của CSS. Phải đứng TRƯỚC style.css
        vì style.css tham chiếu các biến này. -->
   <link rel="stylesheet" href="/static/vendor/lucide-icons.css?v=1">
-  <link rel="stylesheet" href="/static/style.css?v=204">
+  <link rel="stylesheet" href="/static/style.css?v=205">
   <link rel="stylesheet" href="/static/ui-kit.css?v=2">
   <link rel="stylesheet" href="/static/pin-bar.css?v=1">
-  <link rel="stylesheet" href="/static/console.css?v=163">
-  <link rel="stylesheet" href="/static/app-shell.css?v=4">
+  <link rel="stylesheet" href="/static/console.css?v=164">
+  <link rel="stylesheet" href="/static/app-shell.css?v=5">
   <!-- Áp tông đã lưu TRƯỚC khi vẽ để không nháy tối rồi mới đổi sang sáng.
        Giá trị cũ "dim" (tông tối-nhạt, gỡ ở 0.9.250) quy về tối; theme.js sẽ ghi đè lại.
        Chưa chọn gì thì SÁNG (2026-11-05; trước đó là "auto"). Chế độ "auto" (0.74.0) tính theo khung giờ "HH:MM-HH:MM", cùng quy tắc với lightAt() trong
@@ -112,8 +112,7 @@
   </div>
   <div class="hud">
 
-    <!-- Phones only: the page's top row. The brain picker and the "no AI connected" warning come in before the search
-         button (app-shell.js placeTop); on a computer they are at the top of the side menu. -->
+    <!-- Phones only: the page's top row. The brain picker comes in before the search button (app-shell.js placeTop); on a computer they are at the top of the side menu. -->
     <header class="phone-top" id="phoneTop">
       <div class="brand"><span class="brand-icon"><img src="/brand-logo" alt="ThinkOS" style="width:28px;height:28px;border-radius:8px;object-fit:cover"></span></div>
       <button class="goto-phone" type="button" data-goto title="Tìm hoặc đi tới" aria-label="Tìm hoặc đi tới" data-i18n-title="goto.open" data-i18n-aria="goto.open"><i data-ic="search"></i></button>
@@ -687,8 +686,6 @@
              This hidden button stays only because app.js opens the outside-folder browser from its click. -->
         <button class="graph-folder-btn" id="pickFolderBtn" hidden tabindex="-1" aria-hidden="true"><i data-ic="folder-open"></i></button>
       </div>
-      <!-- The chat's AI lost its connection (console.js drawEngineBanner): a press leads to where it is connected. -->
-      <button type="button" class="engine-banner" id="engineBanner" hidden></button>
       <!-- "Go to page" (Ctrl K, go-to.js). Not on a phone: its header has its own button. -->
       <button type="button" class="rail-search" data-goto title="Tìm hoặc đi tới" aria-label="Tìm hoặc đi tới" data-i18n-title="goto.open" data-i18n-aria="goto.open"><i data-ic="search"></i><span data-i18n="goto.open">Tìm hoặc đi tới</span><kbd id="goToKey">Ctrl K</kbd></button>
     </div>
@@ -809,6 +806,9 @@
     <header class="sec-head" id="sectionHead"></header>
     <div class="cview-body" id="cviewBody"></div>
   </section>
+
+  <!-- The chat's AI lost its connection (console.js drawEngineBanner): one strip over the content of every page. -->
+  <div class="ai-banner" id="aiBanner" role="alert"></div>
 
   <!-- Studio tách thành các trang sidebar riêng (console.js render vào #cviewBody).
        Editor + run-drawer giờ là overlay TOP-LEVEL (dùng từ trang Workflows/Agents). -->
@@ -1169,7 +1169,7 @@
   "/static/file-editor.js?v=20"
  ],
  "statusline": [
-  "/static/status-line.js?v=4"
+  "/static/status-line.js?v=5"
  ],
  "congviec": [
   "/static/improvement-candidates.css?v=3",
@@ -1271,7 +1271,7 @@
   "/static/models-order.js?v=3",
   "/static/models-panel.css?v=1",
   "/static/models-panel.js?v=2",
-  "/static/console-models.js?v=5"
+  "/static/console-models.js?v=6"
  ],
  "browser": [
   "/static/browser-panel.css?v=2",
@@ -1335,7 +1335,7 @@
   <script src="/static/icons.js?v=3"></script>
   <script src="/static/ui-kit.js?v=4"></script>
   <!-- The menu's sections and the header above each page. -->
-  <script src="/static/app-shell.js?v=7"></script>
+  <script src="/static/app-shell.js?v=8"></script>
   <script src="/static/info-tip.js?v=2"></script>
   <!-- Timezone picker shared by the first-run setup and Settings (tz-picker.js, 0.443.0). -->
   <script src="/static/tz-picker.js?v=1"></script>
@@ -1444,7 +1444,7 @@
   <script src="/static/effort-slider.js?v=3"></script>
   <script src="/static/provider-logos.js?v=1"></script>
   <script src="/static/plan-limit.js?v=4"></script>
-  <script src="/static/model-picker.js?v=25"></script>
+  <script src="/static/model-picker.js?v=26"></script>
   <script src="/static/composer-plus.js?v=5"></script>
   <script src="/static/composer-folder.js?v=5"></script>
   <script src="/static/github-connect.js?v=24"></script>
@@ -1498,7 +1498,7 @@
   <!-- login-vault.js (the Cookies page) loads with the lazy group "logins" (2026-12-13). -->
   <!-- messenger-connect.js loads with the lazy group "packs" (2026-11-23): only the Apps page draws it. -->
   <script src="/static/voice-catalog.js?v=1"></script>
-  <script src="/static/console.js?v=239"></script>
+  <script src="/static/console.js?v=240"></script>
   <script src="/static/mobile-chat.js?v=19"></script>
   <script src="/static/brain-view.js?v=1"></script>
   <script src="/static/push.js?v=6"></script>

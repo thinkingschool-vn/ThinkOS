@@ -31,15 +31,6 @@
 .navbar-brain .brain-select-ico { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); display: flex; color: var(--accent); pointer-events: none; }
 .navbar-brain .brain-select-ico .ic, .navbar-brain .brain-select-ico svg { width: 18px; height: 18px; }
 .rail-top .navbar-brain { margin-top: 8px; }
-.engine-banner {
-  position: relative; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; margin-top: 8px; padding: 6px 10px;
-  background: var(--danger-wash); border: 1px solid var(--danger-line); border-radius: 4px; cursor: pointer;
-  font-family: var(--font-ui); font-size: 14px; line-height: 1.35; color: var(--red); text-align: left;
-}
-.engine-banner[hidden] { display: none; }
-.engine-banner:hover { border-color: var(--red); }
-.engine-banner:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.engine-banner svg { width: 18px; height: 18px; flex: none; }
 
 /* ---- foot of the menu: who is signed in ---- */
 .rail-user {
@@ -112,6 +103,21 @@ html:not(.is-member) .user-menu .ver-meta { display: none; }
 /* News nobody asked for (status-line.js) comes at the top, clear of the chat box. --vv-top: a phone with its keyboard up. */
 .uk-toast.at-top { bottom: auto; top: calc(var(--vv-top, 0px) + var(--topbar-h) + 12px); }
 
+/* ---- the AI is not connected: one strip over the content of every page (console.js drawEngineBanner) ---- */
+/* Empty while all is well: no height, and it stays a live region the screen reader already knows. --banner-h (its
+   measured height) is part of --topbar-h, so every page starts below it. */
+.ai-banner {
+  position: fixed; top: var(--head-h); left: var(--rail-w); right: 0; z-index: 40;
+  display: flex; align-items: center; gap: 12px; background: var(--danger-wash);
+  font-family: var(--font-ui); font-size: 14px; line-height: 1.4; color: var(--text); text-align: left;
+}
+.ai-banner:not(:empty) { padding: 8px 24px; border-bottom: 1px solid var(--danger-line); }
+.ai-banner p { flex: 1; min-width: 0; margin: 0; }
+.ai-banner strong { color: var(--danger-ink); }
+.ai-banner > svg { width: 18px; height: 18px; flex: none; color: var(--danger-ink); }
+.ai-banner .uk-btn { flex: none; }
+.hud { padding-top: var(--topbar-h); }   /* the graph page; the others start at --topbar-h already */
+
 /* ---- the Advanced list ---- */
 .adv-list small { display: block; font-size: 14px; color: var(--text2); }
 .adv-list .ic { width: 18px; height: 18px; flex: none; color: var(--text3); }
@@ -121,8 +127,6 @@ html:not(.is-member) .user-menu .ver-meta { display: none; }
   .rail.collapsed .bp-btn > * { display: none; }   /* its icon stays */
   .rail.collapsed .rail-user { justify-content: center; }
   .rail.collapsed .user-name { display: none; }
-  .rail.collapsed .engine-banner { justify-content: center; padding: 0; }
-  .rail.collapsed .engine-banner span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .rail.collapsed .rail-item { justify-content: center; padding: 0; }
   .rail.collapsed .rail-lbl { display: none; }
   .rail.collapsed .rail-dot { position: absolute; top: 6px; right: 8px; margin: 0; }
@@ -152,19 +156,19 @@ html:not(.is-member) .user-menu .ver-meta { display: none; }
 @media (max-width: 860px) {
   .phone-top {
     position: fixed; top: 0; left: 0; right: 0; z-index: 55; display: flex; align-items: center; gap: 4px;
-    height: var(--topbar-h); padding: env(safe-area-inset-top, 0px) 8px 0 14px; background: var(--bg2); border-bottom: 1px solid var(--border);
+    height: var(--head-h); padding: env(safe-area-inset-top, 0px) 8px 0 14px; background: var(--bg2); border-bottom: 1px solid var(--border);
   }
   .phone-top .navbar-brain { flex: 1; }
   .phone-top .brain-select-ico { display: none; }   /* the logo stands there */
   .phone-top .bp-btn { flex: 0 1 auto; height: 44px; padding: 0 8px; border: 0; font-size: 16px; }
-  .phone-top :is(.goto-phone, .user-pic, .engine-banner:not([hidden])) {
-    display: grid; place-items: center; flex: none; width: 44px; height: 44px; min-height: 44px; margin: 0; padding: 0;
-    border-radius: 4px; cursor: pointer;
+  .phone-top :is(.goto-phone, .user-pic) {
+    display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin: 0; padding: 0;
+    background: none; border: 0; border-radius: 4px; cursor: pointer; color: var(--text2);
   }
-  .phone-top :is(.goto-phone, .user-pic) { background: none; border: 0; color: var(--text2); }
   .phone-top :is(.goto-phone, .user-pic):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   .phone-top .goto-phone svg { width: 20px; height: 20px; }
-  .phone-top .engine-banner span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .ai-banner:not(:empty) { gap: 10px; padding: 6px 14px; }
+  body.kb-open .ai-banner { top: calc(var(--vv-top, 0px) + var(--head-h)); }
   .um-lang { height: 44px; font-size: 16px; }
   .ver-meta .rf-author { display: flex; align-items: center; min-height: 44px; }
   /* The room the bar takes at the foot of the screen, safe area included. None while the keyboard is up. */

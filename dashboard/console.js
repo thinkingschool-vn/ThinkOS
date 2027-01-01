@@ -6281,48 +6281,67 @@
     });
   }
 
-  // ── Đèn báo não: bộ não (Claude/Codex) mất đăng nhập thì thắp nhãn đỏ ở đầu menu (điện thoại: đầu trang).
-  // Não chết thì chính não không tự báo được, nên server probe + cắm cờ, UI chỉ việc hỏi.
-  // Thông báo phải NGẮN và nói được VIỆC CẦN LÀM. Bản cũ ghép tên engine với câu báo lỗi
-  // của server rồi nối thêm hướng dẫn, ra một chuỗi dài hơn cả thanh trạng thái nên bị cắt
-  // cụt, và nó còn chỉ sai chỗ ("mở terminal gõ /login") vì giờ kết nối ở trang Models.
-  // Người dùng cũng không cần biết "bộ não claude" là gì: với họ chỉ có một sự thật là chưa
-  // dùng được Javis, và một việc phải làm là vào Models.
-  // The dead engines of the last health answer, kept so the banner can be redrawn without asking the server again.
+  // The AI warning (design of 2027-01-01, section 6): a strip over every page while the chat's model is not connected.
   let _engineDead = [];
-  // `shared` (2026-12-13) is the read at start-up only: the composer's + menu asks /connect/health at the same moment,
-  // and the two then share one request (fetch-gop.js). Every later poll asks for the newest answer on its own.
+  let _engineRead = 0, _engineHtml = "", _engineState = "|", _bannerH = "0px";
+  // The AI tab's card of the dead engine, or "".
+  function aiProvider() {
+    const name = _engineDead.length ? _engineDead[0][0] : "";
+    return { claude: "anthropic-cli", codex: "openai-oauth" }[name] || name;
+  }
+  // `shared` (2026-12-13): the start-up read shares the + menu's request. A failed or overtaken read changes nothing.
   async function refreshEngineBanner(shared) {
-    const b = document.getElementById("engineBanner");
     // /connect/health is the owner's (member dashboard, 2026-12-17).
-    if (!b || (window.JavisAccount && window.JavisAccount.member())) return;
+    if (window.JavisAccount && window.JavisAccount.member()) return;
+    const read = ++_engineRead;
     let d;
     try {
       const r = await fetch("/connect/health", shared === true ? undefined : { cache: "no-store" });
-      if (!r.ok) return;   // chưa đăng nhập dashboard thì thôi, đừng nháy lỗi
+      if (!r.ok) return;
       d = await r.json();
     } catch (e) { return; }
+    if (read !== _engineRead) return;
     _engineDead = Object.entries(d.engines || {}).filter(([, rec]) => rec && rec.ok === false);
     drawEngineBanner();
   }
 
-  // Drawing is separate from fetching: the health answer often lands BEFORE the dictionary on a cold load, and the
-  // banner then showed the raw key `cs.eng_nomodel` until the next 90 second poll. The dictionary event (first load
-  // and every language change) redraws it from the kept answer.
+  // A live region: written only on a change, never with a raw key (answers can beat words).
   function drawEngineBanner() {
-    const b = document.getElementById("engineBanner");
-    if (!b) return;
-    const dead = _engineDead;
-    if (!dead.length) { b.hidden = true; return; }
-    b.innerHTML = WARN_ICON + "<span>" + esc(window.t("cs.eng_nomodel")) + "</span>";
-    // Chi tiết kỹ thuật (engine nào, lỗi gì) chuyển vào tooltip: cần khi đi hỏi, nhưng
-    // không đáng chiếm chỗ trên nhãn.
-    const [name, rec] = dead[0];
-    b.title = window.t("cs.eng_dead", { ten: name, loi: rec.message || window.t("cs.eng_noresp") })
-      + " " + window.t("cs.eng_gotomodels");
-    b.hidden = false;
+    const bar = document.getElementById("aiBanner");
+    if (!bar) return;
+    const [name, rec] = _engineDead[0] || ["", null];
+    const message = (rec && rec.message) || "", title = window.t("cs.ai_down_title");
+    const why = rec ? window.t("cs.eng_dead", { ten: name, loi: message || window.t("cs.eng_noresp") }) : "";
+    const html = rec && title !== "cs.ai_down_title"
+      ? WARN_ICON + '<p title="' + esc(why) + '"><strong>' + esc(title) + "</strong> " + esc(window.t("cs.ai_down_text"))
+        + '</p><button type="button" class="uk-btn">' + esc(window.t("cs.ai_reconnect")) + "</button>"
+      : "";
+    if (html !== _engineHtml) { bar.innerHTML = _engineHtml = html; sizeEngineBanner(); }
+    if (_engineState === name + "|" + message) return;
+    _engineState = name + "|" + message;
+    window.dispatchEvent(new CustomEvent("javis:ai-health", { detail: { down: !!rec, engine: name, message: message } }));
+  }
+  // --banner-h is part of --topbar-h: pages start below the strip.
+  function sizeEngineBanner() {
+    const bar = document.getElementById("aiBanner"), h = bar.offsetHeight + "px";
+    if (h === _bannerH) return;
+    document.documentElement.style.setProperty("--banner-h", _bannerH = h);
+    window.dispatchEvent(new Event("resize"));   // the graph and the popovers measure again
+  }
+  // Its button opens the AI tab; already there, it brings the card to sign in again into view.
+  function fixAi() {
+    if (Alpine.store("nav").active !== "models") return navigateTo("models");
+    const pid = aiProvider(), find = (s) => body().querySelector(s);
+    const card = find('.ord-card[data-p="' + pid + '"]') || find('[data-offp="' + pid + '"]');
+    if (!card) { const tab = find('[data-mtab="cloud"]'); if (tab) tab.click(); return; }
+    if (card.closest("#ordOff[hidden]")) find("#ordMore").click();   // folded with the ones not signed in
+    card.scrollIntoView({ block: "center" });
+    // "See" opens the card's sign-in; any other button is only focused, so no sign-in starts by itself.
+    const see = card.querySelector("[data-panel-open]"), first = see || card.querySelector("button");
+    if (see) see.click(); else if (first) first.focus({ preventScroll: true });
   }
   window.addEventListener("javis:i18n", drawEngineBanner);
+  window.JavisAiHealth = { down: () => _engineDead.length > 0, provider: aiProvider, check: refreshEngineBanner };
 
   function boot() {
     document.body.classList.add("has-rail");
@@ -6348,9 +6367,11 @@
     const member = isMember();
     refreshEngineBanner(true);
     setInterval(refreshEngineBanner, 90000);
-    // Báo "chưa kết nối" mà không đưa được người ta tới chỗ kết nối thì chỉ là than phiền.
-    const _eb = document.getElementById("engineBanner");
-    if (_eb) _eb.addEventListener("click", () => navigateTo("models"));
+    const bar = document.getElementById("aiBanner");
+    if (bar) {
+      bar.addEventListener("click", (e) => { if (e.target.closest("button")) fixAi(); });
+      if (window.ResizeObserver) new ResizeObserver(sizeEngineBanner).observe(bar);
+    }
     const ver = document.getElementById("railVersion");
     if (ver) {
       // Hiện tạm, thay ngay bằng phiên bản thật từ server. Số tạm lấy từ khối javis-fresh mà index.html (luôn mới) mang

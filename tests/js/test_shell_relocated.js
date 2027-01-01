@@ -25,7 +25,7 @@ function check(name, cond, detail) {
 const block = (from, to) => { const i = HTML.indexOf(from); return i < 0 ? "" : HTML.slice(i, HTML.indexOf(to, i) + to.length); };
 
 // ---- each thing is on the page once, in its new place ----
-for (const id of ["graphSource", "notificationTrigger", "soundToggle", "themeToggle", "installAppBtn", "railLang", "railVersion", "engineBanner"])
+for (const id of ["graphSource", "notificationTrigger", "soundToggle", "themeToggle", "installAppBtn", "railLang", "railVersion", "aiBanner"])
   check("exactly one #" + id, (HTML.match(new RegExp('id="' + id + '"', "g")) || []).length === 1);
 check("hud-top is gone", !/class="hud-top"/.test(HTML));
 const left = ["index.html", "style.css", "console.css", "app-shell.css", "app-shell.js", "mobile-chat.js", "console.js", "coding.js", "model-picker.js"]
@@ -36,8 +36,9 @@ const phoneTop = block('<header class="phone-top"', "</header>");
 for (const id of ["notificationTrigger", "themeToggle", "soundToggle", "railLang", "installAppBtn"])
   check("#" + id + " is in the user menu", menu.includes('id="' + id + '"'));
 check("the user menu leads to the account", /data-account/.test(menu));
-check("the side menu starts with the brain picker, the AI warning, then the search box", side.indexOf('id="graphSource"') > 0
-  && side.indexOf('id="engineBanner"') > side.indexOf('id="graphSource"') && side.indexOf("data-goto") > side.indexOf('id="engineBanner"'));
+// 2027-01-02: the AI warning left the menu for the strip over the content (tests/js/test_ai_banner.js).
+check("the side menu starts with the brain picker, then the search box", side.indexOf('id="graphSource"') > 0
+  && side.indexOf("data-goto") > side.indexOf('id="graphSource"'));
 check("the phone header has the search button, then the user's picture", phoneTop.indexOf("goto-phone") > 0
   && phoneTop.indexOf("data-user") > phoneTop.indexOf("goto-phone"));
 const rail = block('<nav class="rail"', "</nav>");
@@ -63,9 +64,9 @@ function load({ width = 1440, member = false, name = "", avatar = "", member_wai
       find: {}, querySelector: (s) => el.find[s] || null, querySelectorAll: () => el.kids };
     return el;
   };
-  const railTop = node("side"), phoneTop = node("phone-top"), brain = node("brain"), banner = node("banner");
+  const railTop = node("side"), phoneTop = node("phone-top"), brain = node("brain");
   const sideSearch = node("search"), phoneSearch = node("search");
-  [brain, banner, sideSearch].forEach((x) => railTop.insertBefore(x)); railTop.find["[data-goto]"] = sideSearch;
+  [brain, sideSearch].forEach((x) => railTop.insertBefore(x)); railTop.find["[data-goto]"] = sideSearch;
   phoneTop.insertBefore(phoneSearch); phoneTop.find["[data-goto]"] = phoneSearch;
   const row = node("row"), pic = node("pic", { at: { left: 338, top: 6, right: 382, bottom: 50 } });
   const avs = [row, pic].map((b) => (b.find[".user-av"] = node("av")));
@@ -88,7 +89,7 @@ function load({ width = 1440, member = false, name = "", avatar = "", member_wai
       if (!send(winOn, "popstate", e).now) others.push(e.state);
     }); } };
   Object.assign(doc, { body, documentElement: {}, getElementById: (id) => byId[id] || null,
-    querySelector: (s) => ({ ".rail-top": railTop, ".navbar-brain": brain, "#engineBanner": banner, ".rail": node("rail") }[s] || null),
+    querySelector: (s) => ({ ".rail-top": railTop, ".navbar-brain": brain, ".rail": node("rail") }[s] || null),
     querySelectorAll: (s) => (s === "[data-user]" ? [row, pic] : []),
     addEventListener: (t, f) => (docOn[t] = docOn[t] || []).push(f) });
   const win = { console, setTimeout, JSON, Object, Array, String, Math, Date: { now: () => clock.now }, document: doc, innerWidth: width, innerHeight: 900,
@@ -105,7 +106,7 @@ function load({ width = 1440, member = false, name = "", avatar = "", member_wai
   win.JavisShell.connect({ env: () => ({ member, plugins: [], locked: [], order: null, canOpen: can }), nav });
   const hits = (el, sels) => (q) => (q.split(/\s*,\s*/).some((s) => sels.includes(s)) ? el : null);
   const send = (on, type, e) => { for (const f of (on[type] || []).slice()) { f(e); if (e.now) break; } return e; };
-  return { win, S: win.JavisShell, doc, body, classes, railTop, phoneTop, brain, banner, row, pic, avs, box, bell, theme, install, account, clock, went, mq,
+  return { win, S: win.JavisShell, doc, body, classes, railTop, phoneTop, brain, row, pic, avs, box, bell, theme, install, account, clock, went, mq,
     tap(el, ...sels) {
       const target = { closest: hits(el, sels), parentNode: el, dataset: el.dataset };
       send(docOn, "pointerdown", { target }); send(docOn, "click", { target });
@@ -128,12 +129,12 @@ function load({ width = 1440, member = false, name = "", avatar = "", member_wai
     [brainParent(390), brainParent(1440)]);
   let p = load({ width: 390 });
   const names = (el) => el.kids.map((x) => x.name).join();
-  check("... in front of the search button, with the warning beside it", names(p.phoneTop) === "brain,banner,search", names(p.phoneTop));
+  check("... in front of the search button", names(p.phoneTop) === "brain,search", names(p.phoneTop));
   let placed = ""; p.win.JavisBrainPicker = { replace() { placed = p.brain.parentNode.name; } };
   p.resize(1200);
   check("an open brain list is placed again, after its button has moved", placed === "side"
     && /api\.replace = function \(\) \{ if \(open\) place\(\); \};/.test(read("dashboard/brain-picker.js")), placed);
-  check("... and go back when the window gets wide", names(p.railTop) === "brain,banner,search", names(p.railTop));
+  check("... and go back when the window gets wide", names(p.railTop) === "brain,search", names(p.railTop));
 
   // ---- who is signed in ----
   p = load({ name: "Lan <b>" }); await tick();
@@ -227,15 +228,15 @@ function load({ width = 1440, member = false, name = "", avatar = "", member_wai
   check("... and the sheet too: one place writes to the history", (read("dashboard/app-shell.js").match(/pushState\(/g) || []).length === 1);
 
   // ---- nothing leaves room for the old bar ----
-  check("on a computer the page starts at the top", /--topbar-h: 0px;/.test(CSS));
-  check("the phone header's height is one variable", /\.phone-top \{[^}]*height: var\(--topbar-h\)/.test(CSS)
+  check("on a computer the page starts at the top", /--head-h: 0px;/.test(CSS) && /--banner-h: 0px;/.test(CSS));
+  check("the phone header's height is one variable", /\.phone-top \{[^}]*height: var\(--head-h\)/.test(CSS)
     && /padding-top: var\(--topbar-h\)/.test(CSS) && !/calc\(46px \+ env/.test(CSS));
   check("the phone header follows the screen while typing", /body\.kb-open \.phone-top \{ top: var\(--vv-top, 0px\); \}/.test(CSS));
   check("its buttons are 44px", /\.phone-top :is\(\.goto-phone, \.user-pic[^{]*\{[^}]*width: 44px; height: 44px;/.test(CSS));
   check("the version is the Updates tab's for the owner, the user menu's for an account that has no Settings",
     menu.includes('id="railVersion"') && /html:not\(\.is-member\) \.user-menu \.ver-meta \{ display: none; \}/.test(CSS)
     && /replaceWith\(_verMeta\)/.test(read("dashboard/console-settings.js")));
-  check("a member has no AI warning", /\.is-member #engineBanner[^{]*\{ display: none !important; \}/.test(CSS));
+  check("a member has no AI warning", /\.is-member #aiBanner[^{]*\{ display: none !important; \}/.test(CSS));
 
   // ---- background work: no strip on any page, the count still reaches the voice and the orb ----
   const seen = { running: null, voice: null }, polls = [];

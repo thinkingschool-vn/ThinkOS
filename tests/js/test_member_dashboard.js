@@ -126,7 +126,7 @@ check("console.js: a page a member cannot use shows the owner-only line, by link
 });
 check("console.js boot: a member sends no engine banner, version, settings or vault tree read", () => {
   const boot = consoleSrc.slice(consoleSrc.indexOf("  function boot() {"), consoleSrc.indexOf("window.JavisConsoleKit = {"));
-  assert.ok(consoleSrc.includes("if (!b || (window.JavisAccount && window.JavisAccount.member())) return;"), "the engine banner reads nothing for a member");
+  assert.ok(consoleSrc.includes("if (window.JavisAccount && window.JavisAccount.member()) return;\n    const read = ++_engineRead;"), "the engine banner reads nothing for a member");
   assert.ok(boot.includes('if (!member) fetch("/version")'));
   assert.ok(boot.includes("if (!member) renderVaultTree();"));
   assert.ok(/graphEnabled = false;\s+recomputeGraph\(\);\s+runDeepLink\(\);\s+return;\s+\}\s+freshSettings\(\)/.test(boot)

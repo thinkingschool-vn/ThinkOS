@@ -12,8 +12,6 @@ const path = require("path");
 
 const SRC = fs.readFileSync(
   path.join(__dirname, "..", "..", "dashboard", "console.js"), "utf8");
-const CSS = fs.readFileSync(
-  path.join(__dirname, "..", "..", "dashboard", "app-shell.css"), "utf8");   // 2027-01-02: it sits at the top of the menu
 // Chu trong dai bao da doi vao tu dien i18n o 0.55.14: console.js goi window.t("cs.eng_*"),
 // cau tieng Viet nam o dashboard/i18n/vi.json. Nen moi khang dinh ve loi chu phai kiem DU HAI
 // VE - giao dien goi DUNG khoa, va khoa do mang DUNG cau - chu kiem mot ve la test ho.
@@ -37,77 +35,62 @@ const FN = SRC.slice(start, end);
 check("khong noi 'Bo nao' trong dai bao", FN.indexOf('"Bộ não') === -1);
 check("khong bat mo terminal go /login", FN.indexOf("/login") === -1);
 check("khong ghep cau bao loi cua server vao dai bao",
-  FN.indexOf("rec.message") === -1 || FN.indexOf("b.title") !== -1);
+  FN.indexOf("esc(message") === -1 && FN.indexOf('<p title="' + FN) === -1);
 
 // ---- 2. Phai noi dung viec can lam ----
-check("noi ro la chua ket noi Model AI",
-  FN.indexOf('"cs.eng_nomodel"') !== -1
-  && (VI["cs.eng_nomodel"] || "").indexOf("Chưa kết nối Model AI") !== -1);
-check("moi nguoi dung bam",
-  FN.indexOf('"cs.eng_nomodel"') !== -1
-  && (VI["cs.eng_nomodel"] || "").indexOf("bấm để kết nối") !== -1);
+// 2027-01-02 (design of 2027-01-01, section 6): one sentence and one button over the content, not a pressable label.
+check("noi ro la mat ket noi AI", FN.indexOf('"cs.ai_down_title"') !== -1 && (VI["cs.ai_down_title"] || "").indexOf("Mất kết nối AI") !== -1);
+check("moi nguoi dung bam", FN.indexOf('"cs.ai_reconnect"') !== -1 && (VI["cs.ai_reconnect"] || "").indexOf("Kết nối lại") !== -1);
 
-// ---- 3. Do dai: phai VUA thanh trang thai ----
-// Dai bao dung inline tren thanh trang thai canh cac nut khac. Qua ~60 ky tu la chac chan
-// bi cat cut o man hinh thuong, va cat cut thi mat dung phan huong dan.
-// Chu khong con nam trong console.js nua: doc ten khoa o day roi lay cau that trong vi.json,
-// vi do moi la chuoi thuc su hien ra tren thanh trang thai.
-const m = FN.match(/b\.innerHTML\s*=\s*WARN_ICON[^;]*?window\.t\("([\w.]+)"\)/);
-check("doc duoc noi dung dai bao", !!m && !!VI[m[1]]);
-if (m) {
-  const text = String(VI[m[1]] || "").trim();
-  check(`dai bao du ngan (${text.length} ky tu, tran 60)`, text.length <= 60);
-  check("dai bao khong con noi chuoi dai", FN.indexOf('+ " " + (ENGINE_FIX_UI') === -1);
-}
+// ---- 3. Do dai: phai ngan ----
+const text = [VI["cs.ai_down_title"], VI["cs.ai_down_text"]].join(" ").trim();
+check(`dai bao du ngan (${text.length} ky tu, tran 60)`, text.length > 0 && text.length <= 60);
+check("dai bao khong con noi chuoi dai", FN.indexOf('+ " " + (ENGINE_FIX_UI') === -1);
 
 // ---- 4. Chi tiet ky thuat chuyen vao tooltip, khong bo di ----
-// Van can khi di hoi, chi la khong dang chiem cho tren thanh trang thai.
-check("van giu chi tiet ky thuat trong tooltip", FN.indexOf("b.title") !== -1);
-check("tooltip co nhac trang Models",
-  FN.indexOf('"cs.eng_gotomodels"') !== -1
-  && (VI["cs.eng_gotomodels"] || "").indexOf("trang Models") !== -1);
+// Van can khi di hoi, chi la khong dang chiem cho tren dai.
+check("van giu chi tiet ky thuat trong tooltip", FN.indexOf('<p title="') !== -1 && FN.indexOf('"cs.eng_dead"') !== -1);
 
 // ---- 5. Bam duoc va dan toi dung cho ----
 // Bao "chua ket noi" ma khong dua duoc nguoi ta toi cho ket noi thi chi la than phien.
-check("dai bao co gan su kien bam", SRC.indexOf('_eb.addEventListener("click"') !== -1);
+check("nut cua dai bao co gan su kien bam", SRC.indexOf('bar.addEventListener("click"') !== -1);
 check("bam thi sang trang Models", SRC.indexOf('navigateTo("models")') !== -1);
-check("CSS cho thay bam duoc (con tro tay)",
-  /\.engine-banner\s*\{[^}]*cursor:\s*pointer/s.test(CSS));
+check("nut la nut that (uk-btn)", FN.indexOf('<button type="button" class="uk-btn">') !== -1);
 
 // ---- 6. Bang chung day la loi THAT tung xay ra ----
 check("khong con bang tra ENGINE_FIX_UI cu", SRC.indexOf("ENGINE_FIX_UI") === -1);
 
-// ---- 7. The banner never keeps a raw dictionary key ----
-// On a cold load the health answer often lands before the dictionary. The banner was then drawn with the raw key
-// `cs.eng_nomodel` and stayed that way until the next 90 second poll. Run the real functions: draw before the
-// dictionary, let the dictionary arrive, and the same banner must now carry the sentence, without a second request.
+// ---- 7. The banner never shows a raw dictionary key ----
+// On a cold load the health answer often lands before the dictionary. Nothing is drawn until the words are there (the
+// strip is read out aloud), and the dictionary event then draws it from the kept answer, without a second request.
 (async function () {
   const from = SRC.indexOf("  let _engineDead = [];");
   check("the kept health answer and the draw function sit right before boot()", from !== -1 && from < end);
   const listeners = {};
   let fetches = 0;
   let dict = null;   // null = the dictionary has not arrived yet
-  const banner = { hidden: true, innerHTML: "", title: "" };
+  const banner = { innerHTML: "", offsetHeight: 0 };
   const win = {
     t: (k) => (dict && dict[k]) || k,
     addEventListener: (ev, fn) => { (listeners[ev] = listeners[ev] || []).push(fn); },
+    dispatchEvent() {},
   };
-  const doc = { getElementById: (id) => (id === "engineBanner" ? banner : null) };
+  const doc = { getElementById: (id) => (id === "aiBanner" ? banner : null), documentElement: { style: { setProperty() {} } } };
   const fetchFake = async () => {
     fetches++;
     return { ok: true, json: async () => ({ engines: { claude: { ok: false, message: "not signed in" } } }) };
   };
-  const make = new Function("window", "document", "fetch", "WARN_ICON", "esc",
+  const make = new Function("window", "document", "fetch", "WARN_ICON", "esc", "CustomEvent", "Event",
     SRC.slice(from !== -1 ? from : start, end) + "\nreturn { refreshEngineBanner: refreshEngineBanner };");
-  const api = make(win, doc, fetchFake, "<i></i>", (x) => String(x));
+  const api = make(win, doc, fetchFake, "<i></i>", (x) => String(x), function () {}, function () {});
   await api.refreshEngineBanner();
-  check("before the dictionary the banner is up (that part was never the fault)", banner.hidden === false && fetches === 1);
+  check("before the dictionary nothing is drawn", banner.innerHTML === "" && fetches === 1, banner.innerHTML);
   dict = VI;
   (listeners["javis:i18n"] || []).forEach((fn) => fn());
-  check("the dictionary event redraws the banner with the real sentence",
-    banner.innerHTML.indexOf("Chưa kết nối Model AI") !== -1 && banner.innerHTML.indexOf("cs.eng_nomodel") === -1,
+  check("the dictionary event draws the banner with the real sentence",
+    banner.innerHTML.indexOf("Mất kết nối AI") !== -1 && banner.innerHTML.indexOf("cs.ai_") === -1, banner.innerHTML);
+  check("the tooltip is drawn with words too", banner.innerHTML.indexOf("cs.eng_") === -1 && banner.innerHTML.indexOf('title="Chưa') !== -1,
     banner.innerHTML);
-  check("the tooltip is redrawn too", banner.title.indexOf("cs.eng_") === -1 && banner.title.length > 0, banner.title);
   check("the redraw asks the server nothing", fetches === 1);
 
   console.log();

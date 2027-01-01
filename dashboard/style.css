@@ -2691,9 +2691,11 @@ textarea.dict-blank::placeholder { color: transparent !important; }
   /* tên model dài cũng không được phép đẩy nở hàng ra ngoài cột chat */
   flex: 0 1 auto; min-width: 0; max-width: 100%; white-space: nowrap; overflow: hidden; }
 .mb-chip:hover { color: var(--text); border-color: var(--accent); }
-.mb-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); flex: none; }
+/* No dot on a healthy chip: nothing can confirm the model runs. Amber and red say what the app does know. */
+.mb-dot { display: none; width: 7px; height: 7px; border-radius: 50%; flex: none; }
 /* 0.180.0: the chip shows the model name only; a long one ends in "..." instead of pushing the send button off. */
 #mbModelTxt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.mb-chip.is-pin-broken .mb-dot, .mb-chip.is-fallback .mb-dot, .mb-chip.is-down .mb-dot { display: block; }
 .mb-chip.is-pin-broken .mb-dot { background: var(--warn-ink); }
 .mb-pin { display: inline-flex; flex: none; color: var(--accent); }
 .mb-pin[hidden] { display: none; }
@@ -2702,6 +2704,8 @@ textarea.dict-blank::placeholder { color: transparent !important; }
 /* Owner, 05/11/2026: a fallback card is answering (the chosen one is out of quota): amber dot and border. */
 .mb-chip.is-fallback .mb-dot { background: var(--warn-ink); }
 .mb-chip.is-fallback { border-color: var(--warn-ink); }
+.mb-chip.is-down .mb-dot { background: var(--red); }
+.mb-chip.is-down { color: var(--red); }
 .mb-tag { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 11px;
   font-weight: 600; line-height: 1.5; vertical-align: middle; white-space: nowrap; }
 .mb-tag.is-limited { color: var(--warn-ink); border: 1px solid var(--warn-ink); }

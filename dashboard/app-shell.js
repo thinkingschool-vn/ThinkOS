@@ -351,15 +351,13 @@
       .forEach(function (b) { b.focus({ preventScroll: true }); });
   }
 
-  // The brain picker and the "no AI connected" warning: the top of the side menu, or the phone's header. One of each,
-  // moved, so what other files wired on them keeps working.
+  // The brain picker: the top of the side menu, or the phone's header. One of it, moved, so what other files wired on
+  // it keeps working.
   function placeTop() {
     var to = phone && phone.matches ? document.getElementById("phoneTop") : document.querySelector(".rail-top");
     if (!to) return;
-    [".navbar-brain", "#engineBanner"].forEach(function (sel) {
-      var el = document.querySelector(sel);
-      if (el && el.parentNode !== to) to.insertBefore(el, to.querySelector("[data-goto]"));
-    });
+    var el = document.querySelector(".navbar-brain");
+    if (el && el.parentNode !== to) to.insertBefore(el, to.querySelector("[data-goto]"));
     if (window.JavisBrainPicker && window.JavisBrainPicker.replace) window.JavisBrainPicker.replace();   // its open list
   }
   if (phone && phone.addEventListener) phone.addEventListener("change", placeTop);

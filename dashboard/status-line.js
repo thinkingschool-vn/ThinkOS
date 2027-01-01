@@ -60,6 +60,9 @@
     return { kind: "one", items: [queue.shift()] };
   }
 
+  // The server's "the AI is not connected" notice: the same cause as the AI warning strip (console.js).
+  function isAiNotice(x) { return x.source === "engine" && x.level === "urgent"; }
+
   // Whole minutes left until an appointment starts (rounded up, so "in 1 min" until the very start).
   function minutesLeft(startTs, nowMs) {
     return Math.max(0, Math.ceil((Number(startTs) * 1000 - nowMs) / 60000));
@@ -124,7 +127,10 @@
       fresh = [latestUnread(items.filter(function (x) { return x && !isApptNotice(x); }), seenTs, viewingSid())].filter(Boolean);
     }
     if (fresh.some(isApptNotice)) pollAppt();
-    add(fresh.filter(function (x) { return !isApptNotice(x); }));
+    add(fresh.filter(function (x) { return !isApptNotice(x) && !isAiNotice(x); }));
+    // It can arrive before the next health poll: ask first, so it is not floated over a strip about to appear.
+    var cause = fresh.filter(isAiNotice), health = window.JavisAiHealth;
+    if (cause.length) Promise.resolve(health && health.check()).then(function () { add(cause); });
   }
   function add(fresh) {
     if (!fresh.length) return;
@@ -142,6 +148,8 @@
     var vs = viewingSid(), have = inboxItems();
     queue = queue.filter(function (x) {
       if (x.still) return x.still();
+      // The strip already says it; the notice stays in the inbox.
+      if (isAiNotice(x) && window.JavisAiHealth && window.JavisAiHealth.down()) return false;
       var now = have.filter(function (y) { return String(y.id) === String(x.id); })[0];
       return !(now && now.read) && !wasSeen(x) && !(vs && x.session_id && String(x.session_id) === String(vs));
     });

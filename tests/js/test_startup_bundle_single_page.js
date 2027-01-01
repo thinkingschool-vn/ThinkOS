@@ -218,7 +218,9 @@ check("the partners group is first in the background load", /UU_TIEN = \["congvi
 //    2895 (2027-01-02, -9 KB): the old top bar is gone. Its background-work strip (background-strip.js keeps only the
 //    count the orb and the voice need) and the phone's moving of its buttons (mobile-chat.js) left; the user menu came, and with
 //    it a phone's Back for that menu and the bell, and the one notice when jobs wait because self-driving is off.
-const CEILING = 2895 * 1024;
+//    2896 (2027-01-02, +1.0 KB): the AI warning strip (console.js) took the place of the label in the side menu. It is on
+//    every page, so its read, its drawing, its button and the chip's words are start-up code; the label's code left.
+const CEILING = 2896 * 1024;
 const size = eager.reduce((sum, f) => sum + fs.statSync(path.join(ROOT, "dashboard", f)).size, 0);
 check("start-up JS stays under " + Math.round(CEILING / 1024) + " KB (3,572 KB before 2026-11-23, 3,208 KB after)", size <= CEILING,
   Math.round(size / 1024) + " KB in " + eager.length + " files");

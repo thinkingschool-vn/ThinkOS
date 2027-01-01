@@ -4,8 +4,8 @@
 
    1. Chatbot page: the page title is hidden on a phone and the four tabs were bare icons, so nothing on screen said
       which tab one is on. The tab in use now shows its name; the other three stay icons.
-   2. Header: the red "no model connected" banner kept its whole sentence and squeezed what stood beside it. In the phone's
-      header (2027-01-02, app-shell.css) it is always its icon, so the brain's name keeps the room.
+   2. Header: the red "no model connected" banner kept its whole sentence and squeezed what stood beside it. Since
+      2027-01-02 it is not in the header: one strip over the content (tests/js/test_ai_banner.js).
 
    Source contracts on the style sheets; a browser check measured them. */
 const fs = require("fs");
@@ -40,13 +40,13 @@ check("its unread badge sits after the name instead of floating over it", /\.ht-
 check("the tab markup still marks the tab in use and carries the name", /class="ht-tab' \+ \(t === _tab \? " on" : ""\)/.test(CV) && /<span class="ht-tab-t">/.test(CV));
 
 // ---- 2. the banner leaves room for the brain's name ----
+// 2027-01-02: the warning left the header for the strip over the content, so it takes no room from the name at all.
 const top = SHELL.slice(SHELL.indexOf("/* ---- phone: header"));
-const rule = (top.match(/\.phone-top :is\(\.goto-phone, \.user-pic, \.engine-banner:not\(\[hidden\]\)\) \{[^}]*\}/) || [""])[0];
-check("on a phone the banner is one 44px button like the two beside it", /flex: none;/.test(rule) && /width: 44px; height: 44px;/.test(rule), rule);
-check("its sentence stays for screen readers only", /\.phone-top \.engine-banner span \{ position: absolute; width: 1px; height: 1px;/.test(top));
-check("the icon keeps a real size", /\.engine-banner svg \{ width: 18px; height: 18px; flex: none; \}/.test(SHELL));
-check("on a computer the sentence shows, and wraps inside the menu", !/\.engine-banner \{[^}]*white-space: nowrap/.test(SHELL));
-check("hidden stays hidden although it is drawn as a flex box", /\.engine-banner\[hidden\] \{ display: none; \}/.test(SHELL));
+const rule = (top.match(/\.phone-top :is\(\.goto-phone, \.user-pic\) \{[^}]*\}/) || [""])[0];
+check("the header's own buttons are 44px and do not grow", /flex: none;/.test(rule) && /width: 44px; height: 44px;/.test(rule), rule);
+const headHtml = (read("dashboard/index.html").match(/<header class="phone-top"[\s\S]*?<\/header>/) || [""])[0];
+check("the warning is not in the header", headHtml.length > 0 && !/ai-banner|aiBanner/.test(headHtml));
+check("its sentence wraps beside its button", /\.ai-banner p \{ flex: 1; min-width: 0;/.test(SHELL) && /\.ai-banner \.uk-btn \{ flex: none; \}/.test(SHELL));
 
 console.log();
 if (fails.length) {

@@ -276,10 +276,14 @@
     // the chosen one and why it is not running. The choice itself is untouched and comes back by itself.
     const fb = route && route.fallback ? route : null;
     const runP = fb ? state.providers.find((x) => x.id === fb.provider) : null;
+    // The AI warning's signal, for the model this chat shows: a red dot with words in place of the name.
+    const health = window.JavisAiHealth;
+    const down = !!health && health.down() && health.provider() === shown().provider;
     if (mt) {
       // 0.180.0 (owner): the chip shows the model name only, like "Opus 5.5" in the Claude app. The provider moves to
       // the tooltip; the pin state shows as an icon (below).
-      mt.textContent = fb ? chipLabel({ provider: fb.provider, model: fb.model }, runP) : chipLabel(eff, p);
+      mt.textContent = down ? window.t("cs.ai_not_connected")
+        : fb ? chipLabel({ provider: fb.provider, model: fb.model }, runP) : chipLabel(eff, p);
       mt.title = fb ? fallbackTitle(fb, state.providers.find((x) => x.id === fb.selected_provider), runP)
         : (p ? p.label + " · " + (eff.model || defText(eff.provider)) + "\n" : "") + (sessionPin
         ? window.t(agentEff && agentEff.slug === "javis-core" ? "mpick.core_pin_title"
@@ -296,6 +300,7 @@
         chip.classList.toggle("is-pinned", !!sessionPin);
         chip.classList.toggle("is-pin-broken", pinBroken && !fb);
         chip.classList.toggle("is-fallback", !!fb);
+        chip.classList.toggle("is-down", down);
         let pin = chip.querySelector(".mb-pin");
         if (!pin) {
           pin = document.createElement("span");
@@ -773,6 +778,8 @@
     if (isOpen()) close();
     if (effIsOpen()) { effClose(); const b = $("effBtn"); if (b) b.focus(); }
   });
+
+  window.addEventListener("javis:ai-health", renderBar);
 
   window.initModelBar = async function () {
     await loadState(); await loadSessionPin(); renderBar();
