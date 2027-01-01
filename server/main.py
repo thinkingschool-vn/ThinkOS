@@ -27029,12 +27029,12 @@ def _member_model_refusal(user_id, settings, prov, model="") -> str:
     mcfg = (settings or {}).get("model") or {}
     d = _provider_def(prov)
     if not d:
-        return localefmt.chu("Không có bộ não này.", "There is no such model.")
+        return localefmt.chu("Không có model này.", "There is no such model.")
     why = member_chat.engine_refusal(prov, d.get("kind", "cli"), _provider_key(mcfg, d))
     if why:
         return why
     if prov not in _member_connected_ids(user_id, settings or {}):
-        return localefmt.chu("Bộ não này chưa được kết nối trên máy. Nhờ chủ máy kiểm tra trang Models.",
+        return localefmt.chu("Model này chưa được kết nối trên máy. Nhờ chủ máy kiểm tra trang Models.",
                              "This model is not connected on this install. Ask the owner to check the Models page.")
     if not access.model_allowed(user_id, prov, model):
         return _member_model_not_granted()
@@ -27042,8 +27042,8 @@ def _member_model_refusal(user_id, settings, prov, model="") -> str:
 
 
 def _member_model_not_granted() -> str:
-    return localefmt.chu("Tài khoản này chưa được cấp bộ não này. Nhờ chủ máy cấp quyền ở phần quản lý người dùng.",
-                         "This model is not granted to your account. Ask the owner to grant it in user management.")
+    return localefmt.chu("Bạn chưa được cấp model AI này. Nhờ chủ máy cấp quyền.",
+                         "You may not use this AI model yet. Ask the owner to allow it.")
 
 
 def _plan_cli_found(prov) -> bool:

@@ -358,6 +358,15 @@ check("7. a retired name is offered as its successor, once",
 check("7. any other name stays as it is", ai_accounts.models("anthropic-cli")
       == main._card_models(cfgmod.read_settings()["model"], "anthropic-cli") != [], ai_accounts.models("anthropic-cli"))
 
+# 8. To staff a "bộ não" is a place for notes, and so are its rights: a model is called a model.
+import localefmt          # noqa: E402
+
+_was = localefmt.dat_ngon_ngu_yeu_cau("vi")
+said = [main._member_model_not_granted(), main._member_model_refusal("lan", {"model": {}}, "no-such-card"),
+        main._member_model_refusal("lan", cfgmod.read_settings(), "openai-oauth")]
+check("8. a refusal of a model does not speak of a brain", not any("bộ não" in s.lower() for s in said)
+      and all("model" in s.lower() for s in said), said)
+
 print()
 if _fails:
     print("FAIL:", len(_fails), _fails)
