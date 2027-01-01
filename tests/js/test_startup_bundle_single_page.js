@@ -208,7 +208,9 @@ check("the partners group is first in the background load", /UU_TIEN = \["congvi
 //    each fit alone.
 //    2897 (2027-01-01, +5.0 KB): the shared dashboard components (ui-kit.js). The menu and the Today page that come
 //    next draw with them on the first screen, so this is start-up code by nature.
-const CEILING = 2897 * 1024;
+//    2902 (2027-01-01, +5.0 KB): the map from pages to the seven menu sections (nav-map.js). The menu is on every screen,
+//    so this is start-up code by nature.
+const CEILING = 2902 * 1024;
 const size = eager.reduce((sum, f) => sum + fs.statSync(path.join(ROOT, "dashboard", f)).size, 0);
 check("start-up JS stays under " + Math.round(CEILING / 1024) + " KB (3,572 KB before 2026-11-23, 3,208 KB after)", size <= CEILING,
   Math.round(size / 1024) + " KB in " + eager.length + " files");
