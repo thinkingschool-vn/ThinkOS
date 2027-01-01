@@ -34,6 +34,7 @@
   var NAMES_SHOWN = 3;
   var NEEDS_CODE = { "anthropic-cli": true };
   var flows = {};             // card -> the form open on it: the page is drawn anew while a sign-in is under way
+  var ended = Promise.resolve();      // the sign-ins that were left: the core takes one at a time, so a new one waits
 
   function w(key, vars) {
     var table = root.JavisI18n && root.JavisI18n.lang() !== "vi" ? WORDS.en : WORDS.vi;
@@ -116,16 +117,17 @@
     if (flows[pid]) { flows[pid].again = again; put(sec, flows[pid]); }
   }
 
-  // One form at a time on a card. `flow`: {node, again, leave()}.
+  // One form at a time on a card. `flow`: {node, again, leave()}; end() also ends what it began on the server.
   function put(sec, flow) {
     var slot = sec.querySelector("[data-share-form]");
     if (slot) slot.replaceChildren(flow.node);
   }
   function open(sec, pid, again, title) {
-    if (flows[pid]) flows[pid].leave();
+    if (flows[pid]) flows[pid].end();
     var says = el("p", { role: "alert", "class": "ord-sfmsg" }), body = el("div", { "class": "ord-sform" }), busy = false;
     var node = el("div", { role: "group", "aria-label": title }, el("h5", { "class": "uk-row-main" }, title), body, says);
     var flow = flows[pid] = { node: node, again: again, leave: function () { if (flows[pid] === flow) delete flows[pid]; node.remove(); } };
+    flow.end = flow.leave;
     flow.show = function () { body.replaceChildren.apply(body, Array.prototype.filter.call(arguments, Boolean)); };
     flow.say = function (text) { says.textContent = text; };
     // One press at a time. What goes wrong is said, and the buttons work again.
@@ -153,13 +155,22 @@
   function signIn(sec, pid, again, old) {
     var flow = open(sec, pid, again, old ? w("again_title", { name: old.name }) : w("add_title"));
     var code = el("p", { "class": "ais-code" }), hooks = root.JavisAiSlot.hooks(pid, code, function () { flow.done(); });
-    var leave = flow.leave;
+    var linking = Promise.resolve();      // a link that is being made has to be there before it can be stopped
     code.hidden = true;
-    function cancel() { return button(w("cancel"), "", function () { leave(); hooks.stop(); }); }
-    flow.leave = function () { leave(); };
+    function cancel() { return button(w("cancel"), "", function () { flow.end(); }); }
+    flow.end = function () {
+      flow.leave();
+      var stopped = linking.then(function () { return hooks.stop(); }).then(null, function () {});
+      ended = Promise.all([ended, stopped]);
+    };
     function start(name) {
-      return hooks.link(old ? { account_id: old.id, choice: { name: name } } : { choice: { name: name } }).then(function (d) {
-        if (flows[pid] !== flow) { hooks.stop(); return; }          // cancelled while the link was being made
+      return ended.then(function () { return flows[pid] === flow ? begin(name) : null; });
+    }
+    function begin(name) {
+      var link = hooks.link(old ? { account_id: old.id, choice: { name: name } } : { choice: { name: name } });
+      linking = link.then(null, function () {});
+      return link.then(function (d) {
+        if (flows[pid] !== flow) return;          // left while the link was being made: end() stops it
         if (!/^https:\/\//.test(String((d && d.url) || ""))) { if (flows[pid]) hooks.stop(); throw new Error(w("err")); }
         second(d.url);
       });

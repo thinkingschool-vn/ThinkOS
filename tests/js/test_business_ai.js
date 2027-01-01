@@ -191,6 +191,41 @@ const MEMBER = { supported: true, role: "member", own_accounts: true, may_add: [
     assert.deepEqual(log[log.length - 1], ["stop"]);
     assert.equal(two.querySelector("[data-share-form]").kids.length, 0);
   });
+  // The core lets a person sign in to one account at a time: one left open blocks the next for up to 20 minutes.
+  await check("another form in its place ends the sign-in first, and a new one waits for that", async () => {
+    for (const other of ["add", "again", "remove"]) {
+      const log = [], sec = section(["acc_me"]);
+      let ended; const gate = new Promise((r) => { ended = r; });
+      const { J } = load({}, "vi", { hooks: (pid, codeEl, done) => ({ link: () => { log.push("link"); return Promise.resolve({ url: "https://vendor.example/go" }); },
+        finish: () => Promise.resolve().then(done), stop: () => { log.push("stop"); return gate.then(() => { log.push("stopped"); }); } }) });
+      J.decorateStaff(sec, P, MEMBER, { signin: true, again() {} });
+      const menu = sec.querySelector('[data-id="acc_me"]')._shareMenu;
+      sec.querySelector("[data-addacc]").on.click(); button(sec, "Lấy link đăng nhập").on.click(); await settle();
+      if (other === "add") { sec.querySelector("[data-addacc]").on.click(); button(sec, "Lấy link đăng nhập").on.click(); }
+      if (other === "again") menu[0].run();
+      if (other === "remove") { menu[1].run(); button(sec, "Giữ lại").on.click(); menu[0].run(); }
+      await settle(); assert.deepEqual(log, ["link", "stop"], other);
+      ended(); await settle(); assert.deepEqual(log, ["link", "stop", "stopped", "link"], other);
+    }
+  });
+  await check("... also when its link is still being made", async () => {
+    const log = [], sec = section([]); let made;
+    const { J } = load({}, "vi", slot(log, { link: () => (made ? Promise.resolve({ url: "https://vendor.example/2" }) : new Promise((r) => { made = r; })) }));
+    J.decorateStaff(sec, P, MEMBER, { signin: true, again() {} });
+    sec.querySelector("[data-addacc]").on.click(); button(sec, "Lấy link đăng nhập").on.click(); await settle();
+    sec.querySelector("[data-addacc]").on.click(); button(sec, "Lấy link đăng nhập").on.click(); await settle();
+    assert.equal(log.filter((x) => x[0] === "link").length, 1, "the second waits");
+    made({ url: "https://vendor.example/1" }); await settle();
+    assert.deepEqual(log.map((x) => x[0]).filter((x, i, a) => x !== a[i - 1]), ["link", "stop", "link"]);
+    assert.equal(sec.querySelector("a").attrs.href, "https://vendor.example/2");
+  });
+  await check("... a finished one is not stopped", async () => {
+    const log = [], { J } = load({}, "vi", slot(log)), sec = section([]);
+    J.decorateStaff(sec, "openai-oauth", MEMBER, { signin: true, again() {} });
+    sec.querySelector("[data-addacc]").on.click(); button(sec, "Lấy link đăng nhập").on.click(); await settle();
+    button(sec, "Xong").on.click(); await settle();
+    assert.ok(!log.some((x) => x[0] === "stop"), JSON.stringify(log));
+  });
   await check("removing asks first, then removes that one", async () => {
     const { J, calls } = load(), sec = section(["acc_me"]);
     let again = 0;
