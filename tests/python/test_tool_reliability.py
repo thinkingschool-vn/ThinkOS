@@ -45,6 +45,19 @@ check("dữ liệu Google hiện tại -> ép ít nhất một tool",
       engine._tool_requirement(
           [{"role": "user", "content": "Xem Google Tasks hiện có giúp anh"}],
           [{"fn": "javis_search_tools"}]) == "required")
+# In a group chat with people the tools are only what everybody there holds, and the words of others stand beside the
+# question: "I cannot see that here" is an answer, never a model that skipped its tool (2027-01-02).
+import group_turn  # noqa: E402
+import turn_context  # noqa: E402
+_sales_question = [{"role": "user", "content": "Kiểm tra doanh thu hôm nay"}]
+_in_group = turn_context.bind(group_turn.mark({}, "tm_1", "a1"))
+try:
+    check("a turn of a group chat: no tool is forced", engine._tool_requirement(
+        _sales_question, [{"fn": "javis_read_file"}]) is None)
+finally:
+    turn_context.reset(_in_group)
+check("control: the same words outside a group still force one", engine._tool_requirement(
+    _sales_question, [{"fn": "javis_read_file"}]) == "required")
 check("câu chỉ xem lịch -> nhận ra đường read-only",
       engine._schedule_read_request(
           [{"role": "user", "content": "Kiểm tra cron đang chạy và lịch thuốc hôm nay"}]))

@@ -183,8 +183,9 @@
   });
 
   // ---- phone: the bottom bar and the "More" sheet ----
-  // The bar holds these four and "More" holds the rest; an account with four sections or fewer has them all in the bar.
-  var PHONE_BAR = ["today", "chat", "work", "customers"];
+  // The bar holds these and "More" holds the rest; an account with four sections or fewer has them all in the bar. "today"
+  // is the owner's alone and "groups" everybody else's, so there are never more than four.
+  var PHONE_BAR = ["today", "chat", "groups", "work", "customers"], BAR_ROOM = 4;
   // One touch on an iPhone can arrive as two clicks, and the second must not close what the first opened.
   var GHOST_MS = 400;
   // Open above the sheet: brain picker, reorder box, dialog, (i) note, star card, install guide.
@@ -232,7 +233,7 @@
   function afterBack(fn) { if (layered()) afters.push(fn); else fn(); }
 
   function phoneItems(list) {
-    var all = list.length <= PHONE_BAR.length;
+    var all = list.length <= BAR_ROOM;
     var inBar = function (s) { return all || PHONE_BAR.indexOf(s.id) >= 0; };
     return { bar: list.filter(inBar), more: list.filter(function (s) { return !inBar(s); }) };
   }

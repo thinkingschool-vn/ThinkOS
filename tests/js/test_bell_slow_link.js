@@ -206,5 +206,19 @@ async function start(rows) {
   assert.deepStrictEqual([chats, went], [[42], ["conversations"]], "the chat opens");
   assert.ok(!has("s") && !has("t") && has("u") && badge() === 1, "and both notices about it are read");
 
+  // 12. A notice about a group opens that group, in the page's own code when it is not there yet, and reads its siblings.
+  const groups = [], loaded = [];
+  went.length = 0;
+  window.JavisNapCham = { goi: (g, f) => { loaded.push(g); window.JavisMemberGroups = { openGroup: (id) => groups.push(id) }; f(); return Promise.resolve(); } };
+  await start([notice("v", { channel: "me-group:tm_0a1b" }), notice("w", { channel: "me-group:tm_0a1b" }), notice("x2", { channel: "me-group:<b>" })]);
+  press("v");
+  await wait();
+  openBell();
+  assert.deepStrictEqual([loaded, groups, went], [["membergroups"], ["tm_0a1b"], ["teams"]], "the group opens");
+  assert.ok(!has("v") && !has("w") && has("x2"), "and both notices about it are read");
+  press("x2");
+  await wait();
+  assert.deepStrictEqual(groups, ["tm_0a1b"], "an id of another shape opens nothing");
+
   console.log("ok   bell: a pressed notice leaves at once and stays gone over a slow link");
 })().catch((e) => { console.error("FAIL " + (e && e.message)); process.exit(1); });

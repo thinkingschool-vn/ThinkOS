@@ -14915,7 +14915,9 @@ async def delete_agent(slug: str = Form(...), brain: str = Form("brain")):
                 # Cùng khoá chấp nhận, áp dụng đầu ra của bộ chạy nhóm (review T1 R3, R7), ở luồng phụ.
                 def _gone(root=_brain_key(brain), key=gone["agent_key"]):
                     with _TEAM_API.guard():
-                        _TEAM_API.teams().mark_agent_gone(root, key)
+                        left = _TEAM_API.teams().mark_agent_gone(root, key)
+                    for team_id in left:
+                        _TEAM_API.runner().group_changed(team_id)
                 await asyncio.to_thread(_gone)
     except Exception as e:  # noqa: BLE001
         print(f"[resonance agent retire] {type(e).__name__}: {e}", file=sys.stderr)
@@ -27609,6 +27611,15 @@ def _member_note_account(mcfg, prov, api_key) -> None:
             ai_accounts.note(prov, acc["id"])
 
 
+def _member_brain_id(user_id, root) -> str:
+    """The `path` GET /me/brains gives this account for the brain in the folder `root`, "" when it may not open it now or
+    the brain is not in the list of brains."""
+    for p in Path(BRAINS_DIR).iterdir():
+        if p.is_dir() and not p.name.startswith(".") and kept.resolved(str(p)) == str(root):
+            return str(p) if _member_brain(user_id, str(p))[1] == "" else ""
+    return ""
+
+
 def _member_brain_name(root) -> str:
     """The name the provider is asked about for the brain of an account's turn (member_chat.brain_name), the same
     name its opening was granted under. "" when it has none: then nothing is written there."""
@@ -28920,15 +28931,37 @@ async def me_session_delete(session_id: str, request: Request):
 _MEMBER_INBOX_KEYS = ("id", "kind", "title", "summary", "body", "ts", "read", "label", "group", "level")
 
 
-def _member_inbox_item(user_id, item) -> dict:
+# The two notices about one group (TeamApi.notify_people, notify_added), by what they are filed under.
+_GROUP_NOTICE = re.compile(r"(?:team-mention|group-added):(tm_[0-9a-f]{1,64}):")
+
+
+def _notice_group(user_id, item, asked: dict) -> str:
+    """The group chat a notice of this account is about, "" when it is about none, they may not enter it now, or that
+    cannot be told: the notice is shown all the same. `asked`: the answers of this one request, by group."""
+    found = _GROUP_NOTICE.match(str(item.get("dedup") or "")) if item.get("source") == "team" else None
+    if not found:
+        return ""
+    group = found[1]
+    if group not in asked:
+        try:
+            asked[group] = _TEAM_API.exists() and _TEAM_API.may_enter(user_id, _TEAM_API.teams().get(group))
+        except Exception as ex:  # noqa: BLE001
+            print(f"[inbox] the group of a notice: {type(ex).__name__}", file=sys.stderr)
+            asked[group] = False
+    return group if asked[group] else ""
+
+
+def _member_inbox_item(user_id, item, asked: dict) -> dict:
     """A bell item as its account's page gets it: what it says and when, without the owner's notice-policy fields.
-    `session_id` only when it is one of the account's own chats (the page opens it on a press)."""
+    `session_id` only when it is one of the account's own chats (the page opens it on a press). `asked`: _notice_group."""
     out = {k: item.get(k) for k in _MEMBER_INBOX_KEYS if k in item}
     sid = str(item.get("session_id") or "")
     out["session_id"] = sid if sid and _member_chat_row(user_id, sid) else ""
     link = str(item.get("channel") or "")
     if link.startswith(channel_holder.LINK_PREFIX):
         out["channel"] = link       # the customer chat the notice is about, opened in the member's own inbox
+    elif group := _notice_group(user_id, item, asked):
+        out["channel"] = "me-group:" + group
     return out
 
 
@@ -28940,7 +28973,10 @@ def me_inbox(request: Request, limit: int = Query(40)):
         return refusal
     uid = who.user_id
     items = inbox.danh_sach(max(1, min(int(limit or 40), 100)), user=uid, all_unread=True)
-    return {"items": [_member_inbox_item(uid, it) for it in items], "unread": inbox.so_chua_doc(uid)}
+    with access.one_batch():
+        asked: dict = {}
+        out = [_member_inbox_item(uid, it, asked) for it in items]
+    return {"items": out, "unread": inbox.so_chua_doc(uid)}
 
 
 @app.post("/me/inbox/read")
@@ -43728,7 +43764,7 @@ _TEAM_API = team_api.register(app, team_api.TeamApiDeps(
     brain_root=lambda team: Path(_brain_root(team["brain_id"])),
     work_dir=lambda team: coding_store.cwd_cua_phien(team.get("session_id") or "") if team.get("session_id") else "",
     report=_notify_owner, job_done=_team_job_done, skill_block=_team_skill_block,
-    member_brain=lambda uid, brain_id: _member_brain(uid, brain_id)[1],
+    member_brain=lambda uid, brain_id: _member_brain(uid, brain_id)[1], member_brain_id=_member_brain_id,
     member_publish=lambda uid, frame: _member_send(uid, frame), member_notify=_team_person_notify,
     owner_notify=_team_owner_notify,
     group_answer=_group_answer, group_running=_group_running, group_hold=_group_hold, group_release=_group_release,

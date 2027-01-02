@@ -52,8 +52,10 @@ def answers(rows: list, viewer: str, name_of_agent: Callable[[str], str], owner_
 
 
 def owner_rows(rows: list, owner_name: str = "", person_name: Optional[team_people.PersonName] = None) -> list:
-    """The same for the owner: the rows as they are, with the name of who asked on those of a group."""
-    return [dict(r, asker_name=_asker_name(r, owner_name, person_name)) if r.get("asker") else r for r in rows or []]
+    """The same for the owner: the rows as they are, with the name of who asked on those of a group, and whether the
+    engine could only write text there."""
+    return [dict(r, asker_name=_asker_name(r, owner_name, person_name), text_only=r.get("engine") in group_turn.TEXT_ONLY)
+            if r.get("asker") else r for r in rows or []]
 
 
 def owner_retry(api, team: dict, message_id: int, agent_key: str) -> Optional[bool]:
@@ -240,14 +242,16 @@ def register(app, api) -> None:
             body = None
 
         def _do():
-            _team, err = api.owner_team(team_id, brain)
+            team, err = api.owner_team(team_id, brain)
             if err:
                 return err
             if not isinstance(body, dict) or set(body) != {"detach"} or body["detach"] is not True:
                 return _refuse(400, "Ở đây chỉ gỡ được nhóm khỏi team.", "This only takes the group off its team.")
+            told = api.told_of(team)            # a manager who is not in it loses it now
             # An answer looks at who is there and is posted in one hold of this lock: who comes in now comes after it.
             with api.runner().people_lock(team_id):
                 team = api.teams().detach_business_team(team_id)
             api.runner()._publish({"type": "team_state", "team_id": team_id})
+            api.runner().group_changed(team_id, told)
             return {"ok": True, "team": api.view(team)}
         return await api.io(_do)

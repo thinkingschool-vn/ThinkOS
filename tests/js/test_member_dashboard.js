@@ -42,7 +42,7 @@ check("a member's menu: Chat, Account, and each plugin item the server allowed, 
   const plugins = L.pluginItems([{ id: "ext:team", path: "/ext/team/", label: "Team", group: "viec" }]);
   assert.deepEqual(flat(menu(true, plugins)), ["chat", "ext:team", "account"]);
 });
-check("the member pages are Chat and Account; Teams waits for a member screen", () => {
+check("the member pages are Chat and Account; Groups only once the server says so (test_member_groups.js)", () => {
   assert.deepEqual(L.MEMBER_PAGES, ["chat", "account"]);
   ["chat", "account", "ext:team"].forEach(id => assert.ok(L.memberPage(id), id));
   ["home", "settings", "teams", "tasks", "files", "models", "ext:", "ext:../x", "", null].forEach(id => assert.ok(!L.memberPage(id), String(id)));

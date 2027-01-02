@@ -216,7 +216,8 @@
       ask("conversations", "/me/customer-inbox?limit=1", d => (d.accounts || []).length > 0),
       ask("workspace", "/me/agents?brain=*&first=1", d => (d.agents || []).length + (d.workflows || []).length > 0),
       ask("tasks", "/me/background?menu=1", d => !!d.shown), ask("models", "/me/ai-accounts", d => !!d.on),
-      ask("settings", "/me/brain/managed", d => (d.brains || []).length > 0)]);
+      ask("settings", "/me/brain/managed", d => (d.brains || []).length > 0),
+      ask("teams", "/me/teams", d => !!window.JavisRailUnread?.groups(d))]);
     L.setMemberExtra(Object.keys(_memberHas).filter(id => _memberHas[id]));
     _memberRead = true;
     const nav = Alpine.store("nav");
@@ -235,6 +236,7 @@
     _memberAsked = Date.now();
     loadPluginMenu(); loadMemberPages();
   }
+  window.JavisReloadMemberMenu = loadMemberPages;   // rail-unread.js: put in a first group, or out of the last one
   let _pluginMenuP = null, _pluginsRead = false;
   function loadPluginMenu() { return (_pluginMenuP = _loadPluginMenu().then(() => { _pluginsRead = true; })); }
   // A pack just installed from the Store (the paid sign-in checklist, 2026-12-22) brings its menu item in at once.
@@ -884,11 +886,12 @@
     resources: ["resources"],
     share: ["share"],
   };
-  // A member's own Chatbot (C6), Partners, Tasks, Models and (it runs a brain) Settings pages: [its lazy group, the owner's group, its module].
+  // A member's own Chatbot (C6), Partners, Tasks, Models, (it runs a brain) Settings and Groups pages: [its lazy group, the owner's group, its module].
   const MEMBER_VIEWS = { conversations: ["memberinbox", "hoithoai", "JavisMemberInbox"],
     workspace: ["account", "congviec", "JavisMemberAgents"], tasks: ["account", "nhiemvu", "JavisMemberBackground"],
-    models: ["membermodels", "models", "JavisMemberModels"], settings: ["memberbrain", "settings", "JavisMemberBrain"] };
-  for (const id in MEMBER_VIEWS) Object.defineProperty(NHOM_TRANG, id, { enumerable: true, get: () => [MEMBER_VIEWS[id][isMember() ? 0 : 1]] });
+    models: ["membermodels", "models", "JavisMemberModels"], settings: ["memberbrain", "settings", "JavisMemberBrain"],
+    teams: ["membergroups", NHOM_TRANG.teams, "JavisMemberGroups"] };
+  for (const id in MEMBER_VIEWS) Object.defineProperty(NHOM_TRANG, id, { enumerable: true, get: () => [MEMBER_VIEWS[id][isMember() ? 0 : 1]].flat() });
   // 2026-12-21: every locked item's intro page ("lock:<slot>") is drawn by locked-page.js. Never for a member.
   const pageGroupsOf = (id) => NHOM_TRANG[id] || (String(id).indexOf("lock:") === 0 && !isMember() ? ["locked"] : null);
   // Performance (2026-11-05): pointing at (or touching) a menu item or a tab starts loading that page's code, so by the
@@ -994,7 +997,7 @@
     // The Chatbot page fills the frame and each of its tabs scrolls on its own. The class sits on #cview, which is not
     // cloned like cviewBody, so it is set or cleared on EVERY page change.
     const cv = document.getElementById("cview");
-    if (cv) cv.classList.toggle("cview-hoi-thoai", id === "conversations" || id === "chatbots");
+    if (cv) cv.classList.toggle("cview-hoi-thoai", id === "conversations" || id === "chatbots" || (id === "teams" && isMember()));
     // 2026-11-09 (owner): the Account page's own Account | Security tabs sit at the very top, no page header above them.
     // The Webhook page does the same with its Webhook | Token API tabs.
     if (cv) cv.classList.toggle("cview-tk", id === "account" || id === "webhooks");
@@ -1016,6 +1019,7 @@
       _tabHoiThoaiCho = "";
     }
     if (id === OWNER_ONLY_PAGE || !pageOpen(id)) return renderOwnerOnly(el);
+    if (id === "teams" && isMember()) _pageLeave = () => window.JavisMemberGroups?.leave();
     if (MEMBER_VIEWS[id] && isMember()) return window[MEMBER_VIEWS[id][2]]?.render(el);
     if (id === "chat")     return renderChat(el);
     if (id === "advanced") return JavisShell.renderAdvanced(el);
@@ -4846,7 +4850,7 @@
       // ĐẾM phản ứng để đá vào getter. Thiếu nó thì đổi ngôn ngữ xong rail vẫn chữ cũ
       // cho tới khi F5 - một kiểu hỏng nhìn như "lưu không ăn".
       i18nTick: 0,
-      // What is unread has a red dot (rail-unread.js). Only Today has a number (waits, below); Tasks carries no mark.
+      // What is unread has a red dot (rail-unread.js). Only Today has a number (waits, below), and a member's Groups; Tasks carries no mark.
       unread: {},
       tabUnread(id) { return JavisShell.tabUnread(this, id); },
       sectionUnread(s) { return s.tabs.some(x => this.tabUnread(x.id)); },
@@ -4859,11 +4863,13 @@
       // What a screen reader says for a menu button: the button's name hides the number and the dot inside it.
       spoken(s) {
         const n = this.waitsAt(s);
-        return s.label + (n ? ", " + t(this.waits.partial ? "today.h_partial" : "today.h_count", { n }) : "") +
+        const said = s.id === "groups" ? "mg.unread" : this.waits?.partial ? "today.h_partial" : "today.h_count";
+        return s.label + (n ? ", " + t(said, { n }) : "") +
           (this.sectionUnread(s) ? ", " + t("nav.unread") : "");
       },
       waits: null,   // {n, partial}: how much waits for the owner (app-shell.js JavisAttention); null: not known
-      waitsAt(s) { return s.id === "today" && this.waits ? this.waits.n : 0; },
+      groupUnread: 0,   // a member's unread messages in their groups (rail-unread.js); the owner's page never has it
+      waitsAt(s) { return s.id === "today" && this.waits ? this.waits.n : s.id === "groups" ? this.groupUnread : 0; },
       landing(s) { void this.tab; return JavisShell.landing(s); },
       openSection(id) { JavisShell.openSection(id); },
       get meta() { void this.i18nTick; return VIEW_META[this.active] || VIEW_META.home; },

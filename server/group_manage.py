@@ -321,6 +321,9 @@ class StaffGroups:
                 raise Refused(403, "Bạn không lập được nhóm cho team này trong bộ não này.",
                               "You cannot make a group for this team in this brain.")
             team_now = access.team_chat_team(business_team)
+        old = (self.api.teams().find_by_request(root, team_api.request_key(uid, req)) if self.api.exists() else None)
+        if old is not None:         # before the checks: somebody picked then may be refused by now
+            return self._made_before(uid, old)
         self._check_people(people, root, business_team)
         self._check_agents(uid, agents, root)
         try:
@@ -330,7 +333,14 @@ class StaffGroups:
             raise _too_many(e.what) from None
         except team_api.OpError as e:                   # somebody or something went since it was checked above
             raise Refused(e.code, e.vi, e.en) from None
-        return {"team_id": got["team"]["team_id"]}
+        return self._made_before(uid, got["team"]) if got["duplicate"] else {"team_id": got["team"]["team_id"]}
+
+    def _made_before(self, uid: str, team: dict) -> dict:
+        """The answer for a request id that made a group already, whatever was sent with it now."""
+        if not self.can_manage(uid, team):
+            raise Refused(403, "Bạn không còn quản lý nhóm đã lập từ lần gửi trước.",
+                          "You no longer manage the group that was made before with this request.")
+        return {"team_id": team["team_id"], "duplicate": True}
 
     def update(self, uid: str, team_id: str, body: Any) -> Optional[dict]:
         _only(body, "name", "archived")

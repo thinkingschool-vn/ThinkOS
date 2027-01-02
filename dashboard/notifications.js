@@ -159,10 +159,10 @@
     docThu({ ids: ids }, ids);
   }
   function readInboxItem(item) { readItems([item]); }
-  // Notices about one customer chat open the same chat: pressing one reads them all.
+  // Notices about one customer chat (or one group) open the same chat: pressing one reads them all.
   function sameTarget(item) {
     var ch = String(item.channel || "");
-    if (!/^(?:chatbot-chat|me-inbox):[1-9]/.test(ch)) return [item];
+    if (!/^(?:(?:chatbot-chat|me-inbox):[1-9]|me-group:tm_)/.test(ch)) return [item];
     return [item].concat(state.thu.filter(function (x) { return x !== item && x.channel === ch; }));
   }
   function openUpdates() {
@@ -235,6 +235,14 @@
       if (window.JavisMemberInbox) open();
       else if (nap && nap.goi) { try { Promise.resolve(nap.goi("memberinbox", open)).catch(function () {}); } catch (e) {} }
       try { Alpine.store("nav").go("conversations"); } catch (e) {}
+      return;
+    }
+    // A group chat this account is in (member-groups.js).
+    var mGroup = /^me-group:(tm_[0-9a-f]{1,64})$/.exec(String(item.channel || ""));
+    if (mGroup && window.Alpine) {
+      closePanel();
+      window.JavisNapCham.goi("membergroups", function () { window.JavisMemberGroups.openGroup(mGroup[1]); });
+      Alpine.store("nav").go("teams");
       return;
     }
     if (window.JavisAccount && window.JavisAccount.member()) {

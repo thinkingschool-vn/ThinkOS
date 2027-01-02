@@ -227,7 +227,11 @@ check("the partners group is first in the background load", /UU_TIEN = \["congvi
 //    2905 (2027-01-02, +5.3 KB): the app opens on Today and a reload stays on its page (console.js: the page is picked before
 //    anything is drawn), and the number of waiting things at Today in the menu, which is on every page (app-shell.js
 //    JavisAttention). Comments about things long gone were cut from console.js first.
-const CEILING = 2905 * 1024;
+//    2908 (2027-01-02, +2.3 KB): the groups of a staff account: console.js asks GET /me/teams once at start for a member,
+//    and the number at Groups in the menu follows what the socket says (rail-unread.js). The menu is on every screen, so
+//    this is start-up code by nature; the page and its rules are the lazy group "membergroups".
+//    2909 (2027-01-02, merged, +1.0 KB): main grew app.js and console.js by a few hundred bytes while the groups were built.
+const CEILING = 2909 * 1024;
 const size = eager.reduce((sum, f) => sum + fs.statSync(path.join(ROOT, "dashboard", f)).size, 0);
 check("start-up JS stays under " + Math.round(CEILING / 1024) + " KB (3,572 KB before 2026-11-23, 3,208 KB after)", size <= CEILING,
   Math.round(size / 1024) + " KB in " + eager.length + " files");

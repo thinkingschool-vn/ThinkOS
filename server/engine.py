@@ -37,6 +37,7 @@ import steer_inbox   # 0.206.0: messages the owner sends while a turn runs
 import tool_result_reuse   # 2026-11-17: repeated results become references, JSON compact
 import section_select   # 2026-11-18: the turn's request, for choosing the parts of a long skill
 import thinkos_line     # a turn may run in the Rust server
+import turn_context     # who a turn is for; here only: is it one of a group chat
 import tool_schema      # Gemini refuses an array that does not name its items
 
 
@@ -2433,6 +2434,10 @@ def _direct_schedule_cancel_request(messages):
 
 def _tool_requirement(messages, mcp_tools):
     """Tool phải gọi ở vòng đầu cho câu hỏi cần dữ liệu sống; None nếu chat kiến thức thuần."""
+    # A turn of a group chat with people (group_turn.py) has only the tools everybody there may use, and reads what others
+    # wrote beside the question: there "it cannot be seen here" is the answer.
+    if "group" in (turn_context.current() or {}):
+        return None
     names = {t.get("fn") for t in (mcp_tools or [])}
     last = next((m.get("content") or "" for m in reversed(messages or [])
                  if m.get("role") == "user"), "")

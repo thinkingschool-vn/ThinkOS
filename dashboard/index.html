@@ -1152,7 +1152,7 @@
   "/static/setup.js?v=5"
  ],
  "bellpanel": [
-  "/static/bell-panel.js?v=5"
+  "/static/bell-panel.js?v=6"
  ],
  "chatjump": [
   "/static/chat-search-jump.js?v=1"
@@ -1203,7 +1203,9 @@
  ],
  "teams": [
   "/static/team-github.js?v=1",
-  "/static/teams.js?v=42"
+  "/static/team-people.css?v=1",
+  "/static/team-people.js?v=1",
+  "/static/teams.js?v=43"
  ],
  "packs": [
   "/static/mcp-form-parse.js?v=1",
@@ -1271,6 +1273,15 @@
   "/static/member-account.css?v=7",
   "/static/member-brain.css?v=1",
   "/static/member-brain.js?v=1"
+ ],
+ "membergroups": [
+  "/static/member-groups.css?v=3",
+  "/static/member-groups-model.js?v=3",
+  "/static/member-groups-log.js?v=2",
+  "/static/member-groups-write.js?v=1",
+  "/static/member-group-panel.js?v=2",
+  "/static/member-group-info.js?v=2",
+  "/static/member-groups.js?v=3"
  ],
  "membermodels": [
   "/static/ai-share-slot.css?v=2",
@@ -1346,16 +1357,16 @@
   <script src="/static/auto-domain.js?v=1"></script>
   <script src="/static/i18n/index.js?v=5"></script>
   <!-- E2 (2026-12-17): the plugins' items in the side menu. -->
-  <script src="/static/rail-layout.js?v=9"></script>
+  <script src="/static/rail-layout.js?v=11"></script>
   <!-- Which menu section and tab each page belongs to. -->
-  <script src="/static/nav-map.js?v=2"></script>
+  <script src="/static/nav-map.js?v=3"></script>
   <!-- Start-up screen logic (2026-11-09): right after the dictionary, before the page modules. -->
   <script src="/static/boot-splash.js?v=1"></script>
   <script src="/static/vendor/lucide-icons.js?v=23"></script>
   <script src="/static/icons.js?v=3"></script>
   <script src="/static/ui-kit.js?v=7"></script>
   <!-- The menu's sections and the header above each page. -->
-  <script src="/static/app-shell.js?v=15"></script>
+  <script src="/static/app-shell.js?v=16"></script>
   <script src="/static/info-tip.js?v=2"></script>
   <!-- Timezone picker shared by the first-run setup and Settings (tz-picker.js, 0.443.0). -->
   <script src="/static/tz-picker.js?v=1"></script>
@@ -1421,7 +1432,7 @@
   <!-- Long paste (0.430.1): preview the whole text, then paste inline or attach .txt. Before app.js and teams.js. -->
   <script src="/static/chat-paste.js?v=1"></script>
   <!-- A numbered list continues itself on a new line, in every chat box (one delegated listener, no page wires it). -->
-  <script src="/static/chat-list.js?v=1"></script>
+  <script src="/static/chat-list.js?v=2"></script>
   <!-- Pinned folders and folders open by default in the Vault tree (2026-11-11): before console.js, which draws the
        tree and reads window.JavisVaultPins. -->
   <script src="/static/vault-pins.js?v=1"></script>
@@ -1452,7 +1463,7 @@
   <script src="/static/screen-awake.js?v=1"></script>
   <script src="/static/incoming-call.js?v=1"></script>
   <script src="/static/call-bar.js?v=1"></script>
-  <script src="/static/app.js?v=189"></script>
+  <script src="/static/app.js?v=190"></script>
   <!-- Pinned answers bar above the main chat, Partners and Chat (chat-pins.js, 2026-11-24). After app.js: it reads
        window.JavisChatPinHost. -->
   <script src="/static/chat-pins.js?v=2"></script>
@@ -1518,7 +1529,7 @@
   <!-- login-vault.js (the Cookies page) loads with the lazy group "logins" (2026-12-13). -->
   <!-- messenger-connect.js loads with the lazy group "packs" (2026-11-23): only the Apps page draws it. -->
   <script src="/static/voice-catalog.js?v=1"></script>
-  <script src="/static/console.js?v=246"></script>
+  <script src="/static/console.js?v=247"></script>
   <script src="/static/mobile-chat.js?v=20"></script>
   <script src="/static/brain-view.js?v=1"></script>
   <script src="/static/push.js?v=6"></script>
@@ -1526,8 +1537,8 @@
   <!-- Mời tặng sao GitHub (0.324.0): thẻ hiện ở khoảnh khắc vui, xem server/star_nudge.py. -->
   <link rel="stylesheet" href="/static/star-nudge.css?v=6">
   <script src="/static/star-nudge.js?v=4"></script>
-  <script src="/static/notifications.js?v=30"></script>
-  <script src="/static/rail-unread.js?v=1"></script>
+  <script src="/static/notifications.js?v=31"></script>
+  <script src="/static/rail-unread.js?v=2"></script>
   <!-- Linh vật ở mép màn hình. Nạp SAU app.js vì nó chỉ được app.js gọi vào
        (setOrbState -> JavisPet.setState), và sau console.js để trang Cài đặt vẽ được thẻ chọn. -->
   <!-- Mascot menu the owner arranges (Settings > Mascot): load BEFORE pet.js, which builds its menu from it. -->

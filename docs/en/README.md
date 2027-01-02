@@ -60,6 +60,7 @@ The ThinkOS menu has **seven items**: Today · Chat · Work · Customers · AI t
 - [10 - Models and engines](10-models-and-engines.md) - switching the brain between Claude Code, ChatGPT/Codex, Antigravity CLI, OpenRouter, OpenAI, Gemini, Anthropic, Groq and Ollama without losing capability; thinking levels, the background work model.
   - [37 - Muse (Meta's AI)](37-muse.md) - using Muse with a Meta API key (recommended) or an account cookie through Muse Gateway (beta).
 - [39 - ThinkOS Business](39-thinkos-business.md) - inviting other people into your ThinkOS: teams, rights, a daily spending limit, locking and letting go.
+  - [40 - Group chats for people and assistants](40-group-chat.md) - a team writes to each other and calls assistants in one chat: who can read what, and what an assistant can do there.
 - [14 - Security and accounts](14-security-and-accounts.md) - forced login, passwords, rate limiting, secret-key encryption.
 - [15 - Branding and custom domains](15-branding-and-domains.md) - changing the logo and avatar, pointing a domain and enabling HTTPS.
 - [16 - .env configuration](16-env-configuration.md) - a reference for every environment variable.

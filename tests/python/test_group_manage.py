@@ -183,8 +183,9 @@ def bell(uid):
 
 # ═════ 1. what may be picked ═════
 mine = send(AN, "GET", "/me/teams").json()
-check("1. a manager may make one, before there is any", mine == {"ok": True, "may_create": True, "teams": []}, mine)
-check("1. a member may not", send(TU, "GET", "/me/teams").json() == {"ok": True, "may_create": False, "teams": []})
+check("1. a manager may make one, before there is any", mine == {"ok": True, "you": AN, "may_create": True, "teams": []}, mine)
+check("1. a member may not", send(TU, "GET", "/me/teams").json() == {"ok": True, "you": TU, "may_create": False,
+                                                                         "teams": []})
 check("1. asking makes no store", not api.exists())
 options = send(AN, "GET", "/me/teams/options")
 brains = {b["id"]: b for t in options.json()["teams"] for b in t["brains"]}
@@ -256,6 +257,16 @@ check("no assistant at all is fine", r.status_code == 200 and detail(AN, r.json(
 twice = [make(client_req_id="same") for _ in range(2)]
 check("pressed twice: one group", [r.status_code for r in twice] == [200, 200]
       and len({r.json()["team_id"] for r in twice}) == 1)
+check("2. only the second is told that it was there before", [r.json().get("duplicate") for r in twice] == [None, True],
+      [r.text for r in twice])
+r = make(client_req_id="same", people=[LAM], agents=["cam"], name="Khác")
+check("2. an id used before gives its group, also when what is sent now would be refused", (r.status_code, r.json()) == (
+    200, {"ok": True, "team_id": twice[0].json()["team_id"], "duplicate": True}), r.text)
+groups, real_can_manage = count(), api.staff_groups.can_manage
+api.staff_groups.can_manage = lambda uid, team: False
+r = make(client_req_id="same")
+api.staff_groups.can_manage = real_can_manage
+check("2. but not to who does not manage it any more", r.status_code == 403 and "team_id" not in r.json() and count() == groups, r.text)
 
 MANY = [f"p{n}" for n in range(50)]
 for uid in MANY:
@@ -512,7 +523,9 @@ row = next(t for t in json.loads(outside[0])["teams"] if t["team_id"] == TID)
 check("6. outside they see that it is there and what it is", (row["name"], row["inside"], row["can_manage"],
       row["business_team_name"]) == ("Tên mới", False, True, "Kinh doanh"), row)
 check("6. and nothing of what is said in it or when", not {"last", "unread", "updated_at", "joined_at"} & set(row)
-      and not any("BÍ MẬT" in t for t in outside) and {u for u, _f in FRAMES} == {HA}, (row, FRAMES))
+      and not any("BÍ MẬT" in t for t in outside)
+      # The bare frame of the change before may still be on its way (test_group_changed.py).
+      and {u for u, f in FRAMES if f["type"] != "team_changed"} == {HA}, (row, FRAMES))
 plugin("person", id=VY, role="manager")
 plugin("team", id=KD, managers=[AN, VY])
 d = detail(VY, TID)
@@ -675,6 +688,8 @@ check("8. without the plugin staff get nothing at all", none.status_code == 403,
 check("may_create without a provider", api.staff_groups.may_create(AN) is False)
 
 KEYS = {m["agent_key"] for t in store.open_teams() for m in store.members(t["team_id"])}
+# `brain`, the id GET /me/brains gives the same person: test_group_links.py.
+SAID = [re.sub(r',"brain":"(?:[^"\\]|\\.)*"', "", t) for t in SAID]
 leaks = [t for t in SAID if str(env.state) in t or str(env.state).replace("\\", "\\\\") in t or "agent_key" in t
          or any(k in t for k in KEYS) or "connections" in t or "spend" in t or re.search(r'"(brain_id|session_id|added_by)"', t)]
 check("no internal key, path or other person's rights in any answer", leaks == [], leaks[:2])

@@ -15,8 +15,8 @@
   "use strict";
 
   // The chat boxes: main chat, Team chat, customer reply and its AI draft, the answer under a background-job question,
-  // the chatbot trial. A new chat screen adds its box here.
-  var BOXES = "#chatInput, .tm-input, .ib-cin textarea, .ib-draft-t, .viec-tl-o, #cbTryText";
+  // the chatbot trial, the groups of an account that is not the owner. A new chat screen adds its box here.
+  var BOXES = "#chatInput, .tm-input, .ib-cin textarea, .ib-draft-t, .viec-tl-o, #cbTryText, .gchat-in";
 
   // indent, number, "." or ")", the gap, the text of the item.
   var ITEM = /^([ \t]*)(\d{1,9})([.)])([ \t]+)(.*)$/;

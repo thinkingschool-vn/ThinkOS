@@ -1535,9 +1535,10 @@ function handleMessage(data) {
     return;
   }
   if (data.type === "team_message" || data.type === "team_state" || data.type === "team_replies" || data.type === "team_typing" ||
-      data.type === "team_read") {
+      data.type === "team_read" || data.type === "team_answers" || data.type === "team_changed") {
     // Nhóm chat team (T1): tin mới của thành viên, hàng đợi đổi. Trang Nhóm (teams.js) nghe sự kiện này để vẽ lại;
     // trang khác bỏ qua. Không đụng khung chat chính.
+    // 2027-01-02: `team_answers` and `team_changed` come to an account that is not the owner (member-groups.js).
     try { window.dispatchEvent(new CustomEvent("javis:team-event", { detail: data })); } catch (e) {}
     return;
   }

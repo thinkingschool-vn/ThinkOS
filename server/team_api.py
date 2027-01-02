@@ -179,6 +179,8 @@ class TeamApiDeps:
     # G1 (2026-12-17), signed-in people in a team. All None on a host that has no accounts: then no person ever enters.
     # (user_id, brain_id) -> "" when the account may open that brain, else the refusal (member_chat.brain_refusal).
     member_brain: Optional[Callable[[str, str], str]] = None
+    # (user_id, brain_id) -> the id GET /me/brains gives that account for the brain, "" when it may not open it now.
+    member_brain_id: Optional[Callable[[str, str], str]] = None
     # (user_id, frame) -> awaitable: one live frame to every open socket of that account (main._member_send).
     member_publish: Optional[Callable[[str, dict], Any]] = None
     # (user_id, text, dedup, urgent=bool or None) -> awaitable: one notice in that account's own inbox, a plain one for
@@ -304,7 +306,8 @@ class TeamApi:
     def _make_runner(self) -> TeamRunner:
         if self._runner is None:
             def publish(ev: dict) -> None:
-                if self.deps.broadcast is not None:
+                # `team_changed` is for the pages of people; the owner's get `team_state`.
+                if self.deps.broadcast is not None and ev.get("type") != "team_changed":
                     seen = ev
                     if ev.get("type") == "team_replies":
                         seen = dict(ev, replies=self.owner_rows(str(ev.get("team_id") or ""), ev.get("replies")))
@@ -444,6 +447,16 @@ class TeamApi:
         """team_people.may_enter with this host's brain check. Asked on every person's call and every live frame."""
         return team_people.may_enter(user_id, team, self.teams() if self.exists() else None, self.deps.member_brain, row)
 
+    def brain_for(self, uid: str, team: dict) -> dict:
+        """{"brain": the id of the group's brain as this person knows it}, for the files an answer names, or {} when they
+        may not open it or that cannot be told. Only for somebody who is in the group."""
+        try:
+            got = self.deps.member_brain_id(uid, team["brain_id"]) if self.deps.member_brain_id is not None else ""
+        except Exception as ex:  # noqa: BLE001 - the group is there without it
+            print(f"[team] the brain of a group: {type(ex).__name__}", file=sys.stderr)
+            got = ""
+        return {"brain": got} if got else {}
+
     def slug_of(self, team: dict, agent_key: str) -> str:
         """The assistant's slug as it is now, "" when it is gone. Raises when the register cannot be read."""
         reg = self.deps.resonance_store().agent_by_key(team["brain_id"], agent_key) or {}
@@ -505,11 +518,11 @@ class TeamApi:
 
     def fan_out(self, ev: dict) -> None:
         """Send what a team frame holds for its people: a message as a cleaned copy, the state of the answers it asked
-        for as `team_answers`, each person asked `may_enter` now. The owner's frame is not changed. Nothing at all on an
-        install with no other account."""
+        for as `team_answers`, each person asked `may_enter` now; `team_changed` to everybody of `told_of`. The owner's
+        frame is not changed. Nothing at all on an install with no other account."""
         if self.deps.member_publish is None or not isinstance(ev, dict) or not self.exists():
             return
-        if not (ev.get("type") == "team_message" and ev.get("message")
+        if not (ev.get("type") == "team_changed" or ev.get("type") == "team_message" and ev.get("message")
                 or ev.get("type") == "team_replies" and any(r.get("asker") for r in ev.get("replies") or [])):
             return
         try:
@@ -520,8 +533,27 @@ class TeamApi:
             return
         self._spawn(self._fan_out(dict(ev)))
 
+    def told_of(self, team: Optional[dict]) -> list:
+        """Who is told that this group changed: its people who may enter it now, and who runs it without being in. Never
+        raises: the change itself does not wait for it."""
+        if not team:
+            return []
+        try:
+            import accounts
+            with access.one_batch():
+                inside = [p["user_id"] for p in self.teams().people(team["team_id"])
+                          if self.may_enter(p["user_id"], team, p)]
+                others = [r["id"] for r in accounts.listed() if r["id"] not in inside] if team["business_team"] else []
+                return inside + [uid for uid in others if self.staff_groups.can_manage(uid, team)]
+        except Exception as ex:  # noqa: BLE001
+            print(f"[team] who is told of a change: {type(ex).__name__}", file=sys.stderr)
+            return []
+
     def _person_frames(self, ev: dict) -> list:
         team = self.teams().get(str(ev.get("team_id") or ""))
+        if ev["type"] == "team_changed":
+            frame = {"type": "team_changed", "team_id": str(ev["team_id"])}
+            return [(uid, frame) for uid in dict.fromkeys([*self.told_of(team), *ev["also"]])]
         if not team:
             return []
         msg, agent_name, person_name = ev.get("message") or {}, *self._namers(team)
@@ -697,16 +729,26 @@ class TeamApi:
         """What follows `change_people`, each part whether or not another one fails."""
         self.people_left(team_id, gone)
         self._quietly("telling the pages", self.runner()._publish, {"type": "team_state", "team_id": team_id})
+        if came or gone:
+            self._quietly("telling their pages", self.runner().group_changed, team_id, gone)
         for uid in came:
             self._quietly("a notice about a group", lambda who=uid: self.notify_added(self.teams().get(team_id), who, by))
 
     def _late_arrivals(self) -> None:
-        """`person_arrived` again where it failed, while somebody is still in."""
+        """`person_arrived` again where it failed. With nobody in any more the pause of the mandate is still owed, and
+        only that: what the owner asked for since then is the owner's."""
         for team_id in list(self._arrivals_due):
             runner = self.runner()
             with runner.people_lock(team_id):
-                if not runner.people_in(team_id) or self._quietly("people came into a group", runner.person_arrived, team_id):
+                owed = (runner.person_arrived if runner.people_in(team_id)
+                        else functools.partial(runner.pause_mandate, came=True))
+                if self._quietly("people came into a group", owed, team_id):
                     self._arrivals_due.discard(team_id)
+
+    def mandate_turned_on(self, team_id: str) -> None:
+        """The owner turned the mandate on, which needs a group without people: a pause owed from before is settled. Call
+        it in the same hold of `people_lock`."""
+        self._arrivals_due.discard(team_id)
 
     def people_left(self, team_id: str, gone: list) -> None:
         """The answers these people wait for in this group stop now."""
@@ -1180,6 +1222,9 @@ class TeamOps:
             for row in self.api.teams().people(team["team_id"]):
                 self.api.notify_added(team, row["user_id"], by, row)
         self.api.notify_made(team)
+        if by != identity.OWNER_ID:         # the owner's page that made one has it already
+            self.api.runner()._state(team["team_id"])
+        self.api.runner().group_changed(team["team_id"])
 
     def update(self, root: str, team_id: str, *, by: str = identity.OWNER_ID, **fields) -> dict:
         """Đổi tên, mô tả, ảnh nhóm, trạng thái (`active`/`paused`/`archived`). Lưu trữ huỷ việc đang chờ hay bị chặn;
@@ -1202,6 +1247,8 @@ class TeamOps:
             runner._on_loop(lambda: self.api._spawn(runner.resume_team(team_id)))
             self.api.kick()
         runner._state(team_id)
+        if set(fields) != {"tags"}:         # a word of the owner's own list
+            runner.group_changed(team_id)
         return updated
 
     def _drop_answers(self, team_id: str) -> None:
@@ -1220,6 +1267,7 @@ class TeamOps:
         with self.api.runner().accept_lock:
             self.api.teams().change_members(team_id, keys, remove, by, limits)
         self.api.runner()._state(team_id)
+        self.api.runner().group_changed(team_id)
 
     def add_member(self, root: str, team_id: str, slug: str) -> dict:
         self.team(root, team_id)
@@ -1229,6 +1277,7 @@ class TeamOps:
         reg = self.api.register_agent(root, slug)
         self.api.teams().add_member(team_id, reg["agent_key"], slug)
         self.api.runner()._state(team_id)
+        self.api.runner().group_changed(team_id)
         return self.api.teams().get(team_id)
 
     def remove_member(self, root: str, team_id: str, agent_key: str) -> dict:
@@ -1238,6 +1287,7 @@ class TeamOps:
         if not removed:
             raise OpError(404, "Không phải thành viên đang hoạt động", "Not an active member")
         self.api.runner()._state(team_id)
+        self.api.runner().group_changed(team_id)
         return self.api.teams().get(team_id)
 
     def set_leader(self, root: str, team_id: str, agent_key: Optional[str]) -> dict:
@@ -1252,11 +1302,12 @@ class TeamOps:
 
     def delete(self, root: str, team_id: str) -> dict:
         """Xoá hẳn một nhóm ĐÃ LƯU TRỮ (0.173.0): dòng của nhóm trong kho nhóm và phiên chat của nhóm. Trả dòng đã xoá."""
-        self.team(root, team_id)
+        told = self.api.told_of(self.team(root, team_id))
         with self.api.runner().accept_lock:
             gone = self.api.teams().delete_team(team_id)
         self._drop_session(gone["session_id"])
         self.api.runner()._publish({"type": "team_state", "team_id": team_id, "deleted": True})
+        self.api.runner().group_changed(team_id, told)
         return gone
 
     def _drop_session(self, sid: str) -> None:
@@ -1437,7 +1488,11 @@ def register(app, deps: TeamApiDeps) -> TeamApi:
                        "content": str(m.get("content") or "")[:400]}
                       for m in deps.session_store().team_decisions(team["session_id"], PINNED_SHOWN)]
             # No usage block here (2026-11-18): nothing on the page reads it, and adding it up made every open wait.
-            return {"ok": True, "team": api.view(team), "typing": api.teams().active_turns(team_id), "pinned": pinned}
+            out = {"ok": True, "team": api.view(team), "typing": api.teams().active_turns(team_id), "pinned": pinned}
+            import accounts
+            if accounts.exist():        # only then the page asks who is in it (GET /teams/{id}/people)
+                out["staff"] = True
+            return out
         return await api.io(_do)
 
     @app.patch("/teams/{team_id}")
@@ -2350,6 +2405,8 @@ def register(app, deps: TeamApiDeps) -> TeamApi:
                     if held:
                         return held
                     api.mandates().put(team_id, body, by="owner", status=body.get("status") or None)
+                    if body.get("status") == "active":
+                        api.mandate_turned_on(team_id)
             except team_mandate.MandateError as ex:
                 return _err(400, f"Mục tiêu chưa hợp lệ: {ex}", f"The mandate is not valid: {ex}")
             m = api.mandates().get(team_id)
@@ -2381,6 +2438,8 @@ def register(app, deps: TeamApiDeps) -> TeamApi:
                         if held:
                             return held
                         api.mandates().set_status(team_id, status, by="owner")
+                        if status == "active":
+                            api.mandate_turned_on(team_id)
                     out = {}
             except team_mandate.MandateError as ex:
                 return _err(409, str(ex), str(ex))
@@ -2506,7 +2565,8 @@ def _register_people(app, api: "TeamApi") -> None:
 
     @app.get("/me/teams")
     async def me_teams(request: Request):
-        """The groups they are in, then those they run without being in (group_manage.StaffGroups.outside)."""
+        """The groups they are in, then those they run without being in (group_manage.StaffGroups.outside). `you`: whose
+        list it is, so a page another account was signed in on can tell."""
         uid = _caller(request)
         if not uid:
             return _not_person()
@@ -2514,14 +2574,16 @@ def _register_people(app, api: "TeamApi") -> None:
         def _do():
             staff, may_create = api.staff_groups, api.staff_groups.may_create(uid)
             if not api.exists():
-                return {"ok": True, "may_create": may_create, "teams": []}
-            rows = []
+                return {"ok": True, "you": uid, "may_create": may_create, "teams": []}
+            rows, brains = [], {}           # brains: asked once for each in this list, it walks the brains folder
             with access.one_batch():
                 mine = [{**got, "about": staff.about(uid, got["team"], True)} for got in api.teams().teams_of_person(uid)
                         if api.may_enter(uid, got["team"], got["person"])]
                 outside = staff.outside(uid, {got["team"]["team_id"] for got in mine})
             for got in mine:
                 team, person = got["team"], got["person"]
+                if team["brain_id"] not in brains:
+                    brains[team["brain_id"]] = api.brain_for(uid, team)
                 page = deps.session_store().get_team_messages_page(team["session_id"], 1,
                                                                    since_ts=person["joined_at"])
                 last = (page.get("messages") or [None])[-1]
@@ -2529,8 +2591,9 @@ def _register_people(app, api: "TeamApi") -> None:
                              "status": team["status"], "avatar_image": team.get("avatar_image") or "",
                              "updated_at": team["updated_at"], "joined_at": person["joined_at"],
                              "muted": person["muted"], "unread": api.person_unread(team, person),
-                             "last": api.person_message(team, last, uid), **got["about"]})
-            return {"ok": True, "may_create": may_create, "teams": rows + outside}
+                             "last": api.person_message(team, last, uid), **got["about"],
+                             **brains[team["brain_id"]]})
+            return {"ok": True, "you": uid, "may_create": may_create, "teams": rows + outside}
         return await api.io(_do)
 
     @app.get("/me/teams/{team_id}/messages")

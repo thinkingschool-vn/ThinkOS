@@ -93,7 +93,8 @@ function typedSend(replyTo) {
   const no = () => {};
   load("send", { S, dict: null, window: {}, quoteApi: () => null, tw: (k) => k, setNote: no, dropNextSug: no, drawHint: no,
     drawFilterbar: no, drawComposer: no, drawMsgs: no, mentionScan: () => ({ keys: [], ambiguous: [] }), skillCall: () => null,
-    newClientId: () => "c1", postEntry: (e) => { sent = e.body; } })();
+    newClientId: () => "c1", everybody: () => members, splitCalls: (k) => ({ agents: k, people: [] }), peopleNote: () => "",
+    postEntry: (e) => { sent = e.body; } })();
   return sent;
 }
 check("a reply tells the server which message it quotes", (typedSend(target(m)) || {}).quote_of === 41);
@@ -139,7 +140,7 @@ for (const code of ["people_no_mention", "people_unknown"]) {
 }
 check("sentences stay, other codes stay hidden", TM.noteText && TM.noteText(["Một câu", "no_leader"]) === "Một câu" && TM.noteText([]) === ""
   && TM.noteText(undefined) === "" && TM.noteText(["daily_cap"]) === vi["teams.daily_cap"]);
-check("the send uses it", /setNote\(noteText\(r\.j\.notes\)\)/.test(teamsJs));
+check("the send uses it", /setNote\(noteText\(/.test(teamsJs));
 check("why the judge kept quiet, in words", JU.decisionHtml({ decision_id: 1, verdict: "silent", kind: "message",
   silence_code: "people_in_team", created_at: 1 }).includes(vi["judge.code.people_in_team"] || "?") && en["judge.code.people_in_team"]);
 

@@ -131,4 +131,27 @@ check("dòng giữ trọn chặn lượt nhóm", not st.acquire_busy("ag_minh", 
                                                          per_team=True)
       and st.busy_blocking("ag_minh", t1["team_id"], now=2004)["team_id"] == "pulse")
 st.release_busy("ag_minh", "tok")
+
+# ───────────── the same time ─────────────
+# The Windows clock steps 15.6 ms, so what is added together often has one time: then the order it came in counts, and not
+# that of the keys.
+real_time, TS.time.time = TS.time.time, lambda: 5000.0
+try:
+    same = [st.create_team("D:/brain-c", n, "", f"team:c{i}")["team_id"] for i, n in enumerate("xyz")]
+    for key in ("ag_z", "ag_m", "ag_a"):
+        st.add_member(same[0], key, key)
+    for uid in ("vy", "ha", "an"):
+        st.add_person(same[0], uid)
+        for other in same[1:]:
+            st.add_person(other, uid)
+    for tid in same:
+        st.update(tid, name="n")
+finally:
+    TS.time.time = real_time
+check("members of one time stand in the order they came", [m["agent_key"] for m in st.members(same[0])] == ["ag_z", "ag_m", "ag_a"],
+      st.members(same[0]))
+check("people too", [p["user_id"] for p in st.people(same[0])] == ["vy", "ha", "an"], st.people(same[0]))
+newest = same[::-1]
+check("teams of one time: the newest first", [t["team_id"] for t in st.list_teams("D:/brain-c")] == newest)
+check("also in the list of a person", [r["team"]["team_id"] for r in st.teams_of_person("an")] == newest)
 raise SystemExit(1 if fails else 0)

@@ -848,7 +848,8 @@ class TeamStore:
         if not include_removed:
             q += " AND status='active'"
         with closing(self._conn()) as c:
-            return [self._member(r) for r in c.execute(q + " ORDER BY joined_at", (team_id,)).fetchall()]
+            # rowid: two that came in within one step of the clock stand in the order they came, not in that of their keys.
+            return [self._member(r) for r in c.execute(q + " ORDER BY joined_at, rowid", (team_id,)).fetchall()]
 
     def member(self, team_id: str, agent_key: str) -> Optional[dict]:
         with closing(self._conn()) as c:
@@ -1923,7 +1924,7 @@ class TeamStore:
         if not include_removed:
             q += " AND status='active'"
         with closing(self._conn()) as c:
-            return [self._person(r) for r in c.execute(q + " ORDER BY joined_at", (team_id,)).fetchall()]
+            return [self._person(r) for r in c.execute(q + " ORDER BY joined_at, rowid", (team_id,)).fetchall()]
 
     def teams_of_person(self, user_id: str) -> list:
         """The teams `user_id` is an active person of, with their own row, newest activity first. Archived teams too:
@@ -1932,7 +1933,7 @@ class TeamStore:
             rows = c.execute("SELECT p.user_id AS _uid, p.status AS _pstatus, p.added_by AS _added_by, "
                              "p.joined_at AS _joined_at, p.left_at AS _left_at, p.read_msg_id AS _read_msg_id, "
                              "p.muted AS _pmuted, p.name_then AS _name_then, t.* FROM team_people p JOIN teams t ON t.team_id=p.team_id "
-                             "WHERE p.user_id=? AND p.status='active' ORDER BY t.updated_at DESC",
+                             "WHERE p.user_id=? AND p.status='active' ORDER BY t.updated_at DESC, t.rowid DESC",
                              (str(user_id or ""),)).fetchall()
         return [{"team": self._team(r),
                  "person": {"team_id": r["team_id"], "user_id": r["_uid"], "status": r["_pstatus"],

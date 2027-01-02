@@ -126,6 +126,8 @@ check("1. the owner's message list carries no people field",
       and [m["author_kind"] for m in page["messages"]] == ["owner", "agent"], page)
 row = {t["team_id"]: t for t in local.get("/teams", params={"brain": B}).json()["teams"]}[TID]
 check("1. the owner's unread count works as before", row["unread"] == {"n": 1, "at": 0}, row["unread"])
+one = local.get(f"/teams/{TID}", params={"brain": B}).json()
+check("1. a team opened says nothing of staff, so its page asks nothing more", one["ok"] and "staff" not in one, one.keys())
 check("1. the store has no person", not api.teams().has_people() and api.teams().people(TID) == [])
 
 # ---- 2. the store ----
@@ -197,6 +199,8 @@ def signed_in(name, pw):
 
 
 owner = signed_in("admin", OWNER_PW)
+one = owner.get(f"/teams/{TID}", params={"brain": B}, headers=LOCAL).json()
+check("owner: with accounts a team opened says so, and its page asks who is in it", one.get("staff") is True, one.keys())
 clients = {uid: signed_in(uid, f"matkhau-{uid}-1") for uid in ("lan", "mai", "minh", "khoa")}
 
 r = owner.post(f"/teams/{TID}/people", params={"brain": B}, headers=LOCAL, json={"user_id": "lan"})

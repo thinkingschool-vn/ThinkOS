@@ -48,7 +48,8 @@ check("the page draws its tabs and no title of its own", /<div class="ht-top">/.
 check("đầu trang chung bị ẩn cho trang này",
   !/class="cview-head"/.test(fs.readFileSync(path.join(__dirname, "../../dashboard/index.html"), "utf8")));
 check("CANARY: lớp cview-hoi-thoai được bật/tắt ở MỌI lần renderPage, trước khi rẽ nhánh theo trang",
-  /cv\.classList\.toggle\("cview-hoi-thoai", id === "conversations" \|\| id === "chatbots"\)/.test(CON) &&
+  // Groups of a staff account (`teams` there) fills the frame as well. At the level of the function itself, behind no branch but `cv`.
+  /\n {4}if \(cv\) cv\.classList\.toggle\("cview-hoi-thoai", id === "conversations" \|\| id === "chatbots" \|\| \(id === "teams" && isMember\(\)\)\);/.test(CON) &&
   CON.indexOf('cv.classList.toggle("cview-hoi-thoai"') < CON.indexOf('if (id === "chat")     return renderChat(el);'));
 check("thân trang không cuộn (từng tab tự cuộn) và đệm gọn hơn", /\.cview\.cview-hoi-thoai \.cview-body \{ padding: 10px 26px 14px; overflow: hidden;/.test(CSS) &&
   /\.ht-tab-body \{[^}]*overflow-y: auto/.test(CSS));

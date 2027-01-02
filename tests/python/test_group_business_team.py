@@ -102,7 +102,9 @@ async def lane(ask):
 
 
 async def to_person(uid, frame):
-    FRAMES.append((uid, json.loads(json.dumps(frame))))
+    """What is said in a group. The bare `team_changed` comes whenever it likes: test_group_changed.py."""
+    if frame["type"] != "team_changed":
+        FRAMES.append((uid, json.loads(json.dumps(frame))))
 
 
 api.deps.group_answer, api.deps.member_publish = lane, to_person

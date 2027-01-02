@@ -297,8 +297,9 @@ Nhóm và trang Hội thoại.
 
 - Đổi cách khung chat trông hoặc chạy (ô nhập, nút mic, nút gửi, đính kèm, Enter, trích dẫn, thẻ tin nhắn...) thì
   **trong cùng PR** phải áp cho mọi màn có khung chat tương tự, không đợi chủ nhắc.
-- Các màn hiện có: chat chính (`app.js`, `composer-dictate.js`), Nhóm (`teams.js`), Hội thoại/Chatbot
-  (`conversations.js`). Mic đọc chữ dùng chung `dictate.js`: tìm mọi chỗ gọi bằng `grep -n "JavisDictate" dashboard/*.js`.
+- Các màn hiện có: chat chính (`app.js`, `composer-dictate.js`), Team của chủ (`teams.js`), Hội thoại/Chatbot
+  (`conversations.js`), trang Nhóm của tài khoản nhân viên (ô `.gchat-in`, `member-groups.js` và `member-groups-write.js`; chưa có
+  mic). Mic đọc chữ dùng chung `dictate.js`: tìm mọi chỗ gọi bằng `grep -n "JavisDictate" dashboard/*.js`.
   Có màn chat mới thì thêm tên vào danh sách này.
 - Tự nhảy số thứ tự khi xuống dòng (`chat-list.js`, từ 11/11/2026) chạy bằng MỘT bộ nghe chung, nhận ô chat qua danh
   sách `BOXES` trong file đó. Có ô chat mới thì thêm selector của nó vào `BOXES`, kèm một dòng kiểm trong
@@ -884,11 +885,11 @@ Tài khoản đã đăng nhập mà không phải chủ chat trong một làn b�
   - Máy chủ đánh dấu trang phục vụ cho tài khoản (`member` trong khối javis-fresh, `main._page_member`), nên
     `JavisAccount.member()` đúng ngay từ đầu. `account-mode.js` nạp ngay sau `fetch-gop.js`, trước mọi file gọi máy chủ.
   - Menu: `rail-layout.js` `MEMBER_PAGES` (Trò chuyện, Tài khoản) cộng mục plugin máy chủ đã cho, cộng trang trong
-    `MEMBER_OPTIONAL` (Chatbot, Cộng sự, Nhiệm vụ) khi máy chủ trả lời là có (`loadMemberPages`). `console.js`
+    `MEMBER_OPTIONAL` (Chatbot, Cộng sự, Nhiệm vụ, Nhóm) khi máy chủ trả lời là có (`loadMemberPages`). `console.js`
     `pageOpen` kiểm ở một chỗ: menu, `navigateTo` (link `#p=`, giọng nói, trang cũ đã lưu) và
     `renderPage`. Trang không mở được thì hiện dòng "Trang này chỉ chủ máy dùng được." với nút về Trò chuyện. Tài
-    khoản vào thẳng Trò chuyện. Chỉ thêm trang vào `MEMBER_PAGES` khi mọi route nó gọi đều là member. Teams chưa có:
-    route `/me/teams` (G1) chưa có màn.
+    khoản vào thẳng Trò chuyện. Chỉ thêm trang vào `MEMBER_PAGES` khi mọi route nó gọi đều là member. Id `teams` với
+    tài khoản này là trang Nhóm (`member-groups.js`), không phải trang Team của chủ.
   - Lưới an toàn: `account-mode.js` `MEMBER_ROUTES` liệt kê route member và route công khai trang dùng
     (`tests/python/test_member_dashboard.py` giữ nó khớp `server/route_access.json`: thêm route member mới thì thêm
     vào đó). Với tài khoản, `fetch` tới route khác trả 403 đúng dạng của máy chủ mà không gửi đi, nên module chưa biết
@@ -1233,7 +1234,20 @@ Nhóm chat team trước chỉ có chủ và agent. Giờ chủ thêm được n
   thì truyền `people=False` (`team_messages_after`, `team_message_count`), lọc theo `team_runner.AGENT_VISIBLE_AUTHORS`.
   `team_decisions` không bao giờ trả tin của người và route ghim từ chối ghim nó. Tin của người không mở lượt agent,
   phán xử, việc hay đính kèm (`TeamRunner.post_member` chỉ lưu, phát và trả danh sách người cần báo).
-- Còn để sau: giao diện cho người, agent trả lời người bằng quyền của chính người gọi, đính kèm file của người.
+- Trong nhóm có người, agent chỉ trả lời khi được gọi bằng `@`, bằng model và hạn mức của người hỏi (`group_turn.py`,
+  `group_queue.py`, `main._group_answer`). Câu trả lời mang `author_kind="group_answer"`, cũng là chữ sinh từ lời của người
+  (`sessions.PERSON_MADE`), nên mọi luật ở trên áp cho nó. Lượt này chỉ có tool đọc mà mọi người có mặt đều được cấp, nên
+  `engine._tool_requirement` không ép gọi tool: "ở đây không xem được" là một câu trả lời đúng.
+- Trang của tài khoản (nhóm nạp chậm `membergroups`, mục menu Nhóm): `member-groups-model.js` (luật thuần),
+  `member-groups-log.js` (tin, lấy lại tin thiếu), `member-groups-write.js` (ô viết, danh sách `@`, gửi), `member-group-panel.js`
+  (bảng bên và câu hỏi), `member-group-info.js` (lập nhóm, thông tin nhóm), `member-groups.js` (vẽ). Nút giữ focus: nhãn và
+  trạng thái đổi bằng `fillButton`, không vẽ lại nút.
+- Phần của chủ trên trang Team: `team-people.js` và `team-people.css` (nhóm nạp chậm `teams`), `teams.js` chỉ giữ chỗ gọi.
+  `GET /teams/{id}` có `staff: true` chỉ khi máy có tài khoản khác; không có thì trang không hỏi `/teams/{id}/people` và vẽ y như
+  cũ. Người trong danh sách `@` mang mã `person:<mã tài khoản>`. Chủ dừng được mọi câu trả lời, chỉ thử lại câu của mình.
+- Chữ trên màn hình: trang của tài khoản nói "trợ lý", trang Team của chủ giữ "cộng sự"; "nhóm" là chat, "team" là đơn vị người.
+- Hướng dẫn cho người dùng: [40 - Nhóm chat](40-nhom-chat.md). Đổi một giới hạn hay một luật đọc thì sửa cả hai bản.
+- Còn để sau: đính kèm file của người, agent đọc tài liệu của nhóm có người, người giao việc nhiều bước.
 
 ## ThinkOS Business: plugin `thinkos-business` (từ 2027-01-02)
 
