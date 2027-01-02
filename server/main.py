@@ -40861,14 +40861,19 @@ async def _github_start_turn(sid: str, text: str) -> bool:
 async def _github_team_fix(team: dict, text: str) -> bool:
     """A fix round of a team chat's repo (0.449.0) is handed to the team as a job, like the owner assigning it: the
     leader plans, a member fixes in the same worktree, and the job's end pushes again (`_team_job_done`). The same
-    round text never makes a second job (client_msg_id from its hash). False when the team cannot take a job."""
+    round text never makes a second job (client_msg_id from its hash). False when the team cannot take a job, or when
+    people are in it: there only the owner gives jobs, so the owner is asked instead."""
     if team.get("status") == "archived":
         return False
     cmid = "github:" + hashlib.sha256(str(text or "").encode("utf-8")).hexdigest()[:24]
 
     def _submit():
-        return _TEAM_API.runner().submit(team["team_id"], text, as_job=True, client_msg_id=cmid,
-                                         via={"correlation_id": cmid, "kenh": "github"})
+        runner = _TEAM_API.runner()
+        with runner.accept_lock:
+            if runner.people_in(team["team_id"]):
+                return {}
+            return runner.submit(team["team_id"], text, as_job=True, client_msg_id=cmid,
+                                 via={"correlation_id": cmid, "kenh": "github"})
     try:
         sub = await asyncio.to_thread(_submit)
     except Exception as e:  # noqa: BLE001 - github_work then asks the person instead
@@ -43001,7 +43006,7 @@ def _agent_judge_build():
             # Cửa sổ quan sát 6.4 KHÔNG mở cho dịch ngưỡng do nhãn của chủ ("Đáng lẽ nên nói" / "Nên im"): đó là chủ dạy
             # trực tiếp, không được tự quay lại (8.3: không đè thiết lập chủ đang giữ). Thay đổi do tự rà soát (offset_set,
             # eagerness_set) thì phần L tự ghi cửa sổ của mình (agent_review), nên ở đây không ghi lần hai.
-            policy_change=_judge_policy_change_noop))
+            policy_change=_judge_policy_change_noop, quiet=lambda ctx: _pulse_quiet(ctx)))
         _register_judge_view_part()
         _wire_judge_with_pulse()
         # Công bố SAU khi đã đăng ký người gửi và mục hiển thị: luồng khác thấy bộ phán xử thì nó đã nối đủ.
@@ -44211,11 +44216,17 @@ def _pulse_team(ctx):
     return _TEAM_API.teams().get(str(ctx)[len("team:"):])
 
 
+def _pulse_quiet(ctx):
+    """People are in the team of this context (or it cannot be told): no pulse, no lesson message, no job of its own."""
+    return _TEAM_API.exists() and _TEAM_API.runner().quiet_context(ctx)
+
+
 def _pulse_team_live(key, ctx):
     """Nhóm của ngữ cảnh CHỈ khi nhóm đang hoạt động và `key` là thành viên đang tham gia (review T3 P P2-1). Mọi đường đăng
-    tin hay xếp việc tự phát vào nhóm (nhịp, phán xử, học) đi qua đây: rời nhóm, nhóm tạm dừng hay lưu trữ thì không đăng."""
+    tin hay xếp việc tự phát vào nhóm (nhịp, phán xử, học) đi qua đây: rời nhóm, nhóm tạm dừng hay lưu trữ thì không đăng.
+    A team with people in it is not live either: an assistant says nothing there by itself."""
     team = _pulse_team(ctx)
-    if team is None or team.get("status") != "active":
+    if team is None or team.get("status") != "active" or _pulse_quiet(ctx):
         return None
     try:
         return team if _TEAM_API.teams().is_active_member(team["team_id"], key) else None
@@ -44231,7 +44242,8 @@ def _pulse_contexts(key):
         for t in teams.teams_of_agent(key):
             tid = t["team_id"] if isinstance(t, dict) else str(t)
             team = teams.get(tid)
-            if team and team.get("status") == "active" and teams.is_active_member(tid, key):
+            if (team and team.get("status") == "active" and teams.is_active_member(tid, key)
+                    and not _pulse_quiet(f"team:{tid}")):
                 out.append(f"team:{tid}")
     return out
 
@@ -44364,7 +44376,16 @@ def _pulse_engine_for(key, ctx, purpose):
     provider, model, execute = _team_engine_for({"brain_id": _pulse_brain_of(key), "team_id": team_id}, key, purpose)
 
     async def run(req):
-        body = {**req, "team_id": team_id, "task_id": None, "purpose": purpose}
+        started = req.get("engine_started")
+
+        async def engine_started(*marks):
+            # Right before the model call: somebody may have come into the team since this wake began.
+            if await asyncio.to_thread(_pulse_quiet, ctx):
+                raise RuntimeError("people are in this team")
+            if started is not None:
+                await started(*marks)
+
+        body = {**req, "team_id": team_id, "task_id": None, "purpose": purpose, "engine_started": engine_started}
         if not req.get("tool_turn"):
             return await execute(body)
         # Lượt có công cụ của Auto toàn quyền (2026-11-14): lượt nền chủ đã cho phép khi bật Auto, như nhắc hẹn hay việc
@@ -44404,6 +44425,11 @@ def _pulse_on_loop(coro):
 
 
 def _pulse_enqueue(key, ctx, item, src):
+    with _TEAM_API.guard():   # people are added under this lock: nobody comes in between the check and the job
+        return _pulse_enqueue_locked(key, ctx, item, src)
+
+
+def _pulse_enqueue_locked(key, ctx, item, src):
     team = _pulse_team_live(key, ctx)
     if team is None:
         return None
@@ -44440,11 +44466,12 @@ def _pulse_dm_session(key):
 def _pulse_post(key, ctx, text, meta):
     ss = get_store()
     if str(ctx).startswith("team:"):
-        team = _pulse_team_live(key, ctx)
-        if team is None:
-            return None
-        mid, _ = ss.append_team_message(team["session_id"], "assistant", text, author_kind="agent", author_ref=key,
-                                        meta=meta)
+        with _TEAM_API.guard():   # people are added under this lock: nobody comes in between the check and the post
+            team = _pulse_team_live(key, ctx)
+            if team is None:
+                return None
+            mid, _ = ss.append_team_message(team["session_id"], "assistant", text, author_kind="agent", author_ref=key,
+                                            meta=meta)
         msg = ss.team_message(team["session_id"], mid)
         _pulse_on_loop(_CHAT_RUNTIME.publish({"type": "team_message", "team_id": team["team_id"], "message": msg}))
         _pulse_on_loop(_team_people_fan_out({"type": "team_message", "team_id": team["team_id"], "message": msg}))
@@ -44841,15 +44868,16 @@ def _learn_send(key, ctx, text, meta):
     """Tin MỚI của lượt xem xét reaction (`ask_back`/`revise`), sau khi bộ phán xử nói `speak`. Nhóm: tin của trợ lý trả
     lời tin bị phản hồi. Chat riêng: tin của trợ lý trong phiên chat riêng của nó (như tin chủ động của nhịp)."""
     if str(ctx).startswith("team:"):
-        team = _pulse_team_live(key, ctx)
-        if team is None:
-            return None   # rời nhóm, nhóm tạm dừng hay lưu trữ: không đăng (review T3 P P2-1)
         ss = get_store()
-        mid, _ = ss.append_team_message(team["session_id"], "assistant", text, author_kind="agent", author_ref=key,
-                                        reply_to=meta.get("reply_to"),
-                                        meta={"proactive": True, "review": meta.get("review") or "",
-                                              "pulse_source": meta.get("source_ref") or "",
-                                              "decision_id": meta.get("decision_id")})
+        with _TEAM_API.guard():   # as in _pulse_post
+            team = _pulse_team_live(key, ctx)
+            if team is None:
+                return None   # rời nhóm, nhóm tạm dừng, lưu trữ hay có người: không đăng (review T3 P P2-1)
+            mid, _ = ss.append_team_message(team["session_id"], "assistant", text, author_kind="agent", author_ref=key,
+                                            reply_to=meta.get("reply_to"),
+                                            meta={"proactive": True, "review": meta.get("review") or "",
+                                                  "pulse_source": meta.get("source_ref") or "",
+                                                  "decision_id": meta.get("decision_id")})
         msg = ss.team_message(team["session_id"], mid)
         if _TEAM_API.exists() and msg:
             msg = _TEAM_API.runner().message_view(team, msg)

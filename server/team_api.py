@@ -406,6 +406,41 @@ class TeamApi:
         return [{"user_id": p["user_id"], "name": team_people.display_name(p["user_id"]), "joined_at": p["joined_at"],
                  "added_by": p["added_by"], "muted": p["muted"]} for p in self.teams().people(team_id)]
 
+    def will_stop(self, team_id: str) -> dict:
+        """What adding a person to this team stops now, for the owner to read before they do it. With people already in
+        it nothing more stops. `running_jobs` go on to their end."""
+        runner = self.runner()
+        first = not runner.people_in(team_id)
+        running = len(self.deps.task_store().team_queue(team_id)["running"])
+        return {"first": first, "mandate": first and runner.mandate_active(team_id),
+                "waiting_replies": self.teams().open_replies(team_id) if first else 0, "running_jobs": running}
+
+    def candidates(self, team: dict) -> list:
+        """The accounts the owner may put in this team now, by name. Empty when the accounts cannot be read."""
+        try:
+            import accounts
+            rows = accounts.listed()
+        except Exception as ex:  # noqa: BLE001 - the list only offers; adding checks again
+            print(f"[team people] {type(ex).__name__}: {ex}", file=sys.stderr)
+            return []
+        here = {p["user_id"] for p in self.teams().people(team["team_id"])}
+        out = [{"user_id": r["id"], "name": team_people.display_name(r["id"])} for r in rows
+               if r["id"] not in here and team_people.may_be_added(r["id"], team, self.deps.member_brain)]
+        return sorted(out, key=lambda r: r["name"].casefold())
+
+    def add_person(self, team_id: str, user_id: str) -> None:
+        """Put a person in the team. When they are its first, everything that runs there with the owner's rights, but
+        for jobs, stops in the same hold of the lock (TeamRunner.person_arrived)."""
+        runner = self.runner()
+        with runner.people_lock(team_id):
+            try:
+                first = not self.teams().has_people(team_id)
+            except Exception:  # noqa: BLE001 - telling the runner once too often stops nothing that may run
+                first = True
+            self.teams().add_person(team_id, user_id)
+            if first:
+                runner.person_arrived(team_id)
+
     def notify_people(self, team: dict, author: str, message_id: int, text: str, people: list) -> int:
         """One inbox notice for each person a message names, at most once per (team, message, person), none for a
         person who muted the team or may no longer enter it. Urgent at most once a minute per (team, sender, person);
@@ -1886,6 +1921,11 @@ def register(app, deps: TeamApiDeps) -> TeamApi:
                 "versions": [{"version": v["version"], "by": v["by"], "at": v["at"]} for v in st.versions(team_id)],
                 "observing": api.deps.mandate_deps is not None}
 
+    def _mandate_held() -> JSONResponse:
+        return _err(409, "Nhóm đang có người nên chưa bật được mục tiêu phòng ban. Bớt hết người ra rồi bật lại.",
+                    "There are people in this group, so its department goal cannot be turned on. Take everybody out, then "
+                    "turn it on.")
+
     @app.get("/teams/{team_id}/mandate")
     async def teams_mandate_get(team_id: str, brain: str = "brain"):
         def _do():
@@ -1906,7 +1946,10 @@ def register(app, deps: TeamApiDeps) -> TeamApi:
             if err:
                 return err
             try:
-                api.mandates().put(team_id, body, by="owner", status=body.get("status") or None)
+                with api.runner().people_lock(team_id):
+                    if body.get("status") == "active" and api.runner().people_in(team_id):
+                        return _mandate_held()
+                    api.mandates().put(team_id, body, by="owner", status=body.get("status") or None)
             except team_mandate.MandateError as ex:
                 return _err(400, f"Mục tiêu chưa hợp lệ: {ex}", f"The mandate is not valid: {ex}")
             m = api.mandates().get(team_id)
@@ -1933,7 +1976,10 @@ def register(app, deps: TeamApiDeps) -> TeamApi:
                     me = api.mandate_engine() or team_mandate.MandateEngine(api.mandates(), api.runner(), None)
                     out = me.revoke(team_id, by="owner")
                 else:
-                    api.mandates().set_status(team_id, status, by="owner")
+                    with api.runner().people_lock(team_id):
+                        if status == "active" and api.runner().people_in(team_id):
+                            return _mandate_held()
+                        api.mandates().set_status(team_id, status, by="owner")
                     out = {}
             except team_mandate.MandateError as ex:
                 return _err(409, str(ex), str(ex))
@@ -2039,7 +2085,8 @@ def _register_people(app, api: "TeamApi") -> None:
             team, err = _owner_team(team_id, brain)
             if err:
                 return err
-            return {"ok": True, "people": api.people_view(team_id)}
+            return {"ok": True, "people": api.people_view(team_id), "will_stop": api.will_stop(team_id),
+                    "candidates": api.candidates(team)}
         return await api.io(_do)
 
     @app.post("/teams/{team_id}/people")
@@ -2056,7 +2103,7 @@ def _register_people(app, api: "TeamApi") -> None:
                 return _err(400, "Chỉ thêm được người dùng đang hoạt động đã được cấp brain của nhóm này.",
                             "Only an active user who is granted this team's brain can be added.")
             try:
-                api.teams().add_person(team_id, uid)
+                api.add_person(team_id, uid)
             except TeamError as ex:
                 return _team_err(ex)
             api.runner()._publish({"type": "team_state", "team_id": team_id})
@@ -2069,7 +2116,9 @@ def _register_people(app, api: "TeamApi") -> None:
             team, err = _owner_team(team_id, brain)
             if err:
                 return err
-            if not api.teams().remove_person(team_id, user_id):
+            with api.runner().people_lock(team_id):
+                gone = api.teams().remove_person(team_id, user_id)
+            if not gone:
                 return _err(404, "Người này không ở trong nhóm", "This person is not in the team")
             api.runner()._publish({"type": "team_state", "team_id": team_id})
             return {"ok": True, "people": api.people_view(team_id)}
