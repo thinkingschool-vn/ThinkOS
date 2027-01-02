@@ -24,6 +24,7 @@ A great many errors disappear after one of these, so try them before worrying:
 |---|---|
 | You edited code (or just updated) and **nothing changed** | If a `.py` file changed: **restart the server** (Windows: `stop-javis.bat` then `start-javis.vbs`; Docker: `docker compose restart`). If only the interface changed: press **Ctrl+Shift+R**. |
 | **Port 7787 is held** and the new build will not come up | Kill the old process FIRST, then start again. Windows: run `stop-javis.bat`, or `taskkill /F /PID <pid>` with the PID holding the port. Docker: `docker compose down` then `docker compose up -d`. |
+| The **ThinkOS icon** on the Desktop opens nothing, or Windows reports a threat in `open-javis.vbs` | Windows Defender mistook a file of an older version that opens the app for malware, and removed it. No data is lost. Open `ThinkOS.bat` in the ThinkOS folder, then update. The new version replaces that file and the old icon works again. See the section below. |
 | **Hostinger cannot pull the image** | Set the GHCR package to **Public** (GitHub, the repo, Packages, choose `javis-os`, Package settings, Visibility = Public). Then wait for the GitHub Action build to finish (the repo's Actions tab) and Deploy again. |
 | Opening the app shows the **create-admin screen** on a public server | No admin exists yet, so whoever opens the link first can create it. Create the account now (password at least 8 characters), or next time preset the env vars `JAVIS_ADMIN_USER` and `JAVIS_ADMIN_PASSWORD` at deploy time and sign straight in. Once inside, turn on 2FA. |
 | **Claude reports it is not signed in** (Javis cannot answer) | Connect the Claude "brain" once. In the app: open **Settings > AI**, on the Claude Code card click **Connect Claude**, open the link, paste the code if the page shows one and click **Confirm code**. Fallback by command: `claude auth login --claudeai` (on Docker, run it in the App terminal), though that kind of sign-in can run out midway. |
@@ -58,6 +59,20 @@ Javis's default port is **7787**. When an old process has not fully stopped and 
 2. Start again. Windows: `start-javis.vbs`. Docker: `docker compose up -d`.
 
 To move to another port (when 7787 collides with other software), set `JAVIS_PORT` in the `.env` file; see [.env configuration](16-env-configuration.md).
+
+## The ThinkOS icon opens nothing, Defender removed `open-javis.vbs`
+
+In older versions the Desktop icon runs the file `open-javis.vbs`. Windows Defender wrongly guesses that it is malware and removes it. The new version opens the app with the Python of ThinkOS itself, and the old file is only a few lines for icons that already exist.
+
+1. Open the ThinkOS folder and double-click `ThinkOS.bat` to keep working.
+2. Update ThinkOS. The removed file is created again and the old icon works.
+3. If that update says that **local changes could not be restored** and you never changed the code of ThinkOS, it only means the removed file. The new version is installed. If you did change code, your changes are still in `git stash`.
+4. If the update stops because **the git tree is not clean**, Defender has just removed the file once more. Update again.
+
+5. Running `ThinkOS-Setup.exe` again works too: the new icon opens an older and a newer ThinkOS. Setup keeps the ThinkOS you have, so you still need to press **Update** inside ThinkOS.
+6. If you go back to an older version, an icon made by the new Setup still works. An older icon uses the old `open-javis.vbs` again, which may be removed once more: open `ThinkOS.bat` instead.
+
+There is no need to turn Defender off or to add an exclusion.
 
 ## Hostinger cannot pull the image
 
