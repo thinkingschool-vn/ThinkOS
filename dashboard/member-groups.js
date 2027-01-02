@@ -9,9 +9,10 @@
    reads again and fills the gap. Words of people are text; an assistant's answer is drawn by chat-render.js as an answer
    in a chat, so a picture from outside waits for a tap.
 
-   Plugged in when it is loaded: window.JavisMemberGroupInfo {openCreate(options, done), openInfo(team_id, done)}. Without
-   it there is no button for either. Lazy group "membergroups": the rules without a page (member-groups-model.js), the
-   messages of a group (member-groups-log.js), the writing box (member-groups-write.js). No em dash. */
+   Plugged in when it is loaded: window.JavisMemberGroupInfo {openCreate(options, done), openInfo(team_id, done), close()}
+   (member-group-info.js). Without it there is no button for either. Lazy group "membergroups": the rules without a page
+   (member-groups-model.js), the messages of a group (member-groups-log.js), the writing box (member-groups-write.js).
+   No em dash. */
 (function (root) {
   "use strict";
 
@@ -62,6 +63,7 @@
   }
   // console.js: another page comes in its place.
   function leave() {
+    if (S && info() && info().close) info().close();
     if (S && S.chat) { closeStep(S.chat); S.chat.log.stop(); }
     S = null;
   }
@@ -119,7 +121,7 @@
     s.creating = false;
     if (!alive() || S !== s) return;
     if (!r.ok) { S.said = r.data.error || t("mg.err_load"); return drawList(); }
-    info().openCreate(r.data, function (id) { loadList().then(function () { if (id) openGroup(id); }); });
+    info().openCreate(r.data, function (id) { if (alive()) loadList().then(function () { if (id) openGroup(id); }); });
   }
 
   function preview(g) {
@@ -430,7 +432,7 @@
     else if (near("[data-again]")) { if (near(".gchat-list")) { S.failed = false; drawList(); loadList(); } else { chat.log.failed = false; drawLog("open"); chat.log.sync(); } }
     else if (near("[data-back]")) closeGroup();
     else if (near("[data-detail]")) { chat.detail = ""; drawHead(); at(".gchat-main h2").focus({ preventScroll: true }); loadDetail(chat); }
-    else if (near("[data-info]")) info().openInfo(chat.id, function () { loadList(); if (here(chat)) loadDetail(chat); });
+    else if (near("[data-info]")) info().openInfo(chat.id, function () { if (alive()) loadList(); if (here(chat)) loadDetail(chat); });
     else if (near("[data-older]")) older(chat);
     else if (near("[data-down]")) { chat.below = false; drawLog("own"); write.drawNote(); }
     else if (near("[data-send]")) write.send();
@@ -481,6 +483,8 @@
   });
   document.addEventListener("visibilitychange", function () { if (!document.hidden && alive() && S.chat && S.chat.inside) markRead(S.chat); });
 
-  root.JavisMemberGroups = Object.assign({}, M, { mount: mount, render: mount, leave: leave, openGroup: openGroup, shown: alive,
+  // `kit`: what the panels of member-group-info.js use too.
+  root.JavisMemberGroups = Object.assign({}, M, { kit: { t: t, ic: ic, esc: esc, me: me, button: button, patch: patch, call: call, url: teamUrl },
+    mount: mount, render: mount, leave: leave, openGroup: openGroup, shown: alive,
     refresh: function () { return alive() ? loadList() : undefined; } });
 })(window);

@@ -49,14 +49,15 @@
   function plain(s) {
     return String(s == null ? "" : s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\u0111\u0110]/g, "d").toLowerCase();
   }
+  // Does one of the words of `name`, or all of it, start with `query`. Without accents.
+  function nameHas(name, query) {
+    var q = plain(query).trim(), n = plain(name);
+    return n.indexOf(q) === 0 || n.split(/\s+/).some(function (w) { return w.indexOf(q) === 0; });
+  }
   // What "@query" offers: people, then the assistants this person may use. Somebody whose name somebody else has too
   // gets a `hint` that tells them apart.
   function mentionItems(people, agents, query) {
-    var q = plain(query).trim();
-    var hit = function (x) {
-      var name = plain(x.name);
-      return name.indexOf(q) === 0 || name.split(/\s+/).some(function (w) { return w.indexOf(q) === 0; });
-    };
+    var hit = function (x) { return nameHas(x.name, query); };
     var part = function (kind, rows) {
       var names = rows.map(function (x) { return plain(x.name); });
       return rows.filter(hit).map(function (x) {
@@ -148,7 +149,7 @@
   function unreadTotal(teams) { return rail().unreadTotal(teams); }
 
   var api = { ASSISTANTS_MAX: ASSISTANTS_MAX, mergeMessages: mergeMessages, withAnswers: withAnswers, fillGap: fillGap, dayOf: dayOf,
-    sameRun: sameRun, mentionItems: mentionItems, mentionAt: mentionAt, editDraft: editDraft, pickInto: pickInto,
+    sameRun: sameRun, plain: plain, nameHas: nameHas, mentionItems: mentionItems, mentionAt: mentionAt, editDraft: editDraft, pickInto: pickInto,
     bodyOf: bodyOf, inOrder: inOrder, oneLine: oneLine, answerLine: answerLine, unreadTotal: unreadTotal };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root) root.JavisMemberGroupsModel = api;

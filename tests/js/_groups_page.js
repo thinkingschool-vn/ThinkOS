@@ -48,8 +48,9 @@ async function open(server, { phone = false, plug = null } = {}) {
     if (sv.hold && !body && sv.hold.test(url)) await new Promise((r) => sv.held.push(r));      // on its way until p.arrive()
     if (sv.down || (sv.bad && sv.bad.test(url))) throw new TypeError("offline");
     const m = /^\/me\/teams\/([^/]+)(\/.*)?$/.exec(p);
+    if (p === "/me/teams" && body) return answer(await sv.make(body));
     if (p === "/me/teams") return respond(200, { ok: true, you: sv.you, may_create: sv.may_create, teams: sv.teams });
-    if (p === "/me/teams/options") return respond(200, { ok: true, teams: [], limits: {} });
+    if (p === "/me/teams/options") return respond(200, Object.assign({ ok: true }, sv.options || { teams: [], limits: {} }));
     if (!sv.teams.some((g) => g.team_id === m[1])) return respond(404, { ok: false, error: "Không có nhóm này" });
     if (!m[2]) return respond(200, Object.assign({ ok: true }, sv.detail));
     if (m[2] === "/messages" && !body) {
@@ -57,10 +58,9 @@ async function open(server, { phone = false, plug = null } = {}) {
       return respond(200, { ok: true, messages: page, has_more: all.length > page.length, read_msg_id: sv.read });
     }
     if (m[2] === "/read") return respond(200, { ok: true, read_msg_id: body.message_id });
-    const got = await sv.post(body, p);
-    if (got.drop) throw new TypeError("offline");
-    return respond(got.status || 200, got);
+    return answer(await sv.post(body, p));
   };
+  const answer = (got) => { if (got.drop) throw new TypeError("offline"); return respond(got.status || 200, got); };
   // What is meant for later than a second waits for p.later(); a request's own time limit never comes.
   let waiting = [];
   const ctx = { window: win, document: doc, fetch, console, Promise, AbortController,
@@ -72,6 +72,7 @@ async function open(server, { phone = false, plug = null } = {}) {
   win.document = doc;
   vm.createContext(ctx);
   for (const f of ["ui-kit.js", ...SCRIPTS]) vm.runInContext(read(f), ctx);
+  if (plug !== "real") win.JavisMemberGroupInfo = plug;      // the page alone; "real": with its panels (member-group-info.js)
   const host = doc.createElement("div");
   doc.body.appendChild(host);
   const page = win.JavisMemberGroups, first = page.mount(host);
