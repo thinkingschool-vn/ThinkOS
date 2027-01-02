@@ -615,7 +615,8 @@ class TeamApi:
             return 0
         preview = " ".join(str(text or "").split())[:160]
         body = localefmt.chu("{ten} nhắc bạn trong nhóm \"{nhom}\": {xem}", "{ten} mentioned you in team \"{nhom}\": {xem}",
-                             ten=team_people.asker_name({"meta": {"asker": author}}, self.owner_name()), nhom=team.get("name") or "", xem=preview)
+                             ten=team_people.asker_name({"meta": {"asker": author}}, self.owner_name()),
+                             nhom=team.get("name") or "", xem=preview)
         sent = 0
         recent = self.__dict__.setdefault("_mention_at", {})
         now = time.monotonic()
@@ -2293,9 +2294,12 @@ def _register_people(app, api: "TeamApi") -> None:
                 return err
             with api.runner().people_lock(team_id):
                 gone = api.teams().remove_person(team_id, user_id)
-            lane = api.group_queue() if gone else None
-            if lane is not None:
-                lane.drop_person(user_id, team_id)
+            try:
+                lane = api.group_queue() if gone else None
+                if lane is not None:
+                    lane.drop_person(user_id, team_id)
+            except Exception as ex:  # noqa: BLE001 - they are out already, and the next tick ends their answers
+                print(f"[group queue] drop a person: {type(ex).__name__}", file=sys.stderr)
             if not gone:
                 return _err(404, "Người này không ở trong nhóm", "This person is not in the team")
             api.runner()._publish({"type": "team_state", "team_id": team_id})
