@@ -1006,6 +1006,20 @@ class PluginContext:
         import invites
         return invites.pending(account_id)
 
+    def set_invite_note(self, vi: str, en: str) -> None:
+        """One more sentence on the page where an invited person sets their password (2027-01-03), such as what is seen
+        about them: plain text in Vietnamese and in English, one line of at most 400 characters each, else ValueError.
+
+        The page shows it only while this plugin answers the permission questions (`register_permission_provider`), and
+        is open to anybody who knows the address, so nothing private belongs in it. `ctx.accounts().get(id)` then has
+        this plugin's slug in `invite_note` for whoever set their password on a page that showed it. A later call
+        replaces the note. Removed when the plugin is turned off or uninstalled. Only for a bundled plugin or a plugin
+        of an installed pack."""
+        self._account_manager("add to the invite page")
+        import invites
+        invites.set_note(self.slug, vi, en)
+        self.on_unload(lambda: invites.forget_note(self.slug))
+
     def set_temporary_password(self, account_id: str, password: str) -> dict:
         """Give an account a one-time password (at least 8 characters). Its sessions end; at its next sign-in it can do
         nothing but set its own password (`must_change_password` in `ctx.accounts().get(id)` until then). Its invite

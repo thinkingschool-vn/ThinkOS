@@ -308,12 +308,43 @@ def reset_limits() -> None:
         _alerted_until = 0.0
 
 
-def redeem(token, password) -> str:
-    """Set the password the person chose through their link, and use the link up. Returns the account id.
+# ---- a line of the plugin that manages people, on the invite page (2027-01-03) ----
+NOTE_MAX = 400
+_notes: dict = {}       # plugin slug -> (Vietnamese, English)
+
+
+def _note_text(value) -> str:
+    text = value.strip() if isinstance(value, str) else ""
+    if not text or len(text) > NOTE_MAX or not text.isprintable():
+        raise ValueError(f"a note is one line of plain text, 1 to {NOTE_MAX} characters, in Vietnamese and in English")
+    return text
+
+
+def set_note(slug: str, vi: str, en: str) -> None:
+    """Add a sentence to the invite page for as long as the plugin `slug` answers the permission questions."""
+    _notes[slug] = (_note_text(vi), _note_text(en))
+
+
+def forget_note(slug: str) -> None:
+    _notes.pop(slug, None)
+
+
+def note() -> tuple:
+    """(slug, Vietnamese, English) of the note the invite page shows now, ("", "", "") for none. May load the plugins,
+    as any permission question: call it in a thread."""
+    import access
+    slug = access.provider_name() if access.provider_active() else ""
+    return (slug, *_notes[slug]) if slug in _notes else ("", "", "")
+
+
+def redeem(token, password, noted=False) -> str:
+    """Set the password the person chose through their link, and use the link up. Returns the account id. `noted`: the
+    page they chose it on says it showed the note, and the account remembers whose (`invite_note`).
 
     Raises InviteError("invalid") for every link that does not work (unknown, expired, used, made for an account that
     is gone, was made again, is locked or has a password now), and InviteError("weak_password") for a working link
     with a password too short: that one is not used up, so the person can try a better password."""
+    shown = note()[0] if noted else ""      # asked before the lock: it may load the plugins
     token = str(token or "")
     digest = _hash(token) if well_formed(token) else "0" * 64
     with _lock:
@@ -343,7 +374,7 @@ def redeem(token, password) -> str:
         if len(cfgmod.clean_password(password)) < accounts.MIN_PASSWORD:
             raise InviteError("weak_password", user=uid)
         try:
-            accounts.set_password(uid, password)
+            accounts.set_password(uid, password, invite_note=shown)
         except accounts.AccountError as e:
             # Removed (or the store went unreadable) between the check above and the write: a link that does not work.
             raise InviteError("invalid", reason=f"account changed while redeeming ({e.code})", user=uid) from None

@@ -577,6 +577,12 @@ Người không phải chủ vào máy bằng một trong hai đường, lõi gi
   `_AUTH_PUBLIC_EXACT`. Giới hạn lần sai theo địa chỉ (bộ đếm đăng nhập) và theo mạng (/24, /64); lỗi từ mọi mạng gộp
   lại chỉ báo động một lần mỗi 15 phút, không chặn ai (token 256 bit không đoán được, chặn chung chỉ là cửa cho người lạ
   khoá link của mọi người).
+- **Câu thêm trên trang nhận lời mời** (từ 2027-01-03): `ctx.set_invite_note(vi, en)`, chữ thuần một dòng, tối đa 400 ký
+  tự mỗi thứ tiếng, sai là `ValueError`. Trang chỉ hiện câu này khi plugin gọi nó đang là nhà cấp quyền (`invites.note`);
+  không có thì trang y như trước. Máy chủ gắn câu vào `data-note-vi`, `data-note-en` của `#spHost`, `set-password.js` ghi
+  bằng `textContent`. Ai mở `/invite` cũng đọc được, nên đừng để điều riêng tư trong đó. Trang đã hiện câu thì gửi thêm
+  `noted: true` khi đổi link, và tài khoản nhớ mã plugin ở `invite_note`, để plugin khỏi báo lại. Cùng lúc
+  `ctx.accounts().get(id)` có thêm `password_changed`: lần đặt mật khẩu gần nhất. Test: `tests/python/test_business_told.py`.
 - **Mật khẩu tạm:** `ctx.set_temporary_password(id, pw)` bật `must_change_password`. Khi cờ còn bật, `_auth_guard` chỉ
   cho tài khoản đó (phiên hay token API đều vậy) gọi `POST /me/password`; đường công khai vẫn mở, `GET /` trả trang
   `dashboard/set-password.html`, socket bị từ chối, mọi đường khác trả 403 `password_change_required`.
@@ -1279,6 +1285,7 @@ cho người dùng ở [39 - ThinkOS Business](39-thinkos-business.md). Mã ở 
 | `team_chat.py` | Câu trả lời về nhóm chat của team, và `uid` của mỗi team |
 | `rules.py`, `checks.py`, `errors.py` | Ai được làm gì với ai; kiểm đầu vào; câu báo lỗi và mã lỗi |
 | `people.py`, `offboard.py`, `own_ai.py` | Mời, khóa, cấp quyền, team; cho nghỉ; gói AI của chính người đó |
+| `dates.py`, `told.py` | Ngày vào, ngày vào từng team; báo cho nhân viên biết ai thấy gì |
 | `known.py`, `views.py`, `sign_ins.py` | Những gì đang có trên máy; dữ liệu cho trang; ai đã đăng nhập gói của mình |
 | `routes.py`, `pages.py`, `page*.js`, `page.css`, `page.html` | Route `/ext/thinkos-business/` và trang Nhân viên, không có bước build |
 | `ai.js` | `window.JBAI` cho trang Models (khuôn ở `dashboard/ai-share-slot.js`) |
@@ -1314,6 +1321,12 @@ của trang Nhiệm vụ, vì đó là chỗ duy nhất có công tắc bật l�
 **Gói của chính người đó.** Route `/plan-accounts/login-*` là của lõi; `ai_account` với `action: add` cho phép Claude, ChatGPT,
 Grok và không bao giờ cho Antigravity. Quyền trên một tài khoản AI gắn với `added_at`: đăng nhập lại dưới mã cũ không thừa
 hưởng quyền đã cấp. Cũng vậy, hồ sơ một người gắn với `since` của tài khoản.
+
+**Ngày vào và đã báo.** Hồ sơ một người có thêm `joined_at`, `team_since` và `told`, đều có thể thiếu. `dates.kept` nhìn mọi lần
+ghi sổ (`Store(..., finish=)`) và tự giữ `team_since`, nên hành động nào đổi `teams` cũng không phải lo; đừng ghi tay. Không có
+ngày nghĩa là từ lúc lập tài khoản; đọc bằng `dates.joined_at`, `dates.team_since`. `told.tell_all(live, ctx)` báo ở chuông cho
+ai chưa biết chủ và quản lý thấy gì, từng người một, ghi dấu ngay sau khi báo; gọi trước khi trả số liệu, từ luồng phụ, ngoài
+mọi hành động. Chưa có `told.is_told(hồ sơ)` thì không hiện số của người đó.
 
 **Khoảng trống.** Bộ não bị xóa trong lúc plugin tắt thì quyền trên nó còn trong sổ; tạo lại đúng tên đó là quyền cũ có hiệu
 lực. Ngay sau khi khởi động lại, trang Công cụ có thể không hỏi trước khi tắt plugin.

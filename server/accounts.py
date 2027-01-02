@@ -152,6 +152,8 @@ def _records_in(text: str) -> Optional[dict]:
             # A temporary password somebody else chose (2026-12-20). Only meaningful with a password; anything but
             # exactly true reads as not set.
             "must_change_password": rec.get("must_change_password") is True and bool(rec.get("password_hash")),
+            # Whose note (invites.set_note) the invite page showed when they set their password there, "" for none.
+            "invite_note": rec.get("invite_note") if isinstance(rec.get("invite_note"), str) else "",
         }
     return out
 
@@ -231,7 +233,8 @@ def _public(rec: dict) -> dict:
     return {"id": rec["id"], "name": rec["name"], "status": rec["status"], "created": rec["created"],
             "has_password": bool(rec["password_hash"]), "avatar": rec.get("avatar") or "",
             "status_changed": float(rec.get("status_changed") or 0),
-            "must_change_password": bool(rec.get("must_change_password"))}
+            "must_change_password": bool(rec.get("must_change_password")),
+            "password_changed": float(rec.get("password_changed") or 0), "invite_note": rec.get("invite_note") or ""}
 
 
 def listed() -> list:
@@ -356,15 +359,19 @@ def set_avatar(user_id, name) -> dict:
     return _change(user_id, lambda rec: rec.update(avatar=name))
 
 
-def set_password(user_id, password, must_change=False) -> dict:
+def set_password(user_id, password, must_change=False, invite_note="") -> dict:
     """A new password ends the account's sessions: whoever knew the old one is out. `must_change`: it is a temporary
-    password somebody else chose, which the account must replace at its next sign-in; without it the flag is cleared."""
+    password somebody else chose, which the account must replace at its next sign-in; without it the flag is cleared.
+    `invite_note`: the plugin whose note they read on the invite page where they chose it. It is kept until they read
+    another one."""
     password = _checked_password(password)
 
     def edit(rec):
         rec["password_hash"], rec["salt"] = cfgmod.hash_password(password)
         rec["password_changed"] = time.time()
         rec["must_change_password"] = bool(must_change)
+        if invite_note:
+            rec["invite_note"] = str(invite_note)
 
     out = _change(user_id, edit)
     cfgmod.drop_user_sessions(out["id"])

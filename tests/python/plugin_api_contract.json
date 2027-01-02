@@ -148,6 +148,10 @@
   "revoke_invites": [
    "account_id"
   ],
+  "set_invite_note": [
+   "vi",
+   "en"
+  ],
   "set_temporary_password": [
    "account_id",
    "password"
@@ -350,7 +354,8 @@
   "set_password": [
    "user_id",
    "password",
-   "must_change="
+   "must_change=",
+   "invite_note="
   ],
   "set_status": [
    "user_id",

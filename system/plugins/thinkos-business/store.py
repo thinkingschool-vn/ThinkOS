@@ -6,10 +6,12 @@ Only the server writes it (secret_guard keeps the engines away, copies and stage
   nothing is written over it, so the records in it stay for the owner to recover.
 - read() gives one read-only view per load (mappings and tuples), cheap enough for every permission question.
   plain(view) makes an ordinary copy of it, for a JSON answer.
-- Every write bumps `rev`, keeps the five previous files (.1 newest, .5 oldest) and replaces the file atomically.
+- Every write bumps `rev`, keeps the five previous files (.1 newest, .5 oldest) and replaces the file atomically. A
+  quiet one (change) does neither of the first two.
 - hold(edit) is for what must be true at once although it may not be possible to write it: read() shows it from then on
   and the next change that succeeds writes it. It is kept in memory only.
 - Nobody who reads waits for a write: until it is done, read() answers from the document before it.
+- `finish(before, after)` of Store() sees every write last, whatever made it, and gives what is written.
 - One server process writes it. A change made on disk by hand is noticed by the next read.
 """
 import json
@@ -144,8 +146,9 @@ def _replace_held(source: Path, target: Path) -> None:
 
 
 class Store:
-    def __init__(self, path: Path):
+    def __init__(self, path: Path, finish: Optional[Callable[[Mapping, dict], dict]] = None):
         self.path = Path(path)
+        self._finish = finish or (lambda _before, after: after)
         self._key = os.path.normcase(os.path.abspath(self.path))
         self._lock = _lock_for(self._key)
         # The fields below are read and set under _view_lock, which is never held during a write (_lock is).
@@ -217,38 +220,44 @@ class Store:
             return False
         return True
 
-    def change(self, edit: Callable[[dict], dict], rev: Optional[int] = None) -> dict:
+    def change(self, edit: Callable[[dict], dict], rev: Optional[int] = None, quiet: bool = False) -> dict:
         """Write what `edit` makes of the document and return it, as plain data. `edit` gets a copy it may do what it
         likes with. `rev` is the revision the caller read: when the file has moved on, Conflict. An edit that raises, or
         returns a document of the wrong shape (ValueError), changes nothing. Calling change() from inside an edit raises
-        RuntimeError: the outer write would lose the inner one."""
+        RuntimeError: the outer write would lose the inner one.
+
+        `quiet`: a note that changes nobody's rights and that no page edits. It keeps `rev`, so nobody's open page goes
+        stale for it, and leaves the previous files alone, so many notes do not push them out. Not so when an edit of
+        hold() is written with it."""
         with self._lock:
             held = _editing.__dict__.setdefault("paths", set())
             if self._key in held:
                 raise RuntimeError(f"change() of {FILE_NAME} called from inside an edit of it")
             held.add(self._key)
             try:
-                return self._change(edit, rev)
+                return self._change(edit, rev, quiet)
             finally:
                 held.discard(self._key)
 
-    def _change(self, edit, rev) -> dict:
+    def _change(self, edit, rev, quiet) -> dict:
         current, raw = self._load()
         if rev is not None and rev != current["rev"]:
             raise Conflict(f"the file is at rev {current['rev']}, not {rev}")
-        next_rev = current["rev"] + 1
         before = _freeze(current)               # a copy: `edit` may do what it likes with `current`
         with self._view_lock:
             taken, current = len(self._held), self._with_held(current)
+        quiet = quiet and not taken
+        next_rev = before["rev"] + (0 if quiet else 1)
         edited = edit(current)
         if isinstance(edited, dict):
             edited = {**edited, "rev": next_rev}    # the rev belongs to the store
-        body = json.dumps(_complete(edited), ensure_ascii=False, indent=1, allow_nan=False).encode("utf-8")
+        edited = _complete(self._finish(before, _complete(edited)))
+        body = json.dumps(edited, ensure_ascii=False, indent=1, allow_nan=False).encode("utf-8")
         with self._view_lock:
             self._cached, self._writing = (None, _freeze(self._with_held(before)), ""), True
         written = 0
         try:
-            self._write(body, raw)
+            self._write(body, None if quiet else raw)
             written = taken
         finally:
             with self._view_lock:

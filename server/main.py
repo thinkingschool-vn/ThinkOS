@@ -2069,10 +2069,11 @@ def _night_logo(html: str, look) -> str:
     return html.replace('class="night-logo', 'class="night-logo is-own')
 
 
-def set_password_page():
+def set_password_page(note=None):
     """The small page where a person sets their own password (dashboard/set-password.html, 2026-12-20): an invite link
     (GET /invite, the token in the fragment) or an account that signed in with a temporary password (GET /). Never
-    cached, never sent on as a referrer, never framed by another page, never kept by sw.js as the offline copy of "/"."""
+    cached, never sent on as a referrer, never framed by another page, never kept by sw.js as the offline copy of "/".
+    `note`: (slug, Vietnamese, English) of a plugin's sentence for the invite page (invites.note)."""
     html = (DASHBOARD_PATH / "set-password.html").read_text(encoding="utf-8")
     ver = _app_version() or "0"
     html = html.replace("?v=0", "?v=" + ver)
@@ -2081,6 +2082,9 @@ def set_password_page():
     if look is not None:        # a pack's own logo (brand_look.py): its tab icon at once, and room for a wide logo
         html = html.replace(f"/brand-icon?v={ver}", f"/brand-icon?v={ver}.{look.key}")
         html = html.replace("</head>", brand_look.style(look) + "</head>", 1)
+    if note and note[0]:        # last, so nothing above reads the plugin's words as part of the page
+        vi, en = (html_mod.escape(text, quote=True) for text in note[1:])
+        html = html.replace('id="spHost"', f'id="spHost" data-note-vi="{vi}" data-note-en="{en}"', 1)
     return HTMLResponse(html, headers={"Cache-Control": "no-cache, no-store, must-revalidate",
                                        "Referrer-Policy": "no-referrer", "X-Javis-Member": "1",
                                        "X-Frame-Options": "DENY",
@@ -2902,14 +2906,16 @@ async def me_password(request: Request):
 async def invite_page():
     """The page of an invite link, `/invite#<token>`. The token is in the fragment, which the browser never sends: it
     stays out of every log and proxy, and the page hands it to POST /invite/redeem in the body (it leaves the address
-    bar once the link is used). The page is the same for everyone, so opening it tells nothing."""
-    return set_password_page()
+    bar once the link is used). The page is the same for everyone, so opening it tells nothing about a link or an
+    account. It carries the sentence of the plugin that manages people, if that plugin has one (ctx.set_invite_note)."""
+    return set_password_page(await asyncio.to_thread(invites.note))
 
 
 @app.post("/invite/redeem")
 async def invite_redeem(request: Request):
     """{"token", "password"}: set the password through an invite link, use the link up, and sign in. Every link that
-    does not work gets the same answer, so the form tells nothing about which accounts or links exist."""
+    does not work gets the same answer, so the form tells nothing about which accounts or links exist. `noted`: true
+    when the page showed the plugin's sentence, so that plugin need not tell this person again."""
     ip = security_log.client_ip(request) or "?"
     busy = localefmt.chu("Quá nhiều lần sai - thử lại sau ít phút.", "Too many failed attempts - try again in a few minutes.")
     network = security_log.network_of(ip) or ip
@@ -2919,7 +2925,8 @@ async def invite_redeem(request: Request):
         return JSONResponse({"ok": False, "error": busy}, status_code=429)
     body = await _json_fields(request)
     try:
-        user = await asyncio.to_thread(invites.redeem, str(body.get("token") or ""), str(body.get("password") or ""))
+        user = await asyncio.to_thread(invites.redeem, str(body.get("token") or ""), str(body.get("password") or ""),
+                                       body.get("noted") is True)
     except invites.InviteError as e:
         if e.code == "weak_password":
             return _password_error("weak_password")
