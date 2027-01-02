@@ -27,7 +27,7 @@ import time
 import unicodedata
 from collections import Counter
 from pathlib import Path
-from typing import List, Optional
+from typing import Callable, List, Optional
 
 import background_lock
 
@@ -724,7 +724,7 @@ def _backup_skip(rel: str, sync_images: bool = False) -> bool:
     return True
 
 
-def _sync_mirror(src: str, mirror: str, sync_images: bool = False, spare_images: bool = False) -> dict:
+def _sync_mirror(src: str, mirror: str, sync_images: bool = False, spare_images: bool = False, seen=None) -> dict:
     """Đồng bộ src -> mirror: chép file mới/đổi (bỏ .git nested + file nhạy cảm/tạm), xoá file
     thừa trong mirror. Mirror KHÔNG có .git nested nào -> git add -A ở mirror chạy sạch.
 
@@ -732,8 +732,11 @@ def _sync_mirror(src: str, mirror: str, sync_images: bool = False, spare_images:
     lặng lẽ thì có ngày ai đó tưởng ảnh của mình đã được sao lưu. sync_images bật thì trả kèm
     anh_rels - danh sách ảnh đã chép, để bước commit force-add (xem _sync_brains_locked).
 
-    `spare_images`: images were out of scope here until now, so one that only the mirror has was never deleted."""
+    `spare_images`: images were out of scope here until now, so one that only the mirror has was never deleted.
+    `seen`: a sync_brake.Snapshot, which hears of each file that the mirror has already."""
+    import sync_brake
     import sync_step
+    seen = seen or sync_brake.Snapshot()
     src, mirror = Path(src), Path(mirror)
     keep = set()
     unread: List[str] = []      # folders that cannot be listed now: nobody knows what is missing in them
@@ -791,9 +794,11 @@ def _sync_mirror(src: str, mirror: str, sync_images: bool = False, spare_images:
             dst = mirror / rel
             try:
                 # The same time, not a later one: git gives the files of the mirror its own, and an edit may be older.
-                if dst.exists() and dst.stat().st_size == full.stat().st_size and \
-                        dst.stat().st_mtime_ns == full.stat().st_mtime_ns:
-                    continue
+                if dst.is_file():
+                    before, now = dst.stat(), full.stat()
+                    seen.compared(rel.replace("\\", "/"), before, now)
+                    if (before.st_size, before.st_mtime_ns) == (now.st_size, now.st_mtime_ns):
+                        continue
                 sync_step.make_way(mirror, dst)
                 sync_step.copy(full, dst)
             except Exception as e:
@@ -829,6 +834,7 @@ def _sync_mirror(src: str, mirror: str, sync_images: bool = False, spare_images:
                     continue
                 if (src / rel).exists():
                     continue
+            seen.gone(rel, full.stat())
             try:
                 full.unlink()
             except PermissionError:
@@ -900,15 +906,12 @@ def _last_commit_ts(root: str, ref: str, path: str) -> int:
         return 0
 
 
-def _merge_remote(root: str, brains_dir: str, pre_head: Optional[str], step, sync_images: bool, unread: List[str]):
-    """(FETCH_HEAD, the commit that holds it and the snapshot of this machine with the conflicts (sync_merge.py), the brains
+def _merge_remote(root: str, brains_dir: str, pre_head: Optional[str], step, sync_images: bool, unread: List[str],
+                  theirs: str, guard):
+    """(the commit that holds it and the snapshot of this machine with the conflicts (sync_merge.py), the brains
     that get their missing files back)."""
     import sync_merge
     import sync_step
-    r = _git(root, "rev-parse", "--verify", "FETCH_HEAD^{commit}")
-    if r.returncode:
-        raise RuntimeError("git rev-parse: " + (r.stderr or "").strip()[:200])
-    theirs = r.stdout.strip()
     brains = Path(brains_dir)
 
     def forgotten(path: str, is_here: bool = False) -> bool:
@@ -928,7 +931,27 @@ def _merge_remote(root: str, brains_dir: str, pre_head: Optional[str], step, syn
     if step.commit is None and base:
         lost = _lost_files([p for p in sync_merge.tree(root, base) if not _backup_skip(p, sync_images)], forgotten)
         step = step._replace(refill=(*step.refill, *lost))
-    return theirs, sync_merge.merge(root, pre_head, theirs, base, step.arrived, forgotten, edited_at), step.refill
+    return sync_merge.merge(root, pre_head, theirs, base, step.arrived, forgotten, edited_at, guard, step.commit), step.refill
+
+
+def _commit_id(root: str, name: str) -> str:
+    r = _git(root, "rev-parse", "--verify", name + "^{commit}")
+    if r.returncode:
+        raise RuntimeError("git rev-parse: " + (r.stderr or "").strip()[:200])
+    return r.stdout.strip()
+
+
+def _is_marked_deleted(name: str, files: dict, brains_dir: str, mirror_dir: str, protected_names) -> bool:
+    """`files`: {path: entry} of a merge. Whether `_apply_tombstones` will delete this brain: then the owner did that."""
+    entry = files.get(f"{TOMBSTONE_DIR}/{name}.json")
+    if not entry or name in (protected_names or ()):
+        return False
+    try:
+        data = json.loads(_git_bytes(mirror_dir, "cat-file", "blob", entry.split(" ")[1]).stdout)
+        here = Path(brains_dir) / name
+        return data["name"] == name and not (here.is_dir() and _dir_newer_than(str(here), int(data["deleted_at"])))
+    except (ValueError, KeyError, TypeError):
+        return False
 
 
 def _lost_files(paths: List[str], forgotten) -> List[str]:
@@ -1071,11 +1094,11 @@ def _work_in(brains_dir: str) -> dict:
     return {name: self_starting.items(Path(brains_dir) / name) for name in brains_in(brains_dir)}
 
 
-def _let_new_work_wait(mirror: str, work_here: dict) -> dict:
+def _let_new_work_wait(mirror: str, work_here: dict, is_asked: Callable[[str], bool] = lambda _name: True) -> dict:
     """Before the files are in place: the first work from another machine waits for the owner (accepted_brains.py). Returns
-    {name of a brain: what is new in it}."""
+    {name of a brain: what is new in it}. `is_asked`: whether anything of another machine comes into this brain."""
     import accepted_brains
-    new = {name: work - work_here.get(name, set()) for name, work in _work_in(mirror).items()}
+    new = {name: work - work_here.get(name, set()) for name, work in _work_in(mirror).items() if is_asked(name)}
     new = {name: work for name, work in new.items() if work}
     if new:
         accepted_brains.work_arrives(new)
@@ -1102,32 +1125,19 @@ def _brains_has_content(brains_dir: str) -> bool:
 
 
 def _restore_missing_brains(brains_dir: str, mirror_dir: str, protected_names, begun=()) -> None:
-    """Bảo vệ mặc định 'xóa không thắng' (bổ sung cho _apply_tombstones ngay dưới đây): não là
-    con TRỰC TIẾP của mirror_dir (đã biết từ lần sync trước) mà giờ THIẾU khỏi brains_dir và
-    KHÔNG có tombstone hợp lệ trong brains_dir (xóa tay ngoài ý muốn, crash, volume lỗi...) thì
-    khôi phục NGAY từ mirror về brains_dir - PHẢI chạy TRƯỚC bước _sync_mirror() chụp snapshot ở
-    _sync_brains_locked, vì bước đó coi MỌI thứ thiếu trong brains là xóa có chủ đích rồi commit
-    + đẩy đi mất - lúc đó thông tin não từng tồn tại KHÔNG còn cách nào lấy lại. Chỉ tombstone
-    thật (đọc + xử lý ở _apply_tombstones, chạy SAU trong CÙNG lượt sync này) mới được làm não
-    biến mất vĩnh viễn; não mặc định (protected_names) luôn được khôi phục bất kể tombstone.
-
-    `begun`: entries that an earlier sync has begun to restore. They may be there in part."""
+    """Go on with what an earlier sync has begun to copy back (`begun`, entries that may be there in part), before the
+    snapshot reads the rest as deleted. And the folder of the deletion markers, when it is gone as a whole: it holds what
+    the owner deleted, and is never deleted itself. A brain that is missing now is not put back unasked: its disk may not be
+    there, and then the files would lie under it. sync_brake.py asks the owner about that."""
     import sync_step
     if not (Path(mirror_dir) / ".git").exists():
         return
     protected = set(protected_names or ())
     tomb_names = {t.get("name") for t in _read_tombstones(brains_dir)}
-    mp = Path(mirror_dir)
-    names = []
-    for child in sorted(mp.iterdir()):
-        name = child.name
-        if name == ".git" or name not in begun and (not child.is_dir() or name == TOMBSTONE_DIR):
-            continue
-        if name in tomb_names and name not in protected:
-            continue   # có tombstone hợp lệ -> để _apply_tombstones xử lý xóa, không khôi phục oan
-        if name in begun or not (Path(brains_dir) / name).exists():
-            names.append(name)
-    sync_step.fill(mirror_dir, brains_dir, names)
+    names = [name for name in begun if (Path(mirror_dir) / name).exists() and (name not in tomb_names or name in protected)]
+    if (Path(mirror_dir) / TOMBSTONE_DIR).is_dir() and not (Path(brains_dir) / TOMBSTONE_DIR).exists():
+        names.append(TOMBSTONE_DIR)
+    sync_step.fill(mirror_dir, brains_dir, sorted(set(names)))
 
 
 def _apply_tombstones(brains_dir: str, mirror_dir: str, trash_dir: str,
@@ -1225,9 +1235,11 @@ def _force_add_anh(mirror_dir: str, rels: List[str], chunk: int = 100) -> None:
 
 def sync_brains(brains_dir: str, mirror_dir: str, repo_url: str, token: str, branch: str = "main",
                 trash_dir: Optional[str] = None, protected_names=None,
-                sync_images: bool = False) -> dict:
+                sync_images: bool = False, answers: Optional[dict] = None) -> dict:
     """Đồng bộ 2 CHIỀU toàn bộ thư mục brains với repo GitHub. Trả
-    {ok, pushed, committed, merged, restored, conflicts, applied, deleted, error?}."""
+    {ok, pushed, committed, merged, restored, conflicts, applied, deleted, waiting?, error?}.
+
+    `waiting`: the brains of which very many files would be deleted. `answers`: what the owner said to that (sync_brake.py)."""
     if not has_git():
         return {"ok": False, "error": _c("Máy chưa cài git (cần cài git để đồng bộ)",
                                          "git is not installed on this machine (git is needed to sync)")}
@@ -1241,7 +1253,7 @@ def sync_brains(brains_dir: str, mirror_dir: str, repo_url: str, token: str, bra
                                                        "Another sync is running - try again later")}
     import sync_mirror
     import sync_step
-    args = (str(brains_dir), str(mirror_dir), repo_url, token, branch, trash_dir, protected_names, sync_images)
+    args = (str(brains_dir), str(mirror_dir), repo_url, token, branch, trash_dir, protected_names, sync_images, answers)
     try:
         done = _try_sync(*args)
         if not done["ok"] and (sync_step.undo(mirror_dir, brains_dir)
@@ -1388,7 +1400,7 @@ def _must(done: subprocess.CompletedProcess, token: str) -> None:
 
 def _sync_brains_locked(brains_dir: str, mirror_dir: str, repo_url: str, token: str, branch: str,
                         trash_dir: Optional[str] = None, protected_names=None,
-                        sync_images: bool = False) -> dict:
+                        sync_images: bool = False, answers: Optional[dict] = None) -> dict:
     rep = {"ok": False, "pushed": False, "committed": False, "merged": False,
            "restored": False, "conflicts": [], "applied": 0, "deleted": 0,
            "applied_sample": [], "deleted_sample": [], "brains_deleted": [],
@@ -1398,6 +1410,7 @@ def _sync_brains_locked(brains_dir: str, mirror_dir: str, repo_url: str, token: 
            "media_bo_qua": 0, "media_bytes": 0, "text_skipped": 0, "text_skipped_bytes": 0, "text_skipped_sample": [],
            # What could not be read now: it is not in the backup, and the owner has to hear of it.
            "not_copied": 0, "not_copied_sample": []}
+    import sync_brake
     import sync_merge
     import sync_mirror
     import sync_step
@@ -1422,13 +1435,18 @@ def _sync_brains_locked(brains_dir: str, mirror_dir: str, repo_url: str, token: 
     attributes.write_text("* -text -filter -ident -working-tree-encoding\n", encoding="utf-8")
     _git(mirror_dir, "config", "core.longpaths", "true")     # Windows: one long name would stop `git add` as a whole
 
-    # Khôi phục não thiếu KHÔNG tombstone TRƯỚC khi chụp snapshot (xem docstring
-    # _restore_missing_brains) - phải chạy trước dòng _sync_mirror ngay dưới.
     _restore_missing_brains(brains_dir, mirror_dir, protected_names, step.refill)
 
+    guard = sync_brake.Guard(mirror_dir, step.waiting, answers, lambda path: not _backup_skip(path, sync_images),
+                             lambda name, files: _is_marked_deleted(name, files, brains_dir, mirror_dir, protected_names),
+                             lambda name: name in step.marked
+                             and sync_brake.is_marked_otherwise(mirror_dir, brains_dir, name, step.mark),
+                             sync_step.has_times(mirror_dir, step))
+    guard.before_snapshot()
     not_copied: List[str] = []
-    if _brains_has_content(brains_dir):
-        snap = _sync_mirror(brains_dir, mirror_dir, sync_images, spare_images=not step.images)
+    # Empty brains are a new machine, or one that lost them: then the mirror knows what there was, and sync_brake.py asks.
+    if step.commit or _brains_has_content(brains_dir):
+        snap = _sync_mirror(brains_dir, mirror_dir, sync_images, spare_images=not step.images, seen=guard.snapshot)
         anh_rels = snap.pop("image_rels", [])
         not_copied = snap.pop("not_copied")
         rep.update(snap, not_copied=len(not_copied), not_copied_sample=not_copied[:5])
@@ -1444,6 +1462,8 @@ def _sync_brains_locked(brains_dir: str, mirror_dir: str, repo_url: str, token: 
         rep["committed"] = c.returncode == 0
         if not rep["committed"] and _git(mirror_dir, "diff", "--cached", "--quiet").returncode != 0:
             _must(c, token)         # not "nothing to commit": what the owner did since is not in the mirror
+        folders = {one.split("/", 1)[0] for one in not_copied if one.endswith("/")}
+        guard.unread = set(step.waiting.get("brains") or ()) if "." in folders else folders
     else:
         rep["restored"] = True   # brains trống → chỉ nhận từ remote, không ghi nhận xoá
 
@@ -1454,7 +1474,8 @@ def _sync_brains_locked(brains_dir: str, mirror_dir: str, repo_url: str, token: 
     # From here on the mirror may hold what the brains lack (sync_step.py).
     coming = _git_lines_z(mirror_dir, "ls-tree", "--name-only", "-z", pre_head) if pre_head and rep["restored"] else ()
     agreed = (pre_head, tuple(coming)) if step.commit else (None, step.refill)
-    now = sync_step.Step(*agreed, images=step.images and sync_images, arrived=step.arrived)
+    now = sync_step.Step(*agreed, images=step.images and sync_images, arrived=step.arrived, waiting=step.waiting,
+                         marked=step.marked, mark=step.mark, times=step.times)
     sync_step.write(mirror_dir, now)
     au = _auth_url(repo_url, token)
 
@@ -1464,13 +1485,16 @@ def _sync_brains_locked(brains_dir: str, mirror_dir: str, repo_url: str, token: 
             "couldn't find remote ref" in ((f.stderr or "") + (f.stdout or "")).lower()
         if f.returncode != 0 and not remote_missing:
             return {**rep, "error": _redact("fetch: " + ((f.stderr or _c("lỗi", "error")).strip())[:250], token)}
-        had = sync_merge.tree(mirror_dir, pre_head) if pre_head else {}
+        had = guard.mine(sync_merge.tree(mirror_dir, pre_head)) if pre_head else {}
         work_here = _work_in(mirror_dir)
-        if not remote_missing:
-            theirs, merged, lost = _merge_remote(mirror_dir, brains_dir, pre_head, step, sync_images,
-                                           ["" if one == "./" else one for one in not_copied if one.endswith("/")])
+        # Without a branch over there, this machine's own last state counts: a brain that it lost since is not sent empty.
+        theirs = step.commit if remote_missing else _commit_id(mirror_dir, "FETCH_HEAD")
+        if theirs:
+            merged, lost = _merge_remote(mirror_dir, brains_dir, pre_head, step, sync_images,
+                                         ["" if one == "./" else one for one in not_copied if one.endswith("/")], theirs, guard)
             if merged.commit != pre_head:
-                sync_step.write(mirror_dir, now._replace(coming=merged.commit, theirs=theirs, refill=tuple(lost) or now.refill))
+                sync_step.write(mirror_dir, now._replace(coming=merged.commit, theirs=theirs, apart=tuple(guard.stopped),
+                                                         refill=tuple(lost) or now.refill))
                 sync_mirror.go_to(mirror_dir, merged.commit)
                 rep["merged"] = True
             rep["conflicts"].extend(merged.conflicts)
@@ -1490,10 +1514,12 @@ def _sync_brains_locked(brains_dir: str, mirror_dir: str, repo_url: str, token: 
         # just now. Anything else that is missing was deleted since the snapshot, and the next sync takes it along.
         changed |= {rel for rel in files if (rep["restored"] or sync_images and not step.images and la_anh(rel))
                     and not (Path(brains_dir) / rel).exists()}
+        changed = {rel for rel in changed if sync_brake.brain_of(rel) not in guard.stopped}
         try:
             # A remote that stands where this machine left it has nothing from another one.
             own = not remote_missing and theirs == sync_step.sent(mirror_dir)
-            new_work = {} if own else _let_new_work_wait(mirror_dir, work_here)
+            new_work = _let_new_work_wait(mirror_dir, work_here, lambda name: name not in guard.stopped
+                                          and (not own or name in guard.fresh))
         except OSError as e:
             return {**rep, "error": _c(f"Chưa ghi được danh sách bộ não được phép tự chạy việc, nên chưa nhận bản mới: {e}",
                                        "The list of brains that may run work by themselves cannot be written, so nothing was "
@@ -1511,7 +1537,14 @@ def _sync_brains_locked(brains_dir: str, mirror_dir: str, repo_url: str, token: 
                                        "thử lại",
                                        f"Could not copy {ab['failed'][0]} to this machine, so the sync stopped - push "
                                        "postponed, it retries next time")}
-        sync_step.in_place(mirror_dir, sync_images)
+        waiting = guard.taken_over(had)
+        marked = sync_brake.mark(mirror_dir, brains_dir,
+                                 [name for name in brains_in(brains_dir) if name not in guard.stopped], step.marked)
+        # Images that were switched on just now have not come into a brain that waits: then they all count as new again.
+        images = sync_images and (step.images or not waiting)
+        sync_step.in_place(mirror_dir, images, waiting, marked)
+        guard.tidy(waiting)
+        rep["waiting"] = guard.report()
         step = now = sync_step.read(mirror_dir) or now
         hv2 = _git(mirror_dir, "rev-parse", "-q", "--verify", "HEAD")
         if files:
@@ -1521,7 +1554,8 @@ def _sync_brains_locked(brains_dir: str, mirror_dir: str, repo_url: str, token: 
             return rep
         p = _git(mirror_dir, "push", au, f"HEAD:refs/heads/{branch}", timeout=BULK_GIT_TIMEOUT)
         if p.returncode == 0:
-            sync_step.remember_sent(mirror_dir)
+            if not waiting:         # an older one is no harm, and there the two sides still agreed on all brains
+                sync_step.remember_sent(mirror_dir)
             rep["ok"] = True
             rep["pushed"] = True
             return rep
@@ -1539,10 +1573,11 @@ def _sync_brains_locked(brains_dir: str, mirror_dir: str, repo_url: str, token: 
             if not dropped:
                 return {**rep, "error": _large_file_message(err, token)}
             rep["oversized_dropped"] = dropped[:20]
-            sync_step.in_place(mirror_dir, sync_images)
+            sync_step.in_place(mirror_dir, images, waiting, marked)
             p = _git(mirror_dir, "push", au, f"HEAD:refs/heads/{branch}", timeout=BULK_GIT_TIMEOUT)
             if p.returncode == 0:
-                sync_step.remember_sent(mirror_dir)
+                if not waiting:
+                    sync_step.remember_sent(mirror_dir)
                 rep["ok"] = True
                 rep["pushed"] = True
                 return rep
@@ -1671,11 +1706,14 @@ def gc_trash(trash_dir: str, days: int = 30) -> int:
 def _dir_newer_than(root: str, ts: int) -> bool:
     """Có file nào trong root có mtime > ts (dung sai +1s) không? Bỏ .git nested. Dùng cho chốt
     thời gian: não dựng/sửa lại SAU khi có tombstone thì không bị xóa oan."""
+    import sync_brake
     if ts <= 0:
         return False
     for dp, dn, fns in os.walk(root):
         dn[:] = [x for x in dn if x not in _BACKUP_SKIP_DIRS]
         for fn in fns:
+            if fn == sync_brake.MARK:       # written at each sync
+                continue
             try:
                 if os.path.getmtime(os.path.join(dp, fn)) > ts + 1:
                     return True

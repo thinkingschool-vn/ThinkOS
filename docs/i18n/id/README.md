@@ -356,16 +356,17 @@ Buka Javis dan setup wizard akan memandu Anda, dalam bahasa browser Anda:
 
 ## 📖 Menggunakan Javis
 
-Rail kiri mengelompokkan halaman menjadi **6 grup**. Setiap halaman punya panduan di [docs/en/](../../../docs/en/README.md).
+Rail kiri mengelompokkan halaman menjadi **7 grup**. Setiap halaman punya panduan di [docs/en/](../../../docs/en/README.md).
 
 | Grup | Halaman | Panduan |
 |---|---|---|
-| **Brain** | Graph, Chat, Files, Self-learning | [Chat dan suara](../../../docs/en/02-chat-and-voice.md) · [Knowledge graph](../../../docs/en/03-knowledge-graph.md) · [Sesi](../../../docs/en/04-sessions.md) · [Pengelola file](../../../docs/en/05-file-manager.md) · [Belajar mandiri](../../../docs/en/22-self-learning.md) |
-| **Code** | Terminal, Coding | [Terminal kode](../../../docs/en/27-code-terminal.md) |
-| **Capabilities** | Partners (agent dan workflow), Chatbot, Skills, Plugins | [Agent dan workflow](../../../docs/en/07-agents-and-workflows.md) · [Chatbot](../../../docs/en/25-chatbots.md) · [Percakapan pelanggan](../../../docs/en/28-customer-conversations.md) · [Skill](../../../docs/en/06-skills.md) · [Plugin](../../../docs/en/20-plugins.md) |
-| **Work** | Tasks, Scheduled | [Tugas (Kanban)](../../../docs/en/21-kanban-work.md) · [Job berulang dan pengingat](../../../docs/en/08-recurring-jobs.md) |
-| **Connections** | Apps, Javis Store, Channels, Models | [Koneksi dan data bisnis](../../../docs/en/09-connections-and-business-data.md) · [Telegram](../../../docs/en/11-telegram.md) · [Zalo](../../../docs/en/12-zalo-agent-mcp.md) · [Model dan engine](../../../docs/en/10-models-and-engines.md) |
-| **System** | Settings, Share links, Account | [Memulai](../../../docs/en/01-getting-started.md) · [Keamanan dan akun](../../../docs/en/14-security-and-accounts.md) · [Penggunaan dan biaya](../../../docs/en/23-usage-and-cost.md) · [Javis CLI](../../../docs/en/24-cli.md) |
+| **Today** | Today | [Memulai](../../../docs/en/01-getting-started.md) |
+| **Chat** | Chat | [Chat dan suara](../../../docs/en/02-chat-and-voice.md) · [Sesi](../../../docs/en/04-sessions.md) |
+| **Work** | Tasks | [Tugas (Kanban)](../../../docs/en/21-kanban-work.md) · [Job berulang dan pengingat](../../../docs/en/08-recurring-jobs.md) |
+| **Customers** | Chatbot | [Chatbot](../../../docs/en/25-chatbots.md) · [Percakapan pelanggan](../../../docs/en/28-customer-conversations.md) |
+| **AI team** | Partners, Teams, Workflows, Skills, Plugins | [Agent dan workflow](../../../docs/en/07-agents-and-workflows.md) · [Skill](../../../docs/en/06-skills.md) · [Plugin](../../../docs/en/20-plugins.md) |
+| **Knowledge** | Files, Neurons, Self-learning, Sharing | [Pengelola file](../../../docs/en/05-file-manager.md) · [Knowledge graph](../../../docs/en/03-knowledge-graph.md) · [Belajar mandiri](../../../docs/en/22-self-learning.md) |
+| **Settings** | General, AI, Apps, Admin channels, Store, Account, Advanced | [Model dan engine](../../../docs/en/10-models-and-engines.md) · [Koneksi dan data bisnis](../../../docs/en/09-connections-and-business-data.md) · [Telegram](../../../docs/en/11-telegram.md) · [Zalo](../../../docs/en/12-zalo-agent-mcp.md) · [Keamanan dan akun](../../../docs/en/14-security-and-accounts.md) · [Penggunaan dan biaya](../../../docs/en/23-usage-and-cost.md) · [Terminal kode](../../../docs/en/27-code-terminal.md) · [Javis CLI](../../../docs/en/24-cli.md) |
 
 Selengkapnya: [Second Brain: memori, Wiki, dan INGEST](../../../docs/en/13-second-brain.md) · [Backup GitHub](../../../docs/en/18-github-backup.md) · [Tasks dan Dataview di catatan](../../../docs/en/19-tasks-and-dataview.md) · [Branding dan domain kustom](../../../docs/en/15-branding-and-domains.md) · [Pemecahan masalah](../../../docs/en/17-troubleshooting.md)
 
@@ -374,7 +375,7 @@ Selengkapnya: [Second Brain: memori, Wiki, dan INGEST](../../../docs/en/13-secon
 - **Minta angka:** *"Bagaimana omzet hari ini dibandingkan kemarin?"* Javis memanggil koneksi yang tepat dan menjawab dengan angka nyata beserta saran.
 - **Cerna pengetahuan:** taruh sebuah file atau catatan. Javis meringkasnya, mengambil insight, menuliskannya ke Wiki, dan mengusulkan tugas.
 - **Serahkan pekerjaan background:** **Tasks** → **+ Assign goal** → *"rangkum penjualan minggu ini, cari stok yang lambat laku, buat draf tiga caption untuk mendorongnya"*. AI menyusun spesifikasinya, menjalankannya, dan melapor kembali.
-- **Jadwalkan sesuatu:** *"ingatkan saya setiap hari kerja jam 8:30 untuk mengecek budget iklan"*, lewat chat atau di halaman **Scheduled**.
+- **Jadwalkan sesuatu:** *"ingatkan saya setiap hari kerja jam 8:30 untuk mengecek budget iklan"*, lewat chat atau di halaman **Work > Recurring**.
 - **Gunakan suara Anda:** tekan mikrofon (atau aktifkan hands-free), bicara, dan Javis menjawab dengan suara.
 
 <div align="center">

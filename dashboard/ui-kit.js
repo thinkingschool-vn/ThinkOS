@@ -25,12 +25,40 @@
   }
   function data(attr, id) { return attr + '="' + esc(id) + '"'; }
 
-  function tabs(items, active, attr) {
-    return '<div class="uk-tabs" role="tablist">' + items.map(function (it) {
+  // `panel`: the id of the element that shows the open page; the caller makes it a tabpanel named after panel-<tab id>.
+  // `label` names the row.
+  function tabs(items, active, attr, panel, label) {
+    var stop = items.some(function (it) { return it.id === active; }) ? active : (items[0] || {}).id;
+    return '<div class="uk-tabs" role="tablist" data-arrows' + (label ? ' aria-label="' + esc(label) + '"' : "") + ">" + items.map(function (it) {
       var mark = it.dot ? '<span class="uk-dot" role="img" aria-label="' + esc(tw("nav.unread")) + '"></span>' : "";
       if (it.locked) mark += '<span class="uk-lock" role="img" aria-label="' + esc(tw("common.locked")) + '">' + icon("lock") + "</span>";
-      return button("uk-tab", 'role="tab" aria-selected="' + (it.id === active) + '" ' + data(attr, it.id), esc(it.label) + mark);
+      return button("uk-tab", 'role="tab" tabindex="' + (it.id === stop ? 0 : -1) + '" ' +
+        (panel ? 'id="' + esc(panel + "-" + it.id) + '" ' + (it.id === active ? 'aria-controls="' + panel + '" ' : "") : "") +
+        'aria-selected="' + (it.id === active) + '" ' + data(attr, it.id), esc(it.label) + (mark && " ") + mark);   // the space keeps the spoken words apart
     }).join("") + "</div>";
+  }
+  // Arrows, Home and End move the focus only, because leaving a page may ask about unsaved changes; Enter or Space opens.
+  // The row is one tab stop: the focused tab, else the open one.
+  function onTabs(e) {
+    var tab = e.target.closest && e.target.closest(".uk-tabs[data-arrows] [role=\"tab\"]");
+    if (!tab) return;
+    var row = tab.parentElement, all = Array.prototype.slice.call(row.children), i = all.indexOf(tab), n = all.length;
+    if (e.type === "keydown") {
+      var to = { ArrowRight: (i + 1) % n, ArrowLeft: (i + n - 1) % n, Home: 0, End: n - 1 }[e.key];
+      if (to === undefined || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+      e.preventDefault();
+      all[to].focus({ preventScroll: true });
+      reveal(all[to]);
+      return;
+    }
+    if (e.type === "focusout") {
+      if (e.relatedTarget && row.contains(e.relatedTarget)) return;
+      tab = row.querySelector('[aria-selected="true"]') || all[0];
+    }
+    all.forEach(function (x) { x.setAttribute("tabindex", x === tab ? "0" : "-1"); });
+  }
+  if (typeof document !== "undefined" && document.addEventListener) {
+    ["keydown", "focusin", "focusout"].forEach(function (name) { document.addEventListener(name, onTabs); });
   }
 
   function segment(items, active, attr) {
@@ -64,7 +92,9 @@
   // and only the strip, until the open tab is inside it.
   function revealTab(root) {
     var tab = root.querySelector('[role="tab"][aria-selected="true"]');
-    if (!tab) return;
+    if (tab) reveal(tab);
+  }
+  function reveal(tab) {
     var strip = tab.parentElement, box = strip.getBoundingClientRect(), at = tab.getBoundingClientRect();
     if (at.right > box.right) strip.scrollLeft += at.right - box.right;
     else if (at.left < box.left) strip.scrollLeft -= box.left - at.left;
@@ -99,17 +129,13 @@
   function screenMoved() { setTimeout(function () { if (current) liftToast(); }, 250); }
   function watchScreen(on) { (window.visualViewport || window)[on ? "addEventListener" : "removeEventListener"]("resize", screenMoved); }
 
-  // One toast at a time, inside a live region that stays in the page. It leaves by itself after TOAST_MS, counted again
+  // One toast at a time, inside a live region that is always in the page. It leaves by itself after TOAST_MS, counted again
   // from the start once neither the pointer nor the keyboard is on it. Options:
   //   undo     a function: an "Undo" button. action: {label, run}, a button with other words.
   //   onEnd    told once why it left: "time", "x", "action" or "replaced" (by another toast).
   function toast(text, opts) {
     var o = opts || {}, act = o.undo ? { label: tw("common.undo"), run: o.undo } : o.action;
-    if (!host) {
-      host = document.createElement("div");
-      host.setAttribute("role", "status");
-      document.body.appendChild(host);
-    }
+    host = document.getElementById("toastHost");   // in index.html: a live region filled as it is made may not be read out
     closeToast("replaced");
     var box = document.createElement("div");
     box.className = "uk-toast";

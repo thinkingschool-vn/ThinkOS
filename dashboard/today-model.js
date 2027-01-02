@@ -92,8 +92,9 @@
       boardOff: o.tasks && o.tasks.orch === "off" ? o.tasks.waiting : 0, errors: parts };
   }
 
-  // No AI to work with, or neither a chat nor a job so far. `sessions` and `tasks` are null while they are not known.
-  function isNewUser(o) { return !!o.aiDown || (o.sessions === 0 && o.tasks === 0); }
+  // A brain never used: no chat of any kind and no job so far. `sessions` and `tasks` are null while they are not known.
+  // An AI that is down does not count: the warning strip says that.
+  function isNewUser(o) { return o.sessions === 0 && o.tasks === 0; }
 
   // Where the cause of an incident ({source, ref, message}) is put right: {page, hash?}. The cause said in words comes
   // before the kind of run that broke.

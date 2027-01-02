@@ -356,16 +356,17 @@ Dashboard:                             http://localhost:7777
 
 ## 📖 Как пользоваться Javis
 
-Левая панель объединяет страницы в **6 групп**. У каждой страницы есть руководство в [docs/en/](../../../docs/en/README.md).
+Левая панель объединяет страницы в **7 групп**. У каждой страницы есть руководство в [docs/en/](../../../docs/en/README.md).
 
 | Группа | Страницы | Руководства |
 |---|---|---|
-| **Brain** | Graph, Chat, Files, Self-learning | [Чат и голос](../../../docs/en/02-chat-and-voice.md) · [Граф знаний](../../../docs/en/03-knowledge-graph.md) · [Сессии](../../../docs/en/04-sessions.md) · [Файловый менеджер](../../../docs/en/05-file-manager.md) · [Самообучение](../../../docs/en/22-self-learning.md) |
-| **Code** | Terminal, Coding | [Терминал для кода](../../../docs/en/27-code-terminal.md) |
-| **Capabilities** | Partners (агенты и workflows), Chatbot, Skills, Plugins | [Агенты и workflows](../../../docs/en/07-agents-and-workflows.md) · [Чат-боты](../../../docs/en/25-chatbots.md) · [Разговоры с клиентами](../../../docs/en/28-customer-conversations.md) · [Skills](../../../docs/en/06-skills.md) · [Plugins](../../../docs/en/20-plugins.md) |
-| **Work** | Tasks, Scheduled | [Задачи (Kanban)](../../../docs/en/21-kanban-work.md) · [Повторяющиеся задания и напоминания](../../../docs/en/08-recurring-jobs.md) |
-| **Connections** | Apps, Javis Store, Channels, Models | [Подключения и бизнес-данные](../../../docs/en/09-connections-and-business-data.md) · [Telegram](../../../docs/en/11-telegram.md) · [Zalo](../../../docs/en/12-zalo-agent-mcp.md) · [Модели и движки](../../../docs/en/10-models-and-engines.md) |
-| **System** | Settings, Share links, Account | [Начало работы](../../../docs/en/01-getting-started.md) · [Безопасность и аккаунты](../../../docs/en/14-security-and-accounts.md) · [Использование и расходы](../../../docs/en/23-usage-and-cost.md) · [Javis CLI](../../../docs/en/24-cli.md) |
+| **Today** | Today | [Начало работы](../../../docs/en/01-getting-started.md) |
+| **Chat** | Chat | [Чат и голос](../../../docs/en/02-chat-and-voice.md) · [Сессии](../../../docs/en/04-sessions.md) |
+| **Work** | Tasks | [Задачи (Kanban)](../../../docs/en/21-kanban-work.md) · [Повторяющиеся задания и напоминания](../../../docs/en/08-recurring-jobs.md) |
+| **Customers** | Chatbot | [Чат-боты](../../../docs/en/25-chatbots.md) · [Разговоры с клиентами](../../../docs/en/28-customer-conversations.md) |
+| **AI team** | Partners, Teams, Workflows, Skills, Plugins | [Агенты и workflows](../../../docs/en/07-agents-and-workflows.md) · [Skills](../../../docs/en/06-skills.md) · [Plugins](../../../docs/en/20-plugins.md) |
+| **Knowledge** | Files, Neurons, Self-learning, Sharing | [Файловый менеджер](../../../docs/en/05-file-manager.md) · [Граф знаний](../../../docs/en/03-knowledge-graph.md) · [Самообучение](../../../docs/en/22-self-learning.md) |
+| **Settings** | General, AI, Apps, Admin channels, Store, Account, Advanced | [Модели и движки](../../../docs/en/10-models-and-engines.md) · [Подключения и бизнес-данные](../../../docs/en/09-connections-and-business-data.md) · [Telegram](../../../docs/en/11-telegram.md) · [Zalo](../../../docs/en/12-zalo-agent-mcp.md) · [Безопасность и аккаунты](../../../docs/en/14-security-and-accounts.md) · [Использование и расходы](../../../docs/en/23-usage-and-cost.md) · [Терминал для кода](../../../docs/en/27-code-terminal.md) · [Javis CLI](../../../docs/en/24-cli.md) |
 
 Ещё: [Second Brain: память, Wiki и INGEST](../../../docs/en/13-second-brain.md) · [Резервное копирование на GitHub](../../../docs/en/18-github-backup.md) · [Задачи и Dataview в заметках](../../../docs/en/19-tasks-and-dataview.md) · [Брендинг и собственные домены](../../../docs/en/15-branding-and-domains.md) · [Решение проблем](../../../docs/en/17-troubleshooting.md)
 
@@ -374,7 +375,7 @@ Dashboard:                             http://localhost:7777
 - **Спросите цифры:** *«Какая выручка сегодня по сравнению со вчера?»* Javis обращается к нужному подключению и отвечает реальными цифрами с рекомендациями.
 - **Переварите знания:** добавьте файл или заметку. Javis кратко пересказывает их, извлекает выводы, записывает в Wiki и предлагает задачи.
 - **Поручите фоновую работу:** **Tasks** → **+ Assign goal** → *«подведи итоги продаж за эту неделю, найди залежавшийся товар, набросай три подписи для его продвижения»*. ИИ составляет спецификацию, выполняет её и отчитывается.
-- **Запланируйте что-нибудь:** *«напоминай мне по будням в 8:30 проверить рекламный бюджет»*, в чате или на странице **Scheduled**.
+- **Запланируйте что-нибудь:** *«напоминай мне по будням в 8:30 проверить рекламный бюджет»*, в чате или на странице **Work > Recurring**.
 - **Используйте голос:** нажмите на микрофон (или включите режим без рук), скажите, и Javis ответит вслух.
 
 <div align="center">

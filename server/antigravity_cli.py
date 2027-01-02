@@ -1315,7 +1315,7 @@ def login_huong_dan() -> dict:
         "cai": lenh_cai(),
         "dang_nhap": "agy",
         "ghi_chu": localefmt.chu(
-            "Dùng trang Terminal (nhóm Năng lực) NGAY TRONG ThinkOS - nó mở shell bằng đúng user "
+            "Dùng trang Terminal (Cài đặt > Nâng cao) NGAY TRONG ThinkOS - nó mở shell bằng đúng user "
             "đang chạy ThinkOS, đăng nhập ở đó là ThinkOS nhận liền. (SSH bằng user khác, "
             "vd root, đăng nhập xong ThinkOS vẫn không thấy - đây là lý do hay gặp nhất "
             "của cảnh 'cài rồi mà không nhận'.) Gõ `agy`: nó in ra một đường link. Mở "
@@ -1323,7 +1323,7 @@ def login_huong_dan() -> dict:
             "địa chỉ localhost báo không mở được - đó là bước ĐÚNG, copy nguyên địa "
             "chỉ trên thanh URL rồi dán ngược vào terminal và Enter. Chỉ phải làm một "
             "lần.",
-            "Use the Terminal page RIGHT IN ThinkOS - it opens a shell as the same user "
+            "Use the Terminal page (Settings > Advanced) RIGHT IN ThinkOS - it opens a shell as the same user "
             "running ThinkOS, so signing in there is picked up right away. (Signing in over SSH as another user, "
             "e.g. root, still leaves ThinkOS unable to see it - the most common reason "
             "for 'installed but not recognized'.) Type `agy`: it prints a link. Open "

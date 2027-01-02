@@ -1912,7 +1912,7 @@
     // bi thanh trang thai che - khong con duong nao ra. Chen mot buoc lich su o day de cu Back
     // co cho ma lui ve.
     if (!_lbDayLichSu) {
-      try { history.pushState({ jvlb: 1 }, ""); _lbDayLichSu = true; } catch (e) {}
+      try { if (!(history.state && history.state.jvlb)) history.pushState({ jvlb: 1 }, ""); _lbDayLichSu = true; } catch (e) {}
     }
   }
   // ---------------------------------------------------------------- wiring (chi khi co DOM)
@@ -1927,8 +1927,8 @@
         _lbChuyen(e.key === "ArrowLeft" ? -1 : 1);
       }
     });
-    window.addEventListener("popstate", function () {
-      if (!_lb) return;
+    window.addEventListener("popstate", function (e) {
+      if (!_lb || (e.state && e.state.jvlb)) return;   // on our own step: a layer above closed, not the picture
       _lbDayLichSu = false;     // buoc vua bi go chinh la buoc minh chen -> dung back() them lan nua
       dongLightbox();
     });

@@ -4,6 +4,7 @@ import subprocess
 from pathlib import Path
 
 import git_brain
+import sync_brake
 import sync_step
 
 LONG_AGO = 1_700_000_000
@@ -39,7 +40,7 @@ class Machine:
     def files(self):
         """{path: text} of the brains."""
         return {one.relative_to(self.brains).as_posix(): one.read_bytes().decode("utf-8")
-                for one in self.brains.rglob("*") if one.is_file() and not one.name.endswith(".lock")
+                for one in self.brains.rglob("*") if one.is_file() and not one.name.endswith(".lock") and one.name != sync_brake.MARK
                 and git_brain.TOMBSTONE_DIR not in one.parts}
 
 
@@ -116,7 +117,7 @@ def settle(world):
         Machine(world, name).synced()
 
 
-def cut_while_applying(monkeypatch, machine, files_done, error=Killed):
+def cut_while_applying(monkeypatch, machine, files_done, error=Killed, **more):
     """The sync ends after this many files have been copied into the brains."""
     left, real = [files_done], sync_step.copy
 
@@ -129,6 +130,6 @@ def cut_while_applying(monkeypatch, machine, files_done, error=Killed):
     with monkeypatch.context() as patch:
         patch.setattr(sync_step, "copy", copy)
         try:
-            return machine.sync()
+            return machine.sync(**more)
         except Killed:
             return None

@@ -52,12 +52,15 @@ def go_back(mirror, commit: Optional[str]) -> bool:
             "ThinkOS thử lại.",
             f"The local copy cannot be taken back to where it was before the sync that was cut off: {why}. Nothing was "
             "sent, ThinkOS tries again next time."))
-    _start_anew(mirror)
+    start_anew(mirror)
     return True
 
 
 def _try_back(mirror, commit: Optional[str]) -> subprocess.CompletedProcess:
     if commit:
+        # git looks which files are as it left them. In a mirror that was copied it would write all of them again, and their
+        # times would say nothing any more (Step.times).
+        _git(mirror, "update-index", "-q", "--refresh")
         steps = [("reset", "--hard", commit), ("clean", "-ffdq")]
     else:
         steps = [("reset", "--hard"), ("read-tree", "--empty"), ("clean", "-ffdxq")]
@@ -89,7 +92,7 @@ def mend(mirror) -> bool:
                 force(os.unlink, one, None)            # git fetches it again
         (Path(mirror) / ".git" / "index").unlink(missing_ok=True)
         if not _is_sound(mirror):
-            _start_anew(mirror)
+            start_anew(mirror)
         return True
     except (OSError, subprocess.SubprocessError, Stopped) as e:
         print(f"[sync mend] {type(e).__name__}: {e}", file=sys.stderr)
@@ -117,7 +120,7 @@ def _readable(mirror, commit: str) -> bool:
                           creationflags=git_brain._no_window(), env=git_brain._git_env()).returncode == 0
 
 
-def _start_anew(mirror) -> None:
+def start_anew(mirror) -> None:
     """A mirror that is beyond repair, or whose past nobody knows. The next merge then keeps the files of both sides."""
     print(f"[sync] {mirror} starts anew", file=sys.stderr)
     shutil.rmtree(aside(mirror), onerror=force)

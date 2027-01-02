@@ -64,6 +64,55 @@ check("more than three end in dots", /a, b, c\.\.\.<\/div>$/.test(line({ not_cop
 check("the result of a sync on the page carries that line", /bk_sync_done[^\n]*JavisBackupLink\?\.notCopied\(r\)/.test(consoleJs));
 check("the line exists in vi and en", vi["cs.bk_not_copied"] && en["cs.bk_not_copied"]);
 
+// ---- a sync that waits before it deletes very many files (2027-01-02, server/sync_brake.py) ----
+function page() {
+  const made = [], sent = [], asked = [];
+  const element = () => {
+    const buttons = [{}, {}], msg = {};
+    return { set innerHTML(v) { this.html = v; }, get innerHTML() { return this.html; }, querySelectorAll: () => buttons, querySelector: () => msg,
+      setAttribute() {}, appendChild(x) { made.push(x); }, buttons, msg };
+  };
+  const host = element();
+  host.querySelector = () => null;
+  const win = { t: (k, v) => k + JSON.stringify(v || {}), ic: () => "", confirm: (q) => { asked.push(q); return win.yes; }, alert: (q) => asked.push(q), yes: true };
+  const reply = { ok: true, waiting: [] };
+  class Form { constructor() { this.d = {}; } append(k, v) { this.d[k] = v; } }
+  new Function("window", "document", "module", "fetch", "FormData", js)(win, { createElement: element }, undefined,
+    async (url, opt) => { sent.push([url, opt.body.d]); return { json: async () => reply }; }, Form);
+  return { made, sent, asked, host, win, reply, link: win.JavisBackupLink };
+}
+const question = { brain: "Shop", label: "My <shop>", id: "abc", here: 40, there: 0, total: 40, sample: ["Shop/a<b>.md", "Shop/c.md"] };
+const linked = { repo_url: "https://github.com/a/b", token_source: "github" };
+(async () => {
+  const p = page();
+  let changed = 0;
+  const draw = (waiting) => { p.made.length = 0; p.link.mount(p.host, { ...linked, waiting }, { connected: true }, { onChange: () => changed++ }); return p.made; };
+  check("nothing waits: no block", draw([]).length === 0 && draw(undefined).length === 0);
+  const [box] = draw([question]);
+  check("the block names the brain, the numbers and some files, escaped", /bl\.wait_here/.test(box.html) && /My &lt;shop&gt;/.test(box.html)
+    && /40/.test(box.html) && /a&lt;b&gt;\.md/.test(box.html) && !/<shop>|a<b>/.test(box.html));
+  check("files lost here are taken back, files deleted on GitHub are kept", /bl\.wait_back/.test(box.html)
+    && /bl\.wait_there/.test(draw([{ ...question, here: 0, there: 40 }])[0].html) && /bl\.wait_keep/.test(p.made[0].html));
+  await box.buttons[0].onclick();
+  check("taking back needs no second question", p.asked.length === 0 && changed === 1
+    && JSON.stringify(p.sent.pop()) === JSON.stringify(["/backup/deletions", { brain: "Shop", id: "abc", delete: "0" }]));
+  const both = draw([{ ...question, here: 1, there: 30 }])[0];
+  p.win.yes = false;
+  await both.buttons[1].onclick();
+  check("losses on both sides are both named, also in the second question", /wait_both.*&quot;n&quot;:1.*&quot;m&quot;:30/.test(both.html)
+    && /wait_q_both.*"n":1.*"m":30/.test(p.asked.pop()) && p.sent.length === 0);
+  p.win.yes = false;
+  await box.buttons[1].onclick();
+  check("no to the second question sends nothing", p.asked.length === 1 && p.sent.length === 0);
+  p.win.yes = true;
+  p.reply.waiting = [{ ...question, id: "new" }];
+  await box.buttons[1].onclick();
+  check("a deletion is confirmed for the files shown, and a changed list is said", p.sent.pop()[1].delete === "1"
+    && /wait_changed/.test(p.asked.pop()));
+  draw([]);
+  p.link.notCopied({ ok: true, waiting: [question] });
+  check("a sync that has just ended with a question shows it at once", p.made.length === 1);
+
 // ---- words ----
 const keys = (js.match(/tw\("(bl\.[a-z_]+)"/g) || []).map(m => m.slice(4, -1));
 keys.push("bl.info_fast");
@@ -74,3 +123,4 @@ check("short lines on the box stay under 100 characters", keys.filter(k => k !==
 
 if (fails.length) { console.log(`\n${fails.length} FAILED`); process.exit(1); }
 console.log("\nall ok");
+})();

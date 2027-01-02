@@ -452,6 +452,7 @@
 "POST /autostart": "owner",
 "POST /avatars/upload": "owner",
 "POST /backup/config": "owner",
+"POST /backup/deletions": "owner",
 "POST /backup/github/create": "owner",
 "POST /backup/github/link": "owner",
 "POST /backup/github/unlink": "owner",

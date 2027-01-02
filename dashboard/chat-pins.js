@@ -67,7 +67,8 @@
     var seq = ++S.seq;
     if (sid !== S.sid) { S.open = false; S.menu = ""; }
     S.sid = sid;
-    if (!sid) { S.pins = []; draw(); return Promise.resolve(); }
+    // A chat the server does not have yet has no pins.
+    if (!sid || window.JavisSessions?.unsaved?.()) { S.pins = []; draw(); return Promise.resolve(); }
     return fetch("/sessions/" + encodeURIComponent(sid) + "/pins").then(function (r) { return r.ok ? r.json() : { pins: [] }; })
       .then(function (d) {
         if (seq !== S.seq) return;

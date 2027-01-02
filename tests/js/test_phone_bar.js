@@ -47,7 +47,7 @@ function load({ phone = true } = {}) {
   rail.querySelectorAll = () => [barRow, row];   // in page order
   let layer = null;   // what is open above the sheet, as a selector it matches
   const hud = node("hud"), cview = node("cview"), input = node("chatInput");
-  const byId = { moreBtn, cview, sectionHead: node("sectionHead"), homeHead: node("homeHead") };
+  const byId = { moreBtn, cview, hudCenter: node("hudCenter"), cviewBody: node("cviewBody"), sectionHead: node("sectionHead"), homeHead: node("homeHead") };
   const h = fakeHistory((state) => (winOn.popstate || []).forEach((f) => f({ state, stopImmediatePropagation() {} })));
   const history = h.history;
   const mq = { matches: phone, addEventListener: (t, f) => mqOn.push(f) };
@@ -71,7 +71,7 @@ function load({ phone = true } = {}) {
     box, S: box.JavisShell, doc, classes, rail, row, captured,
     above(sel) { layer = sel; }, moreBtn, hud, cview, input, history, clock, click,
     open: () => classes.has("more-open"),
-    key: (key) => (docOn.keydown || []).forEach((f) => f({ key })),
+    key: (key) => (docOn.keydown || []).forEach((f) => f({ key, target: body })),
     back: h.back, settle: h.settle,
     resize(wide) { mq.matches = !wide; mqOn.forEach((f) => f({ matches: mq.matches })); },
     tapMore() { moreBtn.focus(); click("#moreBtn"); },

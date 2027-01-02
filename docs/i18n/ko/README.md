@@ -356,16 +356,17 @@ Javis를 열면 설정 마법사가 브라우저 언어로 차근차근 안내�
 
 ## 📖 Javis 사용하기
 
-왼쪽 레일은 페이지를 **6개 그룹** 으로 묶습니다. 모든 페이지에는 [docs/en/](../../../docs/en/README.md) 에 안내서가 있습니다.
+왼쪽 레일은 페이지를 **7개 그룹** 으로 묶습니다. 모든 페이지에는 [docs/en/](../../../docs/en/README.md) 에 안내서가 있습니다.
 
 | 그룹 | 페이지 | 안내서 |
 |---|---|---|
-| **Brain** | Graph, Chat, Files, Self-learning | [채팅과 음성](../../../docs/en/02-chat-and-voice.md) · [지식 그래프](../../../docs/en/03-knowledge-graph.md) · [세션](../../../docs/en/04-sessions.md) · [파일 관리자](../../../docs/en/05-file-manager.md) · [자기 학습](../../../docs/en/22-self-learning.md) |
-| **Code** | Terminal, Coding | [코드 터미널](../../../docs/en/27-code-terminal.md) |
-| **Capabilities** | Partners (Agent와 Workflow), Chatbot, Skills, Plugins | [Agent와 Workflow](../../../docs/en/07-agents-and-workflows.md) · [챗봇](../../../docs/en/25-chatbots.md) · [고객 대화](../../../docs/en/28-customer-conversations.md) · [Skill](../../../docs/en/06-skills.md) · [Plugin](../../../docs/en/20-plugins.md) |
-| **Work** | Tasks, Scheduled | [Tasks (Kanban)](../../../docs/en/21-kanban-work.md) · [반복 작업과 리마인더](../../../docs/en/08-recurring-jobs.md) |
-| **Connections** | Apps, Javis Store, Channels, Models | [연결과 비즈니스 데이터](../../../docs/en/09-connections-and-business-data.md) · [Telegram](../../../docs/en/11-telegram.md) · [Zalo](../../../docs/en/12-zalo-agent-mcp.md) · [모델과 엔진](../../../docs/en/10-models-and-engines.md) |
-| **System** | Settings, Share links, Account | [시작하기](../../../docs/en/01-getting-started.md) · [보안과 계정](../../../docs/en/14-security-and-accounts.md) · [사용량과 비용](../../../docs/en/23-usage-and-cost.md) · [Javis CLI](../../../docs/en/24-cli.md) |
+| **Today** | Today | [시작하기](../../../docs/en/01-getting-started.md) |
+| **Chat** | Chat | [채팅과 음성](../../../docs/en/02-chat-and-voice.md) · [세션](../../../docs/en/04-sessions.md) |
+| **Work** | Tasks | [Tasks (Kanban)](../../../docs/en/21-kanban-work.md) · [반복 작업과 리마인더](../../../docs/en/08-recurring-jobs.md) |
+| **Customers** | Chatbot | [챗봇](../../../docs/en/25-chatbots.md) · [고객 대화](../../../docs/en/28-customer-conversations.md) |
+| **AI team** | Partners, Teams, Workflows, Skills, Plugins | [Agent와 Workflow](../../../docs/en/07-agents-and-workflows.md) · [Skill](../../../docs/en/06-skills.md) · [Plugin](../../../docs/en/20-plugins.md) |
+| **Knowledge** | Files, Neurons, Self-learning, Sharing | [파일 관리자](../../../docs/en/05-file-manager.md) · [지식 그래프](../../../docs/en/03-knowledge-graph.md) · [자기 학습](../../../docs/en/22-self-learning.md) |
+| **Settings** | General, AI, Apps, Admin channels, Store, Account, Advanced | [모델과 엔진](../../../docs/en/10-models-and-engines.md) · [연결과 비즈니스 데이터](../../../docs/en/09-connections-and-business-data.md) · [Telegram](../../../docs/en/11-telegram.md) · [Zalo](../../../docs/en/12-zalo-agent-mcp.md) · [보안과 계정](../../../docs/en/14-security-and-accounts.md) · [사용량과 비용](../../../docs/en/23-usage-and-cost.md) · [코드 터미널](../../../docs/en/27-code-terminal.md) · [Javis CLI](../../../docs/en/24-cli.md) |
 
 더 보기: [Second Brain: 메모리, Wiki, INGEST](../../../docs/en/13-second-brain.md) · [GitHub 백업](../../../docs/en/18-github-backup.md) · [노트 속 Tasks와 Dataview](../../../docs/en/19-tasks-and-dataview.md) · [브랜딩과 사용자 지정 도메인](../../../docs/en/15-branding-and-domains.md) · [문제 해결](../../../docs/en/17-troubleshooting.md)
 
@@ -374,7 +375,7 @@ Javis를 열면 설정 마법사가 브라우저 언어로 차근차근 안내�
 - **수치 물어보기:** *"오늘 매출이 어제와 비교해서 어때?"* Javis가 알맞은 연결을 호출해 실제 수치와 제안을 함께 답합니다.
 - **지식 소화하기:** 파일이나 노트를 넣어 보세요. Javis가 요약하고, 인사이트를 뽑아내고, Wiki에 기록하고, 할 일을 제안합니다.
 - **백그라운드 작업 맡기기:** **Tasks** → **+ Assign goal** → *"이번 주 매출을 요약하고, 잘 안 팔리는 재고를 찾아서, 그걸 밀어줄 캡션 세 개를 초안으로 써 줘"*. AI가 명세를 만들고 실행한 뒤 결과를 보고합니다.
-- **일정 잡기:** 채팅이나 **Scheduled** 페이지에서 *"평일마다 오전 8시 30분에 광고 예산 확인하라고 알려 줘"*.
+- **일정 잡기:** 채팅이나 **Work > Recurring** 페이지에서 *"평일마다 오전 8시 30분에 광고 예산 확인하라고 알려 줘"*.
 - **음성 사용하기:** 마이크를 누르거나(또는 핸즈프리를 켜고) 말하면 Javis가 소리 내어 답합니다.
 
 <div align="center">

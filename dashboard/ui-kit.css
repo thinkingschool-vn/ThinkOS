@@ -42,7 +42,7 @@
   font-size: 14px; font-weight: 500; color: var(--text2); white-space: nowrap;
 }
 .uk-chip b { margin-left: 4px; font-weight: 600; color: var(--text3); }
-.uk-chip:hover { border-color: var(--btn-line); }
+.uk-chip:where(:not(:disabled)):hover { border-color: var(--btn-line); }
 .uk-chip[aria-pressed="true"] { background: var(--accent-wash-2); border-color: var(--accent-line); color: var(--accent-ink); }
 .uk-chip[aria-pressed="true"] b { color: inherit; }
 
@@ -52,13 +52,14 @@
   background: none; border: 1px solid var(--btn-line); border-radius: 4px; cursor: pointer;
   font-size: 14px; font-weight: 600; color: var(--text); white-space: nowrap;
 }
-.uk-btn:hover { background: var(--btn-fill-hover); }
-.uk-btn-pri, .uk-btn-pri:hover { background: var(--accent-solid); border-color: var(--accent-solid); color: var(--on-accent); }
-.uk-btn-pri:hover { filter: brightness(0.9); }
+/* A disabled button keeps its look under the pointer. :where() adds no weight, so the variants still win. */
+.uk-btn:where(:not(:disabled)):hover { background: var(--btn-fill-hover); }
+.uk-btn-pri, .uk-btn-pri:where(:not(:disabled)):hover { background: var(--accent-solid); border-color: var(--accent-solid); color: var(--on-accent); }
+.uk-btn-pri:where(:not(:disabled)):hover { filter: brightness(0.9); }
 .uk-btn-txt { border-color: transparent; padding: 0 10px; color: var(--text2); }
-.uk-btn-txt:hover { color: var(--text); }
+.uk-btn-txt:where(:not(:disabled)):hover { color: var(--text); }
 .uk-btn-danger { border-color: var(--danger-line); color: var(--danger-ink); }
-.uk-btn-danger:hover { background: var(--danger-wash); }
+.uk-btn-danger:where(:not(:disabled)):hover { background: var(--danger-wash); }
 .uk-btn:disabled { opacity: 0.5; cursor: default; }
 
 /* fields */
@@ -74,7 +75,7 @@
   background: none; border: 0; border-bottom: 1px solid var(--border); font-size: 14px; color: var(--text);
 }
 button.uk-row { cursor: pointer; }
-.uk-row:hover { background: var(--surface-1); }
+.uk-row:where(:not(:disabled)):hover { background: var(--surface-1); }
 .uk-row[aria-expanded="true"] { background: var(--accent-wash); }
 .uk-row-main { flex: 1; min-width: 0; font-size: 16px; }
 .uk-row-meta { color: var(--text2); }
