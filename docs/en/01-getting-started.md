@@ -2,13 +2,13 @@
 
 *[Tiếng Việt](../01-bat-dau-thiet-lap.md) · **English***
 
-This page takes you from opening Javis for the first time to Javis being ready to talk: creating an admin account, choosing the AI provider that acts as the "brain", picking a model, and checking system status on the Settings page.
+This page takes you from opening ThinkOS for the first time to ThinkOS being ready to talk: creating an admin account, choosing the AI provider that acts as the "brain", picking a model, and checking system status on the Settings page.
 
 ## What this covers
 
-Javis OS runs on your own machine or VPS. Connect AI during setup or choose a provider later in **Settings > AI**.
+ThinkOS runs on your own machine or VPS. Connect AI during setup or choose a provider later in **Settings > AI**.
 
-Before it is usable, Javis needs three things:
+Before it is usable, ThinkOS needs three things:
 
 1. An admin account (to keep strangers out - required when running publicly on a VPS).
 2. An AI provider that is signed in or has an API key pasted in.
@@ -60,23 +60,23 @@ Reloading keeps you on the page you are on. Opening ThinkOS in a new browser tab
 
 ### Step 1. Personalize
 
-Choose the interface language, time zone, your name and the assistant's name. Picking a language turns the whole wizard to it at once. Javis adds your preferred names to your profile on completion. Select **Skip** to keep existing preferences.
+Choose the interface language, time zone, your name and the assistant's name. Picking a language turns the whole wizard to it at once. ThinkOS adds your preferred names to your profile on completion. Select **Skip** to keep existing preferences.
 
 ### Step 2. Account
 
-On the computer running Javis, open `http://localhost:7787` for automatic verification. If you set `JAVIS_ADMIN_PASSWORD`, sign in with the existing account.
+On the computer running ThinkOS, open `http://localhost:7787` for automatic verification. If you set `JAVIS_ADMIN_PASSWORD`, sign in with the existing account.
 
-From this version a first install needs no activation code: whoever opens the Javis link before an account exists can create the owner account, so open the link and create yours right after installing (or preset `JAVIS_ADMIN_PASSWORD`). If a stranger got there first, set `JAVIS_ADMIN_PASSWORD` and `JAVIS_RESET_2FA=1` in your deploy configuration (Hostinger: the Environment box) and Redeploy; Javis resets the account to your password and signs every session out. A plain restart is not enough. That person had full control of Javis, so on a fresh machine with no data yet the safest way is to delete its data (the volumes) and install again; on a machine that already holds data, go through the accounts, connections, plugins and scheduled work. To require a code as before, set `JAVIS_REQUIRE_SETUP_CODE=1`. Javis then prints a code to its logs on the line `JAVIS ACTIVATION CODE` at each start (it works for 24 hours), or run `docker compose exec javis python server/admin_setup.py` for a 15-minute code.
+From this version a first install needs no activation code: whoever opens the ThinkOS link before an account exists can create the owner account, so open the link and create yours right after installing (or preset `JAVIS_ADMIN_PASSWORD`). If a stranger got there first, set `JAVIS_ADMIN_PASSWORD` and `JAVIS_RESET_2FA=1` in your deploy configuration (Hostinger: the Environment box) and Redeploy; ThinkOS resets the account to your password and signs every session out. A plain restart is not enough. That person had full control of ThinkOS, so on a fresh machine with no data yet the safest way is to delete its data (the volumes) and install again; on a machine that already holds data, go through the accounts, connections, plugins and scheduled work. To require a code as before, set `JAVIS_REQUIRE_SETUP_CODE=1`. ThinkOS then prints a code to its logs on the line `ThinkOS ACTIVATION CODE` at each start (it works for 24 hours), or run `docker compose exec javis python server/admin_setup.py` for a 15-minute code.
 
 Choose a username and enter your password twice (at least eight characters). You can also select **Generate password**. Save it in a password manager before pressing **Continue**.
 
 ### Step 3. Connect AI
 
-Sign in to ChatGPT or Claude, save an OpenRouter API key or choose an installed Ollama model on the Javis host. All four options support the full set of Javis features. You can **Skip** this step and connect later in **Settings > AI**.
+Sign in to ChatGPT or Claude, save an OpenRouter API key or choose an installed Ollama model on the ThinkOS host. All four options support the full set of ThinkOS features. You can **Skip** this step and connect later in **Settings > AI**.
 
 ### Step 4. Finish
 
-Review your choices. Select **Start using Javis** to enter the dashboard or **Set up 2FA** to finish and open **Settings > Account**, the **Security** tab. Follow the instructions there to enable two-factor authentication.
+Review your choices. Select **Start using ThinkOS** to enter the dashboard or **Set up 2FA** to finish and open **Settings > Account**, the **Security** tab. Follow the instructions there to enable two-factor authentication.
 
 ### Step 5: Connect Claude as the brain
 
@@ -84,18 +84,18 @@ If you skipped Claude in step 3, connect it later in **Settings > AI**.
 
 1. Open **Settings > AI**.
 2. Find the **Claude Code** card. It starts at "○ Not signed in".
-3. Type a name in the **Account name** box so it is never mixed up later, then press **Connect Claude**. Javis runs `claude setup-token` itself.
-4. Javis shows a link. Open it (in a new tab) and sign in at claude.ai.
-5. If the page shows a code afterwards, paste it into the **Paste the code here** box and press **Confirm code**. On a machine with a browser the page may show no code: just come back to Javis and the card finishes by itself in a few seconds.
-6. When it is done, Javis saves the token (encrypted) and the card reads "● Connected".
+3. Type a name in the **Account name** box so it is never mixed up later, then press **Connect Claude**. ThinkOS runs `claude setup-token` itself.
+4. ThinkOS shows a link. Open it (in a new tab) and sign in at claude.ai.
+5. If the page shows a code afterwards, paste it into the **Paste the code here** box and press **Confirm code**. On a machine with a browser the page may show no code: just come back to ThinkOS and the card finishes by itself in a few seconds.
+6. When it is done, ThinkOS saves the token (encrypted) and the card reads "● Connected".
 
-No API key required. The token lasts **one year** (Anthropic sets that) and is never signed out midway like the old sign-in. Near the end Javis reminds you in the bell; press **Get a new token** on the card and sign in once more for another year. It works on a headless VPS too.
+No API key required. The token lasts **one year** (Anthropic sets that) and is never signed out midway like the old sign-in. Near the end ThinkOS reminds you in the bell; press **Get a new token** on the card and sign in once more for another year. It works on a headless VPS too.
 
 Already have a token made elsewhere with `claude setup-token` (it starts with `sk-ant-oat01-`)? Press the small **Paste a token** button, paste it and press **Save token**. On **Windows** the automatic step is not available: open a terminal, run `claude setup-token`, then paste the token into the card this way.
 
-The **↻ Check again** button on the card reloads the status while not connected. **Disconnect** disconnects Claude from Javis and forgets the token. `claude auth login --claudeai` in the server terminal still works as a fallback, but that is the old kind of sign-in, which can run out midway.
+The **↻ Check again** button on the card reloads the status while not connected. **Disconnect** disconnects Claude from ThinkOS and forgets the token. `claude auth login --claudeai` in the server terminal still works as a fallback, but that is the old kind of sign-in, which can run out midway.
 
-The Javis Claude engine runs through the **Claude Agent SDK**, but the SDK still calls the `claude` CLI on the machine, so the machine running Javis must have `claude` installed for sign-in and native MCP to work.
+The ThinkOS Claude engine runs through the **Claude Agent SDK**, but the SDK still calls the `claude` CLI on the machine, so the machine running ThinkOS must have `claude` installed for sign-in and native MCP to work.
 
 ### Step 6: Choose the main model and the background-work model
 
@@ -106,7 +106,7 @@ Once signed in, check and choose models on the **Settings > AI** page:
 - **◆ Background-work model** (subtitled "loops · Kanban work · reminders · self-learning · source ingestion") lets you pick a cheap model for background work to spare your quota. Until you change it, the status line reads "Claude Code default". Press **Change model ▾** to pick, **Reset to default** to undo. Choosing a provider that is not connected shows "⚠ this provider is not connected - background work will fall back to Claude".
 - **◆ Reasoning** sets how deeply it thinks before answering: **Off**, **Low**, **Medium**, **High**. The default is Off (fast answers).
 
-Background work runs on API providers too, not just Claude. The real difference is elsewhere: Claude Code and Codex read and write files directly in the brain and can run shell commands, while API models read and write through the Javis vault tools and cannot run shell commands - which suits reading, summarising and note-writing.
+Background work runs on API providers too, not just Claude. The real difference is elsewhere: Claude Code and Codex read and write files directly in the brain and can run shell commands, while API models read and write through the ThinkOS vault tools and cannot run shell commands - which suits reading, summarising and note-writing.
 
 Full detail on each provider and model: [Models & engines](../10-models-va-engine.md).
 
@@ -134,30 +134,30 @@ Subtitle: "Graph performance and data structure". Three cards.
 **The Brain graph card** tells you whether the knowledge graph is on or off.
 
 - Press **Turn graph off** to cut load to a minimum; while off, the button becomes **Turn graph on**.
-- On a narrow screen (under 860px, i.e. a phone), Javis enters light mode automatically: the graph stops even with the switch on. The Neurons page still opens, it simply does not draw the graph.
+- On a narrow screen (under 860px, i.e. a phone), ThinkOS enters light mode automatically: the graph stops even with the switch on. The Neurons page still opens, it simply does not draw the graph.
 
 Graph detail: [Knowledge graph](../03-do-thi-tri-thuc.md).
 
 **The Normalise brain card** collects the `agents`, `workflows`, `memory` and `skills` folders of the selected brain into one flat structure. Press **Normalise the selected brain** to run it.
 
-It is safe: it only moves when the destination does not exist, it never overwrites, and running it repeatedly is harmless (for example moving `Javis/agents` to `agents`, `Memory` to `memory`). Afterwards Javis reports what it moved, or "Nothing to move (already normalised)".
+It is safe: it only moves when the destination does not exist, it never overwrites, and running it repeatedly is harmless (for example moving `Javis/agents` to `agents`, `Memory` to `memory`). Afterwards ThinkOS reports what it moved, or "Nothing to move (already normalised)".
 
-**The AI image provenance card** decides whether images Javis generates carry a provenance mark (Content Credentials, the C2PA standard). The corner label reads "Keeping" or "Stripping".
+**The AI image provenance card** decides whether images ThinkOS generates carry a provenance mark (Content Credentials, the C2PA standard). The corner label reads "Keeping" or "Stripping".
 
 - The default is **Keep the mark**: images carry a record that they were AI-generated. Facebook reads it and labels posts "AI-generated content".
 - Press **Strip the mark** and new images no longer carry it, so platforms usually stop showing the label. Images generated earlier are unchanged.
-- Either way the `javisos.com` author tag stays, and you remain responsible for disclosing AI content under the law and the terms of whatever platform you post to.
+- Either way the `ThinkOS` software tag (source `thinkingschool.vn`) stays, and you remain responsible for disclosing AI content under the law and the terms of whatever platform you post to.
 
 ### General tab: Language and timezone
 
-The **Language and timezone** block has two boxes: interface language and **Timezone** (since 0.443.0). The language box only changes the words on screen: Javis always replies in the language you write in, and if you want one language every time, tell Javis once and it remembers (the "Javis replies in" box is gone since 2026-11-15). A new timezone is saved at once, and Javis uses it from the next chat turn for today, yesterday, tomorrow, reminders and reports. The timezone box opens with a **Suggested** group (the current one, your device's and a few common ones), followed by the full list sorted by UTC offset. A repeating reminder scheduled before the change may run once more at the old time before it follows the new one.
+The **Language and timezone** block has two boxes: interface language and **Timezone** (since 0.443.0). The language box only changes the words on screen: ThinkOS always replies in the language you write in, and if you want one language every time, tell ThinkOS once and it remembers (the "ThinkOS replies in" box is gone since 2026-11-15). A new timezone is saved at once, and ThinkOS uses it from the next chat turn for today, yesterday, tomorrow, reminders and reports. The timezone box opens with a **Suggested** group (the current one, your device's and a few common ones), followed by the full list sorted by UTC offset. A repeating reminder scheduled before the change may run once more at the old time before it follows the new one.
 
 ### Voice tab and branding in General
 
 The **Voice** tab is a single card for voice calls, and every field saves itself at once; there is no Save button. Interface language, avatar and domain settings live in **General**:
 
-- The **Using** line: the call path in use (ChatGPT Live, Live with an API key or Basic), plus the reason and what to do when Javis had to fall back to a lower path.
-- **Javis's voice**: the voice list for the call path; picking a voice also picks the provider (Edge, OpenAI or ElevenLabs), with a **▶ Preview** button. OpenAI voices need an OpenAI API key on the **Settings > AI** page.
+- The **Using** line: the call path in use (ChatGPT Live, Live with an API key or Basic), plus the reason and what to do when ThinkOS had to fall back to a lower path.
+- **ThinkOS's voice**: the voice list for the call path; picking a voice also picks the provider (Edge, OpenAI or ElevenLabs), with a **▶ Preview** button. OpenAI voices need an OpenAI API key on the **Settings > AI** page.
 - **Advanced**, with **Call path**, **Quick-reply brain** and its **Model** (Basic path only), **Speaking rate** (Basic path only), and the ElevenLabs API key and Voice ID (only when the ElevenLabs voice is picked). The listening language follows the interface language.
 - **AVATAR**: **Upload an image** or **Restore default**.
 - **DOMAIN & SSL**: enter a domain, press **Save & check**, watch the `DNS:` and `SSL:` labels, then **Enable SSL** or **Re-check**.
@@ -166,11 +166,11 @@ Detail: [Chat & voice](../02-tro-chuyen-va-giong-noi.md) and [Branding & domains
 
 ### General tab: Start with Windows
 
-This group **only appears on the Windows build**; the Docker/Linux build hides it entirely. The **Auto-start Javis** card shows the state ("On" or "Off") and has a single button: **Enable auto-start** or **Disable auto-start**. When on, Javis runs in the background as soon as you sign in to Windows, and `localhost:7787` is ready.
+This group **only appears on the Windows build**; the Docker/Linux build hides it entirely. The **Auto-start ThinkOS** card shows the state ("On" or "Off") and has a single button: **Enable auto-start** or **Disable auto-start**. When on, ThinkOS runs in the background as soon as you sign in to Windows, and `localhost:7787` is ready.
 
 #### When the card says "On but not running"
 
-If you boot the machine and `localhost:7787` reports **ERR_CONNECTION_REFUSED**, reopen this page. Javis checks three causes and writes the cause straight under the card, because none of the three leaves an error anywhere:
+If you boot the machine and `localhost:7787` reports **ERR_CONNECTION_REFUSED**, reopen this page. ThinkOS checks three causes and writes the cause straight under the card, because none of the three leaves an error anywhere:
 
 - **Windows is blocking this startup entry.** In Task Manager's **Startup** tab, pressing Disable deletes nothing - it just sets a flag telling Windows to skip the entry. Plenty of "clean up your PC, speed up boot" tools set the same flag without asking. Pressing **Enable auto-start** again clears it.
 - **The install folder moved** and the startup command still points at the old path. Press enable again to update it.
@@ -182,7 +182,7 @@ For the Second Brain (memory, Wiki, vault structure), see [Second Brain: memory,
 
 ## Updating the version
 
-This lives under **Settings > General**, inner tab **Updates**. The Javis OS panel at the top shows the running version and whether a newer one exists on GitHub.
+This lives under **Settings > General**, inner tab **Updates**. The ThinkOS panel at the top shows the running version and whether a newer one exists on GitHub.
 
 - A new version: "🆕 New version **v...** available (running v...)" with an environment label (`Windows`, `Linux`, `macOS` or `Docker / VPS`), and a "What's new" block listing up to the two most recent releases.
 - Already current: "✅ Running the latest version (v...)".
@@ -190,7 +190,7 @@ This lives under **Settings > General**, inner tab **Updates**. The Javis OS pan
 
 ### When the "⬆ Update now" button appears
 
-**⬆ Update now** only appears when Javis can update itself in place. Javis does not guess from the provider name: it **actually probes** for a listening Watchtower container.
+**⬆ Update now** only appears when ThinkOS can update itself in place. ThinkOS does not guess from the provider name: it **actually probes** for a listening Watchtower container.
 
 | How you run it | One-tap update? |
 |---|---|
@@ -201,65 +201,65 @@ This lives under **Settings > General**, inner tab **Updates**. The Javis OS pan
 
 **Since 0.55.56 Watchtower ships by default** in both `docker-compose.yml` and `docker-compose.hostinger.yml`, so a fresh install has the button straight away, with no extra command to remember.
 
-**Why one machine has the button and another does not.** Before 0.55.56 Watchtower sat inside `profiles: ["update"]`, so the habitual `docker compose up -d` **did not start it**, and the Hostinger stack shipped without it. A machine still missing the button is running from one of those older files. Fetch the new one and bring it up again, in the folder holding the compose file:
+**Why one machine has the button and another does not.** Before 0.55.56 Watchtower sat inside `profiles: ["update"]`, so the habitual `docker compose up -d` **did not start it**, and the Hostinger stack shipped without it. A machine still missing the button is running from one of those older files. Fetch the new one and bring it up again, in the ThinkOS source folder:
 
 ```bash
-curl -fsSLO https://git.javisos.com/javis-os/raw/docker-compose.yml
-docker compose up -d --pull always
+git pull
+docker compose up -d --build
 ```
 
 On Hostinger, open Docker Manager and hit **Redeploy** (the stack re-reads the compose from its URL). Not ready to swap the compose file? Starting Watchtower on its own works too: `docker compose --profile update up -d`.
 
-Reload the page and the button appears. If you would rather go without Watchtower, updating by hand still works: `docker compose up -d --pull always`.
+Reload the page and the button appears. If you would rather go without Watchtower, updating by hand still works: `git pull && docker compose up -d --build`.
 
-**Want Javis to update itself with no button at all:** add `JAVIS_AUTO_UPDATE=true` to `.env` (Hostinger: the Environment box) and bring the stack up again. It is off by default on purpose: auto-updating means the app restarts itself whenever a new version lands, cutting across background work. The default cadence is 24 hours, changed with `JAVIS_AUTO_UPDATE_INTERVAL` (seconds).
+**Want ThinkOS to update itself with no button at all:** add `JAVIS_AUTO_UPDATE=true` to `.env` (Hostinger: the Environment box) and bring the stack up again. It is off by default on purpose: auto-updating means the app restarts itself whenever a new version lands, cutting across background work. The default cadence is 24 hours, changed with `JAVIS_AUTO_UPDATE_INTERVAL` (seconds).
 
 The Updates panel distinguishes these cases and prints the right procedure for your machine.
 
 ### The six-step progress bar
 
-Press **⬆ Update now** and Javis asks to confirm ("Update Javis to the latest version? The app will restart; on failure the system will try to roll back."). Once you agree, a progress bar lights up through six steps:
+Press **⬆ Update now** and ThinkOS asks to confirm ("Update ThinkOS to the latest version? The app will restart; on failure the system will try to roll back."). Once you agree, a progress bar lights up through six steps:
 
 **Prepare → Download code → Install dependencies → Restart → Health check → Done**
 
-The running step shows ⏳, finished steps show ✅. During the run the status line reads "⏳ Updating… do not close this page." If the local source has local modifications, Javis reports "📦 Local changes stashed in git." (stashed, not deleted). When it finishes you get "✅ Update complete. Reloading…" and the app reloads after about 1.5 seconds.
+The running step shows ⏳, finished steps show ✅. During the run the status line reads "⏳ Updating… do not close this page." If the local source has local modifications, ThinkOS reports "📦 Local changes stashed in git." (stashed, not deleted). When it finishes you get "✅ Update complete. Reloading…" and the app reloads after about 1.5 seconds.
 
 ### When the new build is broken: rolling back
 
-Javis keeps a way back and will not strand you on a broken build:
+ThinkOS keeps a way back and will not strand you on a broken build:
 
-- **Automatic rollback:** if the new build fails the health check, Javis returns to the old one. The progress bar shows "↩ New build failed, rolling back…", then "↩ New build failed, **rolled back automatically**."
-- **Manual rollback on Docker:** if the version still has not changed after a while, Javis reports "⚠ The new build has not come up - it may have failed." and shows a **How to roll back on Docker** block with `docker compose pull && docker compose up -d`, plus a hint to pin `git.javisos.com/javis-os:<old-version>` and Redeploy.
+- **Automatic rollback:** if the new build fails the health check, ThinkOS returns to the old one. The progress bar shows "↩ New build failed, rolling back…", then "↩ New build failed, **rolled back automatically**."
+- **Manual rollback on Docker:** if the version still has not changed after a while, ThinkOS reports "⚠ The new build has not come up - it may have failed." and shows a **How to roll back on Docker** block with `docker compose pull && docker compose up -d`, plus a hint to pin the image to the old version number and Redeploy.
 - **Other errors:** the panel names the specific error and points at `update.log`. If the server does not come back within roughly 3 minutes, the panel says "The server has not come back after about 3 minutes - try reloading the page."
 
 Below the update panel is the version changelog: what each release added, paginated, with the installed version marked.
 
 ## Public server: create the admin early and turn on 2FA
 
-From this version a first install needs no activation code: whoever opens the Javis link before an account exists can create the owner account, so open the link and create yours right after installing (or preset `JAVIS_ADMIN_PASSWORD`). If a stranger got there first, set `JAVIS_ADMIN_PASSWORD` and `JAVIS_RESET_2FA=1` in your deploy configuration (Hostinger: the Environment box) and Redeploy; Javis resets the account to your password and signs every session out. A plain restart is not enough. That person had full control of Javis, so on a fresh machine with no data yet the safest way is to delete its data (the volumes) and install again; on a machine that already holds data, go through the accounts, connections, plugins and scheduled work.
+From this version a first install needs no activation code: whoever opens the ThinkOS link before an account exists can create the owner account, so open the link and create yours right after installing (or preset `JAVIS_ADMIN_PASSWORD`). If a stranger got there first, set `JAVIS_ADMIN_PASSWORD` and `JAVIS_RESET_2FA=1` in your deploy configuration (Hostinger: the Environment box) and Redeploy; ThinkOS resets the account to your password and signs every session out. A plain restart is not enough. That person had full control of ThinkOS, so on a fresh machine with no data yet the safest way is to delete its data (the volumes) and install again; on a machine that already holds data, go through the accounts, connections, plugins and scheduled work.
 
-- **Recommended:** set the environment variables `JAVIS_ADMIN_USER` and `JAVIS_ADMIN_PASSWORD` at deploy time (`install.sh` already asks for both). Javis creates the admin at startup and opening the app gives you a sign-in screen, with no gap at all. Details: [.env configuration](../16-cau-hinh-env.md).
-- Without presetting, open the link and create the account right after installing. To require a code as before, set `JAVIS_REQUIRE_SETUP_CODE=1`. Javis then prints a code to its logs on the line `JAVIS ACTIVATION CODE` at each start (it works for 24 hours), or run `docker compose exec javis python server/admin_setup.py` for a 15-minute code.
+- **Recommended:** set the environment variables `JAVIS_ADMIN_USER` and `JAVIS_ADMIN_PASSWORD` at deploy time (`install.sh` already asks for both). ThinkOS creates the admin at startup and opening the app gives you a sign-in screen, with no gap at all. Details: [.env configuration](../16-cau-hinh-env.md).
+- Without presetting, open the link and create the account right after installing. To require a code as before, set `JAVIS_REQUIRE_SETUP_CODE=1`. ThinkOS then prints a code to its logs on the line `ThinkOS ACTIVATION CODE` at each start (it works for 24 hours), or run `docker compose exec javis python server/admin_setup.py` for a 15-minute code.
 - **After the first sign-in:** turn on two-factor authentication (2FA) on the **Account** page. See [Security & accounts](../14-bao-mat-tai-khoan.md).
 
 ## Quick reference: buttons and states
 
 | Button / label | Where | What it does |
 |---|---|---|
-| **Start using Javis** | Setup | Completes setup and opens Javis |
-| **Connect Claude** | Settings > AI, Claude Code card | Javis runs `claude setup-token` and shows the claude.ai link to get a long-lived token |
+| **Start using ThinkOS** | Setup | Completes setup and opens ThinkOS |
+| **Connect Claude** | Settings > AI, Claude Code card | ThinkOS runs `claude setup-token` and shows the claude.ai link to get a long-lived token |
 | **Confirm code** | Settings > AI, after pressing Connect Claude | Submits the code taken from claude.ai |
 | **Paste a token** | Settings > AI, Claude Code card | Paste a token made elsewhere with `claude setup-token` |
 | **Get a new token** | Settings > AI, Claude Code card (connected) | Sign in to claude.ai once more for a token good for another year |
 | **↻ Check again** | Settings > AI, Claude Code card | Reloads the status while not connected |
-| **Disconnect** | Settings > AI | Signs the provider out of Javis |
+| **Disconnect** | Settings > AI | Signs the provider out of ThinkOS |
 | **Change model ▾** | Settings > AI, Main Model and Background-work model | Opens the model picker |
 | **Reset to default** | Settings > AI, Background-work model | Returns background work to the Claude Code default |
 | "○ Not signed in" / "● Connected" | Settings > AI | Provider status |
 | **Turn graph on** / **Turn graph off** | Settings, Brain graph card | Enables or disables the knowledge graph |
 | **Normalise the selected brain** | Settings, Normalise brain card | Flattens the brain folder structure |
 | **Keep the mark** / **Strip the mark** | Settings, AI image provenance card | Toggles the C2PA mark on generated images |
-| **Enable auto-start** / **Disable auto-start** | Settings, Start with Windows | Runs Javis in the background at Windows sign-in |
+| **Enable auto-start** / **Disable auto-start** | Settings, Start with Windows | Runs ThinkOS in the background at Windows sign-in |
 | **Re-check** | Updates | Compares the version against GitHub |
 | **⬆ Update now** | Updates (only when self-update is possible) | Runs the six-step update, then reloads |
 
@@ -277,8 +277,8 @@ From this version a first install needs no activation code: whoever opens the Ja
 - **"An account already exists - please sign in":** an admin was created earlier (through env vars, for instance). Use the sign-in screen with those credentials.
 - **Claude reports it is not signed in:** go to **Settings > AI**, on the Claude Code card press **Connect Claude**, open the link, paste the code if the page shows one and press **Confirm code**. On a machine still on the old sign-in, press **Switch to a long-lived token**. Fallback: run `claude auth login --claudeai` in the server terminal.
 - **Claude says the token expires soon or has expired:** go to **Settings > AI**, Claude Code card, press **Get a new token** and sign in to claude.ai once more.
-- **Forgot the admin password:** press "Forgot password?" on the sign-in screen for instructions. On Windows double-click `reset-auth.bat` in the Javis install folder (Mac: `reset-auth.command`): the old password is gone, open Javis again and set a new one on the Account page. On a server change `JAVIS_ADMIN_PASSWORD` and restart. See [Security & accounts](../14-bao-mat-tai-khoan.md).
-- **Too many failed sign-ins, "Too many attempts":** Javis locks temporarily to stop password guessing. Wait a few minutes and try again.
+- **Forgot the admin password:** press "Forgot password?" on the sign-in screen for instructions. On Windows double-click `reset-auth.bat` in the ThinkOS install folder (Mac: `reset-auth.command`): the old password is gone, open ThinkOS again and set a new one on the Account page. On a server change `JAVIS_ADMIN_PASSWORD` and restart. See [Security & accounts](../14-bao-mat-tai-khoan.md).
+- **Too many failed sign-ins, "Too many attempts":** ThinkOS locks temporarily to stop password guessing. Wait a few minutes and try again.
 - **Update says "Already updating, hold on.":** another update is in flight. Wait for it to finish and try again.
 - **Docker/VPS says the Docker image is still being packaged:** the new version was just released and its image is usually ready 2 to 5 minutes later. Try again in a few minutes. If Watchtower finishes without replacing the version, the page shows why and the button works again right away.
 - **No "⬆ Update now" button:** you are on Docker without Watchtower running, which since 0.55.56 means the stack was built from an older compose file. The Updates panel says exactly what your machine is missing. On a self-managed VPS, fetch the current `docker-compose.yml` and run `docker compose up -d --pull always`; on Hostinger, hit Redeploy in Docker Manager. Sticking with the old file? `docker compose --profile update up -d` starts Watchtower on its own.

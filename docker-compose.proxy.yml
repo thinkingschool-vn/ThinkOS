@@ -1,5 +1,5 @@
 # ============================================================================
-# Javis OS - PROXY DÙNG CHUNG cho NHIỀU BẢN Javis trên cùng một VPS.
+# ThinkOS - PROXY DÙNG CHUNG cho NHIỀU BẢN ThinkOS trên cùng một VPS.
 #
 # Chạy MỘT LẦN cho cả máy (không phải mỗi bản một cái). Nó giữ cổng 80/443, tự xin
 # và tự gia hạn chứng chỉ Let's Encrypt, rồi lái mỗi tên miền về đúng bản Javis của nó.

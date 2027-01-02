@@ -74,13 +74,29 @@ socket.getaddrinfo, socket.socket.connect, subprocess.Popen = _watched_lookup, _
 
 
 def quiet(name):
-    """Nothing left the machine since the last call."""
+    """Nothing left the machine since the last call, and the store fetcher was asked for our own store's files only."""
     check(f"{name}: no connection leaves the machine", OUTSIDE == [], OUTSIDE)
+    check(f"{name}: no store file but our own", all(u.startswith(OUR_STORE) for u in STORE_ASKED), STORE_ASKED)
     OUTSIDE.clear()
+    STORE_ASKED.clear()
 
+
+# ---- the one address a default install does read: the ThinkOS Store. Its fetcher records instead of connecting. ----
+import config  # noqa: E402
+import packs_fetch  # noqa: E402
+
+OUR_STORE = "https://raw.githubusercontent.com/thinkingschool-vn/thinkos-store/main/"
+STORE_ASKED = []
+
+
+async def _recorded_fetch(url, **_k):
+    STORE_ASKED.append(str(url))
+    raise packs_fetch.LoiTai("test: not fetched")
+
+
+packs_fetch._fetch_once = _recorded_fetch
 
 # ---- 1. install count ----
-import config  # noqa: E402
 import install_ping  # noqa: E402
 
 check("no counting server is built in and the switch is off", install_ping.url() == "" and not install_ping.enabled())
@@ -207,21 +223,24 @@ else:
 import license_signin  # noqa: E402
 import locked_slots  # noqa: E402
 import pack_updates  # noqa: E402
-import packs_fetch  # noqa: E402
 import packs_store  # noqa: E402
 import paid_packs  # noqa: E402
 import plan_names  # noqa: E402
 import star_nudge  # noqa: E402
 
+SHIPPED_STORE = packs_store.STORE_MAC_DINH
 for saved in ("", "https://git.javisos.com/javis-store/raw/index.json",
               "https://raw.githubusercontent.com/blogminhquy/javis-store/main/index.json"):
     config.update_settings({"packs": {"store_url": saved}})
-    got = asyncio.run(packs_store.lay(lam_moi=True))
-    check(f"no store with store_url={saved!r}", got["ok"] and got["no_store"] and got["packs"] == [] and packs_store.url_kho() == "")
+    asyncio.run(packs_store.lay(lam_moi=True))
+    check(f"our own store, not the upstream one, with store_url={saved!r}", packs_store.url_kho() == SHIPPED_STORE
+          and STORE_ASKED[-1:] == [OUR_STORE + "index.json"] and not release_channel.is_upstream(SHIPPED_STORE), STORE_ASKED)
 config.update_settings({"packs": {"store_url": "https://store.example.com/index.json"}})
 check("a store the operator sets is used", packs_store.url_kho() == "https://store.example.com/index.json")
 config.update_settings({"packs": {"store_url": ""}})
-check("the plan name catalog has no address either", plan_names.url_danh_ba() == "" and plan_names.lam_moi() is False)
+check("the plan names come from the same store", plan_names.url_danh_ba() == SHIPPED_STORE.replace("index.json", "plan-names.json"))
+packs_store.STORE_MAC_DINH = ""     # from here on, an install with no store at all
+check("without a store the plan name catalog has no address either", plan_names.url_danh_ba() == "" and plan_names.lam_moi() is False)
 check("no second home for a store file", packs_fetch.store_alternates("https://git.javisos.com/javis-store/raw/a.zip") == [])
 check("nothing is for sale", paid_packs.CATALOG == {} and asyncio.run(paid_packs.merge([], refresh=True)) == []
       and not paid_packs.is_api_url("") and not packs_fetch.is_cloud("") and packs_fetch.cloud_code() == ""

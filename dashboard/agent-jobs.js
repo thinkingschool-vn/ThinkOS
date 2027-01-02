@@ -461,6 +461,7 @@
         (j.link.open ? '<button type="button" class="ws-btn aj-link-open" data-aj-link="' + esc(j.id) + '">' + esc(tw("ajobs.open")) +
           "</button>" : "") + "</div>";
     }
+    if (j.ask && typeof window !== "undefined" && window.JavisWorkflowApproval) link += window.JavisWorkflowApproval.jobAskHtml(window.currentBrainPath(), j.ask);
     var openable = j.open && (j.open.team_id || j.open.session_id || j.open.task_id || (j.open.kind === "workflow" && j.open.slug) ||
       j.open.kind === "tasks");
     var busy = ui.cancelling && ui.cancelling[j.id];
@@ -986,7 +987,7 @@
     function openTarget(open) {
       if (!open) return;
       if (open.kind === "team" && opts.openTeam) opts.openTeam(open.team_id, open.task_id);
-      else if (open.kind === "workflow") { if (opts.openWorkflow) opts.openWorkflow(open.slug, open.session_id || ""); }
+      else if (open.kind === "workflow") { if (opts.openWorkflow) opts.openWorkflow(open.slug, open.session_id || "", open.run_id || ""); }
       else if (open.kind === "chat" && open.session_id && opts.openChat) opts.openChat(open.session_id);
       // A reminder or loop lives on the Tasks page, where it is switched on, off, edited or run now.
       else if (open.kind === "tasks") {

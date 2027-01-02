@@ -65,8 +65,11 @@ def tin_xong(so_lan: int, so_buoc: int, giay: int, ket_qua: str) -> str:
                          f"Run #{int(so_lan)} · {int(so_buoc)} steps · {int(giay)} seconds\n\n{than}")
 
 
-def tin_loi(i: Optional[int], agent: str, loi: str) -> str:
+def tin_loi(i: Optional[int], agent: str, loi: str, made: str = "") -> str:
+    """`made`: the text the run did finish, when another of its steps failed."""
     loi = str(loi or "").strip() or localefmt.chu("không rõ lý do", "reason unknown")
+    if made:
+        loi += "\n\n" + localefmt.chu("Phần đã làm xong:", "What was finished:") + "\n\n" + made
     if i is None:
         return localefmt.chu(f"Quy trình dừng vì lỗi: {loi}", f"The workflow stopped on an error: {loi}")
     ten = f" ({agent})" if agent else ""
@@ -74,13 +77,14 @@ def tin_loi(i: Optional[int], agent: str, loi: str) -> str:
                          f"The workflow stopped at step {int(i) + 1}{ten}: {loi}")
 
 
-def tin_cho_duyet(node: str, prompt: str) -> str:
+def tin_cho_duyet(node: str, prompt: str, has_chat: bool = True) -> str:
     p = str(prompt or "").strip()
     dau = localefmt.chu(f"Quy trình đang chờ duyệt bước \"{node}\"",
                         f"The workflow is waiting for approval of step \"{node}\"")
-    return (dau + (f": {p}" if p else "")
-            + localefmt.chu(". Bấm Duyệt ở cột phải để chạy tiếp.",
-                            ". Press Approve in the right column to continue."))
+    where = (localefmt.chu(". Bấm Duyệt ở cột phải, hoặc ở trang Hôm nay, để chạy tiếp.",
+                           ". Press Approve in the right column, or on the Today page, to continue.") if has_chat
+             else localefmt.chu(". Bấm Duyệt ở trang Hôm nay để chạy tiếp.", ". Press Approve on the Today page to continue."))
+    return dau + (f": {p}" if p else "") + where
 
 
 async def chay(events, emit: Callable[[dict], Awaitable[None]]) -> Dict[str, Any]:
@@ -101,7 +105,7 @@ async def chay(events, emit: Callable[[dict], Awaitable[None]]) -> Dict[str, Any
     try:
         async for ev in events:
             t = ev.get("type")
-            if t == "start":
+            if t in ("start", "resume"):
                 kq["so_buoc"] = int(ev.get("steps") or 0)
                 kq["run_id"] = str(ev.get("run_id") or "")
             elif t == "step_start":
@@ -127,6 +131,8 @@ async def chay(events, emit: Callable[[dict], Awaitable[None]]) -> Dict[str, Any
                              "agent": str(ev.get("agent") or agent_cua_buoc.get(
                                  i_loi if i_loi is not None else -1, "")),
                              "content": str(ev.get("content") or "")}
+                if ev.get("result"):
+                    kq["loi"]["result"] = str(ev["result"])
                 da_ket = True
             elif t == "wait_user":
                 kq["trang_thai"] = "waiting"

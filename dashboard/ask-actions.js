@@ -38,7 +38,7 @@
   // The route and fields of one decision, null when there is nothing to send.
   function request(what, job, ui, text, brain) {
     var id = job.ask.task_id;
-    if (what === "answer" && job.ask.via === "answer") return ["/kanban/task/answer", { id: id, answer: text, brain: brain }];
+    if (what === "answer" && job.ask.via === "answer") return ["/kanban/task/answer", { id: id, answer: text, brain: brain, wait: job.ask.wait || "" }];
     if (what === "answer" || what === "change") return ["/kanban/task/followup", { id: id, text: text, brain: brain }];
     if (what === "fix") return ["/kanban/task/acceptance", { id: id, decision: "fix", note: card().fixNote(job, ui, text), brain: brain }];
     if (what === "accept") return ["/kanban/task/acceptance", { id: id, decision: "accept", brain: brain }];

@@ -221,7 +221,8 @@ async function wiring() {
   check("every page draw is a moment", /api\.visit\("page:" \+ page\);/.test(g));
   const app = read("dashboard/app.js");
   check("every chat switch is a moment", /window\.JavisFetchGop\.visit\("chat", \{ sid: id \}\)/.test(app));
-  const loads = app.match(/_taiPhien\([^)]*\)/g) || [];
+  // `_opening.id`: the chat being opened too, asked for again when the phone wakes up in the middle of it.
+  const loads = (app.match(/_taiPhien\([^)]*\)/g) || []).filter((x) => x !== "_taiPhien(_opening.id)");
   check("app.js: only the chat being opened is read as part of the moment, every other chat load is aside",
     loads.filter((x) => x === "_taiPhien(id)").length === 1 && /const fresh = _taiPhien\(id\);/.test(app)
     && loads.filter((x) => /, true\)$/.test(x)).length === loads.length - 2 && /batcher\.aside\(ask\)/.test(app), loads);

@@ -790,10 +790,7 @@
     // 2026-11-23: workspace.js is a lazy file, so "not loaded yet" is no longer "no such page": load, then open.
     if (!m || !(window.JavisWorkspace || window.JavisNapCham)) return false;
     _goiNhom("congviec", () => {
-      if (!window.JavisWorkspace) return;
-      window.JavisWorkspace.openCommand(m[1], m[2]).then((ok) => {
-        if (ok && m[3] && window.JavisSessions) window.JavisSessions.open(m[3]);
-      });
+      if (window.JavisWorkspace) window.JavisWorkspace.openCommand(m[1], m[2], m[3]);
     });
     return true;
   }

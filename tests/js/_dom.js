@@ -36,6 +36,7 @@ module.exports = function makeDocument() {
       let up = el.parentNode;
       while (parts.length) {
         const p = parts.pop();
+        if (p === ">") { if (!up || !simple(up, parts.pop())) return false; up = up.parentNode; continue; }
         while (up && !simple(up, p)) up = up.parentNode;
         if (!up) return false;
         up = up.parentNode;

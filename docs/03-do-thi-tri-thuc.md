@@ -33,11 +33,11 @@ Trên màn hình hẹp dưới 860px, trang này dùng giao diện nhẹ và kh�
 3. Tìm thẻ **Đồ thị não**.
 4. Bấm **Tắt đồ thị** hoặc **Bật đồ thị**.
 
-Khi tắt, Javis không dựng đồ thị. Lựa chọn được lưu trong cài đặt server.
+Khi tắt, ThinkOS không dựng đồ thị. Lựa chọn được lưu trong cài đặt server.
 
 ## Chọn brain
 
-Ô chọn brain nằm ở đầu menu bên trái. Trên điện thoại, nó ở đầu màn hình. Khi đổi brain, Javis đồng thời cập nhật đồ thị, bộ nhớ, số agent/skill/workflow, cây tệp tin và khung hội thoại.
+Ô chọn brain nằm ở đầu menu bên trái. Trên điện thoại, nó ở đầu màn hình. Khi đổi brain, ThinkOS đồng thời cập nhật đồ thị, bộ nhớ, số agent/skill/workflow, cây tệp tin và khung hội thoại.
 
 Ba nút nhỏ cạnh ô chọn:
 
@@ -47,7 +47,7 @@ Ba nút nhỏ cạnh ô chọn:
 | 🗑 | Xoá brain đang chọn sau khi xác nhận đúng tên. Không xoá được **Brain Default**. |
 | 📁 | Chọn một thư mục ghi chú bất kỳ trên máy làm nguồn. |
 
-Thư mục ngoài được lưu vào danh sách để chọn lại. Khi bấm 🗑 với một nguồn ngoài, Javis chỉ gỡ nó khỏi menu chứ không xoá dữ liệu trên ổ đĩa.
+Thư mục ngoài được lưu vào danh sách để chọn lại. Khi bấm 🗑 với một nguồn ngoài, ThinkOS chỉ gỡ nó khỏi menu chứ không xoá dữ liệu trên ổ đĩa.
 
 ## Di chuyển và đọc đồ thị
 
@@ -58,7 +58,7 @@ Thư mục ngoài được lưu vào danh sách để chọn lại. Khi bấm �
 - **Bấm node** để mở ghi chú trong trình soạn.
 - **Bấm nhãn danh mục** để rọi sáng riêng cụm của thư mục đó. Bấm lại nhãn hoặc bấm nền để bỏ lọc.
 
-Sau khi các lực vật lý ổn định, Javis tự canh cho toàn bộ mạng vừa khung.
+Sau khi các lực vật lý ổn định, ThinkOS tự canh cho toàn bộ mạng vừa khung.
 
 ## Mở và sửa ghi chú từ node
 
@@ -79,7 +79,7 @@ Với file `.md`, trình soạn có hai chế độ **Sửa** và **Nguồn**. T
 | ⛶ | Phóng to hoặc thu nhỏ trình soạn. |
 | ✕ | Đóng trình soạn. |
 
-Bấm node chỉ mở file, không tự gửi câu hỏi vào chat. Muốn Javis tóm tắt hay phân tích, hãy yêu cầu trong khung hội thoại.
+Bấm node chỉ mở file, không tự gửi câu hỏi vào chat. Muốn ThinkOS tóm tắt hay phân tích, hãy yêu cầu trong khung hội thoại.
 
 ## Ẩn lớp thông tin phủ
 
@@ -101,7 +101,7 @@ Nút hình đồng hồ dưới nút con mắt chiếu lại quá trình brain l
 
 ## Màu node theo thư mục
 
-Javis dùng bảng màu tương phản và gán lần lượt cho từng thư mục cha trực tiếp. Tiền tố số như `07 - ` được bỏ qua khi so tên, nên `07 - Wiki` và `Wiki` được xem là cùng một danh mục.
+ThinkOS dùng bảng màu tương phản và gán lần lượt cho từng thư mục cha trực tiếp. Tiền tố số như `07 - ` được bỏ qua khi so tên, nên `07 - Wiki` và `Wiki` được xem là cùng một danh mục.
 
 Màu trên node cũng được dùng cho phần “% Vault” của nhãn danh mục. Khi đổi tông sáng/tối, đồ thị đổi sang bảng màu phù hợp nhưng giữ nguyên nhóm màu của từng thư mục.
 
@@ -125,21 +125,21 @@ Các trạng thái khác là **Đang tải...**, **Lỗi: ...** hoặc cảnh b�
 1. Node mới nảy lên rồi co về kích thước bình thường.
 2. Dòng thống kê cập nhật và nháy nhẹ.
 
-Nếu kết nối theo dõi bị ngắt, Javis tự nối lại. Một lần quét định kỳ cũng giúp bắt các thay đổi bị bỏ lỡ.
+Nếu kết nối theo dõi bị ngắt, ThinkOS tự nối lại. Một lần quét định kỳ cũng giúp bắt các thay đổi bị bỏ lỡ.
 
 ## Phản ứng theo giọng nói và trạng thái
 
-- Khi bạn nói hoặc Javis đọc câu trả lời, các node phồng nhẹ theo mức âm lượng.
-- Khi Javis chuyển sang **ĐANG SUY NGHĨ**, mạng đổi nhịp.
+- Khi bạn nói hoặc ThinkOS đọc câu trả lời, các node phồng nhẹ theo mức âm lượng.
+- Khi ThinkOS chuyển sang **ĐANG SUY NGHĨ**, mạng đổi nhịp.
 - Khi nghỉ, các node thở nhẹ với pha lệch nhau.
 
 ## Đồ thị được dựng ra sao
 
-1. Javis đọc mọi file `.md` trong nguồn đang chọn (tới 50.000 file).
+1. ThinkOS đọc mọi file `.md` trong nguồn đang chọn (tới 50.000 file).
 2. Mỗi file trở thành một node; tên node là tên file bỏ đuôi.
-3. Javis tìm wikilink `[[...]]`; mỗi liên kết tới một file khác trở thành một cạnh.
-4. Dạng `[[thư-mục/Tên|bí danh]]` được hỗ trợ; Javis lấy phần tên file để nối.
-5. Javis đếm note theo thư mục cha và chọn tối đa 8 thư mục lớn nhất làm nhãn.
+3. ThinkOS tìm wikilink `[[...]]`; mỗi liên kết tới một file khác trở thành một cạnh.
+4. Dạng `[[thư-mục/Tên|bí danh]]` được hỗ trợ; ThinkOS lấy phần tên file để nối.
+5. ThinkOS đếm note theo thư mục cha và chọn tối đa 8 thư mục lớn nhất làm nhãn.
 
 ### Bộ não có hơn 2.000 note
 
@@ -151,10 +151,10 @@ Lúc đó dòng thống kê ghi cả hai con số, ví dụ `5025 Node · 14692 
 
 - **Đồ thị trống hoặc ít node**: kiểm tra brain đang chọn và xem nguồn có file `.md` hay không.
 - **Dòng thống kê có chữ “đang vẽ 2000”**: bộ não không đầy. Hình chỉ vẽ 2.000 note nhiều liên kết nhất, xem mục "Bộ não có hơn 2.000 note" ở trên.
-- **Không nạp được thư viện đồ thị**: tải lại trang. Thư viện nằm trên chính máy chủ Javis, nên lỗi thường do trang tải dở hoặc static file không được phục vụ.
+- **Không nạp được thư viện đồ thị**: tải lại trang. Thư viện nằm trên chính máy chủ ThinkOS, nên lỗi thường do trang tải dở hoặc static file không được phục vụ.
 - **Dòng thống kê báo “Lỗi”**: nguồn ngoài có thể đã đổi đường dẫn hoặc không còn quyền đọc.
 - **Đồ thị đứng im**: kiểm tra xem bạn có đang ở trang khác, mở trình soạn, dùng màn hình hẹp hoặc đã tắt đồ thị trong Cài đặt không.
-- **Vào Javis nhưng chuyển thẳng sang Trò chuyện**: màn hình đang hẹp hoặc đồ thị đã bị tắt.
+- **Vào ThinkOS nhưng chuyển thẳng sang Trò chuyện**: màn hình đang hẹp hoặc đồ thị đã bị tắt.
 - **Node mới chưa xuất hiện**: chờ kết nối theo dõi tự nối lại, hoặc đổi brain rồi chọn lại để tải mới.
 
 ## Liên quan
