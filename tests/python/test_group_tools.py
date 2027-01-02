@@ -239,6 +239,12 @@ CLOSED = ["sales__get_orders", "sales__create_order", "mail__send_mail", "mail__
           "javis_query", "javis_code", "javis_terminal", "javis_run_command", "javis_schedule", "javis_task",
           "javis_team", "javis_write_file", "javis_edit_file", "inbox_find", "no_such_tool"]
 
+SHEETS_READS = {"get_sheet_data", "get_sheet_formulas", "get_multiple_sheet_data", "get_multiple_spreadsheet_summary",
+                "list_sheets", "list_spreadsheets", "list_folders", "search_spreadsheets", "find_in_spreadsheet"}
+SEARCH_CONSOLE_READS = {"list_sites", "search_analytics", "detect_quick_wins", "compare_periods", "detect_traffic_drops",
+                        "detect_content_decay", "find_cannibalization", "find_ctr_opportunities", "brand_split",
+                        "multi_site_overview", "diagnose_site"}
+
 # Every read the catalog declares: (connector, name or pattern). Each was looked at before it was written here: does it
 # only read, and can it send data to an address the asker chooses? A new one turns this test red until somebody does
 # the same for it. The comments name the ones a group does not get.
@@ -277,6 +283,12 @@ REVIEWED = {
     *{("notebooklm", t) for t in ("notebook_list", "notebook_describe", "source_list", "source_read", "source_wait",
                                   "await_upload", "studio_list", "studio_status", "research_status", "share_status",
                                   "suggest_prompts", "server_info")},
+    # mcp-google-sheets 0.6.3, its source read 2027-01-02: each only calls the get or list of Google's Sheets and Drive
+    # APIs, with ids and names, no address. All of them carry readOnlyHint.
+    *{("google-sheets", t) for t in SHEETS_READS},
+    # mcp-server-gsc 0.4.0, the same: reports on a property the account already has in Search Console. Left out: the
+    # tools that take a whole address (index_inspect, batch_url_inspect, get_sitemap, list_sitemaps).
+    *{("google-search-console", t) for t in SEARCH_CONSOLE_READS},
     ("asana", "get_*"), ("asana", "list_*"), ("asana", "search_*"), ("asana", "*_typeahead*"),
 }
 
@@ -335,6 +347,20 @@ def rules():
     check("2. declared_read: with many-action rules the arguments must be known",
           not mcp_catalog.declared_read(CATALOG["sales"], "get_orders")
           and mcp_catalog.declared_read(CATALOG["mail"], "LIST_mail") and not mcp_catalog.declared_read(None, "x"))
+    for cid, reads, closed in (
+            ("google-sheets", SHEETS_READS, ("update_cells", "batch_update_cells", "add_rows", "add_columns", "copy_sheet",
+                                             "rename_sheet", "create_spreadsheet", "create_sheet", "share_spreadsheet",
+                                             "batch_update", "add_chart")),
+            ("google-search-console", SEARCH_CONSOLE_READS, ("index_inspect", "batch_url_inspect", "get_sitemap",
+                                                             "list_sitemaps", "submit_sitemap", "delete_sitemap", "add_site",
+                                                             "delete_site"))):
+        con, conn = mcp_catalog.get(cid), {"id": "x", "connector_id": cid}
+        check(f"2. {cid}: its plain reads are open, for a read-only grant too", all(
+            group_turn.tool_open(con, conn, t, PLAIN) and mcp_catalog.allowed(con, "readonly", "full", t, {}, "write")[0]
+            for t in reads))
+        check(f"2. {cid}: everything else stays closed", not [
+            t for t in closed if group_turn.tool_open(con, conn, t, PLAIN)
+            or mcp_catalog.allowed(con, "readonly", "full", t, {}, "write")[0]])
     missing, extra = REVIEWED - declared_reads_of_the_catalog(), declared_reads_of_the_catalog() - REVIEWED
     check("2. every declared read was looked at", not missing and not extra, (missing, extra))
 
