@@ -43,6 +43,10 @@ BUILTIN_TOOLS = frozenset({"javis_read_file", "javis_list_dir", "javis_search_fi
 # Declared as reads in the catalog, but they act: one confirms a change that waits, the other opens a picture on the
 # screen of the server.
 CLOSED_TOOLS = frozenset({"confirm_google_action", "zalo_view_media"})
+# Engines whose own tools cannot be taken away for one turn. Grok Build and Antigravity are only watched: the turn is
+# stopped at the first step of their own, which has begun by then. Beside data of a connection that step could carry it
+# to an address, so in a group they get no connection and no file, only what was written in the chat and the prompt.
+TEXT_ONLY = frozenset({"grok-cli", "antigravity-cli"})
 ADDRESS_FIELDS = frozenset({"url", "urls", "uri", "uris", "link", "links", "href", "domain", "host", "endpoint",
                             "webhook"})
 
@@ -290,8 +294,7 @@ def verdict(*, used, present_then, present_now, history_read: bool = False, rest
     of None is everybody, now and later; the owner reads every answer.
 
     `connections_ok`: everybody present now holds every connection in `used` (ask `shared` for each); not said, it is a
-    no. Somebody who came
-    meanwhile does not read an answer that may retell what was said before them."""
+    no. Somebody who came meanwhile does not read an answer that may retell what was said before them."""
     if present_then is None or present_now is None or (used and connections_ok is not True):
         return "not_shared", None
     stayed = [p for p in present_now if p in present_then]
@@ -323,5 +326,8 @@ def reason_text(code: str) -> str:
     if code == "people_joined":
         return chu("Nhóm vừa có người vào nên câu trả lời đang chờ bị bỏ. Bấm Thử lại để hỏi lại.",
                    "People joined the group, so the waiting answer was dropped. Press Try again to ask again.")
+    if code == "team_paused":
+        return chu("Nhóm đang tạm dừng nên trợ lý chưa trả lời. Bấm Thử lại khi nhóm chạy lại.",
+                   "The group is paused, so the assistant did not answer. Press Try again once it runs again.")
     return chu("AI chưa trả lời được câu này. Thử lại sau ít phút, hoặc hỏi ở chat riêng.",
                "The AI could not answer this. Try again in a few minutes, or ask in your private chat.")

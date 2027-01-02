@@ -595,11 +595,14 @@ runner = team_runner.TeamRunner(
     sessions=w.chat, engine_for=lambda *a: None, agent_info=lambda *a: None)
 runner._recover_acceptance_decisions = lambda *a, **k: None
 runner.reconcile_ceiling = lambda *a, **k: None
+told = []
+runner._publish = told.append
 owner_resumed = runner.recover()["replies"]
 
 
 check("a crash between the post and its row: done after the restart, not cut",
       (w.state(crash_mid), w.row(crash_mid)["result_msg_id"]) == (("done", ""), crash_post), w.row(crash_mid))
+check("... and the pages are told", [e["replies"][0]["status"] for e in told if e["message_id"] == crash_mid] == ["done"], told)
 
 
 async def after_restart(w):
@@ -823,6 +826,14 @@ async def clock_and_gaps():
     await until(lambda: w.state(mid)[0] == "error")
     check("... but nothing is posted on a check that failed", w.state(mid)[1] == "access" and w.posts() == [])
     w.queue._may_ask = rule
+    # told to stop when its answer is in already, before it is posted
+    w = World()
+    finish = w.queue._finish
+    w.queue._finish = lambda turn, *a: (setattr(turn, "cut", "access"), finish(turn, *a))
+    mid = w.ask(AN, "late cut")
+    w.let("late cut")
+    await until(lambda: w.state(mid)[0] not in ("queued", "running"))
+    check("a turn that was cut posts nothing, whatever its answer", w.state(mid) == ("error", "access") and w.posts() == [])
     # open, run by nobody, and not from before
     mid, _ = w.write(AN, "orphan")
     w.teams.queue_group_replies(w.tid, mid, [A1], AN)

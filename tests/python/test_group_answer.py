@@ -285,7 +285,7 @@ check("7. unlocked meanwhile, old talk read: not theirs", v(then=[], now=[HA], h
 check("7. who left is not in the list", v(then=[AN, HA], now=[AN], restricted_read=True) == ("post", [AN]))
 check("7. nobody can say who is here: dropped",
       [v(then=[AN], now=None), v(then=None, now=[AN])] == [("not_shared", None)] * 2)
-CODES = ("limit", "stopped", "engine", "restart", "access", "not_shared", "agent_gone", "people_joined")
+CODES = ("limit", "stopped", "engine", "restart", "access", "not_shared", "agent_gone", "people_joined", "team_paused")
 check("7. every reason has its own words", len({group_turn.reason_text(x) for x in CODES}) == len(CODES))
 check("7. an unknown reason still says something", bool(group_turn.reason_text("nope")))
 

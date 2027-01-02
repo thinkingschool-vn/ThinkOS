@@ -38,11 +38,27 @@ import localefmt
 import member_chat
 from io_offload import run_io
 from sessions import GROUP_ANSWER
+from team_store import TeamError
 
 WAITING_MAX = 10                            # answers that wait in one group
 MAX_RUNNING = member_chat.MAX_RUNNING       # answers of one person at once, private chats counted
+ASKED_MAX = 3                               # assistants one message may call
 ANSWER_MAX_S = 900                          # one answer, from the start of its engine
 CANCEL_WAIT_S = 30                          # how long a stopped lane may take to end
+
+
+class GroupFull(TeamError):
+    """No room for another question in this group. Its text is for who asked."""
+
+
+def full_text() -> str:
+    return localefmt.chu("Nhóm đang có nhiều câu hỏi chờ trả lời. Đợi một lát rồi gửi lại.",
+                         "Many questions are waiting in this group. Wait a moment, then send again.")
+
+
+def too_many_text() -> str:
+    return localefmt.chu("Trong nhóm có người, mỗi tin gọi tối đa {n} trợ lý.",
+                         "In a group with people, one message calls at most {n} assistants.", n=ASKED_MAX)
 
 
 def turn_key(row: dict) -> str:
@@ -66,17 +82,20 @@ def _posted(teams, sessions, row: dict) -> int:
     return int(msg["id"]) if msg else 0
 
 
-def settle_posted(teams, sessions) -> None:
+def settle_posted(teams, sessions) -> list:
     """After a restart (TeamRunner.recover, before it cuts what is open): an answer that is in the chat is done, also
-    when the server died before its row said so."""
+    when the server died before its row said so. Returns the (team id, message id) of each, for the pages."""
+    settled = []
     try:
         for row in teams.group_open():
             posted = _posted(teams, sessions, row)
             if posted:
                 teams.settle_reply(row["team_id"], row["message_id"], row["agent_key"], "done", attempt=row["attempt"],
                                    result_msg_id=posted)
+                settled.append((row["team_id"], int(row["message_id"])))
     except Exception as e:  # noqa: BLE001 - `retry` finds the answer as well
         _log("answers posted before the restart", e)
+    return settled
 
 
 def _log(what: str, error: BaseException) -> None:
@@ -411,7 +430,7 @@ class GroupQueue:
             now = self.teams.reply(row["team_id"], row["message_id"], row["agent_key"])
             if not now or now["status"] != "running" or int(now["attempt"]) != turn.attempt:
                 return                              # ended meanwhile; whoever did it said why
-            team = None
+            team, why = None, why or turn.cut       # cut after its answer came in: nothing is posted
             if not why:
                 team, why = self._refusal(row)
             if not why and not (isinstance(res, group_turn.GroupResult) and res.ok and res.text.strip()):
