@@ -35,6 +35,7 @@ from dataclasses import dataclass
 from typing import Any, Callable, List, Optional
 
 import sessions
+import team_store
 
 NOTES_PROMPT_MAX = 2000      # characters of notes in the block of one turn
 ASSETS_PROMPT_MAX = 1500     # characters of file and link descriptions in the block of one turn
@@ -380,7 +381,7 @@ class _TeamDocs(_Docs):
     kind_label = "nhóm"
 
     def __init__(self, d: Deps, store, team: dict):
-        super().__init__(team.get("name") or "")
+        super().__init__(team_store.prompt_ref(team))
         self.d, self.store, self.team, self.sid = d, store, team, str(team.get("session_id") or "")
 
     def _with_notes(self, rows, kind, key):

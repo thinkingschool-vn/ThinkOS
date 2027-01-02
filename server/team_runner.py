@@ -45,7 +45,8 @@ import team_gate
 import turn_context
 from sessions import GROUP_ANSWER, PERSON_MADE, QUOTES_PERSON, owner_words
 from team_store import (CAP_MAX, DEFAULT_CAPS, FIXED_CAPS, OWNER_CAPS, PEOPLE_JOINED, REACTION_EMOJI, STEP_OPEN,
-                        UNLIMITED_CAPS, QuoteHeld, TeamError, TurnCapReached)
+                        UNLIMITED_CAPS, QuoteHeld, TeamError, TurnCapReached, clean_name, prompt_name,
+                        prompt_ref, staff_made)
 
 log = logging.getLogger("javis.team_runner")
 LEASE_REQUEUE_MAX = 2   # số lần một bước được chạy lại vì mất quyền giữ trợ lý trước khi chặn việc
@@ -802,7 +803,7 @@ class TeamRunner:
             preview = " ".join(ASKS_OWNER_RE.sub("", str(text or "")).split())[:160]
             self._notify(team["team_id"], localefmt.chu("{ten} gọi bạn trong nhóm \"{nhom}\": {xem}",
                                                         "{ten} called you in team \"{nhom}\": {xem}",
-                                                        ten=self._name(team, author_ref), nhom=team.get("name") or "",
+                                                        ten=self._name(team, author_ref), nhom=clean_name(team.get("name")),
                                                         xem=preview))
         return mid
 
@@ -955,13 +956,17 @@ class TeamRunner:
             try:
                 self.pause_mandate(team_id)
             finally:
-                self._on_loop(self._cut_chat_calls, team_id)
+                self.cut_chat_calls(team_id)
                 for mid in self.teams.drop_open_replies(team_id, PEOPLE_JOINED):
                     self._publish_replies(team_id, mid)
 
+    def cut_chat_calls(self, team_id: str) -> None:
+        """Stop the model calls of chat turns in this team. From any thread; once is enough, twice does no harm."""
+        self._on_loop(self._cut_chat_calls, team_id)
+
     def _cut_chat_calls(self, team_id: str) -> None:
         for call in list(self._chat_calls.get(team_id) or ()):
-            if not call.done():
+            if not call.done() and call not in self._cut:       # a second cancel would break into its clean-up
                 self._cut.add(call)
                 call.cancel()
 
@@ -1892,7 +1897,7 @@ class TeamRunner:
         self._judge_direct(team, mid, text, addressed)
         msg = self.sessions.team_message(team["session_id"], int(mid)) or {}
         src = f"msg:{int(mid)}"
-        return {"team_id": team_id, "team_name": team["name"], "context_ref": f"team:{team_id}", "kind": "message",
+        return {"team_id": team_id, "team_name": prompt_name(team), "context_ref": f"team:{team_id}", "kind": "message",
                 "source_event": src, "root_ref": src, "reply_to": int(mid),
                 "message": {"id": int(mid), "text": text, "author_kind": "owner",
                             "mentions": list((msg.get("meta") or {}).get("mentions") or [])},
@@ -1959,7 +1964,7 @@ class TeamRunner:
         if ctx is None:
             return
         team = ctx["team"]
-        ask = team_router.prompt(team["name"], text, ctx["recent"], ctx["members"], team["leader_key"])
+        ask = team_router.prompt(prompt_name(team), text, ctx["recent"], ctx["members"], team["leader_key"])
         raw = await asyncio.wait_for(self.router(team, ask), team_router.TIMEOUT_S)
         pick = team_router.parse(raw, ctx["members"])
         if pick is None:
@@ -2195,7 +2200,7 @@ class TeamRunner:
         for m in self._judge_members(team, only=set(rel)):
             a = rel[m["agent_key"]]
             members.append(dict(m, relation=a.get("relation") or "", reason_id=a.get("reason_id")))
-        return {"team_id": team_id, "team_name": team["name"], "context_ref": f"team:{team_id}", "kind": "related",
+        return {"team_id": team_id, "team_name": prompt_name(team), "context_ref": f"team:{team_id}", "kind": "related",
                 "source_event": f"related:{int(mid)}", "root_ref": root, "reply_to": int(mid),
                 "message": {"id": int(mid), "text": str(msg.get("content") or ""), "author_kind": "agent",
                             "author_key": author_key, "author_name": self._name(team, author_key)},
@@ -2251,7 +2256,7 @@ class TeamRunner:
         if gone:
             cancel(gone)
         author = msg.get("author_ref") if msg.get("author_kind") == "agent" else ""
-        return {"team_id": team_id, "team_name": team["name"], "context_ref": f"team:{team_id}", "kind": "wait",
+        return {"team_id": team_id, "team_name": prompt_name(team), "context_ref": f"team:{team_id}", "kind": "wait",
                 "source_event": "rejudge:" + "-".join(str(w["id"]) for w in waits), "root_ref": first["root_ref"],
                 "reply_to": mid, "via": author or "",
                 "message": {"id": mid, "text": owner_words(msg), "author_kind": msg.get("author_kind"),
@@ -2684,7 +2689,7 @@ class TeamRunner:
                     raise TeamError("chỉ sửa được trợ lý do nhóm này quản lý")
                 info = self.agent_info(root, key) or {}
                 slug = info.get("slug") or m["slug_at_join"]
-                others = [t["name"] for t in self.teams.teams_with_member(key) if t["team_id"] != team_id]
+                others = [prompt_ref(t) for t in self.teams.teams_with_member(key) if t["team_id"] != team_id]
                 wake_error = ""
                 if kind == "set_resonance":
                     got = admin.set_resonance(root, slug, bool(op.get("on")), by)
@@ -2799,7 +2804,7 @@ class TeamRunner:
                         "task_id": m.get("task_id"), "snippet": snippet, **self.answer_names(team, m)})
             if m["author_kind"] == "member":
                 import team_people
-                out[-1]["author_name"] = team_people.display_name(m["author_ref"])
+                out[-1]["author_name"] = team_people.names_of(self.teams, team_id)(m["author_ref"], m.get("ts"))
         return out
 
     # ───────────── phản hồi (T2, spec mục 14) ─────────────
@@ -2899,7 +2904,8 @@ class TeamRunner:
         if msg.get("author_kind") != GROUP_ANSWER:
             return {}
         import team_people
-        return {"author_name": self._name(team, msg.get("author_ref") or ""), "answer_to": team_people.asker_name(msg)}
+        return {"author_name": self._name(team, msg.get("author_ref") or ""),
+                "answer_to": team_people.asker_name(msg, person_name=team_people.names_of(self.teams, team["team_id"]))}
 
     def message_view(self, team: dict, msg: dict, reaction: Any = _UNPINNED) -> dict:
         """Tin nhóm cho gói WS và trang tin: reaction của chủ, reaction của agent (chip riêng, chỉ đọc), `content_sha`."""
@@ -3115,8 +3121,8 @@ class TeamRunner:
         lúc giữ chỗ lượt (None: lượt bắt đầu ở Quyền giới hạn); khối Toàn quyền chỉ hiện khi đúng dòng đó còn hiệu lực,
         để lời nhắc không mời trưởng nhóm dùng một quyền mà pha áp dụng sẽ từ chối. Gọi không kèm ghim (`_UNPINNED`) thì
         dùng dòng đang hiệu lực như trước."""
-        lines = [f"# NHÓM: {team['name']}"]
-        if team.get("description"):
+        lines = [f"# NHÓM: {prompt_name(team)}"]
+        if team.get("description") and not staff_made(team):
             lines.append(f"Mô tả: {team['description']}")
         lines.append("Thành viên:")
         for m in self.teams.members(team["team_id"]):
@@ -4197,7 +4203,7 @@ class TeamRunner:
         self._refresh_acc_card(team, task["id"])
         self._notify(team["team_id"], localefmt.chu("Nhóm \"{nhom}\" chờ bạn nghiệm thu: {t}",
                                                      "Team \"{nhom}\" waits for your acceptance: {t}",
-                                                     nhom=team.get("name") or "", t=task.get("title") or ""))
+                                                     nhom=clean_name(team.get("name")), t=task.get("title") or ""))
         return "team_blocked"
 
     def _refresh_acc_card(self, team: dict, task_id: str) -> None:
@@ -5180,7 +5186,7 @@ class TeamRunner:
                           reply_to=reply_to, meta={"kind": "approval_request", "approval": team_approval.view(ap)})
         self.approvals.set_message(ap["approval_id"], card)
         self._notify(team["team_id"], localefmt.chu("Nhóm \"{nhom}\" xin duyệt: {t}", "Team \"{nhom}\" asks for approval: {t}",
-                                                     nhom=cur.get("name") or "", t=ap["title"]),
+                                                     nhom=clean_name(cur.get("name")), t=ap["title"]),
                      ref=self.approval_ref(ap["approval_id"]))
 
     def mandate_job_needs_approval(self, team: dict, task_id: str, title: str, opp: dict, mandate: dict) -> Optional[str]:
@@ -5855,6 +5861,16 @@ class TeamRunner:
             out.append(team["team_id"])
         return out
 
+    def _with_own_jobs(self, read: Callable[[], list]) -> tuple:
+        """(the rows `read` gives, the jobs this process had while it read). Looked at before and after: one that starts
+        meanwhile is in the second look, one that ends meanwhile in the first."""
+        def own() -> set:
+            with self._pool_lock:
+                return set(self._pool)
+        before = own()
+        rows = read()
+        return rows, before | own()
+
     def recover(self) -> dict:
         """Sau restart (spec 8.6): lượt chưa tới mốc engine thì hoàn, bước về chờ, việc chạy tiếp; lượt đã qua mốc thì
         `interrupted` (tính một lần), bước `interrupted`.
@@ -5864,7 +5880,9 @@ class TeamRunner:
         asks in two cases (`_restart_stop_reason`): an outside action of the step may already have gone out, or
         restarts cut the same step RESTART_RESUME_MAX times already. Chat replies a restart cut short are handed back
         in `replies` for the caller to run again (they are text only, nothing can happen twice). Not those of a group
-        with people (`asker`): they cost whoever asked, so that person decides whether to ask again."""
+        with people (`asker`): they cost whoever asked, so that person decides whether to ask again.
+
+        The server already takes requests while this runs: a job of this process (`_with_own_jobs`) was cut by nothing."""
         self._recover_acceptance_decisions()
         interrupted_tasks = set()
         cut_steps: dict = {}
@@ -5874,7 +5892,10 @@ class TeamRunner:
         cut_replies = self.teams.interrupt_open_replies(before=self.started_at)
         for r in cut_replies:
             self._publish_replies(r["team_id"], r["message_id"])
-        for t in self.teams.open_turns():
+        turns, own = self._with_own_jobs(self.teams.open_turns)
+        for t in turns:
+            if t["task_id"] in own:
+                continue
             self.teams.release_busy(t["agent_key"], t["turn_id"])
             if t["engine_at"] is None:
                 self.teams.refund_turn(t["turn_id"])
@@ -5890,7 +5911,10 @@ class TeamRunner:
                 if t["task_id"]:
                     interrupted_tasks.add(t["task_id"])
         resumed, blocked = [], []
-        for task in self.tasks.team_running_tasks():
+        running, own = self._with_own_jobs(self.tasks.team_running_tasks)
+        for task in running:
+            if task["id"] in own:
+                continue
             self._ensure_quality_contract(task['id'])
             self.tasks.team_take_over(task["id"], self.worker_id)
             # A clean stop settles the turn itself (CancelledError in `_turn`) and leaves its step `running` with no

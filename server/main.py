@@ -20565,7 +20565,8 @@ def huy_viec_nen_giong(conv_sid: str) -> int:
 
 async def _bo_vao_hom_thu(owner_chat, text, *, kind="answer", label="", source="",
                           quiet=False, brain="", dedup="", routing="", level="", group="", decision=None, viec=None,
-                          push_if_away=False, title="", summary="", push_body=None, channel="", user_id=None):
+                          push_if_away=False, title="", summary="", push_body=None, channel="", user_id=None,
+                          staff_words=False):
     """Để lại MỘT mẩu thư cho mọi kết quả chạy nền, rồi rung chuông đẩy nếu có đăng ký.
 
     `user_id`: the account the notice is for. Left out, `inbox.add` takes whoever is acting (the owner for a system
@@ -20639,7 +20640,7 @@ async def _bo_vao_hom_thu(owner_chat, text, *, kind="answer", label="", source="
             summary=summary or notice_text.summary(text, title or inbox._title_from_text(text)),
             read=bool(quiet), channel=kenh, brain=brain, dedup=dedup, routing=routing,
             group=dec.get("group") or "", level=dec.get("level") or "", sig=dec.get("sig") or "",
-            filtered=filtered, why=dec.get("why") or "", hidden=hidden, user_id=user_id)
+            filtered=filtered, why=dec.get("why") or "", hidden=hidden, user_id=user_id, staff_words=staff_words)
     except Exception as e:
         print(f"[inbox] bỏ thư lỗi: {type(e).__name__}: {e}", file=sys.stderr)
         return None
@@ -20703,7 +20704,7 @@ async def _bo_vao_hom_thu(owner_chat, text, *, kind="answer", label="", source="
         # What the owner opens or ignores teaches the owner's filter (push_policy.py); another account's taps do not.
         if to_owner and webpush.so_sub() and not (push_if_away and push_presence.watching(sid)):
             nid = push_policy.record_push(f"{dec.get('group') or 'other'}|{dec.get('sig') or ''}", "bell",
-                                          label=item["title"], level=dec.get("level") or "")
+                                          label=inbox.title_in_chat(item), level=dec.get("level") or "")
         t = asyncio.create_task(
             webpush.gui_het(title, body, url, tag=f"javis-{item['id']}", nid=nid, **_push_to(inbox.recipient(item)),
                             **({"quiet_if_visible": True, "session_id": sid} if push_if_away else {})))
@@ -25029,6 +25030,11 @@ def _cite_text(src: str, item: dict, brain: str) -> str:
     when = item.get("published_at") or (localefmt.format_ts(ts, "%d/%m/%Y %H:%M") if ts else "")
     title = str(item.get("title") or "").strip()
     body = str(item.get("body") or item.get("summary") or "").strip()
+    if src == "inbox" and item.get("staff_words"):      # this text goes into the owner's chat, which the AI reads
+        title = inbox.title_in_chat(item)
+        body = localefmt.chu("Tên nhóm là chữ của nhân viên nên không đưa vào đây. Mở chuông để đọc thông báo.",
+                             "The group's name is a staff member's words, so it is left out here. Open the bell to read the "
+                             "notice.")
     if src == "news" and item.get("summary") and item.get("body"):
         body = f"{item['summary']}\n{item['body']}"
     if title and body.startswith(title):
@@ -28013,11 +28019,30 @@ def _group_member_agent(uid, brain, slug) -> bool:
         uid, account_agents.AGENT, account_agents.USE, root, slug)
 
 
+def _group_brains() -> list:
+    """TeamApiDeps `group_brains`. A brain without a name grants are given under is left out. Blocking."""
+    out = []
+    for b in _list_brains_sync().get("brains") or []:
+        raw = "brain" if b.get("is_default") else b.get("path")
+        name = _member_brain_name(_brain_root(raw))
+        if name:
+            out.append({"id": name, "name": b.get("label") or name, "root": _brain_key(raw)})
+    return out
+
+
+def _group_agents(brain) -> list:
+    """TeamApiDeps `group_agents`: the assistants with a file in this brain itself, as `_group_ready` takes
+    them: not those of its main brain. Blocking."""
+    return [{"slug": a["slug"], "name": str(a.get("name") or a["slug"])} for a in agents_index(brain, kem_prompt=False)
+            if not account_agents.is_core(a["slug"])
+            and account_agents.live_file(brain, account_agents.AGENT, a["slug"]) is not None]
+
+
 def _group_author(team, msg) -> str:
     """The name a group message is quoted under."""
     kind, ref = msg.get("author_kind"), str(msg.get("author_ref") or "")
     if kind == "member":
-        return team_people.display_name(ref)
+        return team_people.names_of(_TEAM_API.teams(), team["team_id"])(ref, msg.get("ts"))
     if kind == "owner":
         return _group_asker(identity.OWNER_ID)
     if kind in ("agent", GROUP_ANSWER) and ref:
@@ -28202,7 +28227,7 @@ def _group_present(team_id):
     team = _TEAM_API.teams().get(team_id) if _TEAM_API.exists() else None
     if not team:
         return None
-    return [p["user_id"] for p in _TEAM_API.teams().people(team_id) if _TEAM_API.may_enter(p["user_id"], team)]
+    return [p["user_id"] for p in _TEAM_API.teams().people(team_id) if _TEAM_API.may_enter(p["user_id"], team, p)]
 
 
 group_turn.set_present(_group_present)
@@ -42217,6 +42242,7 @@ resonance_api.register_a5(app, _RESONANCE_API_DEPS)
 
 
 # ── Nhóm chat team (T1, spec docs/superpowers/specs/2026-10-13-team-chat-design.md) ──
+import team_store  # noqa: E402
 import team_people  # noqa: E402   names of people in a team chat
 import team_api  # noqa: E402
 import team_runner  # noqa: E402
@@ -43053,21 +43079,38 @@ _TEAM_ASKS_OWNER = re.compile(r"gọi bạn trong nhóm|called you in team|chờ
                               r"xin duyệt|asks for approval|vẫn đang chờ bạn|still waiting for you", re.I)
 
 
+def _staff_named(session_id) -> bool:
+    """Was the group of this chat named by somebody other than the owner. In doubt, yes."""
+    try:
+        team = _TEAM_API.teams().by_session(session_id) if _TEAM_API.exists() else None
+        return bool(team) and team_store.staff_made(team)
+    except Exception:  # noqa: BLE001
+        return True
+
+
 async def _team_notify(session_id, text, ref=""):
     asks = bool(_TEAM_ASKS_OWNER.search(str(text or "")))
     # `ref` (18/11/2026): the notice is filed under it, so `_team_notice_done` clears it once the owner answered.
     await _bo_vao_hom_thu(f"{WEB_CHAT_PREFIX}{session_id}", text, kind="report",
                           label=localefmt.chu("Team", "Team"), source="team",
                           group="question" if asks else "team", level="urgent" if asks else "important",
-                          dedup=str(ref or ""))
+                          dedup=str(ref or ""), staff_words=await asyncio.to_thread(_staff_named, session_id))
 
 
 async def _team_person_notify(user_id, text, dedup, urgent=True):
     """G1: a person named in a team message gets one notice in their own inbox (D13), never the owner's. `urgent`
-    False (the same sender named them again within a minute): an important notice that does not ring."""
+    False (the same sender named them again within a minute): an important notice that does not ring. None: something to
+    know, as being put in a group."""
     await _bo_vao_hom_thu("", text, kind="report", label=localefmt.chu("Team", "Team"), source="team",
-                          group="question" if urgent else "team", level="urgent" if urgent else "important",
+                          group="question" if urgent else "team",
+                          level="info" if urgent is None else "urgent" if urgent else "important",
                           dedup=str(dedup or ""), user_id=user_id)
+
+
+async def _team_owner_notify(text, dedup):
+    """Something about a group the owner should know, in the owner's bell, whoever did it."""
+    await _bo_vao_hom_thu("", text, kind="report", label=localefmt.chu("Team", "Team"), source="team", group="team",
+                          level="info", dedup=str(dedup or ""), user_id=identity.OWNER_ID, staff_words=True)
 
 
 async def _team_notice_done(ref):
@@ -43687,8 +43730,10 @@ _TEAM_API = team_api.register(app, team_api.TeamApiDeps(
     report=_notify_owner, job_done=_team_job_done, skill_block=_team_skill_block,
     member_brain=lambda uid, brain_id: _member_brain(uid, brain_id)[1],
     member_publish=lambda uid, frame: _member_send(uid, frame), member_notify=_team_person_notify,
+    owner_notify=_team_owner_notify,
     group_answer=_group_answer, group_running=_group_running, group_hold=_group_hold, group_release=_group_release,
-    group_made=_group_queue_made, member_agent=_group_member_agent))
+    group_made=_group_queue_made, member_agent=_group_member_agent, group_brains=_group_brains,
+    group_brain_name=_member_brain_name, group_agents=_group_agents))
 
 
 async def _team_people_fan_out(ev):

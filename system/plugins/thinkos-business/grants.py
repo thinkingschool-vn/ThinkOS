@@ -113,6 +113,13 @@ def manages(data: Mapping, user_id: str) -> tuple:
     return tuple(team for team, row in _teams(data, record) if user_id in _items(row.get("managers")))
 
 
+def team_brains(data: Mapping, team: str) -> tuple:
+    """The brains a team works in: those it gives its people, at any level, and the company brain."""
+    given = _source(team, _map(_map(data.get("teams")).get(team))).brains
+    company = _text(data.get("company_brain"))
+    return tuple(dict.fromkeys([*given, *([company] if company else [])]))
+
+
 # ---- the sum ----
 
 def _sources(data: Mapping, record: Mapping) -> Iterator[_Source]:

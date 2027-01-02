@@ -9,12 +9,12 @@ import sys
 import threading
 from typing import Callable, Mapping, Optional
 
-from . import grants, pages
+from . import grants, pages, team_chat
 from .sign_ins import CARDS, SignIns
 from .store import Store, Unreadable
 
 # The newer kinds the core asks only a provider that declares them.
-KINDS = ["background", "spend", "agent", "ai_account", "model_limit"]
+KINDS = ["background", "spend", "agent", "ai_account", "model_limit", "team_chat"]
 
 # The plugin's own pages and routes, under this address, and who may open them.
 ROOT = "/ext/thinkos-business"
@@ -31,7 +31,8 @@ class _People:
         self._broken = False
         self._broken_lock = threading.Lock()
 
-    def _view(self) -> Optional[Mapping]:
+    def view(self) -> Optional[Mapping]:
+        """The register as it is now, None while it cannot be read."""
         try:
             view, why = self._store.read(), ""
         except Unreadable as e:
@@ -44,10 +45,9 @@ class _People:
                       f"{why}", file=sys.stderr)
         return view
 
-    def find(self, user_id) -> tuple:
-        """(what the person has, when their account was made). NOBODY without a record, for a locked account and while
-        the register cannot be read."""
-        view = self._view()
+    def find(self, user_id, view: Optional[Mapping]) -> tuple:
+        """(what the person has by this view, when their account was made). NOBODY without a record, for a locked account
+        and while the register cannot be read."""
         account = self._accounts.get(user_id) if view is not None and isinstance(user_id, str) else None
         if not account or account["status"] != self._accounts.ACTIVE:
             return grants.NOBODY, 0.0
@@ -143,7 +143,10 @@ def make(store: Store, accounts, sign_ins: Optional[SignIns] = None) -> Callable
             # A limit, not a right: a no would lift it, so it is a yes for everyone, also while the register cannot be
             # read.
             return True
-        person, since = people.find(question.get("user_id"))
+        view = people.view()
+        person, since = people.find(question.get("user_id"), view)
+        if need == "member" and kind == "team_chat":
+            return view is not None and team_chat.answer(view, person, question, accounts)
         if need == "member" and kind == "spend":
             return True if person.spend_usd is None else person.spend_usd
         if not person.role:

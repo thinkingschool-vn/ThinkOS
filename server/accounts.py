@@ -30,12 +30,15 @@ Rules this module holds:
   (main._auth_guard); `change_own_password` clears it. An invite link (invites.py) is the other way in: the account has
   no password until the person sets one through the link, and nobody else ever sees it.
 """
+import contextlib
+import functools
 import json
 import os
 import secrets
 import sys
 import threading
 import time
+from typing import Optional
 
 import config as cfgmod
 import identity
@@ -107,15 +110,25 @@ def _load() -> tuple:
     if not _adopt_first_name():
         return {}, False
     try:
-        data = json.loads(path().read_text(encoding="utf-8"))
+        records = _records_in(path().read_text(encoding="utf-8"))
     except FileNotFoundError:
         return {}, True
     except (OSError, ValueError) as e:
         print(f"[accounts] cannot read {path().name}: {e}", file=sys.stderr)
         return {}, False
-    if not isinstance(data, dict) or not isinstance(data.get("accounts"), list):
+    if records is None:
         print(f"[accounts] {path().name} is not an account store", file=sys.stderr)
         return {}, False
+    return {user_id: dict(rec) for user_id, rec in records.items()}, True
+
+
+@functools.lru_cache(maxsize=1)
+def _records_in(text: str) -> Optional[dict]:
+    """The accounts in the text of the store, None when it is not one. The file is read at every question, and this is
+    worked out again only when its text is another one: a group asks about each of its people."""
+    data = json.loads(text)
+    if not isinstance(data, dict) or not isinstance(data.get("accounts"), list):
+        return None
     out = {}
     for rec in data["accounts"]:
         if not isinstance(rec, dict):
@@ -140,7 +153,7 @@ def _load() -> tuple:
             # exactly true reads as not set.
             "must_change_password": rec.get("must_change_password") is True and bool(rec.get("password_hash")),
         }
-    return out, True
+    return out
 
 
 def _avatar_name(value) -> str:
@@ -151,12 +164,39 @@ def _avatar_name(value) -> str:
 _STORE = kept.Value(lambda: _load(), key=lambda: str(path()), name=".accounts.json")
 
 
+_batch = threading.local()
+_writes = [0]
+
+
+@contextlib.contextmanager
+def one_batch():
+    """For access.one_batch: this thread reads the file once for many questions. A change made by this server counts at the
+    next question all the same (`forget`)."""
+    if getattr(_batch, "on", False):
+        yield
+        return
+    _batch.on, _batch.seen = True, None
+    try:
+        yield
+    finally:
+        _batch.on, _batch.seen = False, None
+
+
+def _now() -> tuple:
+    if not getattr(_batch, "on", False):
+        return _STORE.get() or ({}, True)
+    writes = _writes[0]             # before the read: a write during it makes the next question read again
+    if _batch.seen is None or _batch.seen[0] != writes:
+        _batch.seen = (writes, _STORE.get() or ({}, True))
+    return _batch.seen[1]
+
+
 def _all() -> dict:
-    return (_STORE.get() or ({}, True))[0]
+    return _now()[0]
 
 
 def _readable() -> bool:
-    return bool((_STORE.get() or ({}, True))[1])
+    return bool(_now()[1])
 
 
 def _read_to_change() -> dict:
@@ -170,6 +210,7 @@ def _read_to_change() -> dict:
 
 def forget() -> None:
     """Read the file again on the next call (after a write, and for tests that swap the state folder)."""
+    _writes[0] += 1
     _STORE.drop()
 
 
@@ -415,14 +456,15 @@ def _closed(user_id) -> None:
             print(f"[accounts] closed listener for {user_id}: {type(e).__name__}: {e}", file=sys.stderr)
 
 
-def _forget_everywhere(clean) -> None:
+def _forget_everywhere(clean, name="", since=0.0) -> None:
     """Everything else keyed by a removed account's id (2026-12-17). Ids are sign-in names and can be reused, so
     without this a new account with the same name would inherit the old one's teams, chats, jobs, links, bell, uploads
     and the record of its engine grants. Its team rows turn "removed"; its chats, jobs and links move to a
     `REMOVED_PREFIX` id (history kept, owned by nobody); its bell items, uploads and grant record are deleted, its own
     AI sign-ins signed out and removed; its own Sub Brains are closed: they stay, private to the owner, until the
     owner hands them out (own_sub_brain.release_account, 2026-12-20). Each step stands alone: one store that fails
-    never stops the others."""
+    never stops the others. `name`, `since`: what the account was called and when it was made. Its messages in group
+    chats keep that name."""
     gone = REMOVED_PREFIX + secrets.token_hex(6)
     state = cfgmod.STATE_DIR
 
@@ -430,7 +472,7 @@ def _forget_everywhere(clean) -> None:
         import team_store
         path = state / "team.sqlite3"
         if path.is_file():
-            team_store.TeamStore(path).remove_person_everywhere(clean)
+            team_store.TeamStore(path).remove_person_everywhere(clean, name=name, since=since)
 
     def chats():
         import sessions
@@ -497,7 +539,8 @@ def remove(user_id) -> bool:
         clean = identity.clean_user_id(user_id)
         if clean not in records:
             return False
-        picture = records[clean].get("avatar") or ""
+        gone = records[clean]
+        picture = gone.get("avatar") or ""
         del records[clean]
         _write(records)
     cfgmod.drop_user_sessions(clean)
@@ -512,7 +555,7 @@ def remove(user_id) -> bool:
     except Exception as e:  # noqa: BLE001
         print(f"[accounts] channel links of {clean}: {type(e).__name__}: {e}", file=sys.stderr)
     _closed(clean)
-    _forget_everywhere(clean)
+    _forget_everywhere(clean, gone["name"], gone["created"])
     if picture:
         try:
             import profile_picture
