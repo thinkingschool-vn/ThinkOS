@@ -132,6 +132,9 @@ asked.clear()
 check("a private brain holds no group of a team, and nobody is asked", not access.team_chat_manage("ql", KD, own)
       and asked == [], asked)
 check("... its parent does", access.team_chat_manage("ql", KD, SHOP))
+use([{**ROW, "brains": [own, SHOP]}, {**OTHER, "brains": [own]}])
+check("the picker does not offer it", [t["brains"] for t in access.team_chat_teams("ql")] == [[SHOP], []],
+      access.team_chat_teams("ql"))
 
 # 5. errors
 use(RAISES)

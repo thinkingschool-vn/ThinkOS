@@ -35,6 +35,12 @@ def with_uids(doc: Mapping) -> dict:
     return {**doc, "teams": {team_id: with_uid(row) for team_id, row in doc["teams"].items()}}
 
 
+def shares_uids(doc: Mapping) -> bool:
+    """Do two teams have the same uid. Neither can be used then (_team)."""
+    uids = [uid for uid in map(_uid, doc["teams"].values()) if uid]
+    return len(set(uids)) < len(uids)
+
+
 def _team(view: Mapping, uid) -> Optional[str]:
     """The id of the one team with this uid. Two with the same (a file edited by hand) are none: which one a group
     belongs to cannot be told."""
@@ -50,6 +56,8 @@ def answer(view: Mapping, person: grants.Effective, question: Mapping, accounts)
     """`person`: what the one asked about has, by this same view; NOBODY for the owner, who is asked about only for the
     name of a team. Anything not listed here is False."""
     what, user_id = question.get("what"), question.get("user_id")
+    # Both checks of the role below are needed next to grants.manages(): that one does not know whether the record
+    # belongs to this account or to an earlier one of the same id. `person` does.
     if what == "teams":
         return _teams(view, user_id, accounts) if person.role == grants.MANAGER else False
     team_id = _team(view, question.get("business_team"))

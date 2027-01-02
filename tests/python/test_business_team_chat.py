@@ -136,6 +136,16 @@ check("a new account under an old id is in nothing", not access.team_chat_member
       and "tv" not in access.team_chat_teams("ql")[0]["people"])
 person("tv", teams=[kd])
 check("... until somebody puts it there", access.team_chat_member("tv", KD))
+person("ngoai", role="manager")
+post_team(id=mkt, managers=["ql2", "ngoai"])
+check("a second manager of Marketing", m("ngoai", MKT, OTHER) and len(access.team_chat_teams("ngoai")) == 1)
+accounts.remove("ngoai")
+accounts.create("ngoai", "Người khác")
+check("the register still names the manager who was removed", "ngoai" in store.read()["teams"][mkt]["managers"]
+      and store.read()["people"]["ngoai"]["role"] == "manager")
+check("a new account under a removed manager's id does not manage", m("ngoai", MKT, OTHER) is False)
+check("... and is offered no team", access.team_chat_teams("ngoai") == [])
+check("... asked straight too", access._current_provider()({**Q, "user_id": "ngoai", "what": "teams"}) is False)
 call("", "api/offboard", {"id": "khoa"})
 check("somebody let go is nobody", not m("khoa", KD, SHOP) and accounts.get("khoa") is None
       and access.team_chat_teams("ql")[0]["people"] == ["ql", "tv"])
@@ -223,7 +233,14 @@ stuck, said = start(folder)
 Store._write = real_write
 check("not written: the plugin starts, and those teams have no uid, in memory neither", uids(stuck) == ["", "", "", "c" * 32]
       and (folder / ".business_people.json").read_bytes() == was, uids(stuck))
-check("... said once, without the words of the error", said.count("\n") == 1 and "somebody" not in said, said)
+check("... said once, with what to do and without the words of the error", said.count("\n") == 1
+      and "restart ThinkOS" in said and "save each team once" in said and "somebody" not in said, said)
+twins = older_install({**OLD, "teams": {t: {"name": f"Ten-{t}", "uid": "c" * 32} for t in ("x", "y")}})
+twin, said = start(twins)
+check("two teams with one uid: said once at start, without names, and both refused", said.count("\n") == 1
+      and "same uid" in said and "Ten-" not in said and "c" * 32 not in said
+      and twin.provider({**Q, "user_id": "owner", "what": "team", "business_team": "c" * 32}) is False, said)
+check("nothing is said about a sound register", start(older_install(OLD))[1] == "")
 check("... no question matches them", stuck.provider({**Q, "user_id": "owner", "what": "team", "business_team": ""}) is False)
 check("... the next start gives them one", all(uids(start(folder)[0])))
 

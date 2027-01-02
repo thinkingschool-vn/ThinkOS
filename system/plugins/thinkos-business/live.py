@@ -37,8 +37,14 @@ class Live:
         try:
             if team_chat.lacks_uids(self.store.read()):
                 self.store.change(team_chat.with_uids)
+            if team_chat.shares_uids(self.store.read()):
+                print("[thinkos-business] two teams have the same uid in the register: neither can have group chats",
+                      file=sys.stderr)
+        except Unreadable:
+            pass        # said at the first question (provider.py); the remedy below would be the wrong one
         except Exception as e:  # noqa: BLE001
-            print(f"[thinkos-business] teams without a uid cannot have group chats yet: {type(e).__name__}",
+            print(f"[thinkos-business] teams without a uid cannot have group chats yet ({type(e).__name__}): restart "
+                  "ThinkOS, or save each team once on the Staff page",
                   file=sys.stderr)
 
     # The three below are called by the core, maybe from a worker thread. The two about something gone never raise.

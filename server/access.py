@@ -1077,18 +1077,23 @@ def _team_chat_row(row) -> Optional[dict]:
 
 def team_chat_teams(who) -> list:
     """The teams whose group chats an account runs, for the lists it picks from: [{"business_team", "name", "brains":
-    [brain names], "people": [account ids]}]. [] for the owner, who picks from everything. Only what to offer: what is
-    picked is checked again when it is saved."""
+    [brain names], "people": [account ids]}]. [] for the owner, who picks from everything. A private Sub Brain
+    is left out, as team_chat_manage refuses it. Only what to offer: what is picked is checked again when it is saved."""
     try:
         principal = _principal(who)
         if principal.is_owner or not principal.known:
             return []
         answer = _ask_team_chat(principal, "teams")
+        private: dict = {}          # {brain: is it somebody's private one}, each looked up once
         teams: dict = {}
         for row in answer if isinstance(answer, (list, tuple)) else ():
             team = _team_chat_row(row)
-            if team is not None:
-                teams.setdefault(team["business_team"], team)
+            if team is None or team["business_team"] in teams:
+                continue
+            for brain in team["brains"]:
+                if brain not in private:
+                    private[brain] = bool(_claim(brain))
+            teams[team["business_team"]] = {**team, "brains": [b for b in team["brains"] if not private[b]]}
         return list(teams.values())
     except Exception as e:  # noqa: BLE001
         _team_chat_failed(e)
