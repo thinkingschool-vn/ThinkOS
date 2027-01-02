@@ -52,8 +52,10 @@ def answers(rows: list, viewer: str, name_of_agent: Callable[[str], str], owner_
 
 
 def owner_rows(rows: list, owner_name: str = "", person_name: Optional[team_people.PersonName] = None) -> list:
-    """The same for the owner: the rows as they are, with the name of who asked on those of a group."""
-    return [dict(r, asker_name=_asker_name(r, owner_name, person_name)) if r.get("asker") else r for r in rows or []]
+    """The same for the owner: the rows as they are, with the name of who asked on those of a group, and whether the
+    engine could only write text there."""
+    return [dict(r, asker_name=_asker_name(r, owner_name, person_name), text_only=r.get("engine") in group_turn.TEXT_ONLY)
+            if r.get("asker") else r for r in rows or []]
 
 
 def owner_retry(api, team: dict, message_id: int, agent_key: str) -> Optional[bool]:

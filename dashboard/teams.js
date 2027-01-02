@@ -714,10 +714,11 @@
 
   function replyStatusHtml(m, ctx) {
     // A reply folded into the answer of a later message (18/11/2026) keeps one quiet line, so the owner sees it was read.
-    var rows = (m.replies || []).filter(function (x) { return x.status !== "done" || x.reason === "merged"; });
+    var P = peoplePart();
+    var rows = (m.replies || []).filter(function (x) { return x.status !== "done" || x.reason === "merged" || (P && x.asker && x.text_only); });
     if (!rows.length) return "";
     var retrying = (ctx && ctx.retrying) || {};
-    return '<div class="tm-replies">' + rows.map(function (x) {
+    return '<div class="tm-replies' + (m.author_kind === "member" ? " tp-replies" : "") + '">' + rows.map(function (x) {
       var slot = x.agent_key === LEADER_SLOT;
       // Người đã rời nhóm không còn trong `members`: tra sổ tác giả (giữ tên theo agent_key) trước khi rơi về mã.
       var mm = memberOf(ctx.members, x.agent_key) || (ctx.authors || {})[x.agent_key];
@@ -727,6 +728,10 @@
       var retryBtn = '<button type="button" class="ws-btn tm-reply-retry" data-retry="' + esc(m.id) + '" data-retry-key="' +
         esc(x.agent_key) + '"' + (busy ? " disabled" : "") + ">" + ic("rotate-cw") +
         esc(tw(busy ? "teams.reply.retrying" : "teams.reply.retry")) + "</button>";
+      if (P && x.asker) {
+        return P.answerHtml(x, { id: m.id, who: who, face: face, why: tw(REPLY_WHY[x.reason] || "teams.reply.why.unknown"), retry: retryBtn,
+          acts: replyActions({ reason: x.reason === "team_paused" ? x.reason : "" }, ctx) }, tw);
+      }
       if (x.status === "error") {
         var why = REPLY_WHY[x.reason] || "teams.reply.why.unknown";
         var detail = x.detail && x.reason !== "timeout" && x.reason !== "no_leader"
@@ -774,7 +779,7 @@
       return acceptanceCardHtml(m);
     }
     // G1: a signed-in person's message is a chat bubble with their name and a person mark, never a system line.
-    if (m.author_kind === "member") return personMessageHtml(m, hit);
+    if (m.author_kind === "member") return personMessageHtml(m, hit) + replyStatusHtml(m, ctx);
     if (m.author_kind === "group_answer") return groupAnswerHtml(m, ctx, hit);
     if (m.author_kind !== "owner" && m.author_kind !== "agent") {
       return '<div class="tm-sys' + (hit ? " tm-msg-hit" : "") + '" data-mid="' + esc(m.id) + '">' +
@@ -1643,7 +1648,7 @@
     });
     if (all) {
       (members || []).forEach(function (m) {
-        if ((!m.status || m.status === "active") && out.indexOf(m.agent_key) < 0) out.push(m.agent_key);
+        if (!m.person && (!m.status || m.status === "active") && out.indexOf(m.agent_key) < 0) out.push(m.agent_key);
       });
     }
     return { keys: out, ambiguous: ambiguous, all: all };
@@ -1708,6 +1713,18 @@
 
   function mentionsFromText(text, members, picked) {
     return mentionScan(text, members, picked).keys;
+  }
+
+  // 2027-01-02: the people of a group chat (team-people.js). S.ppl: the answer of GET /teams/{id}/people, null on an install
+  // without staff accounts, where nothing of it shows and nothing is asked.
+  function peoplePart() { return (typeof window !== "undefined" && window.JavisTeamPeople) || null; }
+  function everybody() {
+    var P = peoplePart();
+    return P && S.ppl ? S.team.members.concat(P.rows(S.ppl, tw)) : S.team.members;
+  }
+  function splitCalls(keys) {
+    var P = peoplePart();
+    return P ? P.split(keys) : { agents: keys, people: [] };
   }
 
   // Một dòng gợi ý dưới khung soạn: chỉ khi Giao việc bật (sẽ tạo việc cho ai) hay khi gọi quá số người cho phép.
@@ -2460,7 +2477,7 @@
       filterTask: "", taskTitles: {}, teamNames: {}, note: "", skipped: {}, picker: null, draft: null,
       focusPicker: false, focusBack: null, searchOpen: false, searchResults: null, searchQuery: "", jumped: null,
       openMember: null, advOpen: false, turns: [], sideOpener: null, rowMenu: null, focusRowMenu: false, swallowClick: false,
-      picked: [], retrying: {}, pickSt: null, pickOpener: null, pickHost: null, roster: [],
+      picked: [], ppl: null, retrying: {}, pickSt: null, pickOpener: null, pickHost: null, roster: [],
       renaming: "", renamingHead: false, replyTo: null, plusOpen: false,
       atts: [], folder: null, repos: [], ghIcon: null, skills: null, skillsBrain: "", info: null, typing: [], pinned: [], pinsOpen: false, tagFilter: readTagFilter(),
       autoOpened: false, unclamped: {}, outbox: [],
@@ -2565,7 +2582,7 @@
       head.hidden = true;
     } else {
       var t = S.team;
-      var lead = headLine(t);
+      var lead = headLine(t) + (peoplePart() ? peoplePart().headNote(S.ppl, tw) : "");
       head.hidden = false;
       // The name is a button: press it to rename the team in place (the old way hid renaming deep in the settings panel).
       var title = S.renamingHead ? '<div class="tm-title">' + renameInputHtml(t) + "</div>"
@@ -2791,8 +2808,8 @@
       var mm = m;
       if (S.skipped["p" + m.id] && m.meta && m.meta.proposal) mm = Object.assign({}, m, { meta: Object.assign({}, m.meta, { proposal: null }) });
       var h = messageHtml(mm, c);
-      // An owner's message ends with its reply status rows: a key of their own, so a status change leaves the bubble alone.
-      var rs = mm.author_kind === "owner" ? replyStatusHtml(mm, c) : "";
+      // A message that asks ends with the status rows of its replies: a key of their own, so a status change leaves the bubble alone.
+      var rs = mm.author_kind === "owner" || mm.author_kind === "member" ? replyStatusHtml(mm, c) : "";
       if (rs && h.slice(-rs.length) === rs) {
         items.push({ key: "m" + m.id, html: h.slice(0, h.length - rs.length) });
         items.push({ key: "r" + m.id, html: rs });
@@ -3290,7 +3307,7 @@
 
   function currentScan() {
     var input = S.el.querySelector(".tm-input");
-    return S.team ? mentionScan(input ? input.value : "", S.team.members, S.picked) : { keys: [], ambiguous: [] };
+    return S.team ? mentionScan(input ? input.value : "", everybody(), S.picked) : { keys: [], ambiguous: [] };
   }
 
   function currentMentions() { return currentScan().keys; }
@@ -3505,19 +3522,31 @@
     el.classList.toggle("is-open", !!S.typingOpen);
   }
 
+  // What the owner reads before sending when there are people in the group: who reads a job, and that nobody was called.
+  function peopleNote(calls) {
+    var P = peoplePart(), input = S.el.querySelector(".tm-input");
+    if (!P || !S.ppl) return "";
+    var agents = calls.agents.length || calls.people.length || !S.replyTo || !S.replyTo.key ? calls.agents : [S.replyTo.key];
+    return P.composerNote(Object.assign({}, S.team, { people: S.ppl.people }),
+      { text: input ? input.value : "", asJob: S.asJob, agents: agents, people: calls.people }, tw);
+  }
+
   function drawHint() {
     var hintEl = S.el.querySelector(".tm-hint");
     if (!hintEl || !S.team) return;
-    var sc = currentScan();
-    var h = composerHint({ mentions: sc.keys, all: sc.all, ambiguous: sc.ambiguous, asJob: S.asJob, cap: (S.team.caps || {}).mentions,
-      members: S.team.members, leaderKey: S.team.leader_key });
+    var sc = currentScan(), P = peoplePart(), calls = splitCalls(sc.keys);
+    var over = P && P.overCap(S.ppl, calls.agents.length, S.asJob);
+    var h = composerHint({ mentions: calls.agents, all: sc.all && !over, ambiguous: sc.ambiguous, asJob: S.asJob,
+      cap: over ? P.ASKED_MAX : (S.team.caps || {}).mentions, members: S.team.members, leaderKey: S.team.leader_key });
+    var note = P && h.ok ? peopleNote(calls) : "";
+    if (note) h.text = h.text ? h.text + ". " + note : note;
     hintEl.textContent = h.text;
     hintEl.hidden = !h.text;
-    var calls = S.el.querySelector(".tm-calls");
-    if (calls) {
-      var ch = callsHtml(sc.keys, S.team.members, sc.all);
-      calls.innerHTML = ch;
-      calls.hidden = !ch;
+    var callsEl = S.el.querySelector(".tm-calls");
+    if (callsEl) {
+      var ch = callsHtml(sc.keys, everybody(), sc.all);
+      callsEl.innerHTML = ch;
+      callsEl.hidden = !ch;
     }
     hintEl.classList.toggle("tm-hint-bad", !h.ok);
     var send = S.el.querySelector(".tm-send");
@@ -3561,6 +3590,7 @@
     var qbox = typing >= 0 ? side.querySelector(".tm-as-q") : null;
     if (qbox) { try { qbox.focus({ preventScroll: true }); qbox.setSelectionRange(typing, typing); } catch (e) { /* old browser */ } }
     attachSideResize(side);
+    if (peoplePart() && S.ppl) peoplePart().bind(side, S.team, function () { loadTeam(); }, call);
     if (window.JavisPulse) {
       Array.prototype.forEach.call(side.querySelectorAll(".tm-pulse[data-pulse-slug]"), function (el) {
         var names = {};
@@ -3700,7 +3730,18 @@
     setNote(tw("teams.gone"));
   }
 
-  function loadTeam() {
+  // Who is in the group (people). Asked only on an install with staff accounts, and not for every message.
+  function loadPeople() {
+    var forTeam = S.activeId;
+    return call("GET", teamUrl("/people")).then(function (r) {
+      if (S.activeId !== forTeam || r.code !== 200 || !S.team) return;
+      S.ppl = r.j;
+      drawHead(); drawHint();
+      if (S.side && S.tab === "info" && !S.assets) drawSide(true);
+    }, function () { /* the next change, or the next visit, asks again */ });
+  }
+
+  function loadTeam(withPeople) {
     if (!S.activeId) return Promise.resolve();
     var forTeam = S.activeId;
     return call("GET", teamUrl()).then(function (r) {
@@ -3710,7 +3751,9 @@
       S.team = r.j.team;
       if (r.j.typing) S.typing = r.j.typing;
       S.pinned = r.j.pinned || [];
+      if (!r.j.staff) S.ppl = null;
       drawHead(); drawHint(); drawSide(); drawTyping(); drawPins();
+      if (r.j.staff && peoplePart() && (withPeople !== false || !S.ppl)) return loadPeople();
     });
   }
 
@@ -3808,7 +3851,7 @@
   var TEAM_CACHE = {}, TEAM_CACHE_MAX = 12, TEAM_CACHE_MS = 5 * 60 * 1000;
   function keepTeam() {
     if (!S || !S.activeId || !S.team || S.filterTask || (S.jumped !== null && S.jumped !== undefined)) return;
-    TEAM_CACHE[S.activeId] = { at: Date.now(), team: S.team, queue: S.queue, msgs: S.msgs.slice(-60), hasMore: S.hasMore || S.msgs.length > 60,
+    TEAM_CACHE[S.activeId] = { at: Date.now(), team: S.team, ppl: S.ppl, queue: S.queue, msgs: S.msgs.slice(-60), hasMore: S.hasMore || S.msgs.length > 60,
       pinned: S.pinned || [], taskTitles: Object.assign({}, S.taskTitles) };
     var ids = Object.keys(TEAM_CACHE);
     if (ids.length > TEAM_CACHE_MAX) {
@@ -3820,7 +3863,7 @@
     var c = TEAM_CACHE[id];
     if (!c || S.filterTask) return false;
     if (Date.now() - c.at > TEAM_CACHE_MS) { delete TEAM_CACHE[id]; return false; }
-    S.team = c.team; S.queue = c.queue; S.msgs = c.msgs.slice(); S.hasMore = c.hasMore; S.pinned = c.pinned; S.msgsFor = id;
+    S.team = c.team; S.ppl = c.ppl; S.queue = c.queue; S.msgs = c.msgs.slice(); S.hasMore = c.hasMore; S.pinned = c.pinned; S.msgsFor = id;
     S.taskTitles = Object.assign({}, c.taskTitles);
     return true;
   }
@@ -3831,7 +3874,7 @@
     closeDockedFile();
     S.jumped = null; S.searchResults = null; S.searchQuery = ""; S.searchOpen = false;
     S.activeId = id; S.view = "chat"; S.asJob = false; S.pending = null; S.filterTask = String(taskId || "");
-    S.team = null; S.queue = null; S.msgs = []; S.msgsFor = ""; S.taskTitles = {}; S.openMember = null; S.turns = [];
+    S.team = null; S.ppl = null; S.queue = null; S.msgs = []; S.msgsFor = ""; S.taskTitles = {}; S.openMember = null; S.turns = [];
     // The last team's "more above" and its older load in flight belong to that team.
     S.hasMore = false; S.olderBusy = null;
     var msgsBox = S.el.querySelector(".tm-msgs");
@@ -4708,6 +4751,8 @@
           (m.slug ? '<button type="button" class="tm-bar-x tm-info-chat" data-agent-chat="' + esc(m.slug) + '" aria-label="' +
             esc(tw("teams.chat_private")) + '" title="' + esc(tw("teams.chat_private")) + '">' + ic("message-circle") + "</button>" : "") + "</li>";
       }).join("") + "</ul></section>";
+    var P = peoplePart();
+    if (P) h += P.blockHtml(t, S.ppl || null, tw);
     h += '<section class="tm-info-sec"><h4>' + esc(tw("teams.info_folder")) + "</h4>" + (S.folder
       ? '<div class="tm-info-row">' + ic("folder") + '<span class="tm-info-grow" title="' + esc(S.folder.path) + '">' + esc(S.folder.name) +
         '</span><button type="button" class="ws-btn" data-folder-open="1">' + esc(tw("teams.change")) + "</button></div>"
@@ -4903,9 +4948,9 @@
     var atts = S.atts.filter(function (a) { return a.path && !a.err; });
     if (!typed && !atts.length) return;
     dropNextSug();
-    var scan = mentionScan(typed, S.team.members, S.picked);
+    var scan = mentionScan(typed, everybody(), S.picked);
     if (scan.ambiguous.length) { drawHint(); return; }
-    var mentions = scan.keys;
+    var called = splitCalls(scan.keys), mentions = called.agents;
     // A reply carries the quoted message as a markdown quote on top (the same convention as the main chat, so every
     // engine reads it and history shows it), and calls the assistant being replied to when nobody is @-mentioned.
     var Q = quoteApi();
@@ -4915,15 +4960,16 @@
     var words = call ? call.rest : typed;
     var text = S.replyTo && Q ? Q.ghep(S.replyTo.quote, words) : words;
     if (call) text = X.buildSkillInvocation(call.cmd, text, call.mid);
-    if (S.replyTo && S.replyTo.key && !mentions.length) mentions = [S.replyTo.key];
+    if (S.replyTo && S.replyTo.key && !scan.keys.length) mentions = [S.replyTo.key];
     // The message shows at once as a pending bubble keyed by its client id; the server's copy replaces it when it
     // arrives. A retry after a dropped connection sends the SAME client id, so the server returns the message it may
     // already have stored instead of adding a turn.
     var entry = { cid: newClientId(), text: text, typed: typed, atts: atts, replyTo: S.replyTo, asJob: S.asJob, picked: S.picked,
-      ts: Date.now() / 1000, state: "sending", err: "" };
+      ts: Date.now() / 1000, state: "sending", err: "", told: !!peopleNote(called) || !!called.people.length };
     var body = { text: text, mentions: mentions, as_job: S.asJob, client_msg_id: entry.cid };
     if (S.replyTo) body.quote_of = S.replyTo.id;   // the server holds back a quote of a person's words (team_runner.submit)
     if (scan.all) body.mention_all = true;
+    if (called.people.length) body.people = called.people;
     if (atts.length) body.attachments = atts.map(function (a) { return { path: a.path, name: a.name, kind: a.kind }; });
     entry.body = body;
     // Sent while the chat shows one job only: the message belongs to the whole chat, so go back to it (like any
@@ -4956,7 +5002,8 @@
         entry.state = "sent";
         entry.mid = r.j.message_id;
         if (entry.atts.length && S.side && S.tab === "info") loadInfo();
-        setNote(noteText(r.j.notes));
+        // That nobody was called stood under the box already when this was sent.
+        setNote(noteText(entry.told ? (r.j.notes || []).filter(function (n) { return n !== "people_no_mention"; }) : r.j.notes));
         // The bubble goes only once the server's copy is on screen (`pendingEntries` hides it then); a load that failed
         // or answered late no longer takes the owner's message away with it.
         loadMsgs(false).then(function () { pruneOutbox(); drawMsgs(false); });
@@ -5094,9 +5141,10 @@
     if (tok) return skillSuggest(input, box, tok);
     var query = suggestQuery(input);
     if (query === null) { hideSug(); return; }
-    var list = mentionMatches(S.team.members, query, mentionsFromText(input.value, S.team.members, S.picked));
+    var all = everybody(), chosen = mentionsFromText(input.value, all, S.picked);
+    var list = mentionMatches(S.team.members, query, chosen).concat(mentionMatches(all.slice(S.team.members.length), query, chosen));
     var seen = {};
-    (S.team.members || []).forEach(function (a) {
+    all.forEach(function (a) {
       if (a.status && a.status !== "active") return;
       var n = foldName(a.name || a.slug).trim();
       seen[n] = (seen[n] || 0) + 1;
@@ -5116,7 +5164,7 @@
         '" aria-selected="' + (on ? "true" : "false") + '" data-mention="' + esc(a.agent_key) + '">' +
         (a.all ? '<span class="tm-sug-all" aria-hidden="true">' + ic("users") + "</span>" : agentAva(a, 28)) +
         '<span class="tm-sug-text"><span class="tm-sug-name">' + esc(a.name || a.slug) +
-        (dup ? ' <span class="tm-sug-slug">' + esc(a.slug) + "</span>" : "") + "</span>" +
+        (dup ? ' <span class="tm-sug-slug">' + esc(a.slug || a.agent_key.replace(/^person:/, "")) + "</span>" : "") + "</span>" +
         (a.title ? '<span class="tm-sug-role">' + esc(a.title) + "</span>" : "") + "</span></button>";
     }).join("");
     if (list.length) input.setAttribute("aria-activedescendant", "tm-sug-" + S.sugIdx);
@@ -5170,7 +5218,7 @@
       key = "";
     }
     if (input && key) {
-      var label = nameOf(S.team.members, key);
+      var label = nameOf(everybody(), key);
       var pos = input.selectionStart || input.value.length;
       var before = input.value.slice(0, pos).replace(/@([^\s@]*)$/, "@" + label + " ");
       input.value = before + input.value.slice(pos);
@@ -5199,7 +5247,7 @@
       S.pending = null; grow(input); input.focus(); drawHint();
       return;
     }
-    var r = removeMention(input.value, S.team.members, S.picked, key);
+    var r = removeMention(input.value, everybody(), S.picked, key);
     input.value = r.text;
     S.picked = r.picked;
     S.pending = null;
@@ -5886,6 +5934,13 @@
       return;
     }
     if (d.replyAct) return replyAct(d.replyAct, d.slug || "", t);
+    if (d.answerStop) {
+      t.disabled = true;
+      return call("POST", teamUrl("/messages/" + q(d.answerStop) + "/replies/" + q(d.answerKey) + "/stop")).then(function (r) {
+        if (r.code !== 200) { t.disabled = false; return fail(r); }
+        if (!r.j.stopped) loadMsgs(false);      // it ended before this came
+      }, function () { t.disabled = false; setNote(tw("teams.err_network")); });
+    }
     if (d.retry && d.retryKey) {
       var rk = d.retry + "|" + d.retryKey;
       if (S.retrying[rk]) return;
@@ -6137,7 +6192,8 @@
   }
 
   function setTeamStatus(status, input) {
-    if (status === "archived" && typeof confirm === "function" && !confirm(tw("teams.archive_confirm"))) return;
+    var people = S.ppl && S.ppl.people.length ? " " + tw("teams.people_archive_p") : "";
+    if (status === "archived" && typeof confirm === "function" && !confirm(tw("teams.archive_confirm") + people)) return;
     saveTeamPatch({ status: status }, input);
   }
 
@@ -6437,7 +6493,7 @@
     }
   }
 
-  var refreshTimer = null, refreshOpen = "";
+  var refreshTimer = null, refreshOpen = "", refreshPeople = false;
   function onTeamEvent(ev) {
     if (!S || !S.el || !S.el.isConnected) return;
     var d = (ev && ev.detail) || {};
@@ -6489,12 +6545,14 @@
     // team and its queue too, the heaviest reads of the page, after every team switch and every agent message.
     // Events merged into one refresh keep the open team's refetch if any of them asked for it.
     if (d.type !== "team_read" && d.team_id === S.activeId) refreshOpen = d.team_id;
+    if (d.type === "team_state" && d.team_id === S.activeId) refreshPeople = true;
     clearTimeout(refreshTimer);
     refreshTimer = setTimeout(function () {
       var full = !!refreshOpen && !!S && refreshOpen === S.activeId;
-      refreshOpen = "";
+      var people = refreshPeople;
+      refreshOpen = ""; refreshPeople = false;
       loadTeams(false);
-      if (full) { loadQueue(); loadTeam(); }
+      if (full) { loadQueue(); loadTeam(people); }
     }, 300);
   }
 

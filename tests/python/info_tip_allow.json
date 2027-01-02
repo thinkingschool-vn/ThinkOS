@@ -1,4 +1,6 @@
 {
+ "teams.people_reads_all": "confirm: what follows from putting a person in a group, read before pressing the button",
+ "teams.people_detach_p": "confirm: who gets back in when a group is taken off its team, read before pressing the button",
  "mg.archive_p": "confirm: asked before a group is archived, which only the owner can undo",
  "pw1.owner_sees": "content: what an invited person agrees to, read before pressing the button",
  "wh.retry_confirm": "confirm: asked before re-running an event that may already have acted",

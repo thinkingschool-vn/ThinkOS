@@ -105,6 +105,7 @@ module.exports = function makeDocument() {
       if (at !== this) throw new Error("left open: " + at.tagName);
     }
     appendChild(c) { return this.insertBefore(c, null); }
+    removeChild(c) { if (c.parentNode !== this) throw new Error("removeChild: not a child"); drop(c); return c; }
     insertBefore(c, next) {
       drop(c);
       const i = next ? this.childNodes.indexOf(next) : this.childNodes.length;

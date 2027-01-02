@@ -309,6 +309,7 @@ check("3. the owner's frame is the rows as before, with who asked", mine and all
     (x["asker"], x["asker_name"], x["agent_key"]) == (AN, "An", KEY["viet-bai"]) for f in mine for x in f["replies"]), mine[:1])
 page = own("GET", f"/teams/{TID}/messages").json()["messages"]
 rows = next(m["replies"] for m in page if m["id"] == mid)
+check("3. a team opened says there are staff accounts", own("GET", f"/teams/{TID}").json().get("staff") is True)
 check("3. and in the owner's list", (rows[0]["asker"], rows[0]["asker_name"]) == (AN, "An"), rows)
 
 RESULTS["hết hạn mức"] = dict(ok=False, text="", reason="limit", detail="Bạn đã dùng hết 20.000 đ hôm nay.")
@@ -323,6 +324,9 @@ check("3. others see that it failed, not why", (an_sees["status"], an_sees["reas
 check("3. only the asker may try again", (an_sees["can_retry"], ha_sees["can_retry"]) == (True, False))
 check("3. a reason with no words of its own gets the general ones", answers(AN, broken)[0]["reason"]
       == group_turn.reason_text("engine"), answers(AN, broken))
+told = {m["id"]: m["replies"][0]["text_only"] for m in own("GET", f"/teams/{TID}/messages").json()["messages"]
+        if m["id"] in (broken, failed)}
+check("3. the owner is told as well", told == {broken: True, failed: False}, told)
 check("3. an engine that had no tools says so", (answers(AN, broken)[0]["text_only"], an_sees["text_only"]) == (True, False))
 leaks = [w for w in (*KEY.values(), "audience", '"asker"', "20.000", B.replace("\\", "\\\\"), "agent_key")
          if w in json.dumps([f for u, f in FRAMES if u == HA], ensure_ascii=False)

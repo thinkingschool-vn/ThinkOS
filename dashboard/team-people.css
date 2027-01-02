@@ -1,0 +1,29 @@
+/* team-people.css - the people of a group chat on the owner's Teams page (team-people.js). Lazy group "teams". The lists,
+   headings and avatars are those of the Info tab (console.css); this is only what it has not. */
+.tp p { margin: 0; line-height: 1.5; }
+.tp .tp-of { margin: -2px 0 8px; }
+.tp .tp-said { margin-top: 6px; }
+.tp .tp-said:empty { display: none; }
+.tp .ws-btn { min-height: var(--ctl-h); font-size: 15px; text-decoration: none; }
+.tp .tp-out { flex: none; margin-left: auto; }
+.tp-box { display: flex; flex-direction: column; gap: 8px; margin: 0 0 10px; padding: 12px; border: 1px solid var(--border);
+  border-radius: var(--radius-md); background: var(--surface-2); font-size: 15px; color: var(--text); }
+.tp-box ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; line-height: 1.5; }
+.tp-box strong { font-weight: 600; overflow-wrap: anywhere; }
+.tp-gone { background: var(--warn-wash); }
+.tp-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.tp-err { color: var(--danger-ink); }
+.tp-find { width: 100%; min-height: var(--ctl-h); padding: 7px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--surface-1); color: var(--text); font: inherit; font-size: 16px; }
+.tp-find:focus { outline: none; border-color: var(--accent); }
+.tp-picks { display: flex; flex-direction: column; max-height: 264px; overflow-y: auto; }
+.tp-pick { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 6px; border: 0; border-radius: var(--radius-sm);
+  background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.tp-pick[hidden] { display: none; }
+.tp-pick > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.tp-pick:hover, .tp-pick:focus-visible { background: var(--accent-wash); }
+.tm-info-members li.tp-ask { display: block; }
+.tm-info-members li.tp-ask .tp-box { margin: 4px 0 8px; }
+@media (pointer: coarse), (max-width: 860px) { .tp .ws-btn { min-height: 44px; font-size: 16px; } .tp-box { font-size: 16px; } }
+/* The state of an answer stands under the question: on the left under somebody else's. */
+.tm-replies.tp-replies { align-items: flex-start; padding-left: 36px; }

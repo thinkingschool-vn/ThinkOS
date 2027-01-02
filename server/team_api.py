@@ -1486,7 +1486,11 @@ def register(app, deps: TeamApiDeps) -> TeamApi:
                        "content": str(m.get("content") or "")[:400]}
                       for m in deps.session_store().team_decisions(team["session_id"], PINNED_SHOWN)]
             # No usage block here (2026-11-18): nothing on the page reads it, and adding it up made every open wait.
-            return {"ok": True, "team": api.view(team), "typing": api.teams().active_turns(team_id), "pinned": pinned}
+            out = {"ok": True, "team": api.view(team), "typing": api.teams().active_turns(team_id), "pinned": pinned}
+            import accounts
+            if accounts.exist():        # only then the page asks who is in it (GET /teams/{id}/people)
+                out["staff"] = True
+            return out
         return await api.io(_do)
 
     @app.patch("/teams/{team_id}")
