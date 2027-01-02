@@ -2569,13 +2569,15 @@ def _register_people(app, api: "TeamApi") -> None:
             staff, may_create = api.staff_groups, api.staff_groups.may_create(uid)
             if not api.exists():
                 return {"ok": True, "you": uid, "may_create": may_create, "teams": []}
-            rows = []
+            rows, brains = [], {}           # brains: asked once for each in this list, it walks the brains folder
             with access.one_batch():
                 mine = [{**got, "about": staff.about(uid, got["team"], True)} for got in api.teams().teams_of_person(uid)
                         if api.may_enter(uid, got["team"], got["person"])]
                 outside = staff.outside(uid, {got["team"]["team_id"] for got in mine})
             for got in mine:
                 team, person = got["team"], got["person"]
+                if team["brain_id"] not in brains:
+                    brains[team["brain_id"]] = api.brain_for(uid, team)
                 page = deps.session_store().get_team_messages_page(team["session_id"], 1,
                                                                    since_ts=person["joined_at"])
                 last = (page.get("messages") or [None])[-1]
@@ -2584,7 +2586,7 @@ def _register_people(app, api: "TeamApi") -> None:
                              "updated_at": team["updated_at"], "joined_at": person["joined_at"],
                              "muted": person["muted"], "unread": api.person_unread(team, person),
                              "last": api.person_message(team, last, uid), **got["about"],
-                             **api.brain_for(uid, team)})
+                             **brains[team["brain_id"]]})
             return {"ok": True, "you": uid, "may_create": may_create, "teams": rows + outside}
         return await api.io(_do)
 

@@ -28747,24 +28747,32 @@ _MEMBER_INBOX_KEYS = ("id", "kind", "title", "summary", "body", "ts", "read", "l
 _GROUP_NOTICE = re.compile(r"(?:team-mention|group-added):(tm_[0-9a-f]{1,64}):")
 
 
-def _notice_group(user_id, item) -> str:
-    """The group chat a notice of this account is about, "" when it is about none or they may not enter it now."""
+def _notice_group(user_id, item, asked: dict) -> str:
+    """The group chat a notice of this account is about, "" when it is about none, they may not enter it now, or that
+    cannot be told: the notice is shown all the same. `asked`: the answers of this one request, by group."""
     found = _GROUP_NOTICE.match(str(item.get("dedup") or "")) if item.get("source") == "team" else None
-    if not found or not _TEAM_API.exists():
+    if not found:
         return ""
-    return found[1] if _TEAM_API.may_enter(user_id, _TEAM_API.teams().get(found[1])) else ""
+    group = found[1]
+    if group not in asked:
+        try:
+            asked[group] = _TEAM_API.exists() and _TEAM_API.may_enter(user_id, _TEAM_API.teams().get(group))
+        except Exception as ex:  # noqa: BLE001
+            print(f"[inbox] the group of a notice: {type(ex).__name__}", file=sys.stderr)
+            asked[group] = False
+    return group if asked[group] else ""
 
 
-def _member_inbox_item(user_id, item) -> dict:
+def _member_inbox_item(user_id, item, asked: dict) -> dict:
     """A bell item as its account's page gets it: what it says and when, without the owner's notice-policy fields.
-    `session_id` only when it is one of the account's own chats (the page opens it on a press)."""
+    `session_id` only when it is one of the account's own chats (the page opens it on a press). `asked`: _notice_group."""
     out = {k: item.get(k) for k in _MEMBER_INBOX_KEYS if k in item}
     sid = str(item.get("session_id") or "")
     out["session_id"] = sid if sid and _member_chat_row(user_id, sid) else ""
     link = str(item.get("channel") or "")
     if link.startswith(channel_holder.LINK_PREFIX):
         out["channel"] = link       # the customer chat the notice is about, opened in the member's own inbox
-    elif group := _notice_group(user_id, item):
+    elif group := _notice_group(user_id, item, asked):
         out["channel"] = "me-group:" + group
     return out
 
@@ -28778,7 +28786,8 @@ def me_inbox(request: Request, limit: int = Query(40)):
     uid = who.user_id
     items = inbox.danh_sach(max(1, min(int(limit or 40), 100)), user=uid, all_unread=True)
     with access.one_batch():
-        out = [_member_inbox_item(uid, it) for it in items]
+        asked: dict = {}
+        out = [_member_inbox_item(uid, it, asked) for it in items]
     return {"items": out, "unread": inbox.so_chua_doc(uid)}
 
 

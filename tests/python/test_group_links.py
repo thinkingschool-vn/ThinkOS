@@ -6,8 +6,12 @@ whose answer a list is.
 The real app with the real plugin. 1. `brain` in GET /me/teams: for who is in the group and may open that brain now, the
 id GET /me/brains gives them, and it opens a picture there. 2. A notice in the bell names its group only while they may enter
 it, and only when the group is what the notice is filed under. 3. `you`: whose list it is.
+4. One list asks once for each brain, one bell once for each group, and nothing of it is kept for the next. 5. The groups
+cannot be read: the bell still shows its other notices.
 """
 from _paths import ROOT, SERVER  # noqa: E402,F401
+import contextlib
+import io
 import sys
 import traceback
 
@@ -132,6 +136,56 @@ check("2. and again when they may", bell(HA)["nhắc"] == f"me-group:{TID}")
 
 # ═════ 3. whose list ═════
 check("3. the list says whose it is", [WEB[u].get("/me/teams").json().get("you") for u in (AN, HA)] == [AN, HA])
+
+# ═════ 4. asked once in a request ═════
+for n in range(4):
+    post(AN, "", {"client_req_id": f"more{n}", "name": f"Nhóm {n}", "business_team": UID, "people": [HA],
+                  "brain": "Shop" if n < 2 else "Chung"})
+ASKED = {"brain": [], "enter": []}
+real_enter = api.may_enter
+
+
+def brain_id(uid, root):
+    ASKED["brain"].append(root)
+    return real(uid, root)
+
+
+def may_enter(uid, team, row=None):
+    ASKED["enter"].append((team or {}).get("team_id"))
+    return real_enter(uid, team, row)
+
+
+api.deps.member_brain_id, api.may_enter = brain_id, may_enter
+rows = groups(HA)
+check("4. five groups in two brains: each brain is asked about once", len(rows) == 5 and all(g.get("brain") for g in rows.values())
+      and len(ASKED["brain"]) == len(set(ASKED["brain"])) == 2, ASKED["brain"])
+groups(HA)
+check("4. and again for the next list", len(ASKED["brain"]) == 4, ASKED["brain"])
+for n in range(20):
+    notice(f"lần {n}", f"team-mention:{TID}:{100 + n}:{HA}")
+ASKED["enter"].clear()
+seen = bell(HA)
+check("4. many notices of one group: it is asked about once", sum(v == f"me-group:{TID}" for v in seen.values()) >= 22
+      and ASKED["enter"].count(TID) == 1, ASKED["enter"])
+bell(HA)
+check("4. and again for the next bell", ASKED["enter"].count(TID) == 2, ASKED["enter"])
+api.deps.member_brain_id = real
+del api.may_enter
+
+# ═════ 5. the groups cannot be read ═════
+def broken():
+    raise OSError("LỜI RIÊNG")
+
+
+log = io.StringIO()
+api.teams = broken
+with contextlib.redirect_stderr(log):
+    r = WEB[HA].get("/me/inbox")
+del api.teams
+check("5. the bell is there, without the way to the group", r.status_code == 200 and len(r.json()["items"]) > 20
+      and not any("me-group" in str(i.get("channel")) for i in r.json()["items"]), (r.status_code, r.text[:200]))
+check("5. the log has the class of the error, a line for a group and not for a notice, and not its words", 0 < log.getvalue().count("OSError") < 10 and "RIÊNG" not in log.getvalue(), log.getvalue()[:300])
+check("5. and the way is back with the groups", bell(HA)["nhắc"] == f"me-group:{TID}")
 
 portal_cm.__exit__(None, None, None)
 print("\nALL OK" if not _fails else f"\n{len(_fails)} FAILED: {_fails}")
