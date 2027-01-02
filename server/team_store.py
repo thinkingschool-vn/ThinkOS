@@ -269,7 +269,7 @@ def _kept_names(raw: Any) -> list:
     try:
         rows = json.loads(raw or "[]")
         return [(float(r["since"]), str(r["name"])) for r in rows]
-    except (TypeError, ValueError, KeyError):
+    except (TypeError, ValueError, KeyError, OverflowError):
         return [(0.0, str(raw))]
 
 

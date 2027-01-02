@@ -664,6 +664,12 @@ check("10. and nothing of it is kept where only the earlier one was", "Hoa" not 
       and "Hà" in store.person(OWN_TID, HA)["name_then"], store.person(OWN_TID, HA))
 check("10. a name kept as plain text still reads", [team_store.kept_name(v, 5) for v in ("Hà", "[1]", "12", "", None)]
       == ["Hà", "[1]", "12", "", ""])
+huge = '[{"name": "Hà", "since": 1' + "0" * 400 + "}]"
+try:
+    got = team_store.kept_name(huge, 5)
+except OverflowError as e:
+    got = e
+check("10. a time no number can hold is a broken value like any other", got == huge, repr(got)[:80])
 accounts.remove(KHOA)
 check("10. who was never in a group leaves no trace", store.person(TID, KHOA) is None)
 
