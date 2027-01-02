@@ -42,7 +42,7 @@ v="$(tr -d ' \r\n' < VERSION)"
 
 # Git blob ids of everything javis-setup.iss packs: the same on every runner, whatever the
 # line endings or the checkout time (an Inno build is not byte-for-byte repeatable).
-inputs=(packaging/windows/javis-setup.iss packaging/windows/bootstrap.ps1
+inputs=(packaging/windows/javis-setup.iss packaging/windows/bootstrap.ps1 packaging/windows/open-thinkos.pyw
         packaging/windows/before-install.en.txt packaging/windows/before-install.vi.txt)
 listing="$(git ls-tree -r HEAD -- "${inputs[@]}" packaging/assets | grep -v '\.icns$')"
 tab=$'\t'
