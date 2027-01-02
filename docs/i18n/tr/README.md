@@ -383,7 +383,7 @@ Daha fazlası: [İkinci Beyin: bellek, Wiki ve INGEST](../../../docs/en/13-secon
 - **Sayıları sorun:** *"Bugünkü gelir dünle karşılaştırıldığında nasıl?"* Javis doğru bağlantıyı çağırır ve gerçek rakamlarla birlikte öneriler sunar.
 - **Bilgiyi özümseyin:** bir dosya veya not bırakın. Javis özetler, içgörü çıkarır, Wiki'ye yazar ve görevler önerir.
 - **Arka plan işini devredin:** **Tasks** → **+ Assign goal** → *"bu haftanın satışlarını özetle, yavaş giden stokları bul, bunu öne çıkarmak için üç başlık taslağı hazırla"*. Yapay zekâ şartnameyi yazar, çalıştırır ve geri bildirir.
-- **Bir şey zamanlayın:** sohbette veya **Scheduled** sayfasında *"her hafta içi saat 8:30'da reklam bütçesini kontrol etmemi hatırlat"*.
+- **Bir şey zamanlayın:** sohbette veya **Work > Recurring** sayfasında *"her hafta içi saat 8:30'da reklam bütçesini kontrol etmemi hatırlat"*.
 - **Sesinizi kullanın:** mikrofona basın (veya eller serbest modunu açın), konuşun ve Javis sesli yanıt versin.
 
 <div align="center">

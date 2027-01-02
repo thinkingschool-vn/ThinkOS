@@ -375,7 +375,7 @@ Selengkapnya: [Second Brain: memori, Wiki, dan INGEST](../../../docs/en/13-secon
 - **Minta angka:** *"Bagaimana omzet hari ini dibandingkan kemarin?"* Javis memanggil koneksi yang tepat dan menjawab dengan angka nyata beserta saran.
 - **Cerna pengetahuan:** taruh sebuah file atau catatan. Javis meringkasnya, mengambil insight, menuliskannya ke Wiki, dan mengusulkan tugas.
 - **Serahkan pekerjaan background:** **Tasks** → **+ Assign goal** → *"rangkum penjualan minggu ini, cari stok yang lambat laku, buat draf tiga caption untuk mendorongnya"*. AI menyusun spesifikasinya, menjalankannya, dan melapor kembali.
-- **Jadwalkan sesuatu:** *"ingatkan saya setiap hari kerja jam 8:30 untuk mengecek budget iklan"*, lewat chat atau di halaman **Scheduled**.
+- **Jadwalkan sesuatu:** *"ingatkan saya setiap hari kerja jam 8:30 untuk mengecek budget iklan"*, lewat chat atau di halaman **Work > Recurring**.
 - **Gunakan suara Anda:** tekan mikrofon (atau aktifkan hands-free), bicara, dan Javis menjawab dengan suara.
 
 <div align="center">

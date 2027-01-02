@@ -375,7 +375,7 @@ Mais: [Second Brain: memória, Wiki e INGEST](../../../docs/en/13-second-brain.m
 - **Peça números:** *"Como está o faturamento de hoje em comparação com ontem?"* O Javis chama a conexão certa e responde com números reais e sugestões.
 - **Digira conhecimento:** solte um arquivo ou uma nota. O Javis resume, extrai insights, escreve na Wiki e sugere tarefas.
 - **Delegue trabalho em segundo plano:** **Tasks** → **+ Assign goal** → *"resuma as vendas desta semana, encontre o estoque parado e escreva três legendas para girá-lo"*. A IA especifica, executa e te reporta o resultado.
-- **Agende algo:** *"me lembre todo dia útil às 8:30 de conferir o orçamento de anúncios"*, no chat ou na página **Scheduled** (Agendados).
+- **Agende algo:** *"me lembre todo dia útil às 8:30 de conferir o orçamento de anúncios"*, no chat ou na página **Work > Recurring**.
 - **Use a sua voz:** aperte o microfone (ou ative o modo sem usar as mãos), fale, e o Javis responde em voz alta.
 
 <div align="center">

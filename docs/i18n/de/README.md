@@ -375,7 +375,7 @@ Mehr: [Second Brain: Gedächtnis, Wiki und INGEST](../../../docs/en/13-second-br
 - **Nach Zahlen fragen:** *„Wie ist der Umsatz heute im Vergleich zu gestern?“* Javis ruft die passende Verbindung auf und antwortet mit echten Zahlen plus Vorschlägen.
 - **Wissen verarbeiten:** Leg eine Datei oder eine Notiz ab. Javis fasst sie zusammen, zieht Erkenntnisse heraus, schreibt sie ins Wiki und schlägt Aufgaben vor.
 - **Hintergrundarbeit übergeben:** **Tasks** → **+ Assign goal** → *„fasse die Verkäufe dieser Woche zusammen, finde Ladenhüter und entwirf drei Captions, um sie anzukurbeln“*. Die KI spezifiziert die Aufgabe, führt sie aus und erstattet Bericht.
-- **Etwas planen:** *„erinnere mich jeden Werktag um 8:30, das Werbebudget zu prüfen“*, im Chat oder auf der Seite **Scheduled**.
+- **Etwas planen:** *„erinnere mich jeden Werktag um 8:30, das Werbebudget zu prüfen“*, im Chat oder auf der Seite **Work > Recurring**.
 - **Deine Stimme nutzen:** Drück auf das Mikrofon (oder schalte den Freisprechmodus ein), sprich, und Javis antwortet laut.
 
 <div align="center">
