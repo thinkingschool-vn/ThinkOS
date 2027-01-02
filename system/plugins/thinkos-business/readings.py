@@ -23,7 +23,8 @@ from .errors import Refused
 
 PERIODS = (7, 30)
 # One day more than is shown: midnight may pass between two of the logs.
-USE_DAYS, CALL_DAYS = 2 * max(PERIODS) + 1, max(PERIODS) + 1
+READ_DAYS = 2 * max(PERIODS)
+USE_DAYS, CALL_DAYS = READ_DAYS + 1, max(PERIODS) + 1
 KEEP_S, RETRY_S = 60.0, 5.0         # how long a reading is kept, and one with a log that could not be read
 NEVER = "9999-12-31"
 _NO_JOBS = {"running": 0, "waiting": 0, "failed": 0, "asks": 0, "stopped_loops": 0}
@@ -63,7 +64,7 @@ class Reading:
     @property
     def first(self) -> str:
         """The first day of which everything about a person's use was read."""
-        return days_after(self.today, 1 - 2 * max(PERIODS))
+        return days_after(self.today, 1 - READ_DAYS)
 
     def _knows(self, account: Mapping) -> bool:
         return self.marks.get(account["id"]) == account["created"]      # else it read an earlier account of this id

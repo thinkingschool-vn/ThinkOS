@@ -205,6 +205,13 @@ log(AUDIT, call(at(31, 5)))
 check("1. the day is that of the configured time zone", list(counts()["people"]["an"]) == [D30])
 CLOCK.update(now=float(at(31, 12)), tz=HN)
 AUDIT.unlink()
+log(AUDIT, b"[]", b"\xff\xfe")
+unread = counts()
+log(AUDIT, b"", b"  ")
+blank = counts()
+AUDIT.unlink()
+check("1. a log with nothing in it that can be read is not read; an empty one is no log", (unread["readable"], blank["readable"],
+      blank["log_from"]) == (False, True, ""), (unread, blank))
 check("1. no log: nothing, readable, and no first day", counts() == {"readable": True, "covers_from": "", "log_from": "", "people": {}})
 localefmt.tz, localefmt.now = REAL_TZ, REAL_NOW
 

@@ -215,9 +215,19 @@ check("1. an id given out again begins at 0", (row_of(again, "an")["asks"], row_
 check("1. ... and the earlier person's work is with those who left", overview()["gone"] == {"asks": 3, "cost_usd": 3.0})
 account("an", "An", [kd])
 
+account("cu", "Cúc", made=59)
+young = row_of(team("", ""), "cu")["none_in_days"]
+account("cu", "Cúc", made=80, joined_at=ago(5))
+late = row_of(team("", ""), "cu")["none_in_days"]
+account("cu", "Cúc", made=80, joined_at=ago(61))
+check("1. no use in the days that were read: how many, when they were here before that; else it is a never",
+      (young, late, row_of(team("", ""), "cu")["none_in_days"], row_of(team("", kd), "an")["none_in_days"]) == (0, 0, 60, 0),
+      (young, late, row_of(team("", ""), "cu")))
+account("cu", "Cúc")
+
 # ---- 2. what a manager sees ----
 seen = overview("ql")
-EXPECTED = {"ok", "days", "from", "to", "readable", "compare", "untold", "teams", "attention", "attention_more"}
+EXPECTED = {"ok", "days", "from", "to", "readable", "compare", "untold", "untold_locked", "teams", "attention", "attention_more"}
 check("2. a manager gets only teams they run, no loose, gone or total", set(seen) == EXPECTED
       and list(by_name(seen)) == ["Kinh doanh"], seen)
 check("2. ... all of theirs", list(by_name(overview("ql2"))) == ["Kinh doanh", "Nội dung"])
@@ -381,6 +391,14 @@ patch("binh", told=accounts.get("binh")["created"])
 accounts.set_status("ha", accounts.LOCKED)
 check("3. locked before they could be told: hidden too, but that is not waited for",
       (overview()["untold"], overview()["total"]["asks"], row_of(team("", kd), "ha")) == (0, 3, None))
+patch("binh", told=None)
+accounts.set_status("binh", accounts.LOCKED)
+check("3. ... and counted on their own, a manager's only in their teams", ([overview(who)["untold_locked"] for who in ("", "ql", "ql2")],
+      team("ql", kd)["untold_locked"], team("", kd, person="ha")["untold_locked"], team("", kd, person="an")["untold_locked"])
+      == ([2, 1, 2], 1, 1, 0), overview("ql"))
+patch("binh", told=accounts.get("binh")["created"])
+accounts.set_status("binh", accounts.ACTIVE)
+check("3. ... not who was told and is locked", overview()["untold_locked"] == 1)
 accounts.set_status("ha", accounts.ACTIVE)
 told._notify = notify
 check("3. the next request tells them, and shows their numbers", (overview()["untold"], told.is_told(
@@ -558,6 +576,12 @@ store.change(lambda doc: {**doc, "teams": {**doc["teams"], kd: {**doc["teams"][k
 check("5. ... not to a manager whose team was given none", (team("ql", kd)["connections_log"], team("", kd)["connections_log"]) == (True, False))
 store.change(lambda doc: {**doc, "teams": {**doc["teams"], kd: {**doc["teams"][kd], "grants": {
     "brains": {"Shop": "view"}, "connections": {POS: "safe"}}}}})
+audit(called("", 3, POS))
+store.change(lambda doc: {**doc, "teams": {**doc["teams"], kd: {**doc["teams"][kd], "grants": {"brains": {"Shop": "view"}}}}})
+check("5. since when calls are known is nothing to a manager whose team was given no connection", (team("ql", kd)["connections_from"],
+      team("", kd)["connections_from"]) == ("", day(3)))
+store.change(lambda doc: {**doc, "teams": {**doc["teams"], kd: {**doc["teams"][kd], "grants": {
+    "brains": {"Shop": "view"}, "connections": {POS: "safe"}}}}})
 audit(called("an", 1, POS))
 readable = accounts.readable
 accounts.readable = lambda: False
@@ -580,6 +604,17 @@ scrubbed = called("an", 1, "da-xoa", label=" ")
 audit(scrubbed)
 check("5. a deleted connection whose name was taken out: an empty name, and the page has words for it",
       team("", kd)["connections"] == [{"label": "", "reads": 1, "writes": 0, "failed": 0}], team("", kd)["connections"])
+
+usage(use("binh", 1))
+audit(called("binh", 1, BOOKS))
+account("xa", "Xa", [kd], since={kd: 20})
+recent = row_of(team("ql", kd), "xa")
+patch("xa", team_since={kd: ago(65, 10)})
+long = row_of(team("ql", kd), "xa")
+check("5. the same for a manager, from when the person came into the team", [(r["last_day"], r["held_back"], r["none_in_days"])
+      for r in (recent, long)] == [(None, True, 0), (None, True, 60)], (recent, long))
+accounts.remove("xa")
+store.change(lambda doc: {**doc, "people": {k: v for k, v in doc["people"].items() if k != "xa"}})
 
 # ---- 6. one reading ----
 READS = []

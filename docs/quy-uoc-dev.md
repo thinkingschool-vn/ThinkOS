@@ -1179,7 +1179,7 @@ Chỉ chủ máy đọc được chat của một người, mỗi lần đọc �
     - `ctx.connection_counts(since, days=7)`: `people[tài khoản][ngày][kết nối]` = `label`, `reads`, `writes`, `failed`.
       Lần không thành chỉ vào `failed`. Chỉ các tài khoản trong `since`, từ mốc của họ, không bao giờ có chủ.
       `covers_from`: ngày sớm nhất còn giữ, chỉ khi nhật ký đã xoay vòng. `log_from`: ngày đầu của nhật ký dù đã xoay hay chưa,
-      rỗng khi không có nhật ký.
+      rỗng khi không có nhật ký. Nhật ký có chữ mà không dòng nào đọc được thì `readable` là False.
     - `ctx.group_activity(business_teams, days=7, owner_groups=False)`: tin nhân viên viết trong nhóm chat theo ngày và
       người; tin của tài khoản không còn (kể cả khi mã đã cấp lại) nằm dưới khoá `""`.
     - `ctx.background_counts(user_ids)` (`server/work_counts.py`): việc trên bảng `running`, `waiting` (hàng đợi, kể cả
@@ -1343,9 +1343,12 @@ quyền trả lời như không có (404). Câu trả lời chỉ có số, ngà
   phải nói ra, không hiện 0. `*_before` là `null` khi không có gì để so.
 - `seen_from`: ngày số của một người bắt đầu, khi sau đầu kỳ; chỉ có với quản lý (từ hôm sau ngày vào team, hoặc đúng ngày lập
   tài khoản). `held_back`: có thời gian trước đó mà quản lý không được thấy; khi đó đừng nói "chưa dùng bao giờ".
-- `no_record`: số tài khoản chưa có hồ sơ trong sổ, không nằm ở số nào. `untold`: số người chưa báo được, số của họ bị giấu.
+- `no_record`: số tài khoản chưa có hồ sơ trong sổ, không nằm ở số nào. `untold`: số người chưa báo được, số của họ bị giấu; `untold_locked`: như vậy nhưng
+  đang bị khóa, sẽ báo khi mở khóa. `none_in_days`: 60 khi không thấy lần dùng nào trong số ngày đã đọc của người đã ở đây từ trước đó,
+  tức là không biết, đừng nói "chưa bao giờ".
 - `calls` là lần đọc cộng lần ghi, `failed` là lần không thành; trang cộng hai số này thành "lần gọi". `connections_from`: ngày
-  đầu còn nhật ký khi sau đầu kỳ. `connections_log` False: có kết nối mà không có nhật ký nào.
+  đầu còn nhật ký khi sau đầu kỳ. `connections_log` False: có kết nối mà không có nhật ký nào. Quản lý của team không
+  được cấp kết nối nào thì không nhận hai điều này.
 - Người đã nghỉ (`gone`): dòng riêng của chủ, và trong số của nhóm chat khi chủ xem. Quản lý không bao giờ thấy.
 - Hai route này chỉ ghi loại lỗi ra nhật ký máy chủ, không ghi chữ của lỗi. Ngưỡng của Cần chú ý là hằng số trong `attention.py`,
   đổi thì sửa cả hướng dẫn hai thứ tiếng. Trả thêm trường nào thì thêm vào phần dò bí mật cuối `test_business_activity.py`.

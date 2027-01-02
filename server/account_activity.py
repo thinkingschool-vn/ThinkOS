@@ -590,8 +590,10 @@ def connection_counts(since, days: int = 7) -> dict:
             covers_from = _first_day(base, calls.window.day_of) or calls.window.last
         if not calls.done:
             calls.scan(older, skip=read)
-        return {"readable": True, "covers_from": covers_from, "log_from": covers_from or _first_day(base, calls.window.day_of),
-                "people": calls.finish()}
+        log_from = covers_from or _first_day(base, calls.window.day_of)
+        if not log_from and base.exists() and any(line.strip() for line in _lines_backwards(base)):
+            raise ValueError("no line of the log can be read")      # not the same as no log
+        return {"readable": True, "covers_from": covers_from, "log_from": log_from, "people": calls.finish()}
     except Exception as e:  # noqa: BLE001
         _say_unreadable("connection counts", e)
         return {"readable": False, "covers_from": "", "log_from": "", "people": {}}

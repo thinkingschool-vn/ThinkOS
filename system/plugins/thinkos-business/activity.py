@@ -9,7 +9,7 @@ for a minute, never an answer):
 - A manager gets the name and the numbers of a connection only when the team they look at was granted it; any other is
   one yes, `other_connections`. Group chats follow the rule of their own page (team_chat.answer).
 - Of somebody who was not told yet (told.py) there is no number, in no sum either. `untold` says how many of them could
-  not be told; the others are locked and are told when they are open again.
+  not be told, `untold_locked` how many are locked and are told when they are open again.
 - A log that cannot be read gives None, never 0."""
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -18,7 +18,7 @@ from typing import Optional
 
 from . import attention, dates, grants, rules, team_chat, told
 from .errors import Refused
-from .readings import PERIODS, Reading, day_of, days_after, groups_now
+from .readings import NEVER, PERIODS, READ_DAYS, Reading, day_of, days_after, groups_now
 
 LOOSE = ""                  # in place of a team's id: people who are in none
 MAX_ID = 200
@@ -162,8 +162,10 @@ class _Page:
     def _readable(self, *parts: str) -> bool:
         return all(self._reading.readable[part] for part in parts)
 
-    def _not_told(self, people: list) -> int:
-        return sum(self._untold.get(p.id) == "failed" for p in people)
+    def _not_told(self, people: list) -> dict:
+        """How many of them have no number here: they could not be told, or are locked and told when they are open again."""
+        why = [self._untold.get(p.id) for p in people]
+        return {"untold": why.count("failed"), "untold_locked": why.count("locked")}
 
     # ---- who is seen, and since when ----
 
@@ -187,7 +189,7 @@ class _Page:
         teams = [team_id for team_id in self._view["teams"] if self._who.owner or team_id in self._who.teams]
         found, more = attention.lines([facts for p in self._people if (facts := self._facts(p))], self._who.owner)
         return {"ok": True, "days": len(self._days), "from": self._days[0], "to": self._last,
-                "readable": dict(self._reading.readable), "compare": self._compare, "untold": self._not_told(self._people),
+                "readable": dict(self._reading.readable), "compare": self._compare, **self._not_told(self._people),
                 "teams": [{"id": team_id, "name": self._name(team_id), **self._sums(self._members(team_id), team_id)}
                           for team_id in teams],
                 **(self._for_owner() if self._who.owner else {}), "attention": found, "attention_more": more}
@@ -233,23 +235,34 @@ class _Page:
                 raise Refused("unknown_person")
         seen = self._seen(people, team_id)
         answer = {"ok": True, "id": team_id, "name": self._name(team_id), "from": self._days[0], "to": self._last,
-                  "readable": dict(self._reading.readable), "untold": self._not_told(people),
+                  "readable": dict(self._reading.readable), **self._not_told(people),
                   "days": [{"day": day, "asks": sum(one.sum("asks", {day}) for one in seen)
                             if self._readable("usage") else None} for day in self._days],
                   "people": [self._row(one, team_id) for one in seen],
-                  "connections": self._connections(seen, team_id), "connections_from": self._connections_from(),
+                  "connections": self._connections(seen, team_id), "connections_from": self._connections_from(team_id),
                   "connections_log": self._connections_log(team_id)}
         return answer if person is not None else {**answer, "groups": self._groups(seen, team_id)}
 
-    def _connections_from(self) -> str:
+    def _may_call(self, team_id: str) -> bool:
+        """Are there connections the one who asks knows these people could call."""
+        labels = self._known.connection_labels
+        return bool(labels if self._who.owner else labels.keys() & grants.team_connections(self._view, team_id))
+
+    def _connections_from(self, team_id: str) -> str:
+        """When a team was given none, its manager is not told since when others call theirs."""
         since = self._reading.connections["log_from"]
-        return since if since > self._days[0] else ""
+        return since if since > self._days[0] and (self._who.owner or self._may_call(team_id)) else ""
 
     def _connections_log(self, team_id: str) -> bool:
         """False: there is no log of calls although there are connections these people could call, so a 0 means little."""
-        labels = self._known.connection_labels
-        there_are = labels if self._who.owner else labels.keys() & grants.team_connections(self._view, team_id)
-        return not there_are or not self._readable("connections") or bool(self._reading.connections["log_from"])
+        return not self._may_call(team_id) or not self._readable("connections") or bool(self._reading.connections["log_from"])
+
+    def _none_in_days(self, one: _Seen) -> int:
+        """In how many days nothing was found, of somebody who was here before those: they may have used it earlier. 0: what
+        is known of them is known from the beginning."""
+        came_in = dates.joined_at(one.person.record)
+        begin = max(one.start, day_of(came_in)) if came_in else NEVER
+        return READ_DAYS if one.last[0] is None and begin < self._reading.first else 0
 
     def _row(self, one: _Seen, team_id: str) -> dict:
         now, usage = set(self._days), self._readable("usage")
@@ -266,6 +279,7 @@ class _Page:
             "last_day": last_day, **({"last_at": last_at} if self._who.owner else {}),
             "also_elsewhere": len(one.person.has.teams) > 1,
             "seen_from": one.start if one.start > self._days[0] else "", "held_back": one.held_back,
+            "none_in_days": self._none_in_days(one),
         }
 
     # ---- connections ----

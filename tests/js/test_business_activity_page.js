@@ -120,6 +120,15 @@ const acts = (p) => p.s.asked.filter((u) => /activity/.test(u));
     assert.ok(rowTexts(p, 1)[1].endsWith(vi.act_never_since), rowTexts(p, 1)[1]); assert.ok(rowTexts(p, 1)[2].endsWith(vi.act_never));
     const q = await open(made({ all: all(false) }, runs), "#activity"); assert.ok(text(q).includes(vi.act_none7)); assert.ok(!text(q).includes(vi.act_held));
   });
+  await check("locked before they were told: said, and then it is not certain that nobody used AI or needs help", async () => {
+    const p = await open(made({ all: empty({ untold_locked: 1 }), team: team({ people: [], untold_locked: 2 }) }), "#activity/kd"), t = text(p);
+    assert.ok(t.includes(vi.act_untold_locked_one.replace("{n}", "1"))); assert.ok(t.includes(vi.act_untold_locked.replace("{n}", "2"))); assert.ok(!t.includes(vi.act_none7)); assert.ok(!t.includes(vi.act_calm)); assert.ok(t.includes(vi.act_not_looked));
+    assert.ok(text(await open(made({ person: alone({ people: [], untold_locked: 1 }) }), "#people/an")).includes(vi.act_untold_locked_one.replace("{n}", "1")));
+  });
+  await check("no use in the days that were read is not a never", async () => {
+    const p = await open(made({ team: team({ people: [member({ last_day: null, none_in_days: 60, held_back: true }), member({ id: "b", name: "Bảo", last_day: null, none_in_days: 0 })] }) }), "#activity/kd");
+    assert.ok(rowTexts(p, 1)[1].endsWith("Không có trong 60 ngày qua")); assert.ok(rowTexts(p, 1)[2].endsWith(vi.act_never));
+  });
   await check("somebody in two teams: said under the table, and only then", async () => {
     assert.ok(!text(await open(made(), "#activity")).includes(vi.act_twice));
     assert.ok(text(await open(made({}, (st) => { st.people[0].teams = ["kd", "kt"]; }), "#activity")).includes(vi.act_twice));
@@ -305,6 +314,12 @@ const acts = (p) => p.s.asked.filter((u) => /activity/.test(u));
     const t = made(), r = await open(t, "#activity"); t.activity = () => ({ status: 403, body: { ok: false, code: "forbidden", error: "Không được." } }); const n = acts(r).length; await r.timers[0][0](); await settle(); assert.ok(!/312/.test(text(r))); assert.ok(acts(r).length - n < 4, "it does not ask in circles");
   });
 
+  await check("a refusal or a team that is gone asks for the rest of the page again, a stumble does not", async () => {
+    for (const [status, times] of [[401, 1], [403, 1], [404, 1], [500, 0]]) {
+      const s = made(), p = await open(s, "#activity"), state = () => s.asked.filter((u) => /api\/state/.test(u)).length, n = state();
+      s.activity = () => ({ status, body: { ok: false, code: "x", error: "-" } }); await press(p, "days-30"); assert.equal(state() - n, times, String(status));
+    }
+  });
   await check("numbers seen before the rights went do not come back with the page", async () => {
     const s = made(), p = await open(s, "#activity"); await press(p, "tab-settings"); s.status = 403; await p.reload(); s.status = 200; held(s); await p.reload(); p.P.go({ tab: "activity", id: "" }); await settle(); assert.ok(!/312/.test(text(p))); assert.ok(p.host.querySelector(".uk-skel"));
   });

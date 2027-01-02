@@ -43,8 +43,10 @@
     var ago = Math.round((Date.parse(today) - Date.parse(day)) / 86400000);
     return ago === 0 ? w("act_today") : ago === 1 ? w("act_yesterday") : date(day);
   }
+  // Only so many days are read, and a manager sees them from the day somebody came into the team: neither is a "never".
+  function never(row) { return row.none_in_days ? w("act_none_in", { n: row.none_in_days }) : w(row.held_back ? "act_never_since" : "act_never"); }
   function lastUse(row, a) {
-    if (!row.last_day) return a.readable.usage && a.readable.groups ? w(row.held_back ? "act_never_since" : "act_never") : unread();
+    if (!row.last_day) return a.readable.usage && a.readable.groups ? never(row) : unread();
     if (!row.last_at) return when(row.last_day, a.to);
     var at = new Date(row.last_at * 1000), here = [at.getFullYear(), at.getMonth() + 1, at.getDate()].map(function (n) { return String(n).padStart(2, "0"); }).join("-");
     // A browser in another time zone may have another day for it: then its own day and time together.
@@ -137,7 +139,9 @@
     }));
   }
   function range(a) { return a ? hint(w("act_range", { from: date(a.from), to: date(a.to) })) : null; }
-  function untold(a) { return a.untold ? hint(w(a.untold === 1 ? "act_untold_one" : "act_untold", { n: a.untold })) : null; }
+  function untold(a) {
+    return ["untold", "untold_locked"].map(function (k) { return a[k] ? hint(w("act_" + k + (a[k] === 1 ? "_one" : ""), { n: a[k] })) : null; });
+  }
 
   // A real table. On a phone each row is a card, so every cell carries its name; the roles keep it a table there.
   // rows: {head, cells, note, kind}; `note`: one cell in place of all.
@@ -239,7 +243,7 @@
     return { text: w("act_line_" + item.kind + variant, about), label: w("act_do_" + item.action) };
   }
   function attention(a) {
-    var complete = Object.keys(a.readable).every(function (k) { return a.readable[k]; }), skipped = a.untold || a.no_record, keys = {};
+    var complete = Object.keys(a.readable).every(function (k) { return a.readable[k]; }), skipped = a.untold || a.untold_locked || a.no_record, keys = {};
     return el("section", { class: "st-attention" }, el("h2", { class: "st-sub", tabindex: "-1", "data-k": "attn" }, w("act_attention")),
       a.attention.length ? el("ul", { class: "st-attn" }, a.attention.map(function (item, i) {
         var said = line(item), key = ["attn", item.kind, item.person.id, item.connection || ""].join("-");
@@ -273,7 +277,7 @@
   function heldBack(a) { return a.teams.some(function (t) { return t.held_back; }); }
   // Is it certain that nobody used AI? Not with somebody who is in no number, nor with days a manager may not see.
   function unused(a) {
-    return !heldBack(a) && !a.untold && !a.no_record && !(a.gone && a.gone.asks) && (a.total ? [a.total] : a.teams).every(function (x) { return x.active === 0; });
+    return !heldBack(a) && !a.untold && !a.untold_locked && !a.no_record && !(a.gone && a.gone.asks) && (a.total ? [a.total] : a.teams).every(function (x) { return x.active === 0; });
   }
   function notes(a) {
     var twice = P.S.state.people.some(function (p) { return p.teams.length > 1; });
@@ -346,7 +350,6 @@
     var byTeam = !P.S.owner && who.teams.length > 1 && named ? named.name : "";
     return el("section", { class: "st-act-person" }, part("person", id + "/" + at, path, function (a, error, failed) {
       if (error && error.status === 404) return null;                 // not theirs to see
-      if (a && !a.people.length && !a.untold) return null;            // locked before they were told who sees this
       return [el("div", { class: "st-h3-row" }, el("h3", {}, w("act_person")), periods()), range(a), failed,
         a ? personBody(a, byTeam) : failed ? null : P.loading(3)];
     }));
