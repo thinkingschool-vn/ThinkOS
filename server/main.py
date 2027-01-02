@@ -27023,7 +27023,7 @@ async def _luot_quy_trinh(store, conv_sid, user_message, brain, slug, emit, resu
     else:
         loi = kq["loi"] or {}
         text = workflow_chat.tin_loi(loi.get("i"), loi.get("agent", ""), loi.get("content", ""), loi.get("result", ""))
-    await emit({"type": "stream", "content": text})
+    await emit({"type": "stream", "content": text, "whole": True})     # the stored answer: no `response` follows it
     await _persist_turn(store, conv_sid, brain, user_message, text, turn_started=t0)
     return text
 

@@ -817,7 +817,7 @@
     opening++; lanDung++;
     dongMenu();            // menu nổi của lần dựng trước neo vào <body>, không chết theo DOM cũ
     _phienTruoc = null;
-    S.sessionCuaPhien = {}; S.tienDo = {}; S.lanChay = {}; S.waits = null;
+    S.sessionCuaPhien = {}; S.tienDo = {}; S.lanChay = {}; S.waits = null; S.askedChat = null;
     S.agents = []; S.workflows = []; daTai = false;
     el.innerHTML =
       '<div class="wspage" id="wsPage">' +
@@ -991,7 +991,7 @@
     }).catch(function () {
       clearTimeout(slow);
       if (!isCurrent()) return;
-      if (pendingCommand) { pendingCommand.resolve(false); pendingCommand = null; }
+      if (pendingCommand) { pendingCommand.resolve(false); S.askedChat = pendingCommand; pendingCommand = null; }     // Retry opens it
       showListError(t("ws.err_list"));
     });
   }
@@ -2003,7 +2003,7 @@
     chatReady(false); veGiua(item);
     // The reads below belong to this open, not to the chat that is leaving the screen (fetch-gop.js endMoment).
     try { if (window.JavisFetchGop && window.JavisFetchGop.endMoment) window.JavisFetchGop.endMoment("chat"); } catch (e) {}
-    S.askedChat = item && sidChiDinh ? { slug: item.slug, sid: sidChiDinh } : null;     // what Retry opens (lamLai)
+    S.askedChat = item && sidChiDinh ? { kind: S.loai, slug: item.slug, sid: sidChiDinh, resolve: function () {} } : null;     // what Retry opens (lamLai)
     if (!item) return false;
     var still = function () { return active && ticket === opening && conDangXem(item); };
     // 2026-11-08 (customer report: "chỉ bấm vào chat là không được"): the chat box stays locked until this open ends,
@@ -2161,9 +2161,7 @@
     clearOpenError();
     // A partner asked for from a link (openCommand) while the list hung still opens, not the default one.
     if (pendingCommand) { var cmd = pendingCommand; pendingCommand = null; selectCommand(cmd); return; }
-    chonSan();
-    var it = dangChon();
-    if (asked && it && it.slug === asked.slug) { veTrai(); moPhien(it, false, asked.sid); return; }
+    if (asked && (asked.kind === "workflow" ? S.workflows : S.agents).some(function (x) { return x.slug === asked.slug; })) { selectCommand(asked); return; }
     chonSan(); veTrai(); chonMacDinh();
   }
   // `nhac` = câu thay cho lời mời chọn mục, dùng khi danh sách rỗng (chưa có gì để chọn cả).
@@ -2537,7 +2535,7 @@
     var w = waitsNow(), A = window.JavisWorkflowApproval;
     if (!w) return "";
     return (w.said ? '<div class="ws-wait" role="status" tabindex="-1">' + esc(w.said) + "</div>" : "") + w.list.map(function (x) {
-      return '<div class="ws-wait" tabindex="-1">' + A.bodyHtml(x) + (x.error ? '<p class="wfa-err" role="alert">' + esc(x.error) + "</p>" : "") +
+      return '<div class="ws-wait" tabindex="-1" data-card="' + esc(x.run_id) + '">' + A.bodyHtml(x) + (x.error ? '<p class="wfa-err" role="alert">' + esc(x.error) + "</p>" : "") +
         '<div class="wfa-acts">' + A.buttonsHtml(x, x.busy, true) + "</div></div>";
     }).join("");
   }
@@ -2545,7 +2543,7 @@
   // card. Never on another button: Enter pressed twice must not approve the next step.
   function waitFocus() {
     var at = document.activeElement, host = S.el && S.el.querySelector("#wsSteps");
-    return at && host && host.contains(at) ? (at.dataset.wfa ? '[data-run="' + at.dataset.run + '"][data-wfa="' + at.dataset.wfa + '"]' : "said") : "";
+    return at && host && host.contains(at) ? (at.dataset.wfa ? '[data-run="' + at.dataset.run + '"][data-wfa="' + at.dataset.wfa + '"]' : at.dataset.card ? '[data-card="' + at.dataset.card + '"]' : "said") : "";
   }
   function backTo(held) {
     var host = held && S.el && S.el.querySelector("#wsSteps");

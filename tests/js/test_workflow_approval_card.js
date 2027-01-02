@@ -199,6 +199,23 @@ async function today() {
   give({ agents: [], workflows: [Object.assign({ status: "active" }, FLOW)] }); await settle(); await settle();
   check("the chat of the link opens, and no other", got.join() === "s2" && p.box.JavisSessions.current() === "s2", got);
 
+  // ───────────── a link, and the list does not load ─────────────
+  p = chat(); got.length = 0;
+  p.srv.chat = false; p.srv.lists = { error: "busy" };
+  p.box.JavisSessions.open = async (id) => { got.push(id); p.show(id); };
+  p.S.agents = []; p.W.render(p.el); p.W.openCommand("workflow", "dang-bai", "s2"); await settle(); await settle();
+  check("the list failed: the page says so", !got.length && !!p.el.querySelector("#wsRetry"), got);
+  p.srv.lists = { agents: [{ slug: "lan", name: "Lan" }], workflows: [Object.assign({ status: "active" }, FLOW, { slug: "khac", name: "Khác" }), Object.assign({ status: "active" }, FLOW)] };
+  p.el.querySelector("#wsRetry").onclick(); await settle(); await settle();
+  check("Retry opens the partner and the chat of the link", got.join() === "s2" && p.S.loai === "workflow" && p.S.chon.workflow === "dang-bai", [got, p.S.loai, p.S.chon]);
+
+  // ───────────── the keyboard in the second of two cards ─────────────
+  p = chat(); p.srv.waits = [wait("r1"), wait("r2", { node: "gui" })];
+  await p.W.loadWaits("s1");
+  const second = () => p.el.querySelector('[data-card="r2"]');
+  second().focus(); await p.event({ type: "step_start", i: 0, agent: "Lan" });
+  check("it stays in the second card", p.doc.activeElement === second());
+
   // ───────────── leaving the page from a tab of its header ─────────────
   p = chat();
   const tab = p.doc.body.appendChild(p.doc.createElement("button")), chatBox = p.doc.body.appendChild(p.doc.createElement("textarea"));

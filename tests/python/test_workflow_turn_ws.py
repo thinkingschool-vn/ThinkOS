@@ -60,6 +60,7 @@ check("tin tra loi co dong dau + ket qua", text.startswith("Lần chạy #1 · 1
 check("emit status, wf_event, stream (khong turn_done: closure lo)",
       [f["type"] for f in fr].count("status") == 1 and any(f["type"] == "wf_event" for f in fr)
       and fr[-1]["type"] == "stream" and fr[-1]["content"] == text)
+check("the page is told that this is the whole answer", fr[-1].get("whole") is True)
 msgs = store.get_messages(sid)
 check("phien luu tin assistant", msgs[-1]["role"] == "assistant" and msgs[-1]["content"] == text)
 check("lan dau khong noi ket qua truoc", goi[0]["input"] == "viết về A" and goi[0]["source"] == "web"

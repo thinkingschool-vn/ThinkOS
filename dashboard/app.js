@@ -1247,6 +1247,11 @@ function _resumeSauNgu(force) {
   try { connect(); } catch (e) {}   // đã có chốt chống trùng, gọi thừa vô hại
   // Socket còn sống thì tin đã đến khung hiện tại: giữ nguyên DOM, vị trí đọc và ô đang gõ.
   // Chỉ đồng bộ từ server khi socket đứt hoặc trang trở về từ bfcache.
+  if (_isOpening(1 / 0)) {
+    // The read of the chat on its way died in its sleep: that open goes on with a fresh one.
+    _phienDangTai.delete(_opening.id);
+    _opening.at = Date.now(); _opening.read = _taiPhien(_opening.id); _opening.again();
+  }
   if (savedSessionId && (force || !socketConSong)) {
     try { if (!_isOpening()) openStoredSession(savedSessionId); } catch (e) {}
   } else if (savedSessionId && turns[savedSessionId] && turns[savedSessionId].running) {
@@ -1591,6 +1596,7 @@ function handleMessage(data) {
   } else if (data.type === "stream") {
     if (!t) return;
     t.text += (data.content || "");
+    if (data.whole) t.whole = true;
     if (isActive) {
       petReact("viet");   // chữ trả lời đang chảy về: linh vật chuyển từ nghĩ sang cắm cúi viết
       if (!t.bubble) { t.bubble = createStreamingBubble(); showActivity(Icons.msg("pen-line", window.t("app.act_writing"))); }
@@ -1773,17 +1779,14 @@ function handleMessage(data) {
     if (t) t.running = false;
     steerActs("disarmGoal", sid);
     setSessionRunning(sid, false);
-    // Chip "Đang soạn câu trả lời..." phải TẮT ở đây chứ không chỉ ở nhánh `response`: lượt
-    // của phiên quy trình (trang Cộng sự) kết thúc bằng `stream` + `turn_done`, không có
-    // `response` nào, nên trước đây chip đứng lại đếm giờ mãi dù kết quả đã in xong. Gọi thêm
-    // một lần ở đây vô hại với lượt thường - hideActivity() là thao tác không cộng dồn.
+    // The "writing" chip goes here too: a workflow's turn ends without `response`. Harmless for the others.
     if (isActive) { hideActivity(); veKhoiBuoc(t, false); syncActiveUI(); runActions(turn.turnDone()); cum.reset(); }
     // T2: bong bóng hay mã tin còn chờ ghép của lượt này chỉ sống thêm một quãng ngắn (xem chat-reactions.js).
     try { if (window.JavisChatReactions) window.JavisChatReactions.turnDone(sid); } catch (e) {}
     // Lượt vừa xong có thể đã tạo hay cài skill, agent, workflow: menu "/" lần tới nạp lại, không dùng bản cũ.
     try { if (window.JavisSlash && window.JavisSlash.boCache) window.JavisSlash.boCache(); } catch (e) {}
     // A workflow's turn has no `response`: keep its text here, or the kept copy of the chat always looks behind.
-    if (isActive && t && t.text && !t.rec && !t.errored && !t.cancelPending) recordTurn("javis", t.text, null, null, t.buoc);
+    if (isActive && t && t.whole && (convo[convo.length - 1] || {}).text !== t.text) recordTurn("javis", t.text, null, null, t.buoc);
     if (sid) delete turns[sid];
     if (isActive && _tinChoLuot) guiTinCho();   // câu người dùng chen ngang: lượt cũ dừng hẳn rồi thì gửi
     if (isActive) guiCauChoLuot();               // câu nói lúc đang trả lời (cuộc gọi): gửi nếu loa đã im
@@ -1799,7 +1802,7 @@ function handleMessage(data) {
     try { if (window.JavisLenh) window.JavisLenh.hetLuot(sid); } catch (e) {}
     // The likely next message in the empty box (chat-suggest.js). Not during a voice call: nobody types there.
     try {
-      if (isActive && chatSuggest && !handsFreeActive() && (!t || t.rec || !t.text) && convo.length && convo[convo.length - 1].role === "javis") {
+      if (isActive && chatSuggest && !handsFreeActive() && !(t && t.whole) && convo.length && convo[convo.length - 1].role === "javis") {
         const _want = sid;
         chatSuggest.request(convo.slice(-6).map(m => ({ role: m.role === "user" ? "user" : "assistant", text: m.text })))
           .then(() => { if (savedSessionId !== _want) dropSuggest(); });
@@ -2877,8 +2880,8 @@ async function taiTinCu() {
 // Phiên hội thoại lưu DB (panel Lịch sử - sessions-ui.js gọi qua window.JavisSessions)
 // ============================================
 let sessionOpenSeq = 0;
-let _opening = 0;   // ticket of the chat still on its way: the chat asked for wins over the one on screen
-function _isOpening() { return !!_opening && _opening === sessionOpenSeq; }
+let _opening = null;   // the chat still on its way: the chat asked for wins over the one on screen, for STALE_MS
+function _isOpening(ms = 10000) { return !!_opening && _opening.n === sessionOpenSeq && Date.now() - _opening.at < ms; }
 
 // ---- Bộ nhớ đệm phiên đã mở (2026-11-05) ----------------------------------------------------
 // Đổi qua lại giữa các cuộc chat trước đây luôn chờ một chuyến mạng (qua Cloudflare 150-400ms, lúc máy chủ bận
@@ -2938,9 +2941,7 @@ function _vanTayPhien(sess) {
 }
 // `ahead`: nobody waits for this chat (warmed, or refreshed off screen): kept out of the next switch's batch (aside).
 function _taiPhien(id, ahead) {
-  // #1213: a load still in flight after STALE_MS is not handed out again. Retry on the Partners page used to join the
-  // very read that was hanging, so it hung too; now it asks the server afresh (the old read, if it ever answers, still
-  // fills the cache).
+  // #1213: a load still in flight after STALE_MS hangs: ask afresh. If it ever answers, it still fills the cache.
   const STALE_MS = 10 * 1000;
   const cur = _phienDangTai.get(id);
   if (cur && Date.now() - (cur.at || 0) < STALE_MS) return cur;
@@ -2999,8 +3000,7 @@ async function openStoredSession(id, stillCurrent, opts) {
   _hideOpenNotice();
   _quenPhienNeuDoi();
   const conHieuLuc = () => ticket === sessionOpenSeq && (!stillCurrent || stillCurrent());
-  // Performance (2026-11-05): a chat the caller has JUST created (Partners page, New conversation) has no messages,
-  // so asking the server for them was a second round trip in a row for nothing. Draw it empty right away.
+  // A chat the caller has just created has no messages: draw it empty without asking the server.
   if (opts && opts.empty) {
     const rong = { messages: [], has_more: false, brain: currentBrainPath() };
     _ghiCachePhien(id, rong);
@@ -3011,13 +3011,13 @@ async function openStoredSession(id, stillCurrent, opts) {
   // leave together in one batch from the second switch on (fetch-gop.js visit).
   try { if (window.JavisFetchGop && window.JavisFetchGop.visit) window.JavisFetchGop.visit("chat", { sid: id }); } catch (e) {}
   // Có bản trong bộ nhớ: vẽ ngay, rồi so với bản mới.
-  _opening = ticket;
   let daCo = _docCachePhien(id);
   const fresh = _taiPhien(id);   // the server is asked at once, whatever is kept
+  const me = _opening = { n: ticket, id, at: Date.now(), read: fresh, again() {} };
   if (!daCo && _keptChatsLoading) {
     // Just after a reload the kept copies may still be on their way from IndexedDB: take whichever comes first.
     await Promise.race([_keptChatsLoading, fresh.catch(() => {})]);
-    if (!conHieuLuc()) { if (_opening === ticket) _opening = 0; return; }
+    if (!conHieuLuc()) { if (_opening === me) _opening = null; return; }
     daCo = _docCachePhien(id);
   }
   let veRoi = "";
@@ -3030,7 +3030,11 @@ async function openStoredSession(id, stillCurrent, opts) {
   // line under the chat, with a Retry button. A late answer still lands and removes the line.
   const slow = setTimeout(() => { if (conHieuLuc()) _showOpenNotice(id, daCo ? "stale" : "slow"); }, _OPEN_SLOW_MS);
   try {
-    const sess = await fresh;
+    let sess, r;
+    do {   // _resumeSauNgu may put a new read in the place of a dead one
+      r = me.read;
+      sess = await Promise.race([r, new Promise(ok => { me.again = ok; })]).catch(e => { if (r === me.read) throw e; });
+    } while (r !== me.read);
     if (!conHieuLuc()) return;
     if (!sess || sess.error) {
       if (sess && sess.error === "not found") {
@@ -3049,7 +3053,7 @@ async function openStoredSession(id, stillCurrent, opts) {
   } catch (e) {
     // Network gone after fetch-gop.js's retries, or an HTML error page instead of JSON.
     if (conHieuLuc()) _showOpenNotice(id, daCo ? "stale" : "failed");
-  } finally { clearTimeout(slow); if (_opening === ticket) _opening = 0; }
+  } finally { clearTimeout(slow); if (_opening === me) _opening = null; }
 }
 
 // The line that says a chat could not be brought up to date (see openStoredSession). `kind`:
