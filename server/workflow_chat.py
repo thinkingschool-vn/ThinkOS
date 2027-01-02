@@ -65,8 +65,11 @@ def tin_xong(so_lan: int, so_buoc: int, giay: int, ket_qua: str) -> str:
                          f"Run #{int(so_lan)} · {int(so_buoc)} steps · {int(giay)} seconds\n\n{than}")
 
 
-def tin_loi(i: Optional[int], agent: str, loi: str) -> str:
+def tin_loi(i: Optional[int], agent: str, loi: str, made: str = "") -> str:
+    """`made`: the text the run did finish, when another of its steps failed."""
     loi = str(loi or "").strip() or localefmt.chu("không rõ lý do", "reason unknown")
+    if made:
+        loi += "\n\n" + localefmt.chu("Phần đã làm xong:", "What was finished:") + "\n\n" + made
     if i is None:
         return localefmt.chu(f"Quy trình dừng vì lỗi: {loi}", f"The workflow stopped on an error: {loi}")
     ten = f" ({agent})" if agent else ""
@@ -128,6 +131,8 @@ async def chay(events, emit: Callable[[dict], Awaitable[None]]) -> Dict[str, Any
                              "agent": str(ev.get("agent") or agent_cua_buoc.get(
                                  i_loi if i_loi is not None else -1, "")),
                              "content": str(ev.get("content") or "")}
+                if ev.get("result"):
+                    kq["loi"]["result"] = str(ev["result"])
                 da_ket = True
             elif t == "wait_user":
                 kq["trang_thai"] = "waiting"

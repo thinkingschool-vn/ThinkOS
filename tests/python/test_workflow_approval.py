@@ -282,6 +282,7 @@ async def main_flow(one):
     for _ in range(2):
         await decide(one, (await waits(one, run_id=two["id"]))[0])
         await settled()
+    check("the text it did finish is kept in the record and in the chat", runs.lay(two["id"])["output"] == "Xong z" and "Xong z" in words(sid)[-1], (runs.lay(two["id"]), words(sid)[-1]))
     check("a chat says it too", "không xong" in words(sid)[-1] and runs.lay(two["id"])["status"] == "error", words(sid)[-2:])
 
     # ───────────── the workflow was edited while it waited ─────────────
@@ -405,6 +406,9 @@ async def restarts(one):
     await decide(one, (await waits(one, run_id=untouched["id"]))[0], decision="stop")
 
 
+VI_RESTART = json.loads((ROOT / "dashboard" / "i18n" / "vi.json").read_text(encoding="utf-8"))["wfa.restart"]      # what the button sends
+
+
 async def quiet():
     return True, ""
 
@@ -453,6 +457,10 @@ async def kanban(one):
     for name, h in (("a program on this machine", {}), ("another site", {"Sec-Fetch-Site": "cross-site"})):
         r = await answer(tid, headers=h)
         check(f"{name} cannot approve the job", r.status_code == 403 and r.json()["code"] == "approve_on_page", r.text)
+    r = await answer(tid, "Viết ngắn hơn", wait="")
+    check("nor is any other answer that does not say which step it was written for", r.status_code == 403 and "Nhiệm vụ" in r.json()["error"], r.text)
+    r = await answer(tid, "Viết ngắn hơn", wait="rt_x:duyet")
+    check("nor one written for another step", r.status_code == 409 and feature.store.get_task(tid)["status"] == "blocked", r.text)
     r = await answer(tid, wait="")
     check("an approval from a box that shows no step is not taken, with the place to approve", r.status_code == 403 and "Hôm nay" in r.json()["error"], r.text)
     view = (await waits(one, wait=asks(tid)["wait"]))[0]
@@ -489,12 +497,21 @@ async def kanban(one):
           and not asks(tid).get("wait"), (task, steps[len(ran):]))
 
     # Only the words for it run the workflow again.
-    for said, again in (("đã gửi rồi", False), ("đừng chạy lại", False), ("chạy lại", True)):
+    first = asks(tid)["text"]
+    check("the step that was cut is not named as done, and the card has the button to run again", '"dang"' not in first and asks(tid).get("restart") is True, asks(tid))
+    for said, again in (("đã gửi rồi", False), ("Xong rồi, không cần phải chạy lại", False), (VI_RESTART, True)):
         ran = list(steps)
         await answer(tid, said)
         task = await work(tid)
         check(f"'{said}': " + ("runs from the start" if again else "starts nothing and asks again"), (steps[len(ran):] == ["soan"]) == again and (steps == ran) != again
               and bool(asks(tid).get("wait")) == again, (steps[len(ran):], task["metadata"]["qa"][-2:]))
+        if not again:
+            check("with the same question, once, and that nothing was run", first in asks(tid)["text"] and asks(tid)["text"].count("chưa chạy lại gì") == 1 and asks(tid)["restart"], asks(tid))
+            moved = await one.post("/kanban/task/retry", data={"id": tid, "brain": B}, headers=PAGE)
+            check("Retry brings the same question back too", moved.status_code == 200, moved.text)
+            if feature.store.get_task(tid)["status"] == "ready":
+                await work(tid)
+            check("... and runs nothing", first in asks(tid)["text"] and asks(tid).get("restart") is True and steps == ran, (asks(tid), steps[len(ran):]))
 
     async def gated(name, slug=SLUG):
         tid = feature.store.enqueue(root, name, name, capability="files", status="ready", route=f"wf:{slug}")
@@ -509,6 +526,7 @@ async def kanban(one):
     ran = list(steps)
     task = await work(tid)
     check("the job asks, naming the failed step", task["status"] == "blocked" and '"a"' in asks(tid)["text"] and "chạy lại" in asks(tid)["text"] and steps[len(ran):] == ["z"], (task, steps[len(ran):]))
+    check("it names the approved step that worked, and keeps the finished text", '"z"' in asks(tid)["text"] and '"c"' not in asks(tid)["text"] and "Xong z" in asks(tid)["did"], asks(tid))
     tid, run = await gated("Bài kiểm")
     await answer(tid)
     await work(tid)

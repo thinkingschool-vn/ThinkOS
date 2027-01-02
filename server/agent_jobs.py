@@ -464,6 +464,9 @@ def ask_of(task: dict) -> dict:
         wait = qa[-1].get("wf_wait") if qa and not qa[-1].get("a") else None
         if isinstance(wait, dict) and wait.get("node"):
             out["wait"] = task_store.wait_id(wait)
+        # The question is whether to run the whole workflow again: the card has a button for it.
+        if qa and not qa[-1].get("a") and qa[-1].get("wf_restart"):
+            out["restart"] = True
     elif st == "blocked" and block == ACCEPTANCE_FAILED:
         out.update(kind="check", points=check_points(meta, reason), did=plain_did(result),
                    retried=int(meta.get("acceptance_fixes") or 0) > 0)

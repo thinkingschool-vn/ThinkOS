@@ -164,6 +164,20 @@ def test_only_the_owners_page_approves(tmp_path):
     assert [c[0] for c in calls] == ["run", "run"]
 
 
+def test_only_the_command_itself_restarts():
+    import json
+
+    from workflow_approval import asks_to_restart
+    words = [json.loads((ROOT / "dashboard" / "i18n" / f"{x}.json").read_text(encoding="utf-8"))["wfa.restart"] for x in ("vi", "en")]
+    for yes in (*words, "chạy lại", "Chạy lại.", "CHẠY LẠI!", "chay lai", "làm lại từ đầu", "ok chạy lại", "OK, chạy lại đi", "chạy lại nhé", "chạy lại giúp tôi",
+                "chạy lại cả quy trình từ đầu nhé", "run again", "Run it again, please", "rerun", "restart", "start over", "ok, restart from the start"):
+        assert asks_to_restart(yes), yes
+    for no in ("khỏi chạy lại", "không cần phải chạy lại", "Xong rồi, không cần phải chạy lại", "đừng có mà chạy lại", "đừng chạy lại", "tôi đã chạy lại bằng tay rồi",
+               "huỷ, chạy lại làm gì", "chạy lại có gửi trùng không?", "chạy lại?", "No need to run again, it was sent", "you don't need to run it again", "cannot run again",
+               "I already restarted it by hand", "Chưa xong, chạy lại", "chạy lại, viết ngắn hơn", "đã gửi rồi", "ok", "đi", "", None):
+        assert not asks_to_restart(no), no
+
+
 def test_what_counts_as_a_plain_approval():
     for yes in ("Duyệt", "duyệt V006.", "Duyệt V006", "ok", "OK!", "Đồng ý", "đạt", "approve", "chạy tiếp"):
         assert la_loi_duyet(yes), yes

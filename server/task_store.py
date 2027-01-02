@@ -1948,7 +1948,7 @@ class TaskStore:
                     if not qa or qa[-1].get("a") or (qa[-1].get("wf_wait") or {}).get("task_id") != run_task_id:
                         continue
                     asked = {k: v for k, v in qa[-1].items() if k != "wf_wait"}
-                    meta["qa"] = [*qa[:-1], {**asked, "q": question[:QA_TEXT_MAX], "wf_restart": True}]
+                    meta["qa"] = [*qa[:-1], {**asked, "q": question[:QA_TEXT_MAX], "wf_restart": question}]
                     self._db.execute("UPDATE tasks SET metadata_json=?, block_reason=?, result=?, updated_at=? WHERE id=?",
                                      (_json(meta), question[:QA_TEXT_MAX], f"[[NEEDS_INPUT]] {question}", now(), row["id"]))
                     self._event(row["id"], "blocked", question[:500])

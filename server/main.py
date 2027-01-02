@@ -19387,6 +19387,9 @@ def _graph_failed_step(canary, graph, result):
     if node is not None:
         meta = node.metadata or {}
         event.update(i=int(meta.get("legacy_index", meta.get("declared_index", 0)) or 0), agent=str(node.agent or ""))
+    out = nodes.get(getattr(graph, "output_node_id", "")) or {}
+    if out.get("status") == "COMPLETED" and out.get("output"):
+        event["result"] = str(out["output"])        # steps side by side: the text of the run is there all the same
     return event
 
 
@@ -19782,7 +19785,7 @@ async def _ghi_lich_su(gen, *, brain, slug, name, input, source, session_id, run
                 st.ket_thuc(rid, "waiting", task_id=str(ev.get("task_id") or ""))
             elif t == "error":
                 ket = "error"
-                st.ket_thuc(rid, "error", error=str(ev.get("content") or ""))
+                st.ket_thuc(rid, "error", error=str(ev.get("content") or ""), output=str(ev.get("result") or ""))
             elif t == "done":
                 ket = "done"
                 st.ket_thuc(rid, "done", output=str(ev.get("result") or ""))
@@ -19881,7 +19884,7 @@ async def _close_cut_workflow_runs():
         for r in rows:
             if r.get("source") == "kanban":
                 if r["status"] == "waiting" and r["tell"]:      # its job must not go on asking for an approval nobody can take
-                    await tasks_feature.wait_closed(r["task_id"], r["tell"])
+                    await tasks_feature.wait_closed(r["task_id"], _worked_steps(r["brain"], r["slug"], r["task_id"]))
             elif r["tell"] and not r.get("session_id"):
                 await _tell_about_run(r, r["tell"], urgent=True)    # without a chat it has no other way to say so
     except Exception as ex:  # noqa: BLE001 - never keep the server from starting
@@ -20031,6 +20034,10 @@ def _approval_refused(why) -> dict:
     return {"type": "error", "refused": why, "content": workflow_approval.refusal(why)}
 
 
+def _worked_steps(brain, slug, task_id) -> list:
+    return workflow_approval.worked_steps(_get_workflow_canary(brain).load_state(task_id), load_workflow_graph(brain, slug))
+
+
 async def _resume_job_workflow(brain, slug, task_id, node, tools=None, mode=None):
     """The Kanban worker's way on, for a job whose waiting step the owner approved on its card (TasksFeature.answer
     records that). The job does not hold the code: it is read here, and the same `accept` decides."""
@@ -20042,11 +20049,12 @@ async def _resume_job_workflow(brain, slug, task_id, node, tools=None, mode=None
     claim, why = _claim_approval(run, node, state.get("pending_code") or "", kanban=True)
     if why:
         # The approval was used already, whatever became of the run since.
-        yield _approval_refused(workflow_runtime.ALREADY_DECIDED if node in (state.get("approved_nodes") or []) else why)
+        yield {**_approval_refused(workflow_runtime.ALREADY_DECIDED if node in (state.get("approved_nodes") or []) else why),
+               "worked": workflow_approval.worked_steps(state, load_workflow_graph(brain, slug))}
         return
     async with contextlib.aclosing(_approved_events(claim, tools, mode)) as events:
         async for ev in events:
-            yield ev
+            yield {**ev, "worked": _worked_steps(brain, slug, task_id)} if ev.get("type") == "error" else ev
 
 
 # What the owner approved and runs now, kept so that no task is collected half-way.
@@ -20119,7 +20127,7 @@ async def _approved_alone(claim) -> None:
         wait, err = got["wait"] or {}, got["loi"] or {}
         text = (got["ket_qua"].strip() or localefmt.chu("Đã chạy xong.", "Finished.") if got["trang_thai"] == "done"
                 else workflow_chat.tin_cho_duyet(str(wait.get("node") or ""), str(wait.get("prompt") or ""), has_chat=False) if got["trang_thai"] == "waiting"
-                else workflow_chat.tin_loi(err.get("i"), err.get("agent", ""), err.get("content", "")))
+                else workflow_chat.tin_loi(err.get("i"), err.get("agent", ""), err.get("content", ""), err.get("result", "")))
         await _tell_about_run(run, text, urgent=got["trang_thai"] != "done")
     finally:
         turn_context.reset(bound)
@@ -27005,7 +27013,7 @@ async def _luot_quy_trinh(store, conv_sid, user_message, brain, slug, emit, resu
         text = workflow_chat.tin_cho_duyet(str(w.get("node") or ""), str(w.get("prompt") or ""))
     else:
         loi = kq["loi"] or {}
-        text = workflow_chat.tin_loi(loi.get("i"), loi.get("agent", ""), loi.get("content", ""))
+        text = workflow_chat.tin_loi(loi.get("i"), loi.get("agent", ""), loi.get("content", ""), loi.get("result", ""))
     await emit({"type": "stream", "content": text})
     await _persist_turn(store, conv_sid, brain, user_message, text, turn_started=t0)
     return text
