@@ -177,8 +177,9 @@
 .st-act-part { transition: opacity 120ms; }
 .st-act-part[aria-busy="true"] { opacity: 0.6; }
 .st-act-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.st-act h3 { margin: 28px 0 4px; }
-.st-act-all .st-attention h3 { margin-top: 12px; }
+.st-act .st-sub { font-size: 16px; line-height: 24px; }
+.st-act h3, .st-act .st-sub { margin: 28px 0 4px; }
+.st-act-all .st-attention .st-sub { margin-top: 12px; }
 .st-act .uk-error, .st-act-person .uk-error { margin-top: 12px; }
 .st-attn { list-style: none; }
 .st-attn .st-deed p { color: var(--text); overflow-wrap: anywhere; }
@@ -231,6 +232,10 @@
 .st-help dl { max-width: 720px; padding: 0 0 8px 16px; }
 .st-help dt { font-weight: 500; }
 .st-help dd { margin-bottom: 8px; color: var(--text2); }
+.st-chart .st-help { margin-top: 4px; }
+.st-days { font-variant-numeric: tabular-nums; }
+.st-days th, .st-days td { padding: 2px 32px 2px 0; text-align: left; font-weight: 400; }
+.st-days thead th { font-size: 14px; line-height: 20px; color: var(--text2); }
 
 @media (max-width: 860px) {
   .st-page { height: auto; min-height: 100dvh; padding-bottom: env(safe-area-inset-bottom); }
@@ -282,10 +287,12 @@
   .st-bars { gap: 1px; }
   .st-bars-few { gap: 6px; }
 }
-/* Four tabs and a button do not fit side by side: the button goes under them. */
+/* Tabs and button side by side when they fit, else the button goes under the tabs, as wide as the page. The line stays
+   under the tabs either way, so it is drawn and no border. */
 @media (max-width: 480px) {
-  .st-top { flex-wrap: wrap; gap: 0; padding: 4px 0 0; border-bottom: 0; }
-  .st-top .uk-tabs { flex: 1 0 100%; padding: 0 16px; border-bottom: 1px solid var(--border); }
-  .st-top .uk-btn { flex: 1; margin: 12px 16px 4px; }
+  .st-top { position: relative; flex-wrap: wrap; gap: 12px 0; padding: 4px 0 0; border-bottom: 0; }
+  .st-top::after { content: ""; position: absolute; top: 52px; left: 0; right: 0; border-top: 1px solid var(--border); }
+  .st-top .uk-tabs { flex: 999 0 auto; max-width: 100%; min-height: 49px; align-items: flex-end; padding: 0 16px; }
+  .st-top .uk-btn { flex: 1 0 auto; margin: 0 16px 4px; }
 }
 @media (prefers-reduced-motion: reduce) { .st-act-part { transition: none; } }

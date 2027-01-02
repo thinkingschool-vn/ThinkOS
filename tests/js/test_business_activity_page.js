@@ -58,6 +58,7 @@ const rowTexts = (p, n = 0) => p.host.querySelectorAll("table").filter((t) => /s
 const acts = (p) => p.s.asked.filter((u) => /activity/.test(u));
 
 (async () => {
+  const held = (s) => { const wait = []; s.activity = (url) => new Promise((r) => wait.push([url, (more, status) => r({ status, body: more })])); return wait; };
   // ---- the tab ----
   await check("the tab stands between teams and settings, for a manager too", async () => {
     const tabs = (p) => p.host.querySelectorAll("button").filter((b) => b.attrs.role === "tab").map((b) => b.attrs["data-k"]);
@@ -84,6 +85,8 @@ const acts = (p) => p.s.asked.filter((u) => /activity/.test(u));
   await check("no percent without a time before, with its sign else", async () => {
     const { P } = await open(made());
     assert.deepEqual([P.change(5, null), P.change(5, 0), P.change(null, 5), P.change(312, 264), P.change(95, 100), P.change(5, 5), P.change(999, 1000)], ["", "", "", "+18%", "-5%", "0%", "0%"]);
+    assert.deepEqual([P.change(312, 4, 5), P.change(312, 5, 5), P.change(50, 5, 5), P.change(51, 5, 5), P.change(6, 0.009, 0.01), P.change(0.02, 0.01, 0.01)], ["", "hơn 10 lần", "+900%", "hơn 10 lần", "", "+100%"], "a tiny base says nothing, a huge change only that it is huge");
+    const p = await open(made({ all: overview({ teams: [{ id: "kd", name: "Kinh doanh", ...SUMS, asks_before: 4, cost_before: 0.009 }] }) }), "#activity"); assert.ok(!/%|hơn 10/.test(rowTexts(p).find((t) => /^Kinh doanh/.test(t))));
   });
   await check("more and less look the same but for the sign", async () => {
     const look = async (before) => { const p = await open(made({ all: overview({ teams: [{ id: "kd", name: "Kinh doanh", ...SUMS, asks_before: before }] }) }), "#activity"); return p.host.querySelector(".st-delta"); };
@@ -110,6 +113,13 @@ const acts = (p) => p.s.asked.filter((u) => /activity/.test(u));
     for (const more of [{ untold: 1 }, { no_record: 1 }, { gone: { asks: 3, cost_usd: 0 } }]) assert.ok(!text(await open(made({ all: empty(more) }), "#activity")).includes(vi.act_none7), JSON.stringify(more));
     const p = await open(made({ all: empty() }), "#activity"); await press(p, "days-30"); assert.ok(text(p).includes(vi.act_none30));
   });
+  await check("days held back from a manager: never said to be unused, and why is said once under the table", async () => {
+    const all = (held) => { const a = empty({ teams: [{ id: "kd", name: "Kinh doanh", ...ZERO, held_back: held }] }); delete a.loose; delete a.total; delete a.gone; delete a.no_record; return a; };
+    const t = team({ days: week([0, 0, 0, 0, 0, 0, 0]), people: [member({ last_day: null, held_back: true }), member({ id: "b", name: "Bảo", last_day: null, held_back: false })] });
+    const p = await open(made({ all: all(true), team: t }, runs), "#activity/kd"); assert.ok(!text(p).includes(vi.act_none7)); assert.equal(text(p).split(vi.act_held).length, 2);
+    assert.ok(rowTexts(p, 1)[1].endsWith(vi.act_never_since), rowTexts(p, 1)[1]); assert.ok(rowTexts(p, 1)[2].endsWith(vi.act_never));
+    const q = await open(made({ all: all(false) }, runs), "#activity"); assert.ok(text(q).includes(vi.act_none7)); assert.ok(!text(q).includes(vi.act_held));
+  });
   await check("somebody in two teams: said under the table, and only then", async () => {
     assert.ok(!text(await open(made(), "#activity")).includes(vi.act_twice));
     assert.ok(text(await open(made({}, (st) => { st.people[0].teams = ["kd", "kt"]; }), "#activity")).includes(vi.act_twice));
@@ -123,6 +133,27 @@ const acts = (p) => p.s.asked.filter((u) => /activity/.test(u));
     const p = await open(made(), "#activity/kd"), fig = p.host.querySelector("figure"); assert.equal(fig.querySelector("tbody").querySelectorAll("tr").length, 7); assert.match(fig.querySelector("tbody").textContent, /26\/12.*45/);
     const bars = fig.querySelectorAll(".st-bar"); assert.equal(bars.length, 7); assert.equal(bars[2].style["--h"], "100%"); assert.equal(bars[1].style["--h"], "0%"); assert.equal(fig.querySelector(".st-bars").attrs["aria-hidden"], "true");
     assert.deepEqual(copy(p.P.bars(week([0, 0, 0, 0, 0, 0, 0]))).map((b) => b.height), [0, 0, 0, 0, 0, 0, 0]); assert.deepEqual(copy(p.P.bars(week())), []);
+  });
+
+  await check("the number of a day stands over its bar; of thirty days they are in a table anybody can open, and it stays open", async () => {
+    const p = await open(made(), "#activity/kd"); assert.deepEqual(p.host.querySelectorAll(".st-bar").map((b) => b.textContent), ["4", "0", "45", "9", "9", "1", "2"]); assert.equal(p.host.querySelector("figure").querySelectorAll("details").length, 0);
+    const days = Array.from({ length: 30 }, (_, i) => ({ day: "2026-12-" + String(i + 1).padStart(2, "0"), asks: i })), q = await open(made({ team: team({ days }) }), "#activity/kd");
+    const more = () => q.host.querySelector("figure").querySelector("details"); assert.ok(more().querySelector("summary").textContent.includes(vi.act_by_day)); assert.equal(more().querySelector("tbody").querySelectorAll("tr").length, 30); assert.equal(q.host.querySelector("figure").querySelectorAll("div.st-sr").length, 0);
+    more().open = true; more().fire("toggle"); q.P.redraw(); await settle(); assert.ok("open" in more().attrs);
+  });
+  await check("the help stays open when the numbers change", async () => {
+    const p = await open(made(), "#activity"), help = () => p.host.querySelector(".st-help"); assert.ok(!("open" in help().attrs)); help().open = true; help().fire("toggle"); await press(p, "days-30"); assert.ok("open" in help().attrs);
+  });
+  await check("people in no team: for the owner, and only when there is somebody", async () => {
+    assert.ok(text(await open(made(), "#activity")).includes(vi.act_loose)); assert.ok(!text(await open(made({ all: overview({ loose: { ...ZERO, members: 0 } }) }), "#activity")).includes(vi.act_loose));
+    const q = await open(made({}, runs), "#activity/-"); assert.ok(text(q).includes(vi.team_gone)); assert.ok(!acts(q).some((u) => /team/.test(u)));
+  });
+  await check("a last use on another day where the reader is: that day and hour together", async () => {
+    const at = Date.UTC(2026, 11, 20, 12) / 1000, p = await open(made({ team: team({ people: [member({ last_at: at })] }) }), "#activity/kd"); assert.match(rowTexts(p, 1)[1], /20\/12\/2026/); assert.ok(!/hôm nay/.test(rowTexts(p, 1)[1]));
+  });
+  await check("one heading under the other", async () => {
+    const order = (p) => p.host.all().filter((n) => /^h[1-4]$/.test(n.tag)).map((n) => Number(n.tag[1]));
+    for (const at of ["#activity", "#activity/kd", "#people/an"]) { const found = order(await open(made(), at)); assert.equal(found[0], 2, at); found.forEach((n, i) => assert.ok(!i || n <= found[i - 1] + 1, at + " " + found)); }
   });
 
   // ---- one team ----
@@ -160,13 +191,21 @@ const acts = (p) => p.s.asked.filter((u) => /activity/.test(u));
   // ---- what needs attention ----
   await check("each line has its words and its button", async () => {
     const p = await open(made({ all: overview({ attention: lines(...KINDS), attention_more: 4 }) }), "#activity"), li = p.host.querySelector(".st-attn").querySelectorAll("li");
-    assert.deepEqual(li.map((n) => n.querySelector("p").textContent), ["An đã hết hạn mức hôm nay.", "An chạm hạn mức 3 ngày trong kỳ này.", "An có 2 việc nền bị lỗi hoặc đang chờ trả lời.", "An gọi kết nối Bán hàng không thành 6 lần.",
+    assert.deepEqual(li.map((n) => n.querySelector("p").textContent), ["An đã hết hạn mức hôm nay.", "An chạm hạn mức 3 ngày trong kỳ này, theo hạn mức hiện tại.", "An có 2 việc nền bị lỗi hoặc đang chờ trả lời.", "An gọi kết nối Bán hàng không thành 6 lần.",
       "An chưa nhận lời mời từ 28/12.", "An vào từ 20/12 nhưng chưa dùng AI lần nào.", "An không dùng AI đã 20 ngày, lần cuối là 10/12.", "Ít nhất 14 ngày nay An chưa dùng AI."]);
     assert.deepEqual(li.map((n) => n.querySelector("button").textContent), ["Xem hạn mức", "Xem hạn mức", "Xem người này", "Xem người này", "Tạo link mới", "Xem người này", "Xem người này", "Xem người này"]);
     li.forEach((n) => assert.equal(n.querySelector("button").attrs["aria-describedby"], n.querySelector("p").attrs.id)); assert.match(text(p), /và 4 việc nữa/); assert.ok(!text(p).includes(vi.act_calm));
     assert.ok(text(await open(made(), "#activity")).includes(vi.act_calm));
     assert.deepEqual(["vi", "en"].map((lang) => { p.win.JavisI18n = { lang: () => lang, ready: () => true, locale: () => "en-US" }; return p.P.line({ ...lines(KINDS[3])[0], connection: "" }).text; }),
       ["An gọi một kết nối đã xóa không thành 6 lần.", "6 calls of An to a deleted connection failed."], "a connection without a name");
+    assert.match(p.P.line(lines(KINDS[1])[0]).text, /by the limit of now/); assert.match(p.P.line(lines(KINDS[4])[0]).text, /has not come in since 12\/28/);
+    for (const more of [{ untold: 1 }, { no_record: 1 }]) { const q = text(await open(made({ all: overview(more) }), "#activity")); assert.ok(!q.includes(vi.act_calm)); assert.ok(q.includes(vi.act_not_looked)); }
+    assert.ok(!text(await open(made(), "#activity")).includes(vi.act_not_looked));
+  });
+  await check("connections without a name are one line with their sum, and each line has a button of its own", async () => {
+    const gone = { ...KINDS[3], connection: "" }, p = await open(made({ all: overview({ attention: lines(gone, gone) }), team: team({ connections: [{ label: "", reads: 2, writes: 0, failed: 6 }, { label: "", reads: 1, writes: 3, failed: 0 }, { label: "Bán hàng", reads: 1, writes: 0, failed: 0 }] }) }), "#activity/kd");
+    assert.equal(text(p).split(vi.act_conn_gone).length, 2); assert.match(text(p), /Kết nối đã xóa 3 lần đọc, 3 lần ghi, 6 lần không thành/);
+    const keys = p.host.querySelector(".st-attn").querySelectorAll("button").map((b) => b.attrs["data-k"]); assert.equal(new Set(keys).size, 2);
   });
   await check("the kinds are those of the server", () => {
     const kinds = /^KINDS = \(([^)]*)\)/m.exec(read("attention.py"))[1].match(/\w+/g); assert.deepEqual([...new Set(KINDS.map((k) => k.kind))], kinds);
@@ -206,8 +245,30 @@ const acts = (p) => p.s.asked.filter((u) => /activity/.test(u));
     await go(); assert.equal(p.P.S.route.tab, "activity"); assert.equal(p.P.S.route.id, "kd"); assert.equal(focus(p), "act-person-an"); assert.ok(p.P.S.stepped); await go(); assert.equal(p.P.S.route.id, ""); assert.ok(!p.P.S.stepped);
   });
 
+  await check("the focus after trying again, after Forward, and after Back to numbers that are not there yet", async () => {
+    const s = made(), bad = () => ({ status: 500, body: { ok: false, code: "failed", error: "-" } }); s.activity = bad; const p = await open(s, "#activity"); s.activity = answers({});
+    const again = p.host.querySelectorAll("button").find((b) => b.textContent === "Thử lại"); again.focus(); again.click(); await settle(); assert.equal(focus(p), "days-7"); assert.ok(p.host.contains(p.doc.activeElement));
+    s.activity = (url) => (/team/.test(url) ? bad() : answers({})(url)); await press(p, "activity-kd"); s.activity = answers({}); const b = p.host.querySelector(".st-act-team").querySelectorAll("button").find((n) => n.textContent === "Thử lại"); b.focus(); b.click(); await settle(); assert.equal(focus(p), "detail");
+    const d = { win: { matchMedia: () => ({ matches: true }) }, later: [] }, q = await open(made(), "#activity", d); q.win.history.state = { via: null, steps: 1 }; q.win.location.hash = "#activity/kd"; q.win.on.popstate.forEach((f) => f({})); await settle(); assert.equal(focus(q), "detail", "Forward");
+    const t = made(), wait = held(t), r = await open(t, "#people/an", null, { via: { from: "#activity", key: "attn-jobs-an-", team: "kd" }, steps: 0 }); wait.length = 0; r.host.querySelector(".st-back").querySelector("button").click(); await settle();
+    assert.equal(r.win.location.hash, "#activity"); assert.equal(focus(r), "tab-activity", "something, while it loads"); wait.pop()[1](overview({ attention: lines(KINDS[2]) })); await settle(); assert.equal(focus(r), "attn-jobs-an-");
+  });
+  await check("... but not when the reader went somewhere else meanwhile", async () => {
+    const t = made(), wait = held(t), r = await open(t, "#people/an", null, { via: { from: "#activity", key: "attn-jobs-an-", team: "kd" }, steps: 0 }); wait.length = 0; r.host.querySelector(".st-back").querySelector("button").click(); await settle();
+    key(r, "tab-teams").focus(); wait.pop()[1](overview({ attention: lines(KINDS[2]) })); await settle(); assert.equal(focus(r), "tab-teams");
+  });
+  await check("a page loaded again on a phone still knows the views under it", async () => {
+    const d = { win: { matchMedia: () => ({ matches: true }) }, later: [] }, p = await open(made(), "#people/an", d, { via: { from: "#activity/kd", key: "act-person-an", team: "kd" }, steps: 2 }); let back = 0; p.win.history.back = () => back++;
+    p.host.querySelector(".st-back").querySelector("button").click(); assert.equal(back, 1);
+  });
+  await check("somebody or a team no longer there: the focus is on the way out, which a computer has too", async () => {
+    const p = await open(made({ team: team({ people: [member({ id: "weg", name: "Weg" }), member()] }) }), "#activity/kd"); await press(p, "act-person-weg"); assert.match(text(p), /không còn/); assert.ok(p.doc.activeElement === p.host.querySelector(".st-back").querySelector("button"));
+    p.doc.activeElement.click(); await settle(); assert.equal(focus(p), "act-person-weg"); p.s.activity = answers({}); await press(p, "act-person-an"); p.s.activity = answers({ team: team({ people: [] }) }); p.host.querySelector(".st-back").querySelector("button").click(); await settle(); assert.equal(focus(p), "detail", "the row is gone: the heading of the team");
+    const q = await open(made(), "#activity/zz"); assert.ok(text(q).includes(vi.team_gone)); await press(q, "act-close"); assert.equal(q.win.location.hash, "#activity");
+    for (const at of ["#activity/constructor", "#teams/constructor"]) { const r = await open(made(), at); assert.ok(text(r).includes(vi.team_gone), at); assert.ok(!acts(r).some((u) => /team/.test(u))); }
+  });
+
   // ---- which answer counts ----
-  const held = (s) => { const wait = []; s.activity = (url) => new Promise((r) => wait.push([url, (more, status) => r({ status, body: more })])); return wait; };
   const asks = (n) => overview({ teams: [{ id: "kd", name: "Kinh doanh", ...SUMS, asks: n }] });
   await check("a slow answer of 30 days does not replace the 7 days asked later", async () => {
     const s = made(), wait = held(s), p = await open(s, "#activity"); wait.shift()[1](asks(701)); await settle(); await press(p, "days-30"); await press(p, "days-7");
@@ -247,8 +308,16 @@ const acts = (p) => p.s.asked.filter((u) => /activity/.test(u));
 
   // ---- on the page of a person ----
   await check("a person's own page has their numbers, and asks only while it is open", async () => {
-    const p = await open(made(), "#people/an"); assert.deepEqual(acts(p), ["api/activity-team?id=kd&person=an&days=7"]); const part = p.host.querySelector(".st-act-person").textContent; assert.match(part, /^Hoạt động/); assert.match(part, /140/); assert.match(part, /2 đang chạy, 1 lỗi/); assert.match(part, /25 lần gọicó 1 lần không thànhBán hàng: 20 lần đọc, 4 lần ghi, 1 lần không thành/); assert.ok(!part.includes(vi.act_groups));
+    const p = await open(made(), "#people/an"); assert.deepEqual(acts(p), ["api/activity-team?id=kd&person=an&days=7"]); const part = p.host.querySelector(".st-act-person").textContent; assert.match(part, /^Mức dùng AI/); assert.match(part, /140/); assert.match(part, /2 đang chạy, 1 lỗi/); assert.match(part, /25 lần gọicó 1 lần không thànhBán hàng: 20 lần đọc, 4 lần ghi, 1 lần không thành/); assert.ok(!part.includes(vi.act_groups));
     const d = around(), q = await open(made(), "#people", d); assert.deepEqual(acts(q), [], "a phone shows the list only");
+  });
+  await check("... not again every half minute, but after a change and for another period", async () => {
+    const p = await open(made(), "#people/an"); await p.timers[0][0](); await settle(); assert.equal(acts(p).length, 1); await press(p, "days-30"); assert.equal(acts(p).length, 2); await p.reload(); assert.equal(acts(p).length, 3);
+  });
+  await check("... with what is not whole about them", async () => {
+    const one = (st) => { st.role = "manager"; st.people[0].teams = ["kd"]; st.people.forEach((x) => { delete x.sources; delete x.record; delete x.manages; }); };
+    const part = async (change) => (await open(made({ person: alone({ connections_from: "2026-12-26" }, { also_elsewhere: true, seen_from: "2026-12-28" }) }, change), "#people/an")).host.querySelector(".st-act-person").textContent;
+    const seen = await part(one); assert.ok(seen.includes(vi.act_elsewhere)); assert.match(seen, /Tính từ 28\/12/); assert.match(seen, /Kết nối: chỉ có từ ngày 26\/12/); assert.ok(!(await part(() => {})).includes(vi.act_elsewhere), "the owner sees all of it anyway");
   });
   await check("... and no section when it may not be seen, or there is nothing yet", async () => {
     const s = server(), p = await open(s, "#people/an"); assert.equal(p.host.querySelector(".st-act-person").textContent, ""); assert.ok(!/undefined|null/.test(text(p)));

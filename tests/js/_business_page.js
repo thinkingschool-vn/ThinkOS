@@ -15,6 +15,8 @@ const copy = (x) => JSON.parse(JSON.stringify(x));
 
 // ---- a small document: what the page needs of one and nothing more ----
 function fits(n, q) {
+  const over = q.trim().split(" ").slice(0, -1).join(" ");
+  if (over) { let p = n.parent; while (p && !fits(p, over)) p = p.parent; if (!p) return false; }
   const m = /^([a-z0-9]*)((?:\.[\w-]+)*)(?:\[([\w-]+)(?:="([^"]*)")?\])?(?::[\w-]+)?$/.exec(q.trim().split(" ").pop());
   return !!m && (!m[1] || n.tag === m[1]) && m[2].split(".").filter(Boolean).every((c) => (n.attrs.class || "").split(" ").includes(c))
     && (!m[3] || (m[3] in n.attrs && (m[4] === undefined || n.attrs[m[3]] === m[4])));
@@ -72,10 +74,11 @@ function around() {
   const run = async () => { while (later.length) later.shift()(); await settle(); };
   return Object.assign(top, { win, later, settle: run, back: async () => { assert.ok(top.at > 0, "Back leaves the app"); go(-1); await run(); } });
 }
-async function open(s = server(), hash = "#people/an", phone = null) {
+// `state`: what the browser kept in the history, as after loading the page again.
+async function open(s = server(), hash = "#people/an", phone = null, state = null) {
   const { doc, host } = document_(), timers = [], win = { on: {} };
   const answer = (status, d) => Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(copy(d)) });
-  Object.assign(win, { document: doc, location: { hash, origin: "https://x.example", host: "x.example" }, navigator: {}, history: { state: null, replaceState: (a, b, h) => { win.history.state = a; win.location.hash = h; }, pushState: (a, b, h) => { win.history.state = a; win.location.hash = h; win.pushed++; } },
+  Object.assign(win, { document: doc, location: { hash, origin: "https://x.example", host: "x.example" }, navigator: {}, history: { state, back() {}, replaceState: (a, b, h) => { win.history.state = a; win.location.hash = h; }, pushState: (a, b, h) => { win.history.state = a; win.location.hash = h; win.pushed++; } },
     parent: phone && phone.win, pushed: 0, matchMedia: () => ({ matches: !!phone, addEventListener() {} }), addEventListener(t, f) { (win.on[t] = win.on[t] || []).push(f); }, scrollTo() {}, JavisUiKit: { toast() {} } });
   const ctx = { window: win, document: doc, console, Promise, Object, setTimeout: (f) => (phone ? phone.later.push(f) : 0), FormData: class { append() {} }, encodeURIComponent,
     setInterval: (f, ms) => { timers.push([f, ms]); }, fetch: (url, o) => {

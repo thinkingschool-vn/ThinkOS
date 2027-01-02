@@ -172,7 +172,7 @@ LOG = [use("an", 70), use("an", 6, "t1"), use("an", 6, "t1"), use("an", 0, "t2",
 usage(*LOG)
 week = overview()
 BY_HAND = {"id": kd, "name": "Kinh doanh", "members": 4, "active": 2, "asks": 7, "asks_before": 2, "cost_usd": 3.0,
-           "cost_before": 1.0, "estimated": True, "plan_asks": 1, "unpriced_asks": 1}
+           "cost_before": 1.0, "estimated": True, "plan_asks": 1, "unpriced_asks": 1, "held_back": False}
 check("1. numbers equal a log counted by hand", by_name(week)["Kinh doanh"] == BY_HAND, by_name(week)["Kinh doanh"])
 check("1. a person in two teams is in both, and once in the total",
       (by_name(week)["Kinh doanh"]["asks"], by_name(week)["Nội dung"]["asks"], week["total"]["asks"],
@@ -247,6 +247,15 @@ check("2. work from before they came into this manager's team is not shown", (ha
 check("2. ... nor from the day they came in, nor in days, sums or connections",
       [d["asks"] for d in team("ql", kd)["days"]] == [1, 0, 0, 0, 1, 2, 1]
       and by_name(overview("ql"))["Kinh doanh"]["asks"] == 5 and ha["calls"] == 1, ha)
+flags = {(who, days): [t["held_back"] for t in overview(who, days)["teams"]] for who, days in (("", 7), ("ql", 7), ("ql2", 7))}
+check("2. ... which the overview says, by team and only to the manager", flags
+      == {("", 7): [False, False], ("ql", 7): [True], ("ql2", 7): [True, False]}, flags)
+check("2. ... and the row of the person", [(row_of(team(who, kd), uid)["held_back"]) for who, uid in (("ql", "ha"), ("ql", "an"), ("", "ha"))]
+      == [True, False, False])
+patch("ha", team_since={kd: ago(10, 10), nd: accounts.get("ha")["created"]})
+check("2. came in before the period: the period is whole, their time before that is still held back", (by_name(overview("ql"))
+      ["Kinh doanh"]["held_back"], row_of(team("ql", kd), "ha")["held_back"], row_of(team("ql", kd), "ha")["seen_from"]) == (False, True, ""))
+patch("ha", team_since={kd: ago(3, 10), nd: accounts.get("ha")["created"]})
 both = by_name(overview("ql2"))
 check("2. in two teams of one manager: a start for each", (both["Kinh doanh"]["asks"], both["Nội dung"]["asks"]) == (5, 5), both)
 check("2. a time before that is partly hidden is no comparison", (both["Kinh doanh"]["asks_before"],
@@ -436,6 +445,8 @@ OWNER_SEES = [("limit_today", "an", "limit", None), ("limit_days", "ha", "limit"
               ("connection", "ha", "person", "Kế toán"), ("connection", "an", "person", "Bán hàng"),
               ("connection", "binh", "person", "Kế toán"), ("not_joined", "moi", "new_link", None),
               ("never_used", "kin", "person", None), ("never_used", "ql", "person", None), ("quiet", "ql2", "person", None)]
+check("4. an account made in the period and put into the team that day holds nothing back", by_name(overview("ql"))["Kinh doanh"]["held_back"]
+      is False and row_of(team("ql", kd), "moi")["seen_from"] == day(5), team("ql", kd))
 check("4. who never came in is not waited for to be told, and has no numbers", overview()["untold"] == 0
       and row_of(team("", kd), "moi")["asks"] == 0 and overview()["total"]["cost_usd"] < 40)
 check("4. what the owner is shown", told_of("") == OWNER_SEES, told_of(""))

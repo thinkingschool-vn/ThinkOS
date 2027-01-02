@@ -12,7 +12,7 @@
   var LOOK_AGAIN_MS = 30000;
   var phone = root.matchMedia("(max-width: 860px)");
   // state: api/state; options: api/options, the owner's only; failed: why there is no state; notices: what has to be read.
-  var S = P.S = { state: null, options: null, owner: false, failed: null, notices: [], route: here(), stepped: 0, outs: [] };
+  var S = P.S = { state: null, options: null, owner: false, failed: null, notices: [], route: here(), stepped: steps(), outs: [] };
 
   P.ctx = function () { return Object.assign({ lang: P.lang() }, S.options, S.state); };
 
@@ -97,12 +97,14 @@
     var route = P.routeOf(root.location.hash), kept = root.history.state, via = kept && kept.via;
     return route.tab === "people" && route.id && via ? Object.assign({}, route, { via: via }) : route;
   }
+  function steps() { return (root.history.state && root.history.state.steps) || 0; }
   function before(route) { return route.via ? P.routeOf(route.via.from) : { tab: route.tab, id: "" }; }
   // How many views lie under this one.
   function depth(route) { return !route.id ? 0 : 1 + depth(before(route)); }
 
   P.go = function (route) {
     var was = depth(S.route), now = depth(route), into = phone.matches && now > was;
+    S.late = null;
     S.kept = null;              // a form of the page is left for good with its tab
     S.route = route;
     S.notices = S.notices.filter(function (n) { return n.kind !== "error"; });
@@ -120,6 +122,10 @@
     if (phone.matches) root.scrollTo(0, 0);
     else if (title) title.scrollIntoView({ block: "start" });
     if (title) title.focus({ preventScroll: true });
+    else Array.prototype.some.call(host.querySelectorAll(".st-detail button"), function (b) {     // nobody there: the way out
+      b.focus({ preventScroll: true });
+      return document.activeElement === b;
+    });
   }
   P.back = function () {
     if (S.stepped) root.history.back();
@@ -131,15 +137,29 @@
     focusRow(left);
   }
   function moved() {
-    var left = S.route, kept = root.history.state;
-    S.stepped = (kept && kept.steps) || 0;
+    var left = S.route;
+    S.stepped = steps();
     S.route = here();
     P.activity.stale();
     draw();
     if (left.id && depth(S.route) < depth(left)) focusRow(left);
+    else if (S.route.id) toDetail();
   }
   // What was left: the row it was opened with, or the button.
-  function focusRow(left) { focusOn(left.via ? left.via.key : { people: "person-", teams: "team-", activity: "activity-" }[left.tab] + left.id, true); }
+  // What is not there, or not yet (its numbers are still asked for): a place that is, and focusLate() tries again.
+  function focusRow(left) {
+    var key = left.via ? left.via.key : { people: "person-", teams: "team-", activity: "activity-" }[left.tab] + left.id;
+    if (focusOn(key, true)) return;
+    var at = S.route.id ? "detail" : "tab-" + S.route.tab;
+    focusOn(at, true);
+    S.late = { key: key, at: at };
+  }
+  // Numbers arrived. Not when the focus went somewhere else meanwhile.
+  P.focusLate = function () {
+    var late = S.late, at = document.activeElement;
+    if (!late) return;
+    if (!at || at.getAttribute("data-k") !== late.at || focusOn(late.key, true)) S.late = null;
+  };
 
   // ---- drawing ----
 
@@ -220,9 +240,10 @@
   function focusOn(key, show) {
     function find(k) { return Array.prototype.find.call(host.querySelectorAll("[data-k]"), function (n) { return n.getAttribute("data-k") === k; }); }
     var node = find(key) || (key.indexOf("attn-") === 0 ? find("attn") : null);
-    if (!node) return;
+    if (!node) return false;
     node.focus({ preventScroll: true });
     if (show) node.scrollIntoView({ block: "nearest" });
+    return true;
   }
   P.focusOn = focusOn;
   P.isPhone = function () { return phone.matches; };

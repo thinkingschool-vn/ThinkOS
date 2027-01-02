@@ -125,6 +125,11 @@ class _Seen:
                 found[cid] = [row[0], row[1] + n["reads"], row[2] + n["writes"], row[3] + n["failed"]]
         return found
 
+    @property
+    def held_back(self) -> bool:
+        """Is there a time of theirs before `start`. Not when the account was made on that day."""
+        return self.start > day_of(self.person.account["created"])
+
     @cached_property
     def last(self) -> tuple:
         """(the last day of any use or None, the time of it when it is known)."""
@@ -200,7 +205,9 @@ class _Page:
 
     def _sums(self, people: list, team_id: str) -> dict:
         seen, now, before = self._seen(people, team_id), set(self._days), set(self._before)
-        out = {"members": len(people), "active": None, **dict.fromkeys(
+        # `held_back`: a part of these days is not shown to the manager, so a 0 is no "never".
+        out = {"members": len(people), "held_back": any(one.held_back and one.start > self._days[0] for one in seen),
+               "active": None, **dict.fromkeys(
             ("asks", "asks_before", "cost_usd", "cost_before", "estimated", "plan_asks", "unpriced_asks"))}
         if self._readable("usage", "groups"):
             out["active"] = sum(1 for one in seen if one.sum("asks", now) or one.wrote(now))
@@ -210,13 +217,10 @@ class _Page:
         out["cost_usd"] = _usd(sum(one.sum("cost_usd", now) for one in seen))
         out["estimated"] = any(one.sum("estimated", now) for one in seen)
         # A time before of which a part is kept from the manager is nothing to compare with.
-        if self._compare and not any(self._hides_before(one) for one in seen):
+        if self._compare and not any(one.held_back and one.start > self._before[0] for one in seen):
             out["asks_before"] = sum(one.sum("asks", before) for one in seen) or None
             out["cost_before"] = _usd(sum(one.sum("cost_usd", before) for one in seen)) or None
         return out
-
-    def _hides_before(self, one: _Seen) -> bool:
-        return one.start > self._before[0] and one.start > day_of(one.person.account["created"])
 
     # ---- one team, or one person of it ----
 
@@ -254,7 +258,7 @@ class _Page:
             "jobs": dict(one.jobs) if one.jobs is not None and self._readable("background") else None,
             "last_day": last_day, **({"last_at": last_at} if self._who.owner else {}),
             "also_elsewhere": len(one.person.has.teams) > 1,
-            "seen_from": one.start if one.start > self._days[0] else "",
+            "seen_from": one.start if one.start > self._days[0] else "", "held_back": one.held_back,
         }
 
     # ---- connections ----

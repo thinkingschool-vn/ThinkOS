@@ -26,7 +26,7 @@
   }
 
   function detail(id) {
-    var team = P.S.state.teams[id], owner = P.S.owner;
+    var team = P.has(P.S.state.teams, id) && P.S.state.teams[id], owner = P.S.owner;
     if (!team) return P.empty(w("team_gone"));
     var members = membersOf(id), rows = P.teamRows(id, P.ctx()), managers = managerNames(team);
     return [

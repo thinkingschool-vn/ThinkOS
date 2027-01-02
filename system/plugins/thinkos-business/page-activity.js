@@ -8,13 +8,15 @@
   var P = root.ThinkStaff, el = P.el, w = P.w;
   var PERIODS = [7, 30];
   var JOBS = ["running", "waiting", "failed", "asks", "stopped_loops"];
-  var period = PERIODS[0], helpOpen = false;      // as long as the page is open
+  var LEAST_ASKS = 5, LEAST_USD = 0.01, MOST_TIMES = 10;      // a percent of less says nothing; of more, only "over 10 times"
+  var period = PERIODS[0], helpOpen = false, daysOpen = false;      // as long as the page is open
 
   // ---- numbers and days as text ----
 
-  // "+18%", or "" when there is nothing to compare with.
-  function change(now, before) {
-    if (typeof now !== "number" || !before) return "";
+  // "+18%", or "" when there is nothing to compare with, or less than `least`.
+  function change(now, before, least) {
+    if (typeof now !== "number" || !before || before < (least || 0)) return "";
+    if (now > before * MOST_TIMES) return w("act_times", { n: MOST_TIMES });
     var percent = Math.round((now - before) / before * 100) || 0;       // no "-0"
     return (percent > 0 ? "+" : "") + percent.toLocaleString(P.locale()) + "%";
   }
@@ -42,7 +44,7 @@
     return ago === 0 ? w("act_today") : ago === 1 ? w("act_yesterday") : date(day);
   }
   function lastUse(row, a) {
-    if (!row.last_day) return a.readable.usage && a.readable.groups ? w("act_never") : unread();
+    if (!row.last_day) return a.readable.usage && a.readable.groups ? w(row.held_back ? "act_never_since" : "act_never") : unread();
     if (!row.last_at) return when(row.last_day, a.to);
     var at = new Date(row.last_at * 1000), here = [at.getFullYear(), at.getMonth() + 1, at.getDate()].map(function (n) { return String(n).padStart(2, "0"); }).join("-");
     // A browser in another time zone may have another day for it: then its own day and time together.
@@ -50,15 +52,15 @@
       : when(row.last_day, a.to) + ", " + at.toLocaleTimeString(P.locale(), { hour: "2-digit", minute: "2-digit" });
   }
 
-  function asksCell(x) { return known(x.asks, function (n) { return [n.toLocaleString(P.locale()), delta(n, x.asks_before)]; }); }
-  function delta(now, before) {
-    var text = change(now, before);
+  function asksCell(x) { return known(x.asks, function (n) { return [n.toLocaleString(P.locale()), delta(n, x.asks_before, LEAST_ASKS)]; }); }
+  function delta(now, before, least) {
+    var text = change(now, before, least);
     return text ? el("span", { class: "st-delta" }, text, el("span", { class: "st-sr" }, " " + w("act_than_before"))) : null;
   }
   // Turns that cost nothing here or whose price is not known are never silently free.
   function costCell(x) {
     return known(x.cost_usd, function (n) {
-      return [el("span", { class: "st-usd" }, usd(n)), delta(n, x.cost_before), sub(x.plan_asks && count("plan", x.plan_asks)), sub(x.unpriced_asks && count("unpriced", x.unpriced_asks))];
+      return [el("span", { class: "st-usd" }, usd(n)), delta(n, x.cost_before, LEAST_USD), sub(x.plan_asks && count("plan", x.plan_asks)), sub(x.unpriced_asks && count("unpriced", x.unpriced_asks))];
     });
   }
   // `calls` went through, `failed` did not: the first number is both, so "0 calls" never stands beside failed ones.
@@ -88,11 +90,13 @@
     if (s.subject !== subject) Object.assign(s, { subject: subject, answer: null, error: null });
     s.box = el("div", { class: "st-act-part" });
     s.paint = function () {
-      var focused = s.box.contains(document.activeElement) && document.activeElement.getAttribute("data-k");
+      var had = s.box.contains(document.activeElement), focused = had && document.activeElement.getAttribute("data-k");
       s.box.setAttribute("aria-busy", s.busy ? "true" : "false");
       P.fill(s.box, draw(s.answer, s.error, s.error ? P.failed(s.error.error, function () { ask(s); }) : null),
         s.busy && s.answer ? el("p", { class: "st-sr", role: "status" }, w("loading")) : null);
-      if (focused) P.focusOn(focused);
+      // What had the focus is gone (the button to try again, a row): to the heading of the team, else to the period.
+      if (had && !(focused && P.focusOn(focused))) P.focusOn(name === "team" ? "detail" : "days-" + period);
+      if (!s.busy) P.focusLate();
     };
     s.path = path + "days=" + period;
     if (s.key !== key || s.stale) { s.key = key; ask(s); } else s.paint();
@@ -120,7 +124,8 @@
   function each(fn) { Object.keys(slots).forEach(function (name) { fn(slots[name]); }); }
   function forget() { each(function (s) { s.answer = null; if (s.box && s.box.isConnected) s.paint(); }); }
   function stale() { each(function (s) { s.stale = true; }); }
-  function look() { each(function (s) { if (s.box && s.box.isConnected && !s.asking) ask(s, true); }); }
+  // Not the numbers on a person's page: whoever reads their rights there did not ask for them every half minute.
+  function look() { each(function (s) { if (s !== slots.person && s.box && s.box.isConnected && !s.asking) ask(s, true); }); }
 
   // ---- parts of the views ----
 
@@ -167,19 +172,28 @@
       few ? null : el("div", { class: "st-axis", "aria-hidden": "true" }, [0, all.length >> 1, all.length - 1].map(function (i) {
         return el("span", {}, date(all[i].day));
       })),
-      el("div", { class: "st-sr" }, el("table", {}, el("caption", {}, w("act_per_day")),
-        el("thead", {}, el("tr", {}, el("th", { scope: "col" }, w("act_day")), el("th", { scope: "col" }, w("act_h_asks")))),
-        el("tbody", {}, all.map(function (b) {
-          return el("tr", {}, el("th", { scope: "row" }, date(b.day)), el("td", {}, b.asks.toLocaleString(P.locale())));
-        })))));
+      few ? el("div", { class: "st-sr" }, dayTable(all))
+        : el("details", { class: "st-help", open: daysOpen, on: { toggle: function (e) { daysOpen = e.target.open; } } },
+          el("summary", { "data-k": "act-by-day" }, w("act_by_day")), dayTable(all)));
+  }
+  function dayTable(all) {
+    return el("table", { class: "st-days" }, el("caption", { class: "st-sr" }, w("act_per_day")),
+      el("thead", {}, el("tr", {}, el("th", { scope: "col" }, w("act_day")), el("th", { scope: "col" }, w("act_h_asks")))),
+      el("tbody", {}, all.map(function (b) {
+        return el("tr", {}, el("th", { scope: "row" }, date(b.day)), el("td", {}, b.asks.toLocaleString(P.locale())));
+      })));
   }
 
   function things(rows) {
     return el("ul", { class: "st-things" }, rows.map(function (r) { return el("li", {}, el("strong", {}, r[0]), " ", r[1]); }));
   }
-  // [[name, what was done with it]]
+  // [[name, what was done with it]]. Those without a name cannot be told apart: one line with their sum.
   function connectionRows(a) {
-    return (a.connections || []).map(function (c) {
+    var all = a.connections || [], nameless = all.filter(function (c) { return !c.label; });
+    var gone = nameless.reduce(function (sum, c) {
+      return { label: "", reads: sum.reads + c.reads, writes: sum.writes + c.writes, failed: sum.failed + c.failed };
+    }, { label: "", reads: 0, writes: 0, failed: 0 });
+    return all.filter(function (c) { return c.label; }).concat(nameless.length ? gone : []).map(function (c) {
       var parts = ["reads", "writes", "failed"].filter(function (k) { return c[k]; }).map(function (k) { return count(k, c[k]); });
       return [c.label || w("act_conn_gone"), parts.join(", ")];
     });
@@ -224,15 +238,17 @@
     return { text: w("act_line_" + item.kind + variant, about), label: w("act_do_" + item.action) };
   }
   function attention(a) {
-    var complete = Object.keys(a.readable).every(function (k) { return a.readable[k]; });
-    return el("section", { class: "st-attention" }, el("h3", { tabindex: "-1", "data-k": "attn" }, w("act_attention")),
+    var complete = Object.keys(a.readable).every(function (k) { return a.readable[k]; }), skipped = a.untold || a.no_record, keys = {};
+    return el("section", { class: "st-attention" }, el("h2", { class: "st-sub", tabindex: "-1", "data-k": "attn" }, w("act_attention")),
       a.attention.length ? el("ul", { class: "st-attn" }, a.attention.map(function (item, i) {
         var said = line(item), key = ["attn", item.kind, item.person.id, item.connection || ""].join("-");
+        if (P.has(keys, key)) key += "-" + i;           // a second connection without a name
+        keys[key] = true;
         return el("li", { class: "st-deed" }, el("p", { id: "stAttn" + i }, said.text),
           P.button(said.label, "", function () { deed(item, key); }, { "data-k": key, "aria-describedby": "stAttn" + i }));
-      })) : complete ? el("p", {}, w("act_calm")) : null,
+      })) : complete && !skipped ? el("p", {}, w("act_calm")) : null,
       a.attention_more ? hint(w("act_more", { n: a.attention_more })) : null,
-      complete ? null : hint(w("act_partial")));
+      complete ? null : hint(w("act_partial")), skipped ? hint(w("act_not_looked")) : null);
   }
 
   // ---- all teams ----
@@ -253,14 +269,16 @@
     if (a.total) rows.push({ kind: "st-tr-total", head: w("act_total"), cells: numbers(a.total) });
     return table(w("act_by_teams"), [w("f_team"), w("act_h_active"), w("act_h_asks"), w("act_h_cost")], rows);
   }
-  // Is it certain that nobody used AI? Not with somebody who is in no number.
+  function heldBack(a) { return a.teams.some(function (t) { return t.held_back; }); }
+  // Is it certain that nobody used AI? Not with somebody who is in no number, nor with days a manager may not see.
   function unused(a) {
-    return !a.untold && !a.no_record && !(a.gone && a.gone.asks) && (a.total ? [a.total] : a.teams).every(function (x) { return x.active === 0; });
+    return !heldBack(a) && !a.untold && !a.no_record && !(a.gone && a.gone.asks) && (a.total ? [a.total] : a.teams).every(function (x) { return x.active === 0; });
   }
   function notes(a) {
     var twice = P.S.state.people.some(function (p) { return p.teams.length > 1; });
     return el("div", { class: "st-act-notes" },
       twice ? hint(w("act_twice") + (a.total ? " " + w("act_twice_total") : "")) : null,
+      heldBack(a) ? hint(w("act_held")) : null,
       a.gone && a.gone.asks ? hint(w("act_gone", { asks: count("asks", a.gone.asks), cost: usd(a.gone.cost_usd) })) : null,
       untold(a), a.no_record ? hint(w(a.no_record === 1 ? "act_no_record_one" : "act_no_record", { n: a.no_record })) : null);
   }
@@ -269,7 +287,7 @@
     if (!a) return [head, failed || P.loading(5)];
     var table = !a.teams.length && !P.S.owner ? el("p", {}, w("teams_none_manager"))
       : [unused(a) ? el("p", {}, w("act_none" + a.days)) : null, teamsTable(a)];
-    return [head, failed, attention(a), el("section", {}, el("h3", {}, w("act_by_teams")), table, notes(a)), help()];
+    return [head, failed, attention(a), el("section", {}, el("h2", { class: "st-sub" }, w("act_by_teams")), table, notes(a)), help()];
   }
 
   function tab() {
@@ -291,9 +309,9 @@
     };
   }
   function team(id) {
-    var known = P.S.state.teams[id], loose = id === P.LOOSE && P.S.owner, phone = P.isPhone();
+    var known = P.has(P.S.state.teams, id) && P.S.state.teams[id], loose = id === P.LOOSE && P.S.owner, phone = P.isPhone();
     var back = el("div", { class: "st-back" }, P.button([P.icon("back"), w("tab_activity")], "txt", P.back));
-    if (!known && !loose) return [back, P.empty(w("team_gone"))];
+    if (!known && !loose) return [back, P.empty(w("team_gone"), phone ? null : P.button(w("close"), "", P.back, { "data-k": "act-close" }))];
     return [back, el("header", { class: "st-head st-act-head" }, el("h2", { tabindex: "-1", "data-k": "detail" }, loose ? w("act_loose") : known.name),
       phone ? null : P.button(w("close"), "", P.back, { "data-k": "act-close" })),
       part("team", id, "api/activity-team?id=" + encodeURIComponent(loose ? "" : id) + "&", function (a, error, failed) {
@@ -316,19 +334,19 @@
     var from = P.S.route.via && P.S.route.via.team;
     return person.teams.indexOf(from) >= 0 ? from : person.teams.slice().sort(function (a, b) {
       var teams = P.S.state.teams;
-      return teams[a] && teams[b] ? teams[a].name.localeCompare(teams[b].name, P.locale()) : 0;
+      return P.has(teams, a) && P.has(teams, b) ? teams[a].name.localeCompare(teams[b].name, P.locale()) : 0;
     })[0] || "";
   }
   // null for somebody who never came in or has no record: there is nothing of theirs.
   function person(id) {
-    var who = personOf(id), at = who ? teamOf(who) : "", named = P.S.state.teams[at];
+    var who = personOf(id), at = who ? teamOf(who) : "", named = P.has(P.S.state.teams, at) && P.S.state.teams[at];
     if (!who || !who.joined || who.record === false) return null;
     var path = "api/activity-team?id=" + encodeURIComponent(at) + "&person=" + encodeURIComponent(id) + "&";
     var byTeam = !P.S.owner && who.teams.length > 1 && named ? named.name : "";
     return el("section", { class: "st-act-person" }, part("person", id + "/" + at, path, function (a, error, failed) {
       if (error && error.status === 404) return null;                 // not theirs to see
       if (a && !a.people.length && !a.untold) return null;            // locked before they were told who sees this
-      return [el("div", { class: "st-h3-row" }, el("h3", {}, w("tab_activity")), periods()), range(a), failed,
+      return [el("div", { class: "st-h3-row" }, el("h3", {}, w("act_person")), periods()), range(a), failed,
         a ? personBody(a, byTeam) : failed ? null : P.loading(3)];
     }));
   }
