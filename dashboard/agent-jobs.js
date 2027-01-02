@@ -986,7 +986,7 @@
     function openTarget(open) {
       if (!open) return;
       if (open.kind === "team" && opts.openTeam) opts.openTeam(open.team_id, open.task_id);
-      else if (open.kind === "workflow") { if (opts.openWorkflow) opts.openWorkflow(open.slug, open.session_id || ""); }
+      else if (open.kind === "workflow") { if (opts.openWorkflow) opts.openWorkflow(open.slug, open.session_id || "", open.run_id || ""); }
       else if (open.kind === "chat" && open.session_id && opts.openChat) opts.openChat(open.session_id);
       // A reminder or loop lives on the Tasks page, where it is switched on, off, edited or run now.
       else if (open.kind === "tasks") {

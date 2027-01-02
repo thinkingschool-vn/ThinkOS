@@ -88,8 +88,8 @@ check("step_start -> buoc 0 dang lam", st.buoc[0].trang_thai === "dang" && st.hi
 W.apDung(st, { type: "step_done", i: 0 });
 W.apDung(st, { type: "step_start", i: 1, agent: "B" });
 check("step_done -> xong, sang buoc 1", st.buoc[0].trang_thai === "xong" && st.buoc[1].trang_thai === "dang");
-W.apDung(st, { type: "wait_user", node: "dang", task_id: "tk", code: "AB" });
-check("wait_user -> cho duyet + giu code", st.cho_duyet && st.cho_duyet.code === "AB" && st.trang_thai === "cho");
+W.apDung(st, { type: "wait_user", node: "dang", task_id: "tk", run_id: "r1" });
+check("wait_user -> cho duyet + giu ma lan chay", st.cho_duyet && st.cho_duyet.run_id === "r1" && st.trang_thai === "cho");
 W.apDung(st, { type: "done" });
 check("done -> xong het", st.trang_thai === "xong" && st.buoc.every(b => b.trang_thai === "xong"));
 const st2 = W.tienDoMoi(2);

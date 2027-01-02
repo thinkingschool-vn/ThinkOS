@@ -1,0 +1,11 @@
+/* The approval card of a waiting workflow (workflow-approval.js), on the Today page and in the workflow's chat. */
+.wfa { display: flex; flex-direction: column; gap: 8px; font-size: 14px; color: var(--text); }
+.wfa p { margin: 0; overflow-wrap: anywhere; }
+.wfa small, .wfa-part > span { font-size: 13px; color: var(--text2); }
+.wfa-text { margin-top: 4px; padding: 8px 12px; max-height: 240px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere;
+  border: 1px solid var(--border); border-radius: 4px; background: var(--bg2); }
+.wfa-mono { font-family: var(--font-mono, monospace); font-size: 13px; }
+.ws-wait .wfa-err { margin: 8px 0 0; font-size: 14px; color: var(--danger-ink); }
+.ws-wait .wfa-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.ws-wait .wfa-acts .ws-btn { min-height: 40px; font-size: 14px; }
+@media (max-width: 860px) { .ws-wait .wfa-acts .ws-btn { min-height: 44px; } }

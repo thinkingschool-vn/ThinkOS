@@ -397,7 +397,7 @@
     drawer.classList.add("open");
     const url = `/workflows/run?slug=${encodeURIComponent(w.slug)}&brain=${encodeURIComponent(brain())}&input=${encodeURIComponent(input)}`;
     const es = new EventSource(url);
-    const stepDivs = {};
+    const stepDivs = {}, waits = {};
     es.onmessage = (e) => {
       const d = JSON.parse(e.data);
       if (d.type === "start") {
@@ -468,17 +468,18 @@
         // và nếu duyệt được thì cho bấm ngay tại đây.
         es.close();
         endRun();
-        const canApprove = d.code && d.task_id;
-        stepsEl.insertAdjacentHTML("beforeend",
-          `<div class="run-info wf-wait">${ic("triangle-alert", { cls: "ic-warn" })} ` +
-          `${esc(t("studio.wait1"))} "${esc(d.node || "")}"${d.prompt ? ": " + esc(d.prompt) : ""}` +
-          (canApprove
-            ? `<div class="wf-wait-act"><button type="button" class="wf-approve" ` +
-              `data-task="${esc(d.task_id)}" data-node="${esc(d.node || "")}" ` +
-              `data-code="${esc(d.code)}">${esc(t("studio.approve"))} ${esc(d.code)}</button>` +
-              `<span class="dim">${esc(t("studio.wait_warn"))}</span></div>`
-            : "") +
-          `</div>`);
+        // The question now; the button once the page has read which step of this run waits (workflow-approval.js).
+        const box = document.createElement("div");
+        box.className = "run-info wf-wait";
+        box.innerHTML = `${ic("triangle-alert", { cls: "ic-warn" })} ${esc(t("studio.wait1"))} "${esc(d.node || "")}"${d.prompt ? ": " + esc(d.prompt) : ""}`;
+        stepsEl.appendChild(box);
+        window.JavisWorkflowApproval.load({ brain: brain(), run_id: d.run_id }).then(([w0]) => {
+          if (!w0 || w0.problem) return;
+          waits[w0.run_id] = w0;
+          box.insertAdjacentHTML("beforeend", `<div class="wf-wait-act"><button type="button" class="wf-approve" data-run="${esc(w0.run_id)}">` +
+            `${esc(t("studio.approve"))}</button><span class="dim">${esc(t("studio.wait_warn"))}</span></div>`);
+          stepsEl.scrollTop = stepsEl.scrollHeight;
+        }).catch(() => box.insertAdjacentHTML("beforeend", `<div class="dim">${esc(t("wfa.unread"))}</div>`));
         stepsEl.scrollTop = stepsEl.scrollHeight;
       } else if (d.type === "escalation") {
         stepsEl.insertAdjacentHTML("beforeend", `<div class="run-info">${ic("triangle-alert", { cls: "ic-warn" })} ${esc(t("studio.escalation"))} ${esc(d.reason || "")}</div>`);
@@ -495,14 +496,15 @@
       }
     };
     es.onerror = () => { es.close(); endRun(); };
-    // Nút Duyệt: mã nằm trên chính nút, nên một cú bấm gắn với ĐÚNG node đang chờ.
+    // Nút Duyệt gắn với ĐÚNG lần chạy và đúng bước đang chờ của nó.
     stepsEl.onclick = (ev) => {
       const btn = ev.target.closest ? ev.target.closest(".wf-approve") : null;
-      if (!btn || btn.disabled) return;
+      const w0 = btn && waits[btn.dataset.run];
+      if (!w0 || btn.disabled) return;
       btn.disabled = true;
       btn.textContent = t("studio.running");
       const q = new URLSearchParams({
-        task_id: btn.dataset.task, node: btn.dataset.node, code: btn.dataset.code,
+        task_id: w0.task_id, node: w0.node, code: w0.code,
         slug: w.slug, brain: brain(),
       });
       const es2 = new EventSource(`/workflows/resume?${q}`);

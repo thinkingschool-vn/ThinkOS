@@ -167,7 +167,7 @@
 
   /* O tra loi duoi the "viec nen hoi" (0.235.0): go cau tra loi la viec chay tiep, khoi roi khung chat. */
   function oTraLoi(viec) {
-    return '<div class="viec-tl" data-id="' + esc(viec.id) + '">' +
+    return '<div class="viec-tl" data-id="' + esc(viec.id) + '" data-wait="' + esc(viec.wait || "") + '">' +
       '<textarea class="viec-tl-o" rows="2" placeholder="' + esc(tw("viec.hoi_ph")) + '"></textarea>' +
       '<button type="button" class="viec-tl-gui">' + icon("send") + "<span>" + esc(tw("viec.hoi_gui")) + "</span></button>" +
       '<div class="viec-tl-bao" hidden></div></div>';
@@ -185,6 +185,7 @@
       var f = new FormData();
       f.append("id", box.getAttribute("data-id"));
       f.append("answer", chu);
+      f.append("wait", box.getAttribute("data-wait") || "");
       fetch("/kanban/task/answer", { method: "POST", body: f })
         .then(function (r) { return r.json(); })
         .then(function (r) {

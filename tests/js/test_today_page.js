@@ -68,7 +68,7 @@ async function open({ routes = {}, brain = "B", hidden = false, aiDown = false, 
   box.JavisWorkspace = { openCommand: (k, slug, sid) => went.push([k, slug, sid].join("/")) };
   box.JavisTeams = { open: (a, b) => went.push("team/" + a + "/" + b) };
   vm.createContext(box);
-  ["ui-kit.js", "task-model.js", "ask-actions.js", "agent-jobs.js", "today-model.js", "today.js"].forEach((f) => vm.runInContext(read("dashboard/" + f), box, { filename: f }));
+  ["ui-kit.js", "task-model.js", "ask-actions.js", "agent-jobs.js", "workflow-approval.js", "today-model.js", "today.js"].forEach((f) => vm.runInContext(read("dashboard/" + f), box, { filename: f }));
   box.JavisUiKit.toast = (text, o) => toasts.push({ text, undo: o && o.undo });
   const el = doc.body.appendChild(doc.createElement("div"));
   const p = { box, doc, el, r, env, calls, went, timers, toasts,
@@ -339,7 +339,7 @@ async function open({ routes = {}, brain = "B", hidden = false, aiDown = false, 
   // ───────────── the page in the app ─────────────
   const con = read("dashboard/console.js"), lazy = JSON.parse(/<script id="javis-lazy" type="application\/json">([\s\S]*?)<\/script>/.exec(read("dashboard/index.html"))[1]);
   const names = (lazy.today || []).map((u) => u.split("?")[0].replace("/static/", ""));
-  check("its code loads with the page, in order", names.join() === "today.css,task-model.js,ask-actions.js,agent-jobs.js,today-model.js,today.js", names);
+  check("its code loads with the page, in order", names.join() === "today.css,task-model.js,ask-actions.js,agent-jobs.js,workflow-approval.css,workflow-approval.js,today-model.js,today.js", names);
   check("the same files in the same version as the other groups", (lazy.today || []).every((u) => Object.keys(lazy).every((g) => lazy[g].every((v) => v.split("?")[0] !== u.split("?")[0] || v === u))));
   check("console.js waits for it, draws it and takes it down", /today: \["today"\]/.test(con) && /JavisToday\.mount\(el\)/.test(con) && /JavisToday\.unmount\(\)/.test(con));
 

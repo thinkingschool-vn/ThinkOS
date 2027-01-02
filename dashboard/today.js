@@ -6,13 +6,14 @@
  *   (ask-actions.js). A decision cannot be taken back: the card then becomes one line that says what was decided.
  * - Everything belongs to one brain. What a person typed, and a decision on its way, is kept per brain (`desks`), so
  *   switching brain or leaving the page loses neither, and a late answer never lands on another brain's page.
+ * - A workflow that waits is approved or stopped on its card (workflow-approval.js), by the id of its run.
  * - A refresh replaces only what changed, and never a box somebody types in.
  * - A source that fails keeps what it gave last time, with a line that says so.
  */
 (function () {
   "use strict";
 
-  var TM = window.JavisTaskModel, MODEL = window.JavisTodayModel, AJ = window.JavisAgentJobs, UK = window.JavisUiKit;
+  var TM = window.JavisTaskModel, MODEL = window.JavisTodayModel, AJ = window.JavisAgentJobs, WA = window.JavisWorkflowApproval, UK = window.JavisUiKit;
   var BUSY_MS = 5000, QUIET_MS = 30000, CALENDAR_MS = 300000;
   var GATHER_MS = 800;        // events that come in a burst are answered by one refresh,
   var NEWS_MS = 5000;         // and news (not a decision) by no more than one in this time
@@ -37,7 +38,7 @@
   // `clock` orders requests and decisions: a list asked for before a decision still has the thing decided.
   function desk(brain) {
     if (!desks[brain]) {
-      desks[brain] = { brain: brain, text: "", clock: 0, decided: {},
+      desks[brain] = { brain: brain, text: "", clock: 0, decided: {}, waits: {},
         ui: { busy: {}, askErr: {}, askDraft: {}, askBox: {}, askPick: {}, askMore: {}, askDetail: {} } };
       desks[brain].asks = decisions(desks[brain]);
     }
@@ -75,9 +76,21 @@
     var mine = turn(st, "need"), clock = ++st.desk.clock, got = null, why = "";
     try { got = await getJson("/attention?brain=" + enc(st.brain)); } catch (e) { why = String((e && e.message) || e); }
     if (!mine()) return;
-    if (got) { st.attention = got; st.attentionClock = clock; delete st.errors.attention; settleCards(st); }
+    if (got) { st.attention = got; st.attentionClock = clock; delete st.errors.attention; settleCards(st); loadWaits(st); }
     else st.errors.attention = why;
     draw();
+  }
+
+  // What each waiting workflow asks to approve. Read again when its card says it waits since another moment: that is its next step.
+  function loadWaits(st) {
+    var waits = st.desk.waits;
+    st.attention.items.forEach(async function (i) {
+      if (!i.job || i.job.source !== "workflow" || (i.job.next || {}).code !== "wf_review" || (waits[i.key] || {}).since === i.since) return;
+      var mine = waits[i.key] = { since: i.since, wait: null };
+      try { mine.wait = (await WA.load({ brain: st.brain, run_id: i.open.run_id }))[0] || null; }
+      catch (e) { if (waits[i.key] === mine) delete waits[i.key]; }   // its card opens the workflow; the next refresh asks again
+      if (S === st) draw();
+    });
   }
 
   // Keeps the last good answer of a source that fails now.
@@ -257,6 +270,21 @@
     d.ui.askErr[key] = t("ajobs.action_err", { e: res.error });
     if (onDesk(d)) { draw(); soon(0); } else UK.toast(item.title + ": " + d.ui.askErr[key]);
   }
+  async function decideRun(key, what) {
+    var d = S.desk, item = find(key), w = (d.waits[key] || {}).wait;
+    if (!item || !w || d.ui.busy[key]) return;
+    d.ui.busy[key] = true; delete d.ui.askErr[key]; draw();
+    var res = await WA.decide(w, what);
+    delete d.ui.busy[key];
+    if (res.ok || res.late) delete d.waits[key];
+    if (res.ok) {
+      finish(d, item, WA.said(w, what));
+      window.dispatchEvent(new CustomEvent("javis:agent-jobs-changed"));
+      return;
+    }
+    d.ui.askErr[key] = res.error;
+    if (onDesk(d)) { draw(); soon(0); } else UK.toast(item.title + ": " + res.error);
+  }
   async function selfDriving() {
     var d = S.desk;
     if (d.ui.busy.orch) return;
@@ -347,14 +375,15 @@
       button(' data-resolve="' + key + '"' + (ui.busy[item.key] ? " disabled" : ""), "today.resolve") + "</div></li>";
   }
   function cardHtml(item, ui, first) {
-    var job = item.job, html;
+    var job = item.job, html, w = (S.desk.waits[item.key] || {}).wait;
     if (item.incident) html = incidentHtml(item, ui);
     else {
       var open = ' data-open="' + esc(item.key) + '"', fixes = job.fix === "models";
+      if (w) job = Object.assign({}, job, { result: "" });   // the card shows the whole text to approve instead
       html = AJ.askHtml(job, Object.assign({}, ui, { name: item.who.name }), { title: AJ.titleText(job), lines: [item.who.name],
-        why: job.last_error || "", link: "", roles: "", resume: "", prio: "", cancel: "",
-        fix: fixes ? button(' data-go="models"', "today.fix_ai") : "",
-        open: item.ask ? button(open, "today.view_job") : button(open, "today.open_to_decide", !fixes) });
+        why: job.last_error || "", link: w ? WA.bodyHtml(w) : "", roles: "", resume: "", prio: "", cancel: "",
+        fix: w ? WA.buttonsHtml(w, !!ui.busy[item.key]) : fixes ? button(' data-go="models"', "today.fix_ai") : "",
+        open: item.ask || w ? button(open, "today.view_job") : button(open, "today.open_to_decide", !fixes) });
     }
     if (!first) html = html.replace(/(class="ws-btn )primary /g, "$1");   // one solid button on the page
     return html.replace("<li ", '<li data-key="' + esc(item.key) + '" ');
@@ -568,6 +597,7 @@
     else if (has("open")) openItem(find(d.open));
     else if (has("fix")) fix(find(d.fix));
     else if (has("resolve")) resolve(find(d.resolve));
+    else if (has("wfa")) decideRun("workflow:" + d.run, d.wfa);
     else if (has("ajAskMore")) { ui.askMore[d.ajAskMore] = !ui.askMore[d.ajAskMore]; draw(); }
     else if (has("ajAskDetail")) { ui.askDetail[d.ajAskDetail] = !ui.askDetail[d.ajAskDetail]; draw(); }
     else if (has("ajAskClose")) { delete ui.askBox[d.ajAskClose]; delete ui.askErr[d.ajAskClose]; draw(); }

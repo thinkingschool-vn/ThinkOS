@@ -282,7 +282,9 @@
       if (st.buoc[i]) { st.buoc[i].trang_thai = "loi"; st.buoc[i].loi = ev.content || st.buoc[i].loi; }
     } else if (ev.type === "wait_user") {
       st.trang_thai = "cho";
-      st.cho_duyet = { node: ev.node || "", prompt: ev.prompt || "", task_id: ev.task_id || "", code: ev.code || "" };
+      st.cho_duyet = { node: ev.node || "", prompt: ev.prompt || "", run_id: ev.run_id || "" };
+    } else if (ev.type === "resume") {   // the owner approved: it goes on
+      st.trang_thai = "dang"; st.cho_duyet = null;
     } else if (ev.type === "error") {
       st.trang_thai = "loi";
       // Lỗi của một BƯỚC mang sẵn số bước; lỗi chung (luồng đứt) thì không, lúc đó đánh dấu
@@ -813,7 +815,7 @@
     opening++; lanDung++;
     dongMenu();            // menu nổi của lần dựng trước neo vào <body>, không chết theo DOM cũ
     _phienTruoc = null;
-    S.sessionCuaPhien = {}; S.tienDo = {}; S.lanChay = {};
+    S.sessionCuaPhien = {}; S.tienDo = {}; S.lanChay = {}; S.waits = null;
     S.agents = []; S.workflows = []; daTai = false;
     el.innerHTML =
       '<div class="wspage" id="wsPage">' +
@@ -1109,7 +1111,8 @@
       },
       openWork: function () { if (window.JavisNav && window.JavisNav.go) window.JavisNav.go("kanban"); },
       // A workflow run the assistant took part in: open that workflow on this page, on the run's chat when it has one.
-      openWorkflow: function (wfSlug, sid) { if (wfSlug) openCommand("workflow", wfSlug, sid || ""); } });
+      // A waiting run without a chat: its approval card shows beside the workflow's latest chat (loadWaits).
+      openWorkflow: function (wfSlug, sid, run) { S.openRun = run && !sid ? { slug: wfSlug, run: run } : null; if (wfSlug) openCommand("workflow", wfSlug, sid || ""); } });
   }
 
   // (0.62.0 đã bỏ hàm dongBoNhomForm ở đây. Nó tồn tại chỉ để vá một xung đột tự gây ra:
@@ -2077,7 +2080,7 @@
       luuViTri(id);
       // 2026-11-27: opening the chat reads THAT chat only (sessions-ui.js marks it; the `session_read` that comes back
       // recounts). The whole partner is no longer marked read here, which left dots on its other chats unexplained.
-      if (S.loai === "workflow") veBuoc(item, tienDoHienTai(item));
+      if (S.loai === "workflow") { veBuoc(item, tienDoHienTai(item)); loadWaits(id); }
       else ganCongHuong(item, id);
       return true;
     } catch (e) {
@@ -2503,20 +2506,51 @@
       return '<div class="ws-step ' + b.trang_thai + '"><span class="ws-num">' + (b.trang_thai === "xong" ? ic("check") : (i + 1)) + '</span>' +
         '<strong>' + esc(task.slice(0, 80) || t("ws.step_n", { n: i + 1 })) + '</strong><small>' + esc(nhan) + (b.loi ? ": " + esc(b.loi) : "") + '</small>' +
         '<div class="ws-who">' + avatar(agent, 26, b.trang_thai === "dang" ? "thinking" : "idle") + ' ' + esc(agent.name || b.agent || step.agent) + '</div></div>';
-    }).join("") + (td.cho_duyet ? '<div class="ws-wait">' + esc(t("studio.wait1")) + ' "' + esc(td.cho_duyet.node) + '"' + (td.cho_duyet.prompt ? ": " + esc(td.cho_duyet.prompt) : "") +
-      '<div><button type="button" class="ws-btn primary" id="wsApprove">' + esc(t("studio.approve")) + ' ' + esc(td.cho_duyet.code) + '</button><small>' + esc(t("studio.wait_warn")) + '</small></div></div>' : "");
-    var ap = host.querySelector("#wsApprove");
-    if (ap) ap.onclick = function () {
-      ap.disabled = true;
-      var sid = window.JavisSessions ? window.JavisSessions.current() : null;
-      if (!sid || !window.JavisWsSend) return;
-      window.JavisWsSend({ action: "wf_resume", session_id: sid, task_id: td.cho_duyet.task_id, node: td.cho_duyet.node, code: td.cho_duyet.code, brain: brain() });
-      td.cho_duyet = null; td.trang_thai = "dang"; veBuoc(item, td);
-    };
+    }).join("") + waitsHtml();
+    host.querySelectorAll("[data-wfa]").forEach(function (b) { b.onclick = function () { decideWait(b.dataset.run, b.dataset.wfa); }; });
     var run = S.el.querySelector("#wsRun");
     if (run) { run.disabled = !ready || td.trang_thai === "dang" || !!td.cho_duyet; run.textContent = t(td.trang_thai === "dang" ? "ws.running" : "ws.run"); }
     var stt = S.el.querySelector("#wsWfStatus"); if (stt) stt.textContent = nhanTienDo(td);
     var pg = S.el.querySelector(".ws-prog > div"); if (pg) pg.style.width = phanTram(td) + "%";
+  }
+  // ---------- what waits for the owner's approval in the open chat (workflow-approval.js) ----------
+  // Asked of the server whenever a chat is opened and whenever one of its runs stops or goes on, so a reload, a second run
+  // in the same chat and a run without a chat show the same card. S.waits: { sid, list, said }.
+  function waitsNow() { var w = S.waits; return w && window.JavisSessions && w.sid === window.JavisSessions.current() ? w : null; }
+  function waitsHtml() {
+    var w = waitsNow(), A = window.JavisWorkflowApproval;
+    if (!w) return "";
+    return (w.said ? '<div class="ws-wait" role="status">' + esc(w.said) + "</div>" : "") + w.list.map(function (x) {
+      return '<div class="ws-wait">' + A.bodyHtml(x) + (x.error ? '<p class="wfa-err" role="alert">' + esc(x.error) + "</p>" : "") +
+        '<div class="wfa-acts">' + A.buttonsHtml(x, x.busy, true) + "</div></div>";
+    }).join("");
+  }
+  async function loadWaits(sid, said) {
+    var item = S.loai === "workflow" && dangChon(), ask = S.waitsAsk = (S.waitsAsk || 0) + 1, b = brain();
+    if (!item || !sid || !window.JavisWorkflowApproval) return;
+    var extra = S.openRun && S.openRun.slug === item.slug ? S.openRun.run : "", list;
+    try {
+      list = await window.JavisWorkflowApproval.load({ brain: b, session_id: sid });
+      if (extra) list = list.concat((await window.JavisWorkflowApproval.load({ brain: b, run_id: extra })).filter(function (x) { return !x.session_id; }));
+    } catch (e) { list = []; said = said || (tienDoHienTai(item).cho_duyet ? t("wfa.unread") : ""); }
+    if (ask !== S.waitsAsk || !conDangXem(item) || !window.JavisSessions || window.JavisSessions.current() !== sid) return;
+    var shown = ((waitsNow() || {}).list || []).length, td = tienDoHienTai(item);
+    S.waits = { sid: sid, list: list, said: said || "" };
+    if (!list.length && td.cho_duyet && !S.waits.said) td.cho_duyet = null;   // decided on another page
+    veBuoc(item, td);
+    if (!list.length || shown) return;
+    if (S.tabPhai !== "cai") chonTabPhai("cai");
+    datPhai(true, true);   // the card is in this tab of the right column, which is closed by default
+  }
+  async function decideWait(run, what) {
+    var w = waitsNow(), x = w && w.list.filter(function (i) { return i.run_id === run; })[0], item = dangChon(), A = window.JavisWorkflowApproval;
+    if (!x || x.busy) return;
+    x.busy = true; x.error = ""; veBuoc(item, tienDoHienTai(item));
+    var res = await A.decide(x, what);
+    x.busy = false;
+    if (res.ok) { try { window.dispatchEvent(new CustomEvent("javis:agent-jobs-changed")); } catch (e) { /* node */ } }
+    if (res.ok || res.late) loadWaits(w.sid, res.ok ? A.said(x, what) : res.error);
+    else { x.error = res.error; if (waitsNow() === w && conDangXem(item)) veBuoc(item, tienDoHienTai(item)); }
   }
   // ---------- tab LỊCH SỬ (cột phải) ----------
   // Trước 0.59.3 lịch sử nằm DƯỚI ĐÁY khung Cài đặt: muốn xem lần chạy hôm qua thì phải cuộn
@@ -2603,6 +2637,7 @@
     var cur = window.JavisSessions ? window.JavisSessions.current() : null;
     if (item && S.loai === "workflow" && cur === sid) {
       veBuoc(item, S.tienDo[sid]);
+      if (["wait_user", "resume", "stopped", "done", "error"].indexOf(ev.type) >= 0) loadWaits(sid, ev.type === "wait_user" ? "" : (waitsNow() || {}).said);
       // Xong / lỗi / chờ duyệt = lịch sử chạy vừa có dòng mới và mốc "chạy gần nhất" vừa đổi,
       // nên danh sách bên trái phải xếp lại. Không làm thì quy trình vừa chạy vẫn nằm cuối.
       if (ev.type === "done" || ev.type === "error" || ev.type === "wait_user") { taiLichSu(item); taiDanhSach().then(veTrai); }
@@ -2702,7 +2737,7 @@
   window.JavisWorkspace = { gioNgan: gioNgan,
     // The partner whose chat is open here (2026-11-24): the pin bar above the chat names its answers after it.
     currentName: function () { var x = active ? dangChon() : null; return x ? String(x.name || x.slug || "") : ""; },
-    render: render, roi: roi, openCommand: openCommand, openTab: openTab, onTurnDone: onTurnDone, canSend: function () { return !active || ready; }, dungKhiChuaCoTuDien: function () { return dungKhiChuaCoTuDien; }, onChatState: onChatState, chayQuyTrinh: chayQuyTrinh, onWfEvent: onWfEvent, sapXep: sapXep, loc: loc, tienDoMoi: tienDoMoi, apDung: apDung, phanTram: phanTram,
+    render: render, roi: roi, openCommand: openCommand, openTab: openTab, onTurnDone: onTurnDone, canSend: function () { return !active || ready; }, dungKhiChuaCoTuDien: function () { return dungKhiChuaCoTuDien; }, onChatState: onChatState, chayQuyTrinh: chayQuyTrinh, onWfEvent: onWfEvent, loadWaits: loadWaits, sapXep: sapXep, loc: loc, tienDoMoi: tienDoMoi, apDung: apDung, phanTram: phanTram,
     dangChay: dangChay, tabPhai: chonTabPhai, gomNhom: gomNhom, nhomHtml: nhomHtml, chonNhom: chonNhom, state: function () { return S; },
     tagsCua: tagsCua, tagCap: tagCap, laKhoa: laKhoa, demTag: demTag, coTag: coTag, khoaTag: khoaTag,
     dongChonTag: dongChonTag, TAG_NONE: TAG_NONE, TAG_AUTO: TAG_AUTO, laLocGia: laLocGia, autoBat: autoBat, autoBlocked: autoBlocked,
@@ -2710,7 +2745,9 @@
   // Sidebar lịch sử mở phiên trực tiếp qua JavisSessions.open, ngoài đường moPhien ở trên.
   // Ghi lại sau khi nó mở xong để lần dựng trang sau vẫn ở đúng cuộc đã chọn.
   window.addEventListener("javis:sessions-changed", function () {
-    if (active && ready && window.JavisSessions) luuViTri(window.JavisSessions.current());
+    if (!(active && ready && window.JavisSessions)) return;
+    luuViTri(window.JavisSessions.current());
+    if (S.loai === "workflow" && window.JavisSessions.current() && (!S.waits || S.waits.sid !== window.JavisSessions.current())) loadWaits(window.JavisSessions.current());
   });
   // T0 nhóm chat team: trạng thái Cộng hưởng vừa đổi (tab này, tab khác qua gói WS resonance_agents, hay trang Cài
   // đặt): đọc lại trạng thái THẬT của host rồi vẽ lại danh sách. Không giữ trạng thái người dùng vừa bấm.

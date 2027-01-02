@@ -179,7 +179,7 @@ const WAITING = { ok: true, id: "t_7", title: "Đăng gói bài", state: "waitin
   const push = APP.slice(APP.indexOf('data.type === "push"'), APP.indexOf('data.type === "steer_ack"'));
   check("a card landing in another chat writes nothing into the open one, the chat list still refreshes",
     push.length > 500 && !/\}\s*else\s*\{/.test(push) && /notifySessions\(\);/.test(push) && !/kiem-nudge|nudgeCheck/.test(APP + CSS), push);
-  check("new code reaches the browser (cache versions bumped)", /chat-viec\.js\?v=8"/.test(HTML)
+  check("new code reaches the browser (cache versions bumped)", /chat-viec\.js\?v=9"/.test(HTML)
     && Number((HTML.match(/\/static\/app\.js\?v=(\d+)"/) || [])[1]) >= 168
     && Number((HTML.match(/style\.css\?v=(\d+)"/) || [])[1]) >= 189 && Number((HTML.match(/\/static\/tasks\.js\?v=(\d+)"/) || [])[1]) >= 13);
   const keys = ["viec.kiem_s_accepted", "viec.kiem_s_redo", "viec.kiem_s_done", "viec.kiem_s_other", "viec.kiem_s_closed",
