@@ -9,6 +9,8 @@ plugin off.
 """
 from _paths import ROOT, SERVER  # noqa: E402,F401
 import asyncio
+import contextlib
+import io
 import json
 import re
 import sqlite3
@@ -79,7 +81,24 @@ async def to_person(uid, frame):
     FRAMES.append((uid, json.loads(json.dumps(frame))))
 
 
-api.deps.group_answer, api.deps.member_publish = lane, to_person
+OWNER_CALLS, OWNER_GATE = [], threading.Event()
+
+
+def owner_engine(team, key, role):
+    async def run(req):
+        """A reply with the owner's rights, which takes its time."""
+        OWNER_CALLS.append("began")
+        try:
+            while not OWNER_GATE.is_set():
+                await asyncio.sleep(0.01)
+        except asyncio.CancelledError:
+            OWNER_CALLS.append("cut")
+            raise
+        return {"text": "CHUYỆN CŨ", "tokens_in": 1, "tokens_out": 1}
+    return "fake", "fake-model", run
+
+
+api.deps.group_answer, api.deps.member_publish, api.deps.engine_for = lane, to_person, owner_engine
 real_agent_allowed, real_brain_allowed = access.agent_allowed, access.brain_allowed
 # The plugin gives everybody of a team its brains and every assistant of them; a later one may not.
 BLOCKED = {(TU, "Chung")}
@@ -403,6 +422,67 @@ check("5. no 11th assistant", said(r, "code") == (400, "too_many_agents") and le
 check("5. all of them out is fine", change(AN, "agents", {"remove": ["kiem-tra"]}).json() == {"ok": True, "agents": []})
 change(AN, "agents", {"add": ["viet-bai"]})
 
+# ---- lists out of all proportion, and text that cannot be stored ----
+HUGE, looked = [f"x{n}" for n in range(40_000)], []
+real_lock, real_get, real_brains = runner.people_lock, team_store.TeamStore.get, api.deps.group_brains
+
+
+def seen_get(self, team_id):
+    looked.append("group")
+    return real_get(self, team_id)
+
+
+runner.people_lock = lambda tid: (looked.append("lock"), real_lock(tid))[1]
+team_store.TeamStore.get = seen_get
+api.deps.group_brains = lambda: (looked.append("brains"), real_brains())[1]
+huge = {f"{route} {sorted(body)} {tid}": change(AN, route, body, tid) for route in ("people", "agents") for body in (
+    {"add": HUGE}, {"remove": HUGE}, {"add": HUGE, "remove": HUGE}) for tid in (TID, "tm_never")}
+huge |= {what: make(**{what: HUGE}) for what in ("people", "agents")}
+check("5. huge lists are refused before the group is looked for and before any lock", looked == []
+      and {r.status_code for r in huge.values()} == {400}, (looked[:5], {k: r.status_code for k, r in huge.items()}))
+check("5. so word for word the same with no such group", all(huge[k].content == huge[k.replace(TID, "tm_never")].content
+      for k in huge if TID in k))
+check("5. and little is sent back", max(len(r.content) for r in huge.values()) < 500)
+bad = [change(AN, route, body) for route in ("people", "agents") for body in (
+    {"add": ["\ud800"]}, {"remove": ["a\udfff"]}, {"add": ["a" * 300]})]
+bad += [change(AN, "update", {"name": "A\ud800"}), make(name="A\ud800"), make(people=["\ud800"]), make(agents=["\ud800"]),
+        make(client_req_id="\ud800")]
+check("5. half a character, or an id as long as a page: 400, and not looked for either", looked == []
+      and [r.status_code for r in bad] == [400] * 11, (looked[:5], [(r.status_code, r.text[:80]) for r in bad]))
+odd = [make(business_team="\ud800").status_code, make(brain="\ud800").status_code]
+check("5. half a character for a team or a brain is none of theirs", odd == [403, 403], odd)
+runner.people_lock, team_store.TeamStore.get, api.deps.group_brains = real_lock, real_get, real_brains
+r = change(AN, "people", {"remove": [f"y{n}" for n in range(150)]})
+check("5. of many wrong ones the first are named", r.status_code == 400 and r.json()["who"] == [f"y{n}" for n in range(20)],
+      r.text[:300])
+store.change_people(FULL, [f"z{n}" for n in range(120)], {}, OWNER)
+r = change(AN, "people", {"remove": [f"z{n}" for n in range(120)]}, FULL)
+check("5. a group the owner filled far past the limit can be made smaller", r.status_code == 200
+      and len(store.people(FULL)) == 50, r.text[:200])
+
+held, holding = [], []
+real_meta, real_mgr = api.deps.agents_meta, api.deps.group_agents
+
+
+@contextlib.contextmanager
+def watched(tid):
+    with real_lock(tid):
+        holding.append(1)
+        try:
+            yield
+        finally:
+            holding.pop()
+
+
+runner.people_lock = watched
+api.deps.agents_meta = lambda root: (held.append(len(holding)), real_meta(root))[1]
+api.deps.group_agents = lambda root: (held.append(len(holding)), real_mgr(root))[1]
+r = change(AN, "agents", {"add": ["them-1"], "remove": ["viet-bai"]})
+runner.people_lock, api.deps.agents_meta, api.deps.group_agents = real_lock, real_meta, real_mgr
+check("5. no file of an assistant is read while the lock is held", r.status_code == 200 and len(held) >= 2 and not any(held)
+      and [a["ref"] for a in r.json()["agents"]] == ["them-1"], (held, r.text))
+change(AN, "agents", {"add": ["viet-bai"], "remove": ["them-1"]})
+
 # ═════ 6. a manager who is not inside ═════
 
 
@@ -490,6 +570,54 @@ until(lambda: CALLS[-1].text == "chủ lưu trữ")
 boss.patch(f"/teams/{TID}", params={"brain": B}, json={"status": "archived"})
 check("7. the same when the owner archives it", state(mid) == [("error", "access")], state(mid))
 boss.patch(f"/teams/{TID}", params={"brain": B}, json={"status": "active"})
+
+# ---- what has to follow a change, when a part of it fails ----
+def breaks(*_a, **_k):
+    raise RuntimeError("LỜI RIÊNG")
+
+
+def owner_says(tid, text):
+    return boss.post(f"/teams/{tid}/messages", params={"brain": B}, json={"text": text, "client_msg_id": text})
+
+
+solo = boss.post("/teams", params={"brain": B}, json={"name": "Chưa có ai", "members": ["viet-bai"],
+                                                       "leader_slug": "viet-bai"}).json()["team"]["team_id"]
+owner_says(solo, "viết đi")
+check("7. setup: the owner's assistant is at work in a group without people", until(lambda: OWNER_CALLS == ["began"]),
+      OWNER_CALLS)
+runner.person_arrived, log = breaks, io.StringIO()
+with contextlib.redirect_stderr(log):
+    r = boss.post(f"/teams/{solo}/people", params={"brain": B}, json={"user_id": HA})
+check("7. the owner adds somebody, stopping the work fails: they are in, and told", r.status_code == 200
+      and until(lambda: any("Chưa có ai" in b for b in bell(HA))), r.text)
+check("7. and what was being written of the time before is cut all the same", until(lambda: OWNER_CALLS == ["began", "cut"], 3.0),
+      OWNER_CALLS)
+bells = len(bell(TU))
+send(AN, "GET", "/me/teams")
+change(AN, "people", {"add": [VY]})
+vy = asked(VY, "của Vy")
+until(lambda: CALLS[-1].text == "của Vy")
+real_publish = runner._publish
+runner._publish = lambda ev: breaks() if ev.get("type") == "team_state" else real_publish(ev)
+with contextlib.redirect_stderr(log):
+    r = change(AN, "people", {"add": [TU], "remove": [VY]})
+runner._publish = real_publish
+check("7. a manager's change goes on the same way: who left is stopped, who came is told", r.status_code == 200
+      and until(lambda: state(vy) == [("error", "access")], 2.0) and until(lambda: len(bell(TU)) == bells + 1),
+      (r.text, state(vy), len(bell(TU)) - bells))
+check("7. the log says what kind of error, not its words", "RuntimeError" in log.getvalue() and "LỜI RIÊNG" not in log.getvalue(),
+      log.getvalue())
+arrived.clear()
+runner.person_arrived = lambda tid: (arrived.append(tid), real_arrived(tid))[1]
+portal.call(api.tick)
+first = sorted(arrived)
+portal.call(api.tick)
+runner.person_arrived = real_arrived
+check("7. what failed is done by the next tick, once", first == sorted([solo, TID]) and sorted(arrived) == first
+      and not store.open_replies(solo), (first, arrived))
+OWNER_GATE.set()
+time.sleep(0.3)
+check("7. nothing of it is posted", "CHUYỆN CŨ" not in boss.get(f"/teams/{solo}/messages", params={"brain": B}).text)
 
 # ═════ 8. rights that go ═════
 plugin("team", id=KD, managers=[VY])

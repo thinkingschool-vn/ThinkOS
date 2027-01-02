@@ -149,28 +149,17 @@ def _register_staff(app, api) -> None:
     @app.post("/me/teams/{team_id}/update")
     async def me_team_update(team_id: str, request: Request):
         body = await _json(request)
-        return await _run(request, lambda uid: staff.edit(uid, team_id, lambda team: staff.update(uid, team, body)))
+        return await _run(request, lambda uid: staff.update(uid, team_id, body))
 
     @app.post("/me/teams/{team_id}/people")
     async def me_team_people(team_id: str, request: Request):
         body = await _json(request)
-
-        def _do(uid: str) -> Optional[dict]:
-            got = staff.edit(uid, team_id, lambda team: staff.change_people(uid, team, body))
-            if got is None:
-                return None
-            api.people_left(team_id, got["gone"])
-            api.runner()._publish({"type": "team_state", "team_id": team_id})
-            team = api.teams().get(team_id)
-            for person in got["came"] if team else ():
-                api.notify_added(team, person, uid)
-            return {"people": got["people"]}
-        return await _run(request, _do)
+        return await _run(request, lambda uid: staff.change_people(uid, team_id, body))
 
     @app.post("/me/teams/{team_id}/agents")
     async def me_team_agents(team_id: str, request: Request):
         body = await _json(request)
-        return await _run(request, lambda uid: staff.edit(uid, team_id, lambda team: staff.change_agents(uid, team, body)))
+        return await _run(request, lambda uid: staff.change_agents(uid, team_id, body))
 
 
 def register(app, api) -> None:

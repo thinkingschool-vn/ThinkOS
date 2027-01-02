@@ -8,7 +8,9 @@ group_routes.py.
   assistant with access.agent_allowed (`TeamApiDeps.member_agent`), when it is offered and when it is saved. An assistant
   that a Sub Brain takes from its main brain does not answer in a group, so it is never offered nor taken.
 - A change is one transaction of the store, with its limits (team_store.STAFF_LIMITS): all of it or nothing.
-- `Refused` names only what the caller sent.
+- `Refused` names only what the caller sent, and not more than WHO_MAX of it.
+- What was sent is looked at by itself first (`_lists`, `_only`): its shape and how much it is, before the group is looked
+  up and before any lock. The lock is one for every group, and such a refusal says nothing about whether there is one.
 
 Everything here blocks: call it on a worker thread.
 """
@@ -20,6 +22,10 @@ import access
 import localefmt
 import team_people
 from team_store import STAFF_LIMITS, NobodyLeft, TeamLimit, clean_name
+
+REMOVE_MAX = 200        # taken out in one call. More than a group of staff holds: the owner may have put in more
+WHO_MAX = 20            # wrong choices sent back
+ID_CHARS = 200          # an account id, a slug
 
 LIMITS = {"people": STAFF_LIMITS["people"], "agents": STAFF_LIMITS["agents"]}      # as the page gets them
 
@@ -57,25 +63,51 @@ def _too_many(what: str) -> Refused:
     return Refused(400, f"Một nhóm có tối đa {n} trợ lý.", f"A group has at most {n} assistants.", code="too_many_agents")
 
 
+def _too_many_at_once() -> Refused:
+    return Refused(400, f"Mỗi lần bớt được tối đa {REMOVE_MAX}.", f"At most {REMOVE_MAX} can be taken out at a time.",
+                   code="too_many_at_once")
+
+
 def _bad_people(who: list) -> Refused:
     return Refused(400, "Có người không chọn được. Họ phải đang hoạt động, ở trong team và mở được bộ não của nhóm.",
                    "Somebody cannot be picked. They must be active, in the team, and able to open the group's brain.",
-                   code="bad_people", who=who)
+                   code="bad_people", who=who[:WHO_MAX])
 
 
 def _bad_agents(who: list) -> Refused:
     return Refused(400, "Có trợ lý không chọn được: không có trong bộ não của nhóm, hoặc bạn chưa được dùng.",
                    "An assistant cannot be picked: it is not in the group's brain, or you may not use it.",
-                   code="bad_agents", who=who)
+                   code="bad_agents", who=who[:WHO_MAX])
 
 
-def _texts(value: Any) -> list:
-    """A list of texts as it was sent, each once."""
+def _is_text(value: Any) -> bool:
+    """Text that can be stored and sent: JSON may hold half of a character (a lone surrogate)."""
+    return isinstance(value, str) and not any("\ud800" <= ch <= "\udfff" for ch in value)
+
+
+def _ids(value: Any, most: int, too_many: Refused) -> list:
+    """A list of ids as it was sent, each once."""
     if value is None:
         return []
-    if not isinstance(value, list) or not all(isinstance(v, str) and v for v in value):
+    if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
         raise _wrong_shape()
-    return list(dict.fromkeys(value))
+    ids = list(dict.fromkeys(value))
+    if len(ids) > most:
+        raise too_many
+    if not all(v and len(v) <= ID_CHARS and _is_text(v) for v in ids):
+        raise _wrong_shape()
+    return ids
+
+
+def _lists(body: Any, what: str, bad: Callable[[list], Refused]) -> tuple:
+    """(add, remove) of a change of the `what` ("people", "agents") of a group. `bad`: the refusal for wrong ones."""
+    _only(body, "add", "remove")
+    add = _ids(body.get("add"), STAFF_LIMITS[what], _too_many(what))
+    remove = _ids(body.get("remove"), REMOVE_MAX, _too_many_at_once())
+    both = set(add) & set(remove)
+    if both:
+        raise bad([v for v in add if v in both])
+    return add, remove
 
 
 def _only(body: Any, *fields: str) -> dict:
@@ -85,7 +117,7 @@ def _only(body: Any, *fields: str) -> dict:
 
 
 def _name(value: Any) -> str:
-    name = clean_name(value) if isinstance(value, str) else ""
+    name = clean_name(value) if _is_text(value) else ""
     if not name:
         raise Refused(400, "Nhóm cần một cái tên.", "The group needs a name.")
     return name
@@ -124,10 +156,15 @@ class StaffGroups:
             raise _not_a_manager()
         return found.team if found else None
 
-    def edit(self, uid: str, team_id: str, change: Callable[[dict], Any]) -> Any:
-        """`change(team)` in one hold of the lock with the question who runs the group. None: no such group."""
-        if self._managed(uid, team_id) is None:         # before the lock: one is kept for every id it is taken for
+    def edit(self, uid: str, team_id: str, change: Callable[[dict], Any],
+             before: Optional[Callable[[dict], None]] = None) -> Any:
+        """`change(team)` in one hold of the lock with the question who runs the group. None: no such group. `before(team)`
+        is for what takes long and may be a moment old: it runs without the lock."""
+        team = self._managed(uid, team_id)              # before the lock: one is kept for every id it is taken for
+        if team is None:
             return None
+        if before is not None:
+            before(team)
         self.api.group_queue()                          # made before the lock is held, it takes one of its own
         with self.api.runner().people_lock(team_id):
             team = self._managed(uid, team_id)
@@ -267,7 +304,15 @@ class StaffGroups:
     def create(self, uid: str, body: Any) -> dict:
         import team_api                                 # it imports this module
         body = body if isinstance(body, dict) else {}
-        business_team, brain = body.get("business_team"), body.get("brain")
+        _only(body, "client_req_id", "name", "business_team", "brain", "people", "agents")
+        business_team, brain, req = body.get("business_team"), body.get("brain"), body.get("client_req_id")
+        name = _name(body.get("name"))
+        people = _ids(body.get("people"), STAFF_LIMITS["people"], _too_many("people"))
+        agents = _ids(body.get("agents"), STAFF_LIMITS["agents"], _too_many("agents"))
+        if len({uid, *people}) > STAFF_LIMITS["people"]:
+            raise _too_many("people")
+        if not _is_text(req) or not req.strip():
+            raise _wrong_shape()
         with access.one_batch():
             root = (self._brains().get(brain) or {}).get("root") if isinstance(brain, str) else None
             # What they run may be a brain they cannot open themselves: nobody makes a group they cannot be in.
@@ -276,14 +321,6 @@ class StaffGroups:
                 raise Refused(403, "Bạn không lập được nhóm cho team này trong bộ não này.",
                               "You cannot make a group for this team in this brain.")
             team_now = access.team_chat_team(business_team)
-        _only(body, "client_req_id", "name", "business_team", "brain", "people", "agents")
-        name, people, agents = _name(body.get("name")), _texts(body.get("people")), _texts(body.get("agents"))
-        req = body.get("client_req_id")
-        if not isinstance(req, str) or not req.strip():
-            raise _wrong_shape()
-        for what, n in (("people", len({uid, *people})), ("agents", len(agents))):
-            if n > STAFF_LIMITS[what]:                  # asked before the long look at each of them
-                raise _too_many(what)
         self._check_people(people, root, business_team)
         self._check_agents(uid, agents, root)
         try:
@@ -295,51 +332,58 @@ class StaffGroups:
             raise Refused(e.code, e.vi, e.en) from None
         return {"team_id": got["team"]["team_id"]}
 
-    def update(self, uid: str, team: dict, body: Any) -> dict:
+    def update(self, uid: str, team_id: str, body: Any) -> Optional[dict]:
         _only(body, "name", "archived")
         if not body or body.get("archived", True) is not True:
             raise _wrong_shape()
-        fields = {"name": _name(body["name"])} if "name" in body else {}
-        if "archived" in body:
-            if team["status"] == "archived" and not fields:
+        fields = {**({"name": _name(body["name"])} if "name" in body else {}),
+                  **({"status": "archived"} if "archived" in body else {})}
+
+        def change(team: dict) -> dict:
+            if team["status"] == "archived" and "name" not in fields:
                 return {}
-            fields["status"] = "archived"
-        self._must_be_open(team)
-        self.api.ops.update(team["brain_id"], team["team_id"], by=uid, **fields)
-        return {}
+            self._must_be_open(team)
+            self.api.ops.update(team["brain_id"], team_id, by=uid, **fields)
+            return {}
+        return self.edit(uid, team_id, change)
 
-    def change_people(self, uid: str, team: dict, body: Any) -> dict:
-        """Who came in and who went out are in `came` and `gone`, for what is done after the lock."""
-        self._must_be_open(team)
-        add, remove = self._lists(body)
-        here = {p["user_id"] for p in self.api.teams().people(team["team_id"])}
-        bad = [p for p in remove if p in add or p not in here]
-        if bad:
-            raise _bad_people(bad)
-        if len(add) > STAFF_LIMITS["people"]:
-            raise _too_many("people")
-        self._check_people(add, team["brain_id"], team["business_team"])
-        came, gone = self.api.change_people(team["team_id"], add, remove, uid, STAFF_LIMITS)
-        return {"came": came, "gone": gone, "people": self.people(team["team_id"])}
+    def change_people(self, uid: str, team_id: str, body: Any) -> Optional[dict]:
+        add, remove = _lists(body, "people", _bad_people)
 
-    def change_agents(self, uid: str, team: dict, body: Any) -> dict:
-        self._must_be_open(team)
-        add, remove = self._lists(body)
-        held = self._members(team)
-        bad = [r for r in remove if r in add or r not in held]
-        if bad:
-            raise _bad_agents(bad)
-        if len(add) > STAFF_LIMITS["agents"]:
-            raise _too_many("agents")
-        self._check_agents(uid, add, team["brain_id"])
-        self.api.ops.change_members(team["brain_id"], team["team_id"], add, [k for r in remove for k in held[r]["keys"]],
-                                    uid, STAFF_LIMITS)
-        return {"agents": self.agents(uid, team)}
+        def change(team: dict) -> tuple:
+            self._must_be_open(team)
+            here = {p["user_id"] for p in self.api.teams().people(team_id)}
+            bad = [p for p in remove if p not in here]
+            if bad:
+                raise _bad_people(bad)
+            self._check_people(add, team["brain_id"], team["business_team"])
+            return self.api.change_people(team_id, add, remove, uid, STAFF_LIMITS)
+        done = self.edit(uid, team_id, change)
+        if done is None:
+            return None
+        self.api.people_changed(team_id, *done, uid)
+        return {"people": self.people(team_id)}
 
-    @staticmethod
-    def _lists(body: Any) -> tuple:
-        _only(body, "add", "remove")
-        return _texts(body.get("add")), _texts(body.get("remove"))
+    def change_agents(self, uid: str, team_id: str, body: Any) -> Optional[dict]:
+        """Who may use which assistant is read from their files, so without the lock; it is asked again when one is
+        called."""
+        add, remove = _lists(body, "agents", _bad_agents)
+
+        def before(team: dict) -> None:
+            self._must_be_open(team)
+            self._check_agents(uid, add, team["brain_id"])
+
+        def change(team: dict) -> dict:
+            self._must_be_open(team)
+            held = self._members(team)
+            bad = [r for r in remove if r not in held]
+            if bad:
+                raise _bad_agents(bad)
+            self.api.ops.change_members(team["brain_id"], team_id, add, [k for r in remove for k in held[r]["keys"]], uid,
+                                        STAFF_LIMITS)
+            return team
+        team = self.edit(uid, team_id, change, before)
+        return None if team is None else {"agents": self.agents(uid, team)}
 
     @staticmethod
     def _must_be_open(team: dict) -> None:
