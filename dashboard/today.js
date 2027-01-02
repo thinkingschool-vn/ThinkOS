@@ -283,7 +283,12 @@
       return;
     }
     d.ui.askErr[key] = res.error;
-    if (onDesk(d)) { draw(); soon(0); } else UK.toast(item.title + ": " + res.error);
+    if (!onDesk(d)) { UK.toast(item.title + ": " + res.error); return; }
+    var at = document.activeElement, lost = !at || at === document.body;
+    draw();
+    var li = card(key), to = li && (li.querySelector('[data-wfa="' + what + '"]') || li.querySelector("button"));
+    if (lost && to) to.focus({ preventScroll: true });   // its button was locked and lost the keyboard
+    soon(0);
   }
   async function selfDriving() {
     var d = S.desk;
@@ -315,7 +320,7 @@
     if (ask.task_id || open.kind === "work") { window.JavisOpenTask("k:" + (ask.task_id || open.task_id)); return; }
     if (open.kind === "team") window.JavisNapCham.goi(["congviec", "teams"], function () { window.JavisTeams.open(open.team_id, open.task_id); });
     else if (open.kind === "workflow" || open.kind === "chat") window.JavisNapCham.goi("congviec", function () {
-      if (open.kind === "workflow") window.JavisWorkspace.openCommand("workflow", open.slug, open.session_id || "");
+      if (open.kind === "workflow") window.JavisWorkspace.openRun(open.slug, open.session_id || "", open.run_id);
       else window.JavisWorkspace.openCommand("agent", item.who.slug, open.session_id || "");
     });
     else go("selfimprove");   // a loop: the recurring list of the Tasks page
@@ -381,7 +386,7 @@
       var open = ' data-open="' + esc(item.key) + '"', fixes = job.fix === "models";
       if (w) job = Object.assign({}, job, { result: "" });   // the card shows the whole text to approve instead
       html = AJ.askHtml(job, Object.assign({}, ui, { name: item.who.name }), { title: AJ.titleText(job), lines: [item.who.name],
-        why: job.last_error || "", link: w ? WA.bodyHtml(w) : "", roles: "", resume: "", prio: "", cancel: "",
+        why: job.last_error || "", link: w ? WA.bodyHtml(w) : (job.ask || {}).wait ? WA.jobHtml(S.brain, job.ask.wait) : "", roles: "", resume: "", prio: "", cancel: "",
         fix: w ? WA.buttonsHtml(w, !!ui.busy[item.key]) : fixes ? button(' data-go="models"', "today.fix_ai") : "",
         open: item.ask || w ? button(open, "today.view_job") : button(open, "today.open_to_decide", !fixes) });
     }

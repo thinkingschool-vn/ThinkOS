@@ -21,7 +21,7 @@ function check(name, cond, detail) {
 const settle = async () => { for (let i = 0; i < 14; i++) await new Promise((r) => setImmediate(r)); };
 const NOW = Date.now() / 1000;
 const wait = (id, more) => Object.assign({ run_id: id, task_id: "rt_" + id, slug: "dang-bai", name: "Đăng bài", session_id: "s1", started_at: NOW - 90, since: NOW - 60, node: "duyet",
-  code: "code-of-" + id, prompt: "Duyệt bài này nhé", tool: "", arguments: "", content: "Bài nháp <b>tuần này</b>", problem: "" }, more);
+  code: "code-of-" + id, prompt: "Duyệt bài này nhé", tool: "", arguments: "", inputs: [{ step: "soan", text: "Bài nháp <b>tuần này</b>" }], problem: "" }, more);
 
 // What both pages need. `srv.waits`: what waits on the server; `srv.decide(body)`: the answer to a decision, [status, body].
 function world() {
@@ -38,7 +38,7 @@ function world() {
       const q = new URLSearchParams(url.split("?")[1] || ""), body = o && o.body && o.body.f;
       calls.push({ url, body, cache: o && o.cache });
       if (url.startsWith("/workflows/approval") && body) return J(...(await srv.decide(body)));
-      if (url.startsWith("/workflows/approval")) return srv.down ? J(403, { ok: false }) : J(200, { ok: true, waiting: srv.waits.filter((w) => w.run_id === q.get("run_id") || (q.get("session_id") && w.session_id === q.get("session_id"))) });
+      if (url.startsWith("/workflows/approval")) return srv.down ? J(403, { ok: false }) : J(200, { ok: true, waiting: q.get("wait") ? [srv.jobWait].filter(Boolean) : srv.waits.filter((w) => w.run_id === q.get("run_id") || (q.get("session_id") && w.session_id === q.get("session_id"))) });
       if (url.startsWith("/attention")) return J(200, { ok: true, count: srv.items.length, at: NOW, errors: [], items: srv.items });
       if (url.startsWith("/sessions?")) return J(200, { sessions: [{ id: "s" }] });
       return srv.chat ? new Promise(() => {}) : J(200, { ok: true });   // the chat page's own lists are not what is tested
@@ -56,7 +56,7 @@ function world() {
 async function today() {
   const p = world(), went = [];
   Object.assign(p.box, { JavisAttention: { held: () => null, set() {} }, JavisAiHealth: { down: () => false }, JavisNav: { go: (x) => went.push(x) }, JavisNapCham: { goi: (g, f) => f() },
-    JavisWorkspace: { openCommand: (...a) => went.push(a.join("/")) } });
+    JavisWorkspace: { openCommand: (...a) => went.push(a.join("/")), openRun: (...a) => went.push("run:" + a.join("/")) } });
   p.load("ui-kit.js", "task-model.js", "ask-actions.js", "agent-jobs.js", "workflow-approval.js", "today-model.js", "today.js");
   const item = (w) => { const job = { id: "workflow:" + w.run_id, source: "workflow", title: w.name, bucket: "needs_you", updated_at: w.since, roles: ["worker"], next: { code: "wf_review" }, result: "Bài nháp",
     open: { kind: "workflow", slug: w.slug, session_id: w.session_id, run_id: w.run_id } };
@@ -70,7 +70,7 @@ async function today() {
 (async function () {
   // ───────────── Today ─────────────
   let p = await today();
-  p.set(wait("r1", { session_id: "" }), wait("r2", { node: "gui", prompt: "", tool: "mail_send", arguments: '{"to": "khach@vidu.com"}', content: "", since: NOW - 30 }));
+  p.set(wait("r1", { session_id: "" }), wait("r2", { node: "gui", prompt: "", tool: "mail_send", arguments: '{"to": "khach@vidu.com"}', inputs: [{ step: "viet", text: "Thư" }, { step: "anh", text: "Ảnh bìa" }], since: NOW - 30 }));
   await p.open();
   check("each waiting run is asked about by its id, past every cache", p.asked().map((c) => c.url).join() === "/workflows/approval?brain=B&run_id=r1,/workflows/approval?brain=B&run_id=r2"
     && p.asked().every((c) => c.cache === "no-store"), p.asked());
@@ -79,10 +79,14 @@ async function today() {
   check("the draft is text, never markup", !p.card("r1").querySelector(".wfa-text b") && p.card("r1").innerHTML.includes("&lt;b&gt;tuần này"));
   check("the draft is not shown a second time", text.split("Bài nháp").length === 2, text);
   check("an outside step shows its tool and what it is given", p.card("r2").textContent.includes("mail_send") && p.card("r2").textContent.includes("khach@vidu.com"));
+  check("a step fed by two others shows both, by name", p.card("r2").textContent.includes(t("wfa.content_of", { step: "viet" })) && p.card("r2").textContent.includes("Ảnh bìa"));
+  check("a long text is shown whole", (() => { const el = p.doc.createElement("div"); el.innerHTML = p.box.JavisWorkflowApproval.bodyHtml(wait("x", { inputs: [{ step: "s", text: "a".repeat(50000) }] })); return el.textContent.includes("a".repeat(50000)); })());
   check("the code is nowhere on the page", !p.el.innerHTML.includes("code-of-"));
   check("Approve is the page's one solid button; Stop and View are beside it", p.el.querySelectorAll(".ws-btn.primary").length === 1 && p.el.querySelector(".ws-btn.primary").dataset.wfa === "approve"
     && p.el.querySelector(".ws-btn.primary").dataset.run === "r1" && !!p.card("r1").querySelector('[data-wfa="stop"]') && !!p.card("r1").querySelector("[data-open]"));
 
+  p.card("r1").querySelector("[data-open]").click();
+  check("View opens this run, also without a chat", p.went.join() === "run:dang-bai//r1", p.went);
   let answer; p.srv.decide = () => new Promise((r) => { answer = r; });
   p.press("r1", "approve"); await settle();
   check("while it is sent both buttons are locked", p.card("r1").querySelectorAll("[data-wfa]").every((b) => b.disabled !== false && b.hasAttribute("disabled")));
@@ -108,7 +112,7 @@ async function today() {
   check("stop: sent as a stop, and the line says that the step did not run", p.sent().pop().decision === "stop" && p.card("r2").textContent.includes(t("wfa.stopped", { step: "gui", name: "Đăng bài" })), p.card("r2").textContent);
 
   p = await today();
-  p.set(wait("r3", { problem: "changed", prompt: "", content: "" }));
+  p.set(wait("r3", { problem: "changed", prompt: "", inputs: [] }));
   await p.open();
   check("a run that cannot go on: the reason, and Stop only", p.card("r3").textContent.includes(t("wfa.changed")) && !p.card("r3").querySelector('[data-wfa="approve"]') && !!p.card("r3").querySelector('[data-wfa="stop"]'));
   p = await today();
@@ -155,7 +159,7 @@ async function today() {
   check("approved on another page: the card goes and the run shows as running", !p.cards().length && p.S.tienDo.s1.trang_thai === "dang" && !p.S.tienDo.s1.cho_duyet);
 
   p = chat();
-  p.srv.waits = [wait("r9", { session_id: "" })]; p.S.openRun = { slug: "dang-bai", run: "r9" };
+  p.srv.waits = [wait("r9", { session_id: "" })]; p.W.openRun("dang-bai", "", "r9");
   await p.W.loadWaits("s1");
   check("a run without a chat, opened from a card: its approval shows here", p.cards().length === 1 && !!p.btn("r9", "approve"));
   p = chat();
@@ -168,13 +172,54 @@ async function today() {
 
   // ───────────── a job whose workflow waits: every box that answers it names the wait it showed ─────────────
   p = world(); p.load("chat-viec.js");
-  check("the answer box in the chat", /data-id="7" data-wait="rt_1:duyet"/.test(p.box.JavisViec.oTraLoi({ id: "7", wait: "rt_1:duyet" })) && /f\.append\("wait", box\.getAttribute\("data-wait"\)/.test(read("chat-viec.js")));
-  check("the answer box on the Tasks page", /data-wait="' \+ esc\(wf \? \(wf\.task_id \|\| ""\) \+ ":" \+ wf\.node : ""\)/.test(read("tasks.js")) && /wait: f\.dataset\.wait/.test(read("tasks.js")));
+  Object.getPrototypeOf(p.doc.createElement("div")).insertAdjacentHTML = function (where, html) {
+    const box = p.doc.createElement("div"); box.innerHTML = html;
+    const kids = box.childNodes.slice(); kids.forEach((k) => { k.parentNode = this; });
+    this.childNodes = where === "afterbegin" ? kids.concat(this.childNodes) : this.childNodes.concat(kids);
+  };
+  const V = p.box.JavisViec, drawn = (text) => { const msg = p.doc.createElement("div"), got = V.tach(text); msg.innerHTML = '<div class="bubble">' + got.clean + "</div>"; V.ve(msg, got.viec); return msg; };
+  let m = drawn('<!-- JAVIS_VIEC: {"kind": "task", "status": "duyet", "title": "Việc 7", "id": "7"} -->\nDuyệt ở trang Hôm nay.');
+  check("a step to approve, from the stored message on: its name and where, no box", m.textContent.includes(t("viec.st_duyet")) && m.textContent.includes("trang Hôm nay") && !m.querySelector("textarea"), m.innerHTML);
+  m = drawn('Xong rồi.<!-- JAVIS_VIEC: {"kind": "task", "status": "hoi", "title": "Việc 7", "id": "7", "wait": "rt_1:duyet"} -->');
+  check("a card written in an answer never names a wait, so it approves nothing", !!m.querySelector("textarea") && !/rt_1/.test(m.innerHTML) && !/wait/.test(read("chat-viec.js")), m.innerHTML);
+  check("the answer box on the Tasks page", /data-wait="' \+ esc\(waits\)/.test(read("tasks.js")) && /jobHtml\(brain\(\), waits\)/.test(read("tasks.js")) && /wait: f\.dataset\.wait/.test(read("tasks.js")));
   p = await today();
   const posted = [], ui = { busy: {}, askErr: {}, askDraft: { "kanban:7": "Duyệt" }, askBox: {}, askPick: {} };
   await p.box.JavisAskActions.create({ brain: () => "B", ui, draw() {}, done() {}, post: async (url, f) => { posted.push([url, f]); return { ok: true, j: {} }; } })
     .run({ id: "kanban:7", ask: { kind: "question", via: "answer", task_id: "7", wait: "rt_1:duyet" } }, "send");
   check("the card on Today and in the Jobs tab", JSON.stringify(posted) === JSON.stringify([["/kanban/task/answer", { id: "7", answer: "Duyệt", brain: "B", wait: "rt_1:duyet" }]]), posted);
+
+  // ───────────── the job's card shows what is approved ─────────────
+  p = await today();
+  const job = { id: "kanban:7", source: "chat", title: "Việc 7", bucket: "needs_you", updated_at: NOW - 60, roles: ["worker"], ask: { kind: "question", via: "answer", task_id: "7", text: "Duyệt nhé", wait: "rt_1:gui" }, open: { kind: "work", task_id: "7" } };
+  p.srv.jobWait = wait("r7", { node: "gui", code: "", tool: "mail_send", arguments: '{"to": "khach@vidu.com"}' });
+  p.srv.items = [{ key: job.id, source: "kanban", title: job.title, who: { slug: "lan", name: "Lan" }, since: NOW - 60, incident: null, ask: job.ask, open: job.open, job }];
+  await p.open();
+  let c = p.el.querySelector('[data-key="kanban:7"]');
+  check("its tool, what it is given and the draft", c.textContent.includes("mail_send") && c.textContent.includes("khach@vidu.com") && c.textContent.includes("Bài nháp"), c.textContent);
+  Object.getPrototypeOf(c).dispatchEvent = function (e) { this.fire(e.type); return true; };
+  p.box.Event = class { constructor(type) { this.type = type; } };
+  c.querySelector("[data-wfa-job]").click(); await settle();
+  const sent7 = p.calls.filter((x) => x.url === "/kanban/task/answer").map((x) => x.body);
+  check("Approve answers the job for the wait it shows", JSON.stringify(sent7) === JSON.stringify([{ id: "7", answer: t("studio.approve"), brain: "B", wait: "rt_1:gui" }]), sent7);
+
+  // ───────────── two runs of one chat, one stopped ─────────────
+  const st = p.box.JavisWorkspace && chat().W;
+  const td = st.apDung(st.apDung(st.tienDoMoi(1), { type: "start", run_id: "r1", steps: 1 }), { type: "stopped", run_id: "r2" });
+  check("stopping a waiting run leaves the one that runs", td.trang_thai === "dang");
+  check("stopping the one that runs ends it", st.apDung(td, { type: "stopped" }).trang_thai === "dung");
+
+  // ───────────── the keyboard ─────────────
+  p = chat(); p.srv.waits = [wait("r1")]; p.srv.decide = () => [409, { ok: false, code: "busy", error: "Đang bận." }];
+  await p.W.loadWaits("s1");
+  p.doc.activeElement = p.doc.body; p.btn("r1", "approve").onclick(); await settle();
+  check("refused in the chat: the keyboard is back on the button", p.doc.activeElement === p.btn("r1", "approve"));
+  p.srv.decide = () => { p.srv.waits = []; return [200, { ok: true }]; };
+  p.doc.activeElement = p.doc.body; p.btn("r1", "approve").onclick(); await settle();
+  check("taken: it is on what was said", !!p.doc.activeElement && p.doc.activeElement.textContent.includes(t("wfa.approved", { step: "duyet", name: "Đăng bài" })));
+  p = await today(); p.set(wait("r1")); p.srv.decide = () => [409, { ok: false, code: "busy", error: "Đang bận." }];
+  await p.open(); p.doc.activeElement = p.doc.body; p.press("r1", "approve"); await settle();
+  check("refused on Today: the keyboard is back on the button", p.doc.activeElement === p.card("r1").querySelector('[data-wfa="approve"]'));
 
   const keys = [...new Set([...(read("workflow-approval.js") + read("workspace.js") + read("studio.js")).matchAll(/["'](wfa\.[\w]+)["']/g)].map((m) => m[1]))];
   check("every word is in both dictionaries", keys.length >= 10 && keys.every((k) => VI[k] && EN[k]), keys.filter((k) => !VI[k] || !EN[k]));

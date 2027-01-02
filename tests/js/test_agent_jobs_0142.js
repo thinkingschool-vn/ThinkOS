@@ -445,7 +445,7 @@ function field(cls, value) { return { classList: { contains: (c) => c === cls },
   check("Open on a workflow card opens that workflow on its run's chat", JSON.stringify(wfOpened) === JSON.stringify([["bao-cao", "s9"]]),
     JSON.stringify(wfOpened));
   mW.destroy();
-  check("workspace opens a workflow from the Jobs tab", /openWorkflow: function \(wfSlug, sid, run\) \{[^\n]*if \(wfSlug\) openCommand\("workflow"/.test(ws));
+  check("workspace opens a workflow from the Jobs tab", /openWorkflow: function \(wfSlug, sid, run\) \{ openRun\(wfSlug, sid, run\)/.test(ws));
 
   check("workspace passes the open chat's turn to the tab", /liveTurn: function \(\) \{ return window\.JavisChatLive/.test(ws));
 

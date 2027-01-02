@@ -35,6 +35,8 @@
     // 0.411.0: an hourglass, not a warning sign: a paused job is Javis's to handle, not the owner's to fix.
     blocked: { ic: "hourglass", nhan: "viec.st_blocked" },
     hoi: { ic: "circle-help", nhan: "viec.st_hoi" },
+    // A workflow step to approve: no box here. This block can stand in any answer, so it never counts as an approval.
+    duyet: { ic: "circle-help", nhan: "viec.st_duyet" },
     // 2026-11-08: the acceptance check failed a finished job; the owner picks a button on the Tasks page.
     kiem: { ic: "circle-alert", nhan: "viec.st_kiem" },
     failed: { ic: "circle-x", nhan: "viec.st_failed" },
@@ -167,7 +169,7 @@
 
   /* O tra loi duoi the "viec nen hoi" (0.235.0): go cau tra loi la viec chay tiep, khoi roi khung chat. */
   function oTraLoi(viec) {
-    return '<div class="viec-tl" data-id="' + esc(viec.id) + '" data-wait="' + esc(viec.wait || "") + '">' +
+    return '<div class="viec-tl" data-id="' + esc(viec.id) + '">' +
       '<textarea class="viec-tl-o" rows="2" placeholder="' + esc(tw("viec.hoi_ph")) + '"></textarea>' +
       '<button type="button" class="viec-tl-gui">' + icon("send") + "<span>" + esc(tw("viec.hoi_gui")) + "</span></button>" +
       '<div class="viec-tl-bao" hidden></div></div>';
@@ -185,7 +187,6 @@
       var f = new FormData();
       f.append("id", box.getAttribute("data-id"));
       f.append("answer", chu);
-      f.append("wait", box.getAttribute("data-wait") || "");
       fetch("/kanban/task/answer", { method: "POST", body: f })
         .then(function (r) { return r.json(); })
         .then(function (r) {

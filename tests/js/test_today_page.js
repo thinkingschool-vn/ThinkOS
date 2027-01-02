@@ -65,7 +65,7 @@ async function open({ routes = {}, brain = "B", hidden = false, aiDown = false, 
   box.JavisChatApi = { sendNew: (text) => { went.push("new-chat:" + text); return !env.refuse; } };
   box.JavisOpenTask = (id) => went.push("task:" + id);
   box.JavisNapCham = { goi: (group, fn) => Promise.resolve(fn()) };
-  box.JavisWorkspace = { openCommand: (k, slug, sid) => went.push([k, slug, sid].join("/")) };
+  box.JavisWorkspace = { openCommand: (k, slug, sid) => went.push([k, slug, sid].join("/")), openRun: (slug, sid) => went.push(["workflow", slug, sid].join("/")) };
   box.JavisTeams = { open: (a, b) => went.push("team/" + a + "/" + b) };
   vm.createContext(box);
   ["ui-kit.js", "task-model.js", "ask-actions.js", "agent-jobs.js", "workflow-approval.js", "today-model.js", "today.js"].forEach((f) => vm.runInContext(read("dashboard/" + f), box, { filename: f }));

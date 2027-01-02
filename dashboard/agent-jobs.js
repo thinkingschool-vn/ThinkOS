@@ -461,6 +461,7 @@
         (j.link.open ? '<button type="button" class="ws-btn aj-link-open" data-aj-link="' + esc(j.id) + '">' + esc(tw("ajobs.open")) +
           "</button>" : "") + "</div>";
     }
+    if (j.ask && j.ask.wait && typeof window !== "undefined" && window.JavisWorkflowApproval) link += window.JavisWorkflowApproval.jobHtml(window.currentBrainPath(), j.ask.wait);
     var openable = j.open && (j.open.team_id || j.open.session_id || j.open.task_id || (j.open.kind === "workflow" && j.open.slug) ||
       j.open.kind === "tasks");
     var busy = ui.cancelling && ui.cancelling[j.id];
