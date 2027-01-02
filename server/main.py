@@ -26958,23 +26958,58 @@ async def _bridge_chat_socket(ws):
 # ---- the chat of a signed-in account that is not the owner (member_chat.py) ----
 # Turns running for such accounts: chat session id -> {"user", "task", "tag", "text"}. Kept apart from _CHAT_RUNTIME,
 # which shows every running turn to every socket of the owner's chat: an account must never see the owner's turns, and
-# the owner's pages never see these.
+# the owner's pages never see these. The answers of group chats (group_queue.py) hold their place here too, the owner's
+# as well, under a key that starts with "group:": they count for their asker, and are no chat (`_group_turn_key`).
 _MEMBER_RUNNING: dict = {}
+# The GroupQueue once there is one: told when a private chat ends (a place is free) and when an account is closed.
+_GROUP_QUEUE: list = []
 # The open chat sockets of each such account: account id -> {socket id: send function}. A turn's frames go to every tab
 # of its account, so a page that reconnects mid-turn still gets the rest.
 _MEMBER_SOCKETS: dict = {}
+
+
+def _group_turn_key(key) -> bool:
+    return str(key).startswith("group:")
+
+
+def _group_running(user_id) -> int:
+    """GroupQueue `running`: how many turns this person has at once, private chats and group answers together. For the
+    owner only group answers: the owner's own chats are not kept here and have no such limit."""
+    return sum(1 for e in list(_MEMBER_RUNNING.values()) if e["user"] == user_id)
+
+
+def _group_hold(key, entry) -> None:
+    _MEMBER_RUNNING[key] = entry
+
+
+def _group_release(key) -> None:
+    """The queue looks for the next one by itself after this."""
+    _MEMBER_RUNNING.pop(key, None)
+
+
+def _member_turn_over(conv_sid) -> None:
+    """A private chat turn gives its place back: a group answer of that person may have waited for it."""
+    _MEMBER_RUNNING.pop(conv_sid, None)
+    for queue in _GROUP_QUEUE:
+        queue.pump()
 
 
 def _member_account_closed(user_id) -> None:
     """accounts.on_closed: an account was locked or removed. Stop its running chat turns now (2026-12-17): the engine
     process by tag, and the dashboard turn's own task. A channel turn (D6) runs inside the channel's handler, so only
     its engine is stopped there, and the hub refuses its next read anyway (mcp_hub._account_read_closed). Safe from
-    any thread: the work is handed to the server's loop."""
+    any thread: the work is handed to the server's loop. Its answers in group chats stop too, the waiting ones are
+    dropped."""
     uid = identity.clean_user_id(user_id)
     if not uid:
         return
 
     def stop_turns():
+        for queue in _GROUP_QUEUE:
+            try:
+                queue.drop_person(uid)      # first: it says why, before the engine below ends
+            except Exception as e:  # noqa: BLE001
+                print(f"[group queue] stop {uid}: {type(e).__name__}", file=sys.stderr)
         for ent in [e for e in list(_MEMBER_RUNNING.values()) if e.get("user") == uid]:
             try:
                 cancel_all(ent.get("tag"))
@@ -27977,19 +28012,19 @@ async def _member_message(principal, payload, reply) -> None:
     # Its own delete (POST /me/sessions/{id}/delete) may have run since the chat was read above: now that the turn holds
     # its entry, a delete refuses, so asking once more closes the gap (2026-12-17).
     if row and not await asyncio.to_thread(store.get_session, conv_sid):
-        _MEMBER_RUNNING.pop(conv_sid, None)
+        _member_turn_over(conv_sid)
         return await refuse(conv_sid, localefmt.chu("Cuộc trò chuyện này vừa bị xoá. Mở một cuộc trò chuyện mới.",
                                                     "This chat was just deleted. Start a new chat."))
     try:
         user_mid = await asyncio.to_thread(store.append_message, conv_sid, "user", text, client_msg_id=cmid or None)
     except BaseException:
-        _MEMBER_RUNNING.pop(conv_sid, None)
+        _member_turn_over(conv_sid)
         raise
     await reply({"type": "chat_ack", "session_id": conv_sid, "client_msg_id": cmid, "dup": False})
     task = asyncio.ensure_future(_member_turn(principal, conv_sid, text, root, user_mid, tag, prov, api_key,
                                               api_model, mcfg))
     _MEMBER_RUNNING[conv_sid]["task"] = task
-    task.add_done_callback(lambda _t, sid=conv_sid: _MEMBER_RUNNING.pop(sid, None))
+    task.add_done_callback(lambda _t, sid=conv_sid: _member_turn_over(sid))
 
 
 @app.get("/ui/page-slots")
@@ -28747,7 +28782,7 @@ async def _member_chat_socket(ws, principal) -> None:
     try:
         await reply({"type": "hello", "stop_tag": f"member:{sock_id[:8]}", "capabilities": [],
                      "running": [{"session_id": sid, "text": e["text"]} for sid, e in list(_MEMBER_RUNNING.items())
-                                 if e["user"] == uid],
+                                 if e["user"] == uid and not _group_turn_key(sid)],
                      "resumes": []})
         while True:
             raw = await ws.receive_text()
@@ -28771,7 +28806,8 @@ async def _member_chat_socket(ws, principal) -> None:
                     continue
                 if action == "stop":
                     ent = _MEMBER_RUNNING.get(str(payload.get("session_id") or ""))
-                    if ent is not None and ent["user"] == uid:
+                    if (ent is not None and ent["user"] == uid
+                            and not _group_turn_key(payload.get("session_id"))):    # those: GroupQueue.stop
                         cancel_all(ent["tag"])
                         if ent["task"] is not None:
                             ent["task"].cancel()
@@ -38572,7 +38608,7 @@ async def _member_channel_turn(user_id, channel, chat, text) -> str:
         await asyncio.to_thread(store.append_message, conv_sid, "assistant", answer)
         return answer
     finally:
-        _MEMBER_RUNNING.pop(conv_sid, None)
+        _member_turn_over(conv_sid)
 
 
 def _tg_member_chat(chat) -> bool:

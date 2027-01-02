@@ -5616,7 +5616,8 @@ class TeamRunner:
         carries on by itself with a new step for the same member, what the Continue button does. It still stops and
         asks in two cases (`_restart_stop_reason`): an outside action of the step may already have gone out, or
         restarts cut the same step RESTART_RESUME_MAX times already. Chat replies a restart cut short are handed back
-        in `replies` for the caller to run again (they are text only, nothing can happen twice)."""
+        in `replies` for the caller to run again (they are text only, nothing can happen twice). Not those of a group
+        with people (`asker`): they cost whoever asked, so that person decides whether to ask again."""
         self._recover_acceptance_decisions()
         interrupted_tasks = set()
         cut_steps: dict = {}
@@ -5669,7 +5670,7 @@ class TeamRunner:
         rechecks = [t["id"] for t in self.tasks.team_tasks_by_status("team_blocked")
                     if t.get("block_kind") == "acceptance_checking"]
         replies = [{"team_id": r["team_id"], "message_id": r["message_id"], "agent_key": r["agent_key"]}
-                   for r in cut_replies] if restart_resume_on() else []
+                   for r in cut_replies if not r["asker"]] if restart_resume_on() else []
         return {"resumed": resumed, "blocked": blocked, "rechecks": rechecks, "replies": replies}
 
     async def retry_cut_replies(self, rows: list) -> None:

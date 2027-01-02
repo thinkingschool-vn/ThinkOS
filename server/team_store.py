@@ -175,6 +175,9 @@ _STEP_DEP_COLS = (
     ("team_steps", "part", "TEXT NOT NULL DEFAULT ''"),
     ("team_steps", "after_json", "TEXT"),
 )
+# An answer in a chat with people (group_queue.py): who asked, an account id or "owner". Empty: the owner's own lane
+# (TeamRunner). Each lane claims and retries only its own rows.
+_REPLY_COLS = (("team_replies", "asker", "TEXT NOT NULL DEFAULT ''"),)
 _T2_REACTION_COLS = (
     ("team_reactions", "source_kind", "TEXT NOT NULL DEFAULT 'owner'"),
     ("team_reactions", "axis", "TEXT NOT NULL DEFAULT ''"),
@@ -269,7 +272,7 @@ class TeamStore:
                       'set_at REAL NOT NULL, event_id INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(team_id,cap))')
             if 'event_id' not in {r[1] for r in c.execute('PRAGMA table_info(team_cap_settings)')}:
                 c.execute('ALTER TABLE team_cap_settings ADD COLUMN event_id INTEGER NOT NULL DEFAULT 0')
-            for table, col, decl in _T2_REACTION_COLS + _STEP_DEP_COLS:
+            for table, col, decl in _T2_REACTION_COLS + _STEP_DEP_COLS + _REPLY_COLS:
                 if col not in {r[1] for r in c.execute(f"PRAGMA table_info({table})").fetchall()}:
                     c.execute(f"ALTER TABLE {table} ADD COLUMN {col} {decl}")
             c.execute("CREATE INDEX IF NOT EXISTS team_reaction_log_effect ON team_reaction_log(effect_state)")
@@ -1489,6 +1492,44 @@ class TeamStore:
                           "updated_at) VALUES(?,?,?,?,'queued',?,?)", (team_id, int(message_id), key, i, now, now))
         return self.replies_of(team_id, message_id)
 
+    def queue_group_replies(self, team_id: str, message_id: int, agent_keys: list, asker: str) -> list:
+        """Ask `agent_keys` one message for `asker`, in the group's lane. The first list asked of a message stands: a
+        resend adds nobody and changes nothing. Returns the rows of the message."""
+        if not str(asker or "").strip():
+            raise ValueError("a group answer needs the id of who asked")     # an empty one is the owner's lane
+        now = time.time()
+        with self._Tx(self) as c:
+            if c.execute("SELECT 1 FROM team_replies WHERE team_id=? AND message_id=? LIMIT 1",
+                         (team_id, int(message_id))).fetchone() is None:
+                for i, key in enumerate(dict.fromkeys(agent_keys or [])):
+                    c.execute("INSERT OR IGNORE INTO team_replies(team_id,message_id,agent_key,seq,status,created_at,"
+                              "updated_at,asker) VALUES(?,?,?,?,'queued',?,?,?)",
+                              (team_id, int(message_id), key, i, now, now, str(asker)))
+        return self.replies_of(team_id, message_id)
+
+    def group_waiting(self, team_id: str) -> int:
+        """How many answers of the group's lane wait in this team."""
+        with closing(self._conn()) as c:
+            return int(c.execute("SELECT COUNT(*) FROM team_replies WHERE team_id=? AND status='queued' AND asker<>''",
+                                 (team_id,)).fetchone()[0])
+
+    def group_open(self) -> list:
+        """Every answer of the group's lane that waits or runs, in all teams, the one that waits longest first."""
+        with closing(self._conn()) as c:
+            return [dict(r) for r in c.execute("SELECT * FROM team_replies WHERE status IN ('queued','running') AND "
+                                               "asker<>'' ORDER BY updated_at, message_id, seq").fetchall()]
+
+    def retry_group_reply(self, team_id: str, message_id: int, agent_key: str, was: str, asker: str) -> bool:
+        """error -> queued for `asker`, one more `attempt`. `was`: the asker the caller saw on the row, empty for a
+        reply of the owner's lane that goes on in the group's."""
+        if not str(asker or "").strip():
+            raise ValueError("a group answer needs the id of who asked")
+        with self._Tx(self) as c:
+            return c.execute("UPDATE team_replies SET status='queued', attempt=attempt+1, reason='', detail='', "
+                             "updated_at=?, asker=? WHERE team_id=? AND message_id=? AND agent_key=? AND "
+                             "status='error' AND asker=?",
+                             (time.time(), str(asker), team_id, int(message_id), agent_key, was)).rowcount == 1
+
     def reroute_reply(self, team_id: str, message_id: int, from_key: str, to_key: str) -> bool:
         """Hand a reply that is still `queued` to another member (team_router, 2026-12-21). False when the reply has
         left the queue (claimed, settled) or the other member already has a row for this message: nothing changes."""
@@ -1529,12 +1570,13 @@ class TeamStore:
                 out.setdefault(int(r["message_id"]), []).append(dict(r))
         return out
 
-    def claim_reply(self, team_id: str, message_id: int, agent_key: str) -> Optional[int]:
+    def claim_reply(self, team_id: str, message_id: int, agent_key: str, asker: str = "") -> Optional[int]:
         """CAS queued -> running: mỗi lượt trả lời chạy tối đa một lần cho mỗi lần thử. Trả số lần thử (`attempt`) đã
-        nhận, None khi không nhận được. Người gọi đưa lại số này khi ghi kết cục."""
+        nhận, None khi không nhận được. Người gọi đưa lại số này khi ghi kết cục. `asker`: only a row of that asker, so
+        the owner's lane (empty) never runs one of the group's."""
         with self._Tx(self) as c:
             r = c.execute("SELECT attempt FROM team_replies WHERE team_id=? AND message_id=? AND agent_key=? "
-                          "AND status='queued'", (team_id, int(message_id), agent_key)).fetchone()
+                          "AND status='queued' AND asker=?", (team_id, int(message_id), agent_key, asker)).fetchone()
             if r is None:
                 return None
             c.execute("UPDATE team_replies SET status='running', reason='', detail='', updated_at=? "
@@ -1562,11 +1604,12 @@ class TeamStore:
                     ) -> Optional[dict]:
         """Thử lại một lượt lỗi: CAS error -> queued, tăng `attempt`. Bấm hai lần, hay bấm khi lượt đang chạy hoặc đã
         xong, thì không làm gì (None): không có lượt thứ hai, không có kết quả trùng. Lượt nằm `queued` quá lâu (việc
-        nền không tạo được) cũng thử lại được; lần thử cũ, nếu có lúc chạy, không ghi đè được kết cục mới (attempt)."""
+        nền không tạo được) cũng thử lại được; lần thử cũ, nếu có lúc chạy, không ghi đè được kết cục mới (attempt).
+        Only a reply of the owner's lane: an answer of the group's goes through `retry_group_reply`."""
         now = time.time()
         with self._Tx(self) as c:
             n = c.execute("UPDATE team_replies SET status='queued', attempt=attempt+1, reason='', detail='', "
-                          "updated_at=? WHERE team_id=? AND message_id=? AND agent_key=? AND (status='error' OR "
+                          "updated_at=? WHERE team_id=? AND message_id=? AND agent_key=? AND asker='' AND (status='error' OR "
                           "(status='queued' AND updated_at<?))",
                           (now, team_id, int(message_id), agent_key, now - float(stuck_after_s))).rowcount
         return self.reply(team_id, message_id, agent_key) if n == 1 else None

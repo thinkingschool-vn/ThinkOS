@@ -1,0 +1,431 @@
+"""The answers of assistants in group chats with people: who waits, who runs, who may stop or ask again.
+
+One row of `team_replies` with an `asker` is one answer: one assistant asked by one message. The row is the truth, this
+object only runs it:
+
+    queued -> running -> done                       (the answer is a message, `result_msg_id`)
+       |         +-----> error, with a reason code of group_turn.reason_text
+       +---------------> error
+    error -> queued, `attempt` + 1                  (only `retry`, only by the asker)
+
+- Whoever ends an answer ends its row first, under `lock`, and stops the engine after. The post looks at the row again
+  under the same lock, so a stopped answer is never posted and a posted one is never called stopped.
+- At most MAX_RUNNING answers of one person run at once, their private chats counted (`running`). The rest wait, oldest
+  first; one person's line holds up nobody else.
+- Nothing runs by itself after a restart: rows older than this object are never started, `sweep` ends them.
+- An answer is posted under an id made of its question and its assistant. One question never gets two answers from the
+  same assistant, also when the server died between the message and the row.
+
+Threads. `_turns`, `_dropping`, `hold` and `release` belong to the event loop. `pump` and `drop_person` may be called from anywhere;
+`add`, `stop`, `retry` and `sweep` read and write the store, so call them on a worker thread. Lock order: the mandate's
+lock, then `lock` (TeamRunner.accept_lock), then the store's own transaction. Nothing waits for the loop under `lock`.
+"""
+from __future__ import annotations
+
+import asyncio
+import contextvars
+import sys
+import threading
+import time
+from typing import Any, Callable, Optional
+
+import group_turn
+import identity
+import localefmt
+import member_chat
+from io_offload import run_io
+from sessions import GROUP_ANSWER
+
+WAITING_MAX = 10                            # answers that wait in one group
+MAX_RUNNING = member_chat.MAX_RUNNING       # answers of one person at once, private chats counted
+
+
+def turn_key(row: dict) -> str:
+    """The key of an answer among the running turns, and its stop tag. Never that of a private chat: a chat id has no
+    colon (member_chat.new_chat_id)."""
+    return f"group:{row['team_id']}:{int(row['message_id'])}:{row['agent_key']}"
+
+
+def _log(what: str, error: BaseException) -> None:
+    """Only the kind of error: its text may quote messages."""
+    print(f"[group queue] {what}: {type(error).__name__}", file=sys.stderr)
+
+
+class _Turn:
+    """One answer this process is working on."""
+
+    def __init__(self, row: dict):
+        self.key, self.row, self.attempt = turn_key(row), row, int(row["attempt"])
+        self.claimed = False            # the row is `running` under `attempt`
+        self.cut = ""                   # why it was stopped, "" while it was not
+        self.lang = ""                  # the asker's own language, for the words the lane writes to them
+        self.call: Optional[asyncio.Future] = None      # the answer being written
+        self.task: Optional[asyncio.Future] = None      # the whole turn; asyncio itself keeps only a weak hold on it
+
+
+class GroupQueue:
+    """`answer(GroupAsk) -> GroupResult` (async), cancelled to stop it.
+    `may_ask(asker, team, agent_key) -> str`: "" or a reason code; always "" for the owner.
+    `present(team_id)`: group_turn.present. `slug_of(team, agent_key)`: the assistant's slug now, "" when it is gone.
+    `running(user_id)`, `hold(key, entry)`, `release(key)`: the turns of people, private chats and answers together.
+    `publish(event)`: to the owner's pages, from any thread, never waiting. `view(team, message)`: what of a stored
+    message goes into that event (TeamRunner.message_view).
+    `lock`: TeamRunner.accept_lock, held as well wherever a person is put in a team."""
+
+    def __init__(self, teams, sessions, *, answer: Callable, may_ask: Callable, present: Callable, slug_of: Callable,
+                 running: Callable, hold: Callable, release: Callable, publish: Callable, view: Callable, lock):
+        self.teams, self.sessions = teams, sessions
+        self._answer, self._may_ask, self._present, self._slug_of = answer, may_ask, present, slug_of
+        self._running, self._hold, self._release = running, hold, release
+        self._publish_fn, self._view, self._lock = publish, view, lock
+        self.started_at = time.time()
+        self._turns: dict = {}                      # turn_key -> _Turn
+        self._dropping: list = []                   # (asker, team id or "") being dropped right now
+        self._loop: Optional[asyncio.AbstractEventLoop] = None
+        self._loop_thread = 0
+        self._pumping: Optional[asyncio.Future] = None
+        self._again = False
+
+    # ---- asking ----
+    def room(self, team_id: str, n: int) -> bool:
+        """May `n` more answers wait in this group. Hold `lock` over this, storing the message and `add`, or two
+        messages sent together both find the last place."""
+        return int(n) <= 0 or self.teams.group_waiting(team_id) + int(n) <= WAITING_MAX
+
+    def add(self, team: dict, message_id: int, asker: str, agent_keys: list) -> None:
+        """Ask these assistants the message `message_id`, which `asker` wrote. A message that was asked before changes
+        nothing, so a resend costs nothing."""
+        self.teams.queue_group_replies(team["team_id"], message_id, agent_keys, asker)
+        self._publish_rows(team["team_id"], message_id)
+        self.pump()
+
+    def retry(self, team_id: str, message_id: int, agent_key: str, by: str) -> bool:
+        """Ask again after an answer that failed. Only the asker: it costs them. False when nothing was queued: not
+        theirs, not failed, or no room. The owner's reply that was dropped when people joined becomes an answer of this
+        lane."""
+        with self._lock:
+            row = self.teams.reply(team_id, message_id, agent_key)
+            if not row or not by or not self.room(team_id, 1):
+                return False
+            old_lane = not row["asker"] and by == identity.OWNER_ID and bool(self.teams.people(team_id))
+            if row["asker"] != by and not old_lane:
+                return False
+            if not self.teams.retry_group_reply(team_id, message_id, agent_key, row["asker"], by):
+                return False
+        self._publish_rows(team_id, message_id)
+        self.pump()
+        return True
+
+    # ---- stopping ----
+    def stop(self, team_id: str, message_id: int, agent_key: str, by: str) -> bool:
+        """Stop an answer that waits or is being written. The owner and the asker may (PermissionError for anybody
+        else). False when it had ended already."""
+        with self._lock:
+            row = self.teams.reply(team_id, message_id, agent_key)
+            if not row or not row["asker"]:
+                return False
+            if by != identity.OWNER_ID and by != row["asker"]:
+                raise PermissionError("only who asked, or the owner, stops an answer")
+            return self._end(row, "stopped")
+
+    def drop_person(self, user_id: str, team_id: str = "") -> None:
+        """This person may not ask any more, in this team or (no team named) anywhere: their answers stop now and the
+        waiting ones are dropped. On the loop the rows are ended on a worker thread, so this never waits there."""
+        uid = str(user_id or "")
+        if not uid:
+            return
+        whose = (uid, str(team_id or ""))
+        self._on_loop(self._cut_person, whose)
+        if self._here():
+            self._spawn(self._quietly(self._end_rows_of, whose))
+        else:
+            self._end_rows_of(whose)
+
+    @staticmethod
+    def _is_of(row: dict, whose: tuple) -> bool:
+        return row["asker"] == whose[0] and whose[1] in ("", row["team_id"])
+
+    def _end_rows_of(self, whose: tuple) -> None:
+        try:
+            for row in self.teams.group_open():
+                if self._is_of(row, whose):
+                    with self._lock:
+                        self._end(row, "access")
+        finally:
+            self._on_loop(self._dropped, whose)
+
+    def _cut_person(self, whose: tuple) -> None:
+        self._dropping.append(whose)        # until their rows are ended, no place they free starts the next one
+        for turn in list(self._turns.values()):
+            if self._is_of(turn.row, whose):
+                self._cut(turn.key, None, "access")
+
+    def _dropped(self, whose: tuple) -> None:
+        if whose in self._dropping:
+            self._dropping.remove(whose)
+        self.pump()
+
+    def sweep(self) -> int:
+        """Ask again for every open answer whether it may run, and end those that may not. Ends as well what nobody
+        runs: rows of a process before this one. Returns how many it ended."""
+        held = {k: t.attempt for k, t in list(self._turns.items()) if t.claimed}     # before the rows are read
+        rows, ended = self.teams.group_open(), 0
+        alive = {turn_key(r): int(r["attempt"]) for r in rows if r["status"] == "running"}
+        for key, attempt in held.items():
+            if alive.get(key) != attempt:           # its row was closed by somebody else
+                self._on_loop(self._cut, key, attempt, "stopped")
+        for row in rows:
+            try:
+                left = (turn_key(row) not in self._turns if row["status"] == "running"
+                        else float(row["updated_at"]) < self.started_at)
+                why = "restart" if left else self._refusal(row)[1]
+                if why:
+                    with self._lock:
+                        ended += self._end(row, why)
+            except Exception as e:  # noqa: BLE001 - one bad row does not keep the others running
+                _log("sweep", e)
+        return ended
+
+    def _end(self, row: dict, reason: str, detail: str = "", **made) -> bool:
+        """End an open answer without a post: its row first, then its engine. Under `lock`. False when it was not open
+        any more in this attempt, or its answer is in the chat already (then the row says so)."""
+        ids = (row["team_id"], row["message_id"], row["agent_key"])
+        posted = self._posted(row)
+        if posted:
+            closed = self.teams.settle_reply(*ids, "done", attempt=row["attempt"], result_msg_id=posted, **made)
+        else:
+            closed = self.teams.settle_reply(*ids, "error", attempt=row["attempt"], reason=reason, detail=detail, **made)
+        if closed:
+            self._on_loop(self._cut, turn_key(row), int(row["attempt"]), reason)
+            self._publish_rows(row["team_id"], row["message_id"])
+        return bool(closed and not posted)
+
+    def _cut(self, key: str, attempt: Optional[int], why: str) -> None:
+        """Stop the engine of a turn (on the loop). Its row says why, or will: `_run` ends one that is still open."""
+        turn = self._turns.get(key)
+        if turn is None or (attempt is not None and turn.attempt != attempt) or turn.cut:
+            return
+        turn.cut = why
+        if turn.call is not None:
+            turn.call.cancel()
+
+    # ---- the rules, asked before an answer starts, while it runs and before it is posted ----
+    def _refusal(self, row: dict) -> tuple:
+        """(team, "") when this answer may go on, else (team or None, a reason code). In doubt, no."""
+        team = None
+        try:
+            team = self.teams.get(row["team_id"])
+            if not team or team["status"] == "archived":
+                return team, "access"
+            if team["status"] != "active":
+                return team, "team_paused"
+            why = self._may_ask(row["asker"], team, row["agent_key"])
+            if why != "":
+                return team, str(why or "access")
+            if not self.teams.is_active_member(team["team_id"], row["agent_key"]) or not self._slug_of(
+                    team, row["agent_key"]):
+                return team, "agent_gone"
+            return team, ""
+        except Exception as e:  # noqa: BLE001
+            _log("may it run", e)
+            return team, "access"
+
+    def _question(self, team: dict, row: dict) -> Optional[str]:
+        """The text of the message that asks, None when it is not the asker's own."""
+        msg = self.sessions.team_message(team["session_id"], row["message_id"]) or {}
+        mine = (msg.get("author_kind") == "owner" if row["asker"] == identity.OWNER_ID else
+                msg.get("author_kind") == "member" and msg.get("author_ref") == row["asker"])
+        return str(msg.get("content") or "") if mine else None
+
+    @staticmethod
+    def _answer_id(row: dict) -> str:
+        return f"group-answer:{int(row['message_id'])}:{row['agent_key']}"
+
+    def _posted(self, row: dict) -> int:
+        """The id of the message that holds this answer, 0 when there is none."""
+        team = self.teams.get(row["team_id"])
+        msg = self.sessions.message_by_client_id(team["session_id"], self._answer_id(row)) if team else None
+        return int(msg["id"]) if msg else 0
+
+    # ---- running (on the loop) ----
+    def pump(self) -> None:
+        """Start what may start. Cheap, and safe to call at any time from any thread. Called from another thread before
+        it ever ran on the loop, it leaves the work to the next call from there (TeamApi.tick)."""
+        self._on_loop(self._pump_soon)
+
+    def _pump_soon(self) -> None:
+        self._again = True
+        if self._pumping is None or self._pumping.done():
+            self._pumping = self._spawn(self._pump())
+
+    async def _pump(self) -> None:
+        while self._again:
+            self._again = False
+            try:
+                rows = await run_io(self.teams.group_open)
+            except Exception as e:  # noqa: BLE001 - the next tick asks again
+                _log("waiting line", e)
+                return
+            for row in rows:
+                if row["status"] == "queued" and float(row["updated_at"]) >= self.started_at:
+                    self._try_start(row)
+
+    def _try_start(self, row: dict) -> None:
+        """No await between the count and the hold: two turns never take the same place."""
+        turn = _Turn(row)
+        if (turn.key in self._turns or self._running(row["asker"]) >= MAX_RUNNING
+                or any(self._is_of(row, whose) for whose in self._dropping)):
+            return
+        self._hold(turn.key, {"user": row["asker"], "task": None, "tag": turn.key, "text": "", "own": False})
+        self._turns[turn.key] = turn
+        turn.task = self._spawn(self._run(turn))
+
+    async def _run(self, turn: _Turn) -> None:
+        go_on = False
+        try:
+            ask = await run_io(self._start, turn)
+            go_on = True
+            if ask is not None:
+                res, why = await self._ask(turn, ask)
+                await run_io(self._finish, turn, res, why)
+        except Exception as e:  # noqa: BLE001 - the row must not stay open
+            _log("an answer", e)
+            if turn.claimed:
+                await self._quietly(self._finish, turn, None, "engine")
+        finally:
+            if turn.call is not None and not turn.call.done():
+                turn.call.cancel()                  # the server is stopping
+            self._turns.pop(turn.key, None)
+            self._release(turn.key)
+        if go_on:                                   # a store that fails is asked again by the next tick, not at once
+            self.pump()
+
+    async def _ask(self, turn: _Turn, ask) -> tuple:
+        """(the result, "") or (None, a reason code). The call is a task of its own: stopping it never cuts off the
+        writing around it."""
+        if turn.cut:
+            return None, turn.cut
+        context = contextvars.copy_context()
+        if turn.lang:
+            context.run(localefmt.dat_ngon_ngu_yeu_cau, turn.lang)
+        turn.call = context.run(asyncio.ensure_future, self._answer(ask))
+        await asyncio.wait({turn.call})
+        if turn.cut or turn.call.cancelled():
+            if not turn.call.cancelled():
+                turn.call.exception()               # read, or asyncio reports it as lost
+            return None, turn.cut or "stopped"
+        if turn.call.exception() is not None:
+            _log("the lane", turn.call.exception())
+            return None, "engine"
+        return turn.call.result(), ""
+
+    # ---- running (on a worker thread) ----
+    def _start(self, turn: _Turn):
+        """Take the row, ask the rules, and say what to ask. None: there is nothing to run."""
+        row = turn.row
+        attempt = self.teams.claim_reply(row["team_id"], row["message_id"], row["agent_key"], asker=row["asker"])
+        if attempt is None:
+            return None
+        turn.row = row = dict(row, attempt=attempt, status="running")
+        turn.attempt, turn.claimed = attempt, True
+        team, why = self._refusal(row)
+        text = None if why else self._question(team, row)
+        if text is None or self._posted(row):
+            with self._lock:
+                self._end(row, why or "access")
+            return None
+        if row["asker"] != identity.OWNER_ID:
+            turn.lang = localefmt.job_languages(row["asker"]).get("interface") or ""
+        self._publish_rows(row["team_id"], row["message_id"])
+        return group_turn.GroupAsk(team=team, agent_key=row["agent_key"], slug=self._slug_of(team, row["agent_key"]),
+                                   asker=row["asker"], message_id=int(row["message_id"]), text=text,
+                                   answer_id=f"{turn.key}:{attempt}", tag=turn.key)
+
+    def _finish(self, turn: _Turn, res, why: str) -> None:
+        """Post the answer, or end the row with the reason. Everything is asked again under `lock`, which is held too
+        where a person is put in the team: they are in before this looks, or come after the answer."""
+        row, posted = turn.row, 0
+        made = {k: str(getattr(res, k, "") or "") for k in ("engine", "model")}
+        with self._lock:
+            now = self.teams.reply(row["team_id"], row["message_id"], row["agent_key"])
+            if not now or now["status"] != "running" or int(now["attempt"]) != turn.attempt:
+                return                              # ended meanwhile; whoever did it said why
+            team, detail = None, ""
+            if not why:
+                team, why = self._refusal(row)
+            if not why and not (isinstance(res, group_turn.GroupResult) and res.ok and res.text.strip()):
+                why, detail = str(getattr(res, "reason", "") or "engine"), str(getattr(res, "detail", "") or "")
+            audience = None
+            if not why:
+                why, audience = self._readers(row, res)
+            if why:
+                self._end(row, why, detail, **made)
+                return
+            meta = {"asker": row["asker"], **({} if audience is None else {"audience": audience})}
+            posted, _new = self.sessions.append_team_message(
+                team["session_id"], GROUP_ANSWER, res.text, author_kind=GROUP_ANSWER, author_ref=row["agent_key"],
+                client_msg_id=self._answer_id(row), reply_to=int(row["message_id"]), meta=meta)
+            self.teams.settle_reply(row["team_id"], row["message_id"], row["agent_key"], "done", attempt=turn.attempt,
+                                    result_msg_id=posted, **made)
+        msg = self.sessions.team_message(team["session_id"], posted)
+        self._publish({"type": "team_message", "team_id": row["team_id"], "message": self._view(team, msg)})
+        self._publish_rows(row["team_id"], row["message_id"])
+
+    def _readers(self, row: dict, res) -> tuple:
+        """("", who may read the answer; None for everybody) or (a reason code, None)."""
+        team_id = row["team_id"]
+        present = self._present(team_id)
+        if present is None or (row["asker"] != identity.OWNER_ID and row["asker"] not in present):
+            return "access", None
+        open_to_all = all(group_turn.shared(team_id, c) for c in res.used)
+        again = self._present(team_id)
+        if again is None or set(again) != set(present):
+            return "not_shared", None               # an account was opened or locked while this was asked
+        what, audience = group_turn.verdict(
+            used=res.used, present_then=res.present_then, present_now=present, history_read=res.history_read,
+            restricted_read=res.restricted_read, connections_ok=open_to_all)
+        return ("", audience) if what == "post" else (what, None)
+
+    # ---- telling the pages, and the loop ----
+    def _publish(self, event: dict) -> None:
+        try:
+            self._publish_fn(event)
+        except Exception as e:  # noqa: BLE001 - a page that misses a frame reads the store
+            _log("publish", e)
+
+    def _publish_rows(self, team_id: str, message_id: int) -> None:
+        try:
+            rows = self.teams.replies_of(team_id, message_id)
+        except Exception as e:  # noqa: BLE001 - what changed is stored already
+            return _log("publish", e)
+        self._publish({"type": "team_replies", "team_id": team_id, "message_id": int(message_id), "replies": rows})
+
+    def _here(self) -> bool:
+        """Is this the loop's thread. Remembers the loop when it is."""
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return False
+        self._loop, self._loop_thread = loop, threading.get_ident()
+        return True
+
+    def _on_loop(self, fn: Callable, *args) -> None:
+        if self._here():
+            fn(*args)
+        elif self._loop is not None and not self._loop.is_closed():
+            try:
+                self._loop.call_soon_threadsafe(fn, *args)
+            except RuntimeError:                    # it closed in between: nothing runs any more
+                pass
+
+    @staticmethod
+    def _spawn(coro) -> asyncio.Future:
+        """A task with an empty context. What wakes the queue is often somebody's request, and an answer must not run
+        with the account, the language or the turn of whoever that was."""
+        return contextvars.Context().run(asyncio.ensure_future, coro)
+
+    async def _quietly(self, fn: Callable, *args: Any) -> None:
+        try:
+            await run_io(fn, *args)
+        except Exception as e:  # noqa: BLE001 - `sweep` ends what is left open
+            _log("ending an answer", e)
