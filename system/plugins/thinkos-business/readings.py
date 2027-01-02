@@ -12,12 +12,14 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
-from typing import Optional
+from typing import NamedTuple, Optional
 
 import account_agents
 import config
 import localefmt
 import team_store
+
+from .errors import Refused
 
 PERIODS = (7, 30)
 # One day more than is shown: midnight may pass between two of the logs.
@@ -40,6 +42,12 @@ def days_after(day: str, days: int) -> str:
         return (date.fromisoformat(day) + timedelta(days=days)).isoformat()
     except OverflowError:
         return NEVER
+
+
+class Gone(NamedTuple):
+    """What people who left did, also the earlier person of an id given out again. All of them together."""
+    use: Mapping                # {day: bucket}
+    messages: Mapping           # {group: {day: messages}}
 
 
 @dataclass(frozen=True)
@@ -75,26 +83,39 @@ class Reading:
         """{group: {day: messages}} this person wrote."""
         return self.messages.get(account["id"], {}) if self._knows(account) else {}
 
+    @property
+    def gone(self) -> Gone:
+        """For the owner only."""
+        return Gone((self.usage.get("gone") or {}).get("days", {}), self.messages.get("", {}))
+
 
 class Readings:
     """The one reading of this process."""
 
     def __init__(self):
         self._lock = threading.Lock()
-        self._kept: tuple = (None, 0.0, None)       # (what it was read for, until when it is good, the reading)
+        # (what it was read for, until when it is good, the reading or None when that raised)
+        self._kept: tuple = (None, 0.0, None)
 
     def get(self, ctx, accounts: list, team_uids) -> Reading:
-        """`accounts`: all of them, as the core lists them. `team_uids`: of every team, whoever asks."""
+        """`accounts`: all of them, as the core lists them. `team_uids`: of every team, whoever asks. Refused("failed")
+        when the reading raised, also to those who ask in the seconds after."""
         marks = {account["id"]: account["created"] for account in accounts}
         uids = sorted(team_uids)
         with self._lock:
             today = localefmt.today_str()
             key = (marks, uids, today, localefmt.tz())
             kept_key, until, reading = self._kept
-            if reading is None or kept_key != key or time.monotonic() >= until:
-                reading = _read(ctx, marks, uids, today)
-                good = KEEP_S if all(reading.readable.values()) else RETRY_S
+            if kept_key != key or time.monotonic() >= until:
+                try:
+                    reading = _read(ctx, marks, uids, today)
+                except Exception as e:  # noqa: BLE001 - remembered like a log that cannot be read
+                    print(f"[thinkos-business] the numbers cannot be read: {type(e).__name__}", file=sys.stderr)
+                    reading = None
+                good = KEEP_S if reading and all(reading.readable.values()) else RETRY_S
                 self._kept = (key, time.monotonic() + good, reading)
+            if reading is None:
+                raise Refused("failed")
             return reading
 
 

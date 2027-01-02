@@ -249,6 +249,7 @@ class _Page:
             **{key: one.sum(key, now) if usage else None for key in ("asks", "plan_asks", "unpriced_asks")},
             "cost_usd": _usd(one.sum("cost_usd", now)) if usage else None,
             "calls": sum(row[1] + row[2] for row in named.values()) if self._readable("connections") else None,
+            "failed": sum(row[3] for row in named.values()) if self._readable("connections") else None,
             "other_connections": others if self._readable("connections") else None,
             "jobs": dict(one.jobs) if one.jobs is not None and self._readable("background") else None,
             "last_day": last_day, **({"last_at": last_at} if self._who.owner else {}),
@@ -267,8 +268,8 @@ class _Page:
         return named, any(row[1] + row[2] for cid, row in calls.items() if cid not in named)
 
     def _label(self, cid: str, in_log: str) -> str:
-        """What it is called now; for one that is gone what the log says, "" when its name was taken out."""
-        return self._known.connection_labels.get(cid, in_log)
+        """What it is called now; for one that is gone what the log says, "" when its name was taken out (the page has words for it)."""
+        return self._known.connection_labels.get(cid, in_log).strip()
 
     def _connections(self, seen: list, team_id: str) -> Optional[list]:
         if not self._readable("connections"):
@@ -290,7 +291,8 @@ class _Page:
         groups = groups_now(uids, self._who.owner and team_id == LOOSE)
         if groups is None or not self._readable("groups"):
             return None
-        writers = self._seen(self._people, LOOSE) if self._who.owner else seen
+        # What people who left wrote is in the owner's numbers, and nowhere in a manager's.
+        writers = [*self._seen(self._people, LOOSE), self._reading.gone] if self._who.owner else seen
         rows = [self._group(group, writers) for group in groups if self._who.owner or self._manages(group)]
         return sorted((row for row, archived in rows if row["messages"] or not archived),
                       key=lambda row: row["name"].casefold())

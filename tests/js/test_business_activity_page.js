@@ -34,7 +34,7 @@ const overview = (more) => ({ ok: true, days: 7, from: "2026-12-24", to: "2026-1
   attention: [], attention_more: 0, ...more });
 const empty = (more) => overview({ compare: false, teams: [{ id: "kd", name: "Kinh doanh", ...ZERO }], loose: ZERO, total: ZERO, ...more });
 const JOBS = { running: 2, waiting: 0, failed: 1, asks: 0, stopped_loops: 0 };
-const member = (more) => ({ id: "an", name: "An", asks: 140, plan_asks: 12, unpriced_asks: 3, cost_usd: 3.1, calls: 24, other_connections: false, jobs: JOBS,
+const member = (more) => ({ id: "an", name: "An", asks: 140, plan_asks: 12, unpriced_asks: 3, cost_usd: 3.1, calls: 24, failed: 1, other_connections: false, jobs: JOBS,
   last_day: "2026-12-30", last_at: null, also_elsewhere: false, seen_from: "", ...more });
 const week = (asks) => [24, 25, 26, 27, 28, 29, 30].map((d, i) => ({ day: "2026-12-" + d, asks: asks ? asks[i] : null }));
 const team = (more) => ({ ok: true, id: "kd", name: "Kinh doanh", from: "2026-12-24", to: "2026-12-30", readable: READ, untold: 0, days: week([4, 0, 45, 9, 9, 1, 2]),
@@ -101,7 +101,7 @@ const acts = (p) => p.s.asked.filter((u) => /activity/.test(u));
   await check("unread is said, not zero", async () => {
     const none = Object.fromEntries(Object.keys(SUMS).map((k) => [k, null]));
     const p = await open(made({ all: overview({ readable: { usage: false, connections: false, groups: false, background: false }, compare: false, teams: [{ id: "kd", name: "Kinh doanh", ...none, members: 3 }], loose: { ...none, members: 0 }, total: { ...none, members: 3 }, gone: { asks: null, cost_usd: null } }),
-      team: team({ readable: { usage: false, connections: false, groups: false, background: false }, days: week(), people: [member({ asks: null, plan_asks: null, unpriced_asks: null, cost_usd: null, calls: null, other_connections: null, jobs: null, last_day: null })], connections: null, groups: null }) }), "#activity/kd");
+      team: team({ readable: { usage: false, connections: false, groups: false, background: false }, days: week(), people: [member({ asks: null, plan_asks: null, unpriced_asks: null, cost_usd: null, calls: null, failed: null, other_connections: null, jobs: null, last_day: null })], connections: null, groups: null }) }), "#activity/kd");
     assert.ok(text(p).includes(vi.act_unreadable)); assert.ok(!/(^|[^\d/])0([^\d/]|$)/.test(text(p)), text(p)); assert.ok(!text(p).includes(vi.act_none7)); assert.ok(!text(p).includes(vi.act_calm)); assert.ok(text(p).includes(vi.act_partial)); assert.ok(!text(p).includes(vi.act_never), "the last day is not known either");
     assert.equal(p.host.querySelectorAll(".st-bar").length, 0);
   });
@@ -128,17 +128,29 @@ const acts = (p) => p.s.asked.filter((u) => /activity/.test(u));
   // ---- one team ----
   await check("a team: people, group chats, connections", async () => {
     const p = await open(made(), "#activity/kd"), an = rowTexts(p, 1)[1];
-    assert.match(an, /140.*3,10 USD.*12 lượt bằng gói.*24 lần gọi.*2 đang chạy, 1 lỗi.*hôm nay/); assert.match(text(p), /Nội dung tuần.*84 tin, 21 lượt AI, hôm nay/); assert.match(text(p), /Bán hàng.*20 lần đọc, 4 lần ghi, 1 lần không thành/);
+    assert.match(an, /140.*3,10 USD.*12 lượt bằng gói.*25 lần gọi.*có 1 lần không thành.*2 đang chạy, 1 lỗi.*hôm nay/); assert.match(text(p), /Nội dung tuần.*84 tin, 21 lượt AI, hôm nay/); assert.match(text(p), /Bán hàng.*20 lần đọc, 4 lần ghi, 1 lần không thành/);
     assert.ok(!text(p).includes(vi.act_elsewhere)); assert.ok(!text(p).includes(vi.act_other)); assert.ok(!text(p).includes("chỉ có từ ngày"));
   });
   await check("... what is known only in part is said", async () => {
     const at = Date.UTC(2026, 11, 29, 5) / 1000;
     const p = await open(made({ team: team({ connections_from: "2026-12-26", untold: 1, connections: [{ label: "", reads: 1, writes: 0, failed: 0 }],
-      people: [member({ also_elsewhere: true, other_connections: true, seen_from: "2026-12-28", last_day: "2026-12-29", last_at: at }), member({ id: "moi", name: "Mới", asks: 0, jobs: null, calls: 0, last_day: null, seen_from: "2026-12-31" })] }) }), "#activity/kd");
+      people: [member({ also_elsewhere: true, other_connections: true, seen_from: "2026-12-28", last_day: "2026-12-29", last_at: at }), member({ id: "moi", name: "Mới", asks: 0, jobs: null, calls: 0, failed: 0, last_day: null, seen_from: "2026-12-31" })] }) }), "#activity/kd");
     const [, an, moi] = rowTexts(p, 1);
     assert.ok(an.includes(vi.act_elsewhere)); assert.ok(an.includes(vi.act_other)); assert.match(an, /Tính từ 28\/12/); assert.match(an, /hôm qua, \d\d:\d\d/);
     assert.match(moi, /Số liệu bắt đầu từ 31\/12/); assert.ok(!/0|Chưa đọc/.test(moi.replace("31/12", "")), moi);
     assert.match(text(p), /Kết nối: chỉ có từ ngày 26\/12/); assert.match(text(p), /Chưa báo được cho 1 người/); assert.ok(text(p).includes(vi.act_conn_gone));
+  });
+  await check("calls that all failed are calls, and said to have failed, in the team and on the person's page", async () => {
+    const none = { calls: 0, failed: 6 }, conns = [{ label: "", reads: 0, writes: 0, failed: 6 }];
+    for (const [lang, all, gone] of [["vi", /6 lần gọiđều không thành/, "Kết nối đã xóa: 6 lần không thành"], ["en", /6 callsall failed/, "A deleted connection: 6 failed calls"]]) {
+      for (const at of ["#activity/kd", "#people/an"]) {
+        const p = await open(made({ team: team({ people: [member(none)], connections: conns }), person: alone({ connections: conns }, none) }), at);
+        p.win.JavisI18n = { lang: () => lang, ready: () => true, locale: () => (lang === "vi" ? "vi-VN" : "en-US") }; p.P.redraw(); await settle();
+        assert.match(text(p), all, at); assert.ok(!/0 (lần gọi|calls)/.test(text(p)), at); if (at === "#people/an") assert.ok(text(p).includes(gone), text(p));
+      }
+    }
+    const p = await open(made({ team: team({ people: [member({ failed: 0 })] }) }), "#activity/kd"); assert.match(rowTexts(p, 1)[1], /24 lần gọi/); assert.ok(!/không thành/.test(rowTexts(p, 1)[1]));
+    const q = await open(made({ team: team({ people: [member({ calls: 0, failed: 1 })] }) }), "#activity/kd"); assert.match(rowTexts(q, 1)[1], /1 lần gọikhông thành/);
   });
   await check("no group chat, no connection, nobody: no empty headings", async () => {
     const p = await open(made({ team: team({ groups: [], connections: [], people: [], days: week([0, 0, 0, 0, 0, 0, 0]) }) }), "#activity/kd");
@@ -153,6 +165,8 @@ const acts = (p) => p.s.asked.filter((u) => /activity/.test(u));
     assert.deepEqual(li.map((n) => n.querySelector("button").textContent), ["Xem hạn mức", "Xem hạn mức", "Xem người này", "Xem người này", "Tạo link mới", "Xem người này", "Xem người này", "Xem người này"]);
     li.forEach((n) => assert.equal(n.querySelector("button").attrs["aria-describedby"], n.querySelector("p").attrs.id)); assert.match(text(p), /và 4 việc nữa/); assert.ok(!text(p).includes(vi.act_calm));
     assert.ok(text(await open(made(), "#activity")).includes(vi.act_calm));
+    assert.deepEqual(["vi", "en"].map((lang) => { p.win.JavisI18n = { lang: () => lang, ready: () => true, locale: () => "en-US" }; return p.P.line({ ...lines(KINDS[3])[0], connection: "" }).text; }),
+      ["An gọi một kết nối đã xóa không thành 6 lần.", "6 calls of An to a deleted connection failed."], "a connection without a name");
   });
   await check("the kinds are those of the server", () => {
     const kinds = /^KINDS = \(([^)]*)\)/m.exec(read("attention.py"))[1].match(/\w+/g); assert.deepEqual([...new Set(KINDS.map((k) => k.kind))], kinds);
@@ -233,7 +247,7 @@ const acts = (p) => p.s.asked.filter((u) => /activity/.test(u));
 
   // ---- on the page of a person ----
   await check("a person's own page has their numbers, and asks only while it is open", async () => {
-    const p = await open(made(), "#people/an"); assert.deepEqual(acts(p), ["api/activity-team?id=kd&person=an&days=7"]); const part = p.host.querySelector(".st-act-person").textContent; assert.match(part, /^Hoạt động/); assert.match(part, /140/); assert.match(part, /2 đang chạy, 1 lỗi/); assert.match(part, /24 lần gọiBán hàng: 20 lần đọc, 4 lần ghi, 1 lần không thành/); assert.ok(!part.includes(vi.act_groups));
+    const p = await open(made(), "#people/an"); assert.deepEqual(acts(p), ["api/activity-team?id=kd&person=an&days=7"]); const part = p.host.querySelector(".st-act-person").textContent; assert.match(part, /^Hoạt động/); assert.match(part, /140/); assert.match(part, /2 đang chạy, 1 lỗi/); assert.match(part, /25 lần gọicó 1 lần không thànhBán hàng: 20 lần đọc, 4 lần ghi, 1 lần không thành/); assert.ok(!part.includes(vi.act_groups));
     const d = around(), q = await open(made(), "#people", d); assert.deepEqual(acts(q), [], "a phone shows the list only");
   });
   await check("... and no section when it may not be seen, or there is nothing yet", async () => {

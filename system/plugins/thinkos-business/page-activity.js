@@ -61,8 +61,13 @@
       return [el("span", { class: "st-usd" }, usd(n)), delta(n, x.cost_before), sub(x.plan_asks && count("plan", x.plan_asks)), sub(x.unpriced_asks && count("unpriced", x.unpriced_asks))];
     });
   }
+  // `calls` went through, `failed` did not: the first number is both, so "0 calls" never stands beside failed ones.
   function callsCell(row) {
-    return known(row.calls, function (n) { return [count("calls", n), sub(row.other_connections && w("act_other"))]; });
+    return known(row.calls, function (n) {
+      var failed = row.failed || 0, all = n + failed;
+      var said = !failed ? "" : n ? count("calls_failed", failed) : w(failed === 1 ? "act_all_failed_one" : "act_all_failed");
+      return [count("calls", all), sub(said), sub(row.other_connections && w("act_other"))];
+    });
   }
   function jobsCell(row) {
     return known(row.jobs, function (jobs) {
@@ -213,7 +218,8 @@
   // The sentence and the button of one thing: {text, label}.
   function line(item) {
     var variant = item.count === 1 ? "_one" : item.kind === "quiet" && !item.since ? "_unknown" : "";
-    var about = { name: item.person.name, n: item.count, connection: item.connection || w("act_conn_gone_one"),
+    if (item.kind === "connection" && !item.connection) variant = "_gone";
+    var about = { name: item.person.name, n: item.count, connection: item.connection,
       date: item.since ? date(item.since) : "" };
     return { text: w("act_line_" + item.kind + variant, about), label: w("act_do_" + item.action) };
   }
