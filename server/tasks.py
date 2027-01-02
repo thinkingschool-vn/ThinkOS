@@ -566,9 +566,8 @@ class TasksDeps:
     agent_roster: Optional[Callable[[str], list]] = None
     # 0.199.0: (source, ref, brain=, title=, error=, request=) -> report a broken job to Javis Core (incident_desk.py).
     incident_hook: Optional[Callable] = None
-    # Owner, 17/11/2026 ("tôi duyệt rồi mà cứ báo duyệt lại hoài"): (brain, slug, task_id, node, tools=, mode=) -> events.
-    # Runs a workflow on from the approval step it stopped at, once. None = the old path: every answer
-    # starts the workflow again from step one, which stops at the same approval step again.
+    # 17/11/2026: (brain, slug, task_id, node, tools=, mode=) -> events. Runs a workflow on, once, from the approval step
+    # it stopped at. None: every answer starts the workflow again from step one, which stops at the same step again.
     execute_workflow_resume: Optional[Callable] = None
 
 
@@ -1684,7 +1683,8 @@ plainly that acting on its own is allowed; otherwise auto, so the kernel stops i
     def _duyet_cho_chay_tiep(self, task: dict, slug: str) -> dict:
         """The stopped workflow step to run on from, or {} to start the workflow again.
 
-        Only when the LAST question was a workflow approval step and the owner's page approved it (`answer`). A change request ("chưa duyệt, sửa...") still starts again with the answer in the brief, as before."""
+        Only when the LAST question was a workflow approval step and the owner's page approved it (`answer`). A change
+        request still starts again with the answer in the brief, as before."""
         if not self.deps.execute_workflow_resume:
             return {}
         qa = [x for x in ((task.get("metadata") or {}).get("qa") or []) if isinstance(x, dict)]
