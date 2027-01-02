@@ -14,7 +14,7 @@ import localefmt
 import security_log
 import user_prefs
 
-from . import checks, rules
+from . import checks, rules, team_chat
 from .errors import Refused, lock_hint
 from .grants import MANAGER, MEMBER
 from .known import OWNER, Known
@@ -382,6 +382,7 @@ class Actions:
                                                  body.get("confirm_plan") is True)
         if "spend_usd" in body:
             row["spend_usd"] = checks.limit(body["spend_usd"])
+        row = team_chat.with_uid(row)
         is_new = not team_id
         team_id = team_id or checks.new_team_id(row["name"], view["teams"])
         added = set(row["managers"]) if "managers" in body else set()       # who runs a team is in it

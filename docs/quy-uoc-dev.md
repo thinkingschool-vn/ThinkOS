@@ -427,6 +427,11 @@ trước khi có loại đó trả "không" cho thứ nó không biết, hỏi n
   lượt của tài khoản, kể cả model mặc định của máy và thẻ dự phòng, chỉ chạy model được cấp (câu hỏi `model`). Tên gọi tắt
   của một dòng model (như `opus`) được hỏi đúng theo tên đó: cấp tên gọi tắt là cấp luôn model nó trỏ tới, tức bản mới
   nhất của dòng.
+- `team_chat` (2027-01-02): ai quản lý nhóm chat của một team. Trường `what` (`access.TEAM_CHAT_WHATS`) chọn câu hỏi: `manage`
+  (thêm `business_team`, `brain`) và `member` (thêm `business_team`) trả có/không; `teams` trả danh sách team người đó quản lý;
+  `team` (hỏi dưới tên chủ) trả `{"name"}`. Hỏi qua `access.team_chat_manage`, `team_chat_member`, `team_chat_teams`,
+  `team_chat_team`. Không khai, lỗi hay câu trả lời sai khuôn: không, `[]`, `None`. `business_team` là mã ngẫu nhiên của team,
+  không phải mã hiện ở trang Nhân viên, vì mã đó được dùng lại khi xóa rồi lập team trùng tên.
 - Mọi câu hỏi mang đủ khoá chung (`version`, `user_id`, `via`, `need: "member"`, `kind`); thêm loại, thêm khoá nên
   `QUESTION_VERSION` giữ nguyên. Cấp bậc hỏi từ trên xuống như `connection_level`; chỉ `True` mới là được.
 - `who` là mã tài khoản hoặc `identity.Principal`. Chủ luôn được tối đa (`"reply"`, `"loop"`, có, `None`). `NOBODY`,
@@ -1236,13 +1241,14 @@ cho người dùng ở [39 - ThinkOS Business](39-thinkos-business.md). Mã ở 
 | `plugin.py`, `live.py` | Đăng ký với lõi; một sổ và một nhà cấp quyền cho cả tiến trình; gỡ quyền khi bộ não hay tài khoản AI mất |
 | `store.py` | Sổ `.business_people.json` trong `ctx.data_dir`: ghi nguyên tử, giữ 5 bản cũ, có `rev` |
 | `grants.py`, `provider.py` | Gộp quyền riêng với quyền các team; trả lời câu hỏi của lõi |
+| `team_chat.py` | Câu trả lời về nhóm chat của team, và `uid` của mỗi team |
 | `rules.py`, `checks.py`, `errors.py` | Ai được làm gì với ai; kiểm đầu vào; câu báo lỗi và mã lỗi |
 | `people.py`, `offboard.py`, `own_ai.py` | Mời, khóa, cấp quyền, team; cho nghỉ; gói AI của chính người đó |
 | `known.py`, `views.py`, `sign_ins.py` | Những gì đang có trên máy; dữ liệu cho trang; ai đã đăng nhập gói của mình |
 | `routes.py`, `pages.py`, `page*.js`, `page.css`, `page.html` | Route `/ext/thinkos-business/` và trang Nhân viên, không có bước build |
 | `ai.js` | `window.JBAI` cho trang Models (khuôn ở `dashboard/ai-share-slot.js`) |
 
-**Trả lời câu hỏi nào.** Khai `background`, `spend`, `agent`, `ai_account`, `model_limit`. Trả lời thêm các loại cũ `route`,
+**Trả lời câu hỏi nào.** Khai `background`, `spend`, `agent`, `ai_account`, `model_limit`, `team_chat`. Trả lời thêm các loại cũ `route`,
 `socket`, `brain`, `brain_write`, `connection`, `model`, `channel`. Không khai `inbox`, `share`, `channel_account`,
 `brain_admin`, nên lõi tự trả "không". Chỉ `True` mới là được; không chắc thì "không". Sổ hỏng thì mọi người trừ chủ đều bị
 từ chối, riêng `model_limit` vẫn là có, vì "không" ở đó nghĩa là bỏ giới hạn. Thêm một loại câu hỏi thì thêm vào `KINDS`

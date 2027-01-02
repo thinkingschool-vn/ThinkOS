@@ -10,7 +10,7 @@ import sys
 import threading
 from typing import Callable, Mapping, Optional
 
-from . import provider
+from . import provider, team_chat
 from .grants import account_key
 from .known import OWNER
 from .sign_ins import SignIns
@@ -27,7 +27,19 @@ class Live:
         self.leaving: set = set()           # who is being let go right now: nobody gives them anything meanwhile
         self.sign_ins = SignIns(listing)
         self._accounts = accounts
+        self._give_uids()
         self.provider = provider.make(self.store, accounts, self.sign_ins)
+
+    def _give_uids(self) -> None:
+        """Teams from before a team had a uid get one, in one write. When that fails they have none, in memory neither:
+        a group made with a uid that was never written would belong to nobody after a restart. They get one at the next
+        start, or when the owner saves the team. Never raises: every other question is answered without it."""
+        try:
+            if team_chat.lacks_uids(self.store.read()):
+                self.store.change(team_chat.with_uids)
+        except Exception as e:  # noqa: BLE001
+            print(f"[thinkos-business] teams without a uid cannot have group chats yet: {type(e).__name__}",
+                  file=sys.stderr)
 
     # The three below are called by the core, maybe from a worker thread. The two about something gone never raise.
 

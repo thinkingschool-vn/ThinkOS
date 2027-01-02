@@ -15,9 +15,9 @@ Three parts:
    the provider's own data.
 4. Declared kinds (2026-12-20, Javis Business v4). The question kinds added from then on (DECLARED_KINDS: "inbox",
    "background", "share", "spend", since 2026-12-22 "agent", "channel_account" and "ai_account", since 2026-12-30
-   "brain_admin", and since 2027-01-01 "model_limit") are put to a provider only when it declared that kind
-   (`set_provider(fn, name, kinds=...)`). For a kind it did not declare the core answers a fixed fallback without
-   asking (FALLBACKS): a provider written before the kind existed, which answers no to anything it does not know,
+   "brain_admin", since 2027-01-01 "model_limit" and since 2027-01-02 "team_chat") are put to a provider only when it
+   declared that kind (`set_provider(fn, name, kinds=...)`). For a kind it did not declare the core answers a fixed
+   fallback without asking (FALLBACKS): a provider written before the kind existed, which answers no to anything it does not know,
    must not suddenly block what worked before it. Every older kind ("route", "connection", "brain", "channel",
    "model", "engine"...) is asked exactly as before, declared or not.
 
@@ -72,10 +72,11 @@ SHARE_WHATS = ("link", "export")
 #   brain_admin      False  nobody sets up a brain but the owner (2026-12-30, brain_admin.py)
 #   model_limit      False  model grants only limit what a person picks; the install's own choice runs for them
 #                           (2027-01-01)
+#   team_chat        False  nobody but the owner runs the group chats of a team, and nobody is in a team (2027-01-02)
 DECLARED_KINDS = ("inbox", "background", "share", "spend", "agent", "channel_account", "ai_account", "brain_admin",
-                  "model_limit")
+                  "model_limit", "team_chat")
 FALLBACKS = {"inbox": "", "background": "", "share": False, "spend": None, "agent": False, "channel_account": False,
-             "ai_account": False, "brain_admin": False, "model_limit": False}
+             "ai_account": False, "brain_admin": False, "model_limit": False, "team_chat": False}
 # The agent question (2026-12-22): what an account does with an agent or a workflow of a brain. "use" is chatting with
 # an agent or handing it a task, and running a workflow or reading its runs; "edit" creates or changes one; "delete"
 # removes one; "share" puts one of the account's own into a team.
@@ -86,6 +87,9 @@ CHANNEL_ACCOUNT_ACTIONS = ("manage",)
 # What an account may do with an AI account of the Models page (ai_accounts.py): run a turn on it, or sign in one of
 # its own.
 AI_ACCOUNT_ACTIONS = ("use", "add")
+# The group chats of a team (2027-01-02): may this account run them, is it in the team, which teams does it run, and what
+# is the team called.
+TEAM_CHAT_WHATS = ("manage", "member", "teams", "team")
 # spend_state: a day's spend at or above this share of the limit warns; at or above the limit, stops.
 SPEND_OK, SPEND_WARN, SPEND_STOP = "ok", "warn", "stop"
 SPEND_WARN_RATIO = 0.8
@@ -1000,6 +1004,109 @@ def brain_admin(user_id, brain, /, **about) -> bool:
         print(f"[access] cannot tell whether a brain is run by an account, answering no: {type(e).__name__}: {e}",
               file=sys.stderr)
         return False
+
+
+# ---- the group chats of a team (kind "team_chat", 2027-01-02) ----
+# A team is the provider's own, known here only by `business_team`: a text that never names another team, also after the
+# team was deleted and one with the same name was made. All four are asked {"need": "member", "kind": "team_chat",
+# "what": one of TEAM_CHAT_WHATS, ...}. A provider that did not declare the kind, none at all, one that raises, an
+# account that is not open, an answer of another shape: no, [] or None. None of them raises.
+
+def _some_text(value) -> bool:
+    return isinstance(value, str) and bool(value)
+
+
+def _ask_team_chat(principal, what, **fields):
+    """The provider's answer as it came, None when it is not asked."""
+    ask, declared = _declared_provider(principal, "team_chat")
+    if ask is None or not declared:
+        return None
+    return ask({"version": QUESTION_VERSION, "user_id": principal.user_id, "via": principal.via, "need": MEMBER,
+                "kind": "team_chat", "what": what, **fields})
+
+
+def _team_chat_failed(e: Exception) -> None:
+    """Only the kind of error: its words are the provider's and may name people."""
+    _in_doubt()
+    print(f"[access] cannot tell about the group chats of a team, answering no: {type(e).__name__}", file=sys.stderr)
+
+
+def team_chat_manage(who, business_team: str, brain: str) -> bool:
+    """May an account run the group chats of this team in the brain named `brain` (its entry in the brain list): make
+    one there, change its people, its assistants and its name. The owner: always. Another open account: only on an exact
+    True. A private Sub Brain, whoever's: no, without asking."""
+    try:
+        principal = _principal(who)
+        if principal.is_owner:
+            return True
+        if not principal.known or not _some_text(business_team) or not _some_text(brain) or _claim(brain):
+            return False
+        return _ask_team_chat(principal, "manage", business_team=business_team, brain=brain) is True
+    except Exception as e:  # noqa: BLE001
+        _team_chat_failed(e)
+        return False
+
+
+def team_chat_member(who, business_team: str) -> bool:
+    """Is an account in this team right now. The owner counts as in every team."""
+    try:
+        principal = _principal(who)
+        if principal.is_owner:
+            return True
+        if not principal.known or not _some_text(business_team):
+            return False
+        return _ask_team_chat(principal, "member", business_team=business_team) is True
+    except Exception as e:  # noqa: BLE001
+        _team_chat_failed(e)
+        return False
+
+
+def _team_chat_row(row) -> Optional[dict]:
+    """One team of the answer to "teams" with only the fields known here, None when it has the wrong shape. A brain or
+    a person in it that is none is left out."""
+    if not isinstance(row, dict) or not _some_text(row.get("business_team")) or not _some_text(row.get("name")):
+        return None
+    brains, people = row.get("brains"), row.get("people")
+    if not isinstance(brains, (list, tuple)) or not isinstance(people, (list, tuple)):
+        return None
+    return {"business_team": row["business_team"], "name": row["name"],
+            "brains": list(dict.fromkeys(b for b in brains if _some_text(b))),
+            "people": list(dict.fromkeys(p for p in people if _some_text(p) and p != identity.OWNER_ID
+                                         and identity.clean_user_id(p) == p))}
+
+
+def team_chat_teams(who) -> list:
+    """The teams whose group chats an account runs, for the lists it picks from: [{"business_team", "name", "brains":
+    [brain names], "people": [account ids]}]. [] for the owner, who picks from everything. Only what to offer: what is
+    picked is checked again when it is saved."""
+    try:
+        principal = _principal(who)
+        if principal.is_owner or not principal.known:
+            return []
+        answer = _ask_team_chat(principal, "teams")
+        teams: dict = {}
+        for row in answer if isinstance(answer, (list, tuple)) else ():
+            team = _team_chat_row(row)
+            if team is not None:
+                teams.setdefault(team["business_team"], team)
+        return list(teams.values())
+    except Exception as e:  # noqa: BLE001
+        _team_chat_failed(e)
+        return []
+
+
+def team_chat_team(business_team: str) -> Optional[dict]:
+    """{"name": what the team is called now}, None when there is no such team any more or nobody can tell. Asked in the
+    owner's name: this says nothing about what anybody may do."""
+    try:
+        if not _some_text(business_team):
+            return None
+        answer = _ask_team_chat(identity.owner(), "team", business_team=business_team)
+        name = answer.get("name") if isinstance(answer, dict) else None
+        return {"name": name} if _some_text(name) else None
+    except Exception as e:  # noqa: BLE001
+        _team_chat_failed(e)
+        return None
 
 
 # ---- which route a path belongs to ----

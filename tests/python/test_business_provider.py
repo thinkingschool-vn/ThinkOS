@@ -112,7 +112,7 @@ check("a member signs in right after a start", r.status_code == 200 and r.json()
 r = browser.get(ME)
 check("... and works at once", r.status_code == 200, (r.status_code, r.text))
 check("the plugin answers, and declared exactly its kinds", access.provider_name() == _business.SLUG
-      and access.provider_kinds() == {"background", "spend", "agent", "ai_account", "model_limit"})
+      and access.provider_kinds() == {"background", "spend", "agent", "ai_account", "model_limit", "team_chat"})
 check("it runs AI accounts for staff", ai_accounts.ready())
 check("the page gives the brains the member may open",
       {b["name"] for b in r.json().get("brains", [])} == {"Cong-ty", "Shop", "Kho"}, r.text)
