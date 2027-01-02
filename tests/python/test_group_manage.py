@@ -183,8 +183,9 @@ def bell(uid):
 
 # ═════ 1. what may be picked ═════
 mine = send(AN, "GET", "/me/teams").json()
-check("1. a manager may make one, before there is any", mine == {"ok": True, "may_create": True, "teams": []}, mine)
-check("1. a member may not", send(TU, "GET", "/me/teams").json() == {"ok": True, "may_create": False, "teams": []})
+check("1. a manager may make one, before there is any", mine == {"ok": True, "you": AN, "may_create": True, "teams": []}, mine)
+check("1. a member may not", send(TU, "GET", "/me/teams").json() == {"ok": True, "you": TU, "may_create": False,
+                                                                         "teams": []})
 check("1. asking makes no store", not api.exists())
 options = send(AN, "GET", "/me/teams/options")
 brains = {b["id"]: b for t in options.json()["teams"] for b in t["brains"]}
@@ -677,6 +678,8 @@ check("8. without the plugin staff get nothing at all", none.status_code == 403,
 check("may_create without a provider", api.staff_groups.may_create(AN) is False)
 
 KEYS = {m["agent_key"] for t in store.open_teams() for m in store.members(t["team_id"])}
+# `brain`, the id GET /me/brains gives the same person: test_group_links.py.
+SAID = [re.sub(r',"brain":"(?:[^"\\]|\\.)*"', "", t) for t in SAID]
 leaks = [t for t in SAID if str(env.state) in t or str(env.state).replace("\\", "\\\\") in t or "agent_key" in t
          or any(k in t for k in KEYS) or "connections" in t or "spend" in t or re.search(r'"(brain_id|session_id|added_by)"', t)]
 check("no internal key, path or other person's rights in any answer", leaks == [], leaks[:2])

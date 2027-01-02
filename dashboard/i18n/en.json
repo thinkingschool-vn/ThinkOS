@@ -9059,6 +9059,7 @@
   "noti.go_store": "Open the ThinkOS Store",
   "noti.go_lock": "See Javis Business",
   "noti.go_reply": "Reply to the customer",
+  "noti.go_group": "Open the group",
   "noti.go_task": "Open the task",
   "noti.go_chat": "Open the chat",
   "noti.go_core": "Ask ThinkOS Core",

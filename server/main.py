@@ -27423,6 +27423,15 @@ def _member_note_account(mcfg, prov, api_key) -> None:
             ai_accounts.note(prov, acc["id"])
 
 
+def _member_brain_id(user_id, root) -> str:
+    """The `path` GET /me/brains gives this account for the brain in the folder `root`, "" when it may not open it now or
+    the brain is not in the list of brains."""
+    for p in Path(BRAINS_DIR).iterdir():
+        if p.is_dir() and not p.name.startswith(".") and kept.resolved(str(p)) == str(root):
+            return str(p) if _member_brain(user_id, str(p))[1] == "" else ""
+    return ""
+
+
 def _member_brain_name(root) -> str:
     """The name the provider is asked about for the brain of an account's turn (member_chat.brain_name), the same
     name its opening was granted under. "" when it has none: then nothing is written there."""
@@ -28734,6 +28743,18 @@ async def me_session_delete(session_id: str, request: Request):
 _MEMBER_INBOX_KEYS = ("id", "kind", "title", "summary", "body", "ts", "read", "label", "group", "level")
 
 
+# The two notices about one group (TeamApi.notify_people, notify_added), by what they are filed under.
+_GROUP_NOTICE = re.compile(r"(?:team-mention|group-added):(tm_[0-9a-f]{1,64}):")
+
+
+def _notice_group(user_id, item) -> str:
+    """The group chat a notice of this account is about, "" when it is about none or they may not enter it now."""
+    found = _GROUP_NOTICE.match(str(item.get("dedup") or "")) if item.get("source") == "team" else None
+    if not found or not _TEAM_API.exists():
+        return ""
+    return found[1] if _TEAM_API.may_enter(user_id, _TEAM_API.teams().get(found[1])) else ""
+
+
 def _member_inbox_item(user_id, item) -> dict:
     """A bell item as its account's page gets it: what it says and when, without the owner's notice-policy fields.
     `session_id` only when it is one of the account's own chats (the page opens it on a press)."""
@@ -28743,6 +28764,8 @@ def _member_inbox_item(user_id, item) -> dict:
     link = str(item.get("channel") or "")
     if link.startswith(channel_holder.LINK_PREFIX):
         out["channel"] = link       # the customer chat the notice is about, opened in the member's own inbox
+    elif group := _notice_group(user_id, item):
+        out["channel"] = "me-group:" + group
     return out
 
 
@@ -28754,7 +28777,9 @@ def me_inbox(request: Request, limit: int = Query(40)):
         return refusal
     uid = who.user_id
     items = inbox.danh_sach(max(1, min(int(limit or 40), 100)), user=uid, all_unread=True)
-    return {"items": [_member_inbox_item(uid, it) for it in items], "unread": inbox.so_chua_doc(uid)}
+    with access.one_batch():
+        out = [_member_inbox_item(uid, it) for it in items]
+    return {"items": out, "unread": inbox.so_chua_doc(uid)}
 
 
 @app.post("/me/inbox/read")
@@ -43565,7 +43590,7 @@ _TEAM_API = team_api.register(app, team_api.TeamApiDeps(
     brain_root=lambda team: Path(_brain_root(team["brain_id"])),
     work_dir=lambda team: coding_store.cwd_cua_phien(team.get("session_id") or "") if team.get("session_id") else "",
     report=_notify_owner, job_done=_team_job_done, skill_block=_team_skill_block,
-    member_brain=lambda uid, brain_id: _member_brain(uid, brain_id)[1],
+    member_brain=lambda uid, brain_id: _member_brain(uid, brain_id)[1], member_brain_id=_member_brain_id,
     member_publish=lambda uid, frame: _member_send(uid, frame), member_notify=_team_person_notify,
     owner_notify=_team_owner_notify,
     group_answer=_group_answer, group_running=_group_running, group_hold=_group_hold, group_release=_group_release,

@@ -80,6 +80,7 @@
     if (it.channel === "store:updates") return t("noti.go_store");
     if (/^locked:/.test(String(it.channel || ""))) return t("noti.go_lock");
     if (/^(?:chatbot-chat|me-inbox):/.test(String(it.channel || ""))) return t("noti.go_reply");
+    if (/^me-group:/.test(String(it.channel || ""))) return t("noti.go_group");
     if (it.source === "mytask" || it.source === "habit") return t("noti.go_task");
     return t(it.session_id ? "noti.go_chat" : "noti.go_core");
   }

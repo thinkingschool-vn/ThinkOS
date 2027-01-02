@@ -342,12 +342,11 @@ check("an archived group does not count in the menu", () =>
 
 // ---- files of an answer (K1), another account (9) ----
 const FILE = "[bao-cao.pdf](exports/bao-cao.pdf) và [[Ghi chú]] và [ý](notes/y.md) và [web](https://a.example/x) và ![h](attachments/h.png)";
-check("files of an answer are those of the group's brain; what opens another page is only a name", async () => {
+check("a picture in an answer is one of the group's brain; any other file, and what opens another page, is only a name", async () => {
   const p = await inGroup({ teams: [group("t1", { brain: "/brains/Shop" })], msgs: [said(1, { content: FILE, author_kind: "agent", answer_to: "An" })] });
   const links = p.$$(".gchat-ai a").map((a) => a.getAttribute("href"));
-  assert.ok(links.some((h) => h.startsWith("/files/raw?brain=%2Fbrains%2FShop&path=exports%2Fbao-cao.pdf")), links.join());
-  assert.ok(links.includes("https://a.example/x") && !links.some((h) => h.startsWith("#")));
-  assert.ok(p.text(".gchat-ai").includes("Ghi chú") && p.text(".gchat-ai").includes("ý"));
+  assert.ok(links.includes("https://a.example/x") && !links.some((h) => h.startsWith("#") || h.includes(".pdf")), links.join());
+  assert.ok(p.text(".gchat-ai").includes("bao-cao.pdf") && p.text(".gchat-ai").includes("Ghi chú") && p.text(".gchat-ai").includes("ý"));
   assert.ok(p.$(".gchat-ai img").getAttribute("src").includes("brain=%2Fbrains%2FShop"));
 });
 check("no brain told: a file is only a name, never one of the brain picked at the top", async () => {

@@ -310,12 +310,12 @@
     if (m.author_kind !== "agent" || !root.mdToHtml) return '<div class="gchat-text">' + esc(m.content) + "</div>";
     return '<div class="msg-javis gchat-ai"><div class="bubble">' + root.mdToHtml(m.content, brain || "-", { chat: true }) + "</div></div>";
   }
-  // In an answer a file of the group's brain can be downloaded and a picture of it is shown, when the server says which
-  // brain that is. What would open another page (a note, a folder, a job) is only its name: those pages are the owner's.
-  var LEADS_AWAY = "a.jv-floc, a.jv-wikilink, a.jv-flocal, a.jv-cs, a.jv-ht, a.jv-task, .jv-mt";
+  // A picture of the group's brain is shown in an answer when the server says which brain that is. Of anything else only
+  // the name: the server gives this account no other file (GET /files/raw), and the pages a link opens are the owner's.
+  var LEADS_AWAY = "a.jv-fdownload, video, audio, a.jv-floc, a.jv-wikilink, a.jv-flocal, a.jv-cs, a.jv-ht, a.jv-task, .jv-mt";
   function plainLinks(el, brain) {
     var name = function (x, words) { var b = document.createElement("span"); b.className = "gchat-name-only"; b.textContent = words; x.replaceWith(b); };
-    Array.prototype.forEach.call(el.querySelectorAll(LEADS_AWAY + (brain ? "" : ", a.jv-fdownload, a.jv-img-link, video, audio")), function (a) {
+    Array.prototype.forEach.call(el.querySelectorAll(LEADS_AWAY + (brain ? "" : ", a.jv-img-link")), function (a) {
       var img = a.querySelector("img");
       name(a, a.textContent.trim() || (img && img.getAttribute("alt")) || a.getAttribute("data-vault-path") || "");
     });

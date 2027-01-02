@@ -179,6 +179,8 @@ class TeamApiDeps:
     # G1 (2026-12-17), signed-in people in a team. All None on a host that has no accounts: then no person ever enters.
     # (user_id, brain_id) -> "" when the account may open that brain, else the refusal (member_chat.brain_refusal).
     member_brain: Optional[Callable[[str, str], str]] = None
+    # (user_id, brain_id) -> the id GET /me/brains gives that account for the brain, "" when it may not open it now.
+    member_brain_id: Optional[Callable[[str, str], str]] = None
     # (user_id, frame) -> awaitable: one live frame to every open socket of that account (main._member_send).
     member_publish: Optional[Callable[[str, dict], Any]] = None
     # (user_id, text, dedup, urgent=bool or None) -> awaitable: one notice in that account's own inbox, a plain one for
@@ -444,6 +446,16 @@ class TeamApi:
     def may_enter(self, user_id: str, team: Optional[dict], row: Optional[dict] = None) -> bool:
         """team_people.may_enter with this host's brain check. Asked on every person's call and every live frame."""
         return team_people.may_enter(user_id, team, self.teams() if self.exists() else None, self.deps.member_brain, row)
+
+    def brain_for(self, uid: str, team: dict) -> dict:
+        """{"brain": the id of the group's brain as this person knows it}, for the files an answer names, or {} when they
+        may not open it or that cannot be told. Only for somebody who is in the group."""
+        try:
+            got = self.deps.member_brain_id(uid, team["brain_id"]) if self.deps.member_brain_id is not None else ""
+        except Exception as ex:  # noqa: BLE001 - the group is there without it
+            print(f"[team] the brain of a group: {type(ex).__name__}", file=sys.stderr)
+            got = ""
+        return {"brain": got} if got else {}
 
     def slug_of(self, team: dict, agent_key: str) -> str:
         """The assistant's slug as it is now, "" when it is gone. Raises when the register cannot be read."""
@@ -2547,7 +2559,8 @@ def _register_people(app, api: "TeamApi") -> None:
 
     @app.get("/me/teams")
     async def me_teams(request: Request):
-        """The groups they are in, then those they run without being in (group_manage.StaffGroups.outside)."""
+        """The groups they are in, then those they run without being in (group_manage.StaffGroups.outside). `you`: whose
+        list it is, so a page another account was signed in on can tell."""
         uid = _caller(request)
         if not uid:
             return _not_person()
@@ -2555,7 +2568,7 @@ def _register_people(app, api: "TeamApi") -> None:
         def _do():
             staff, may_create = api.staff_groups, api.staff_groups.may_create(uid)
             if not api.exists():
-                return {"ok": True, "may_create": may_create, "teams": []}
+                return {"ok": True, "you": uid, "may_create": may_create, "teams": []}
             rows = []
             with access.one_batch():
                 mine = [{**got, "about": staff.about(uid, got["team"], True)} for got in api.teams().teams_of_person(uid)
@@ -2570,8 +2583,9 @@ def _register_people(app, api: "TeamApi") -> None:
                              "status": team["status"], "avatar_image": team.get("avatar_image") or "",
                              "updated_at": team["updated_at"], "joined_at": person["joined_at"],
                              "muted": person["muted"], "unread": api.person_unread(team, person),
-                             "last": api.person_message(team, last, uid), **got["about"]})
-            return {"ok": True, "may_create": may_create, "teams": rows + outside}
+                             "last": api.person_message(team, last, uid), **got["about"],
+                             **api.brain_for(uid, team)})
+            return {"ok": True, "you": uid, "may_create": may_create, "teams": rows + outside}
         return await api.io(_do)
 
     @app.get("/me/teams/{team_id}/messages")
