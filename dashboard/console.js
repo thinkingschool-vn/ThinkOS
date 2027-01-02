@@ -5421,11 +5421,11 @@
     _vtWire();
     tree.hidden = false;
     const results = document.getElementById("vaultResults"); if (results) results.hidden = true;
-    tree.innerHTML = `<div class="vt-info pg-loading">${esc(window.t("common.loading"))}</div>`;
+    tree.innerHTML = `<div class="vt-info pg-loading" data-i18n="common.loading">${esc(window.t("common.loading"))}</div>`;
     const pins = window.JavisVaultPins, fresh = !(opts && opts.keepState);
     const [items, prefs] = await Promise.all([_vtList(null), pins.load(fbrain(), fresh)]);
     tree.innerHTML = "";
-    if (!items.length) { tree.innerHTML = `<div class="vt-info">${esc(window.t("cs.vt_vault_empty"))}</div>`; return; }
+    if (!items.length) { tree.innerHTML = `<div class="vt-info" data-i18n="cs.vt_vault_empty">${esc(window.t("cs.vt_vault_empty"))}</div>`; return; }
     const home = _vtHome || "";
     const parts = pins.splitRoot(items, prefs, home);
     if (parts.pinned.length) {
@@ -5900,16 +5900,8 @@
   // ============================================================
   // LÙI / TIẾN giữa các note - vệt đường đi kiểu trình duyệt
   //
-  // Vì sao cần: bấm một [[wikilink]] là rời khỏi note đang đọc, và trước bản này KHÔNG có
-  // đường về - phải đi tìm lại file cũ trong cây. Đọc wiki là đi theo chuỗi liên kết, nên
-  // thiếu nút Lùi thì mỗi cú bấm link là một quyết định một chiều.
-  //
-  // Ba lựa chọn thiết kế, cả ba đều theo hướng "quen tay hơn là thông minh":
-  //   1. Nút nằm BÊN TRÁI tên file, hình mũi tên ‹ › - đúng chỗ mọi trình duyệt đặt nó.
-  //   2. Hết chỗ để đi thì nút MỜ ĐI chứ không biến mất. Nút ẩn hiện làm thanh tiêu đề nhảy
-  //      và người dùng không bao giờ học được là có nút đó.
-  //   3. Tooltip GỌI TÊN file sẽ tới ("Lùi về: Bát Giác Offer.md"), không phải chữ "Lùi" trơn.
-  //      Đi sâu bốn năm tầng link thì nhớ được mình từ đâu tới là chuyện không dễ.
+  // Reading a wiki is following links, so there is a way back: arrows left of the file's name, dimmed (not hidden) with
+  // nowhere to go, whose tooltip names the file they lead to.
   // ============================================================
   // Luật đi vệt, tách riêng và THUẦN (không đụng DOM, không đụng biến ngoài) để test chạy
   // được thẳng vào nó. Ba luật, và luật thứ hai là thứ dễ bị sửa hỏng nhất về sau.
@@ -6363,7 +6355,7 @@
     const [name, rec] = _engineDead[0] || ["", null];
     const message = (rec && rec.message) || "", title = window.t("cs.ai_down_title");
     const why = rec ? window.t("cs.eng_dead", { ten: name, loi: message || window.t("cs.eng_noresp") }) : "";
-    const html = rec && title !== "cs.ai_down_title"
+    const html = rec && title && title !== "cs.ai_down_title"
       ? WARN_ICON + '<p title="' + esc(why) + '"><strong>' + esc(title) + "</strong> " + esc(window.t("cs.ai_down_text"))
         + '</p><button type="button" class="uk-btn">' + esc(window.t("cs.ai_reconnect")) + "</button>"
       : "";

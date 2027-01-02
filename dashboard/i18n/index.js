@@ -80,7 +80,9 @@
       var order = [_lang, DU_PHONG, GOC];
       for (var i = 0; val == null && i < order.length; i++) val = (_plugin[order[i]] || {})[k];
     }
-    if (val == null) return k;   // chỉ tới đây khi CẢ vi.json cũng thiếu key - đó là lỗi thật
+    // Before the first answer: nothing, so what is drawn at start-up stays blank until "javis:i18n" (2027-01-02). After
+    // it: the key, also for a dictionary that could not be read or has no such word.
+    if (val == null) return _san_sang ? k : "";
     return String(val).replace(/\{(\w+)\}/g, function (m, ten) {
       return (bien && bien[ten] != null) ? String(bien[ten]) : m;
     });

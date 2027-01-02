@@ -56,7 +56,14 @@ function open({ lang = "vi" } = {}) {
     p.go("advanced");
     check(lang + ": with the words there a page is drawn at once, in the same step", p.drawn.length === 2 && p.drawn[1] === "advanced:" + word, p.drawn);
   }
-  let p = open(); p.go("lazy"); await p.words(); await p.pass(60);
+  // What is drawn at start-up and does not wait (the menu, the orb, the chips) stays blank, never a key.
+  let p = open({ lang: "en" });
+  check("before the words come, a word is blank, not its key", ["um.owner", "um.member", "sl.open", "orb.ready", "eff.high"].every((k) => p.box.t(k) === "") && p.box.t("x.more", { count: 2 }) === "", p.box.t("um.owner"));
+  await p.words();
+  check("... with them it is the word, and a word nobody wrote is its key", p.box.t("um.owner") === EN["um.owner"] && p.box.t("no.such_word") === "no.such_word", p.box.t("um.owner"));
+  p = open(); await p.words(false);
+  check("... and a dictionary that could not be read leaves the keys, as before", p.box.t("um.owner") === "um.owner", p.box.t("um.owner"));
+  p = open(); p.go("lazy"); await p.words(); await p.pass(60);
   check("a page whose code is still on its way waits for that too", !p.drawn.length, p.drawn);
   p.groups(); await settle();
   check("... then is drawn once", p.drawn.join() === "lazy:Chung", p.drawn);

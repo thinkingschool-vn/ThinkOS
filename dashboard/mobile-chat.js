@@ -18,7 +18,7 @@
       // t() trả về CHÍNH cái khoá khi từ điển chưa về (hoặc thiếu khoá). Ghi đè lúc đó là
       // in "bar.input_ph" vào ô nhập, tệ hơn hẳn chuỗi tiếng Việt sẵn trong HTML. Bỏ qua,
       // lượt "javis:i18n" bên dưới sẽ vẽ lại bằng chữ thật.
-      if (chu === khoa) return;
+      if (!chu || chu === khoa) return;
       chatInput.setAttribute("placeholder", chu);
     }
 
