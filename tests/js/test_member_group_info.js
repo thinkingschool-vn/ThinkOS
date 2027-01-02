@@ -187,7 +187,7 @@ check("`who` cut at 20 does not read as everybody", async () => {
   assert.ok(p.bad("people").includes(vi["mg.who_more"].split("{")[0]), p.bad("people"));
 });
 check("sent without an answer, then changed: the brain is held, and a group made before says so", async () => {
-  const answers = [{ drop: true }, { ok: false, status: 400, error: "Có người không chọn được.", code: "bad_people", who: ["binh"] }, { ok: true, team_id: "t9" }];
+  const answers = [{ drop: true }, { ok: false, status: 400, error: "Có người không chọn được.", code: "bad_people", who: ["binh"] }, { ok: true, team_id: "t9", duplicate: true }];
   const p = await creating(TWO, () => answers.shift());
   await p.write("#gchatName", "A"); await p.radio("team", "u1"); await p.radio("brain", "Shop"); await p.pick("people", "binh");
   await p.press("[data-make]");
@@ -203,8 +203,15 @@ check("sent without an answer, then changed: the brain is held, and a group made
   await p.press("[data-open-made]");
   assert.ok(!p.up() && p.view() === "chat");
 });
-check("sent without an answer, the same again: nothing to explain", async () => {
+check("the first try never arrived: the group made now is this one, and is opened", async () => {
   const answers = [{ drop: true }, { ok: true, team_id: "t9" }], p = await creating(ONE, () => answers.shift());
+  await p.write("#gchatName", "A"); await p.press("[data-make]");
+  p.sv.teams = [group("t9")];
+  await p.write("#gchatName", "B"); await p.press("[data-make]");
+  assert.ok(!p.up() && p.view() === "chat", "nothing of before is there to explain");
+});
+check("sent without an answer, the same again: nothing to explain", async () => {
+  const answers = [{ drop: true }, { ok: true, team_id: "t9", duplicate: true }], p = await creating(ONE, () => answers.shift());
   await p.write("#gchatName", "A"); await p.press("[data-make]"); await p.press("[data-make]");
   assert.ok(!p.up());
 });
@@ -517,6 +524,132 @@ check("nothing of a name becomes markup", async () => {
   const c = await creating({ teams: [team("u1", [Object.assign(brain("b"), { name: evil, agents: [agent("s", evil)] })], [person("y", evil)]), Object.assign(team("u2", [brain("c")]), { name: evil })], limits: LIMITS });
   await c.radio("team", "u1");
   assert.equal(c.qq("img").length, 0);
+});
+// ---- from the review ----
+const holding = (sv, tail) => { let go; const was = sv.say; sv.say = (at, body) => (at === tail ? new Promise((done) => { go = () => { sv.say = was; done(null); }; }) : null); return () => go(); };
+const on = (p) => p.doc.activeElement;
+check("closed while it saves: says what is true, and the calls not sent yet stay unsent", async () => {
+  const sv = groupServer(), p = await info(sv);
+  await p.write("#gchatName", "Mới"); await p.pick("people", "binh"); await p.pick("agents", "video");
+  const go = holding(sv, "update");
+  await p.save(); await p.key2("Escape");
+  assert.ok(p.asked2().textContent.includes(vi["mg.saving_p"]) && !p.asked2().textContent.includes(vi["mg.unsaved_p"]), p.asked2().textContent);
+  await p.press("[data-yes]");
+  const before = p.asked(/^\/me\/teams$/);
+  go(); await settle();
+  assert.deepEqual(sv.got.map((x) => x[0]), ["update"]);
+  assert.ok(!p.up() && p.asked(/^\/me\/teams$/) > before, "the page below reads what was saved");
+});
+check("the focus stays on Save while it saves, and on the heading once all is saved", async () => {
+  const sv = groupServer(), p = await info(sv);
+  await p.write("#gchatName", "Mới");
+  const go = holding(sv, "update"), b = p.q("[data-save]");
+  await p.save();
+  assert.ok(on(p) === b && p.q("[data-save]") === b && b.getAttribute("aria-disabled") === "true" && b.textContent === vi["mg.saving"]);
+  go(); await settle();
+  assert.ok(!p.q("[data-save]") && on(p).tagName === "H2", on(p).outerHTML.slice(0, 80));
+});
+check("no answer: the focus stays on Save, to press it again", async () => {
+  const sv = groupServer({ say: (tail) => (tail === "update" ? { drop: true } : null) }), p = await info(sv);
+  await p.write("#gchatName", "Mới"); await p.save();
+  assert.ok(on(p) === p.q("[data-save]") && on(p).getAttribute("aria-disabled") === "false" && on(p).textContent === vi["common.save"]);
+});
+check("refused: the focus and the view go to what was refused", async () => {
+  const sv = groupServer({ people: [AN].concat(many(48)) }), p = await info(sv), seen = [];
+  sv.team = sv.people.concat(BINH); await changed(p);
+  await p.pick("people", "binh");
+  sv.say = (tail) => (tail === "people" ? { ok: false, status: 400, error: "x", code: "bad_people", who: ["binh"] } : null);
+  p.q("#gchat-peopleE").scrollIntoView = () => seen.push("people");
+  await p.save();
+  assert.equal(on(p).id, "gchat-peopleE");
+  assert.deepEqual(seen, ["people"]);
+  await p.press("[data-undo]"); await p.write("#gchatName", "Mới");
+  sv.say = (tail) => (tail === "update" ? { ok: false, status: 400, error: "x" } : null);
+  await p.save();
+  assert.equal(on(p).id, "gchatName");
+});
+check("making one: the button and its focus stay, a refusal is gone to, a failure is read out", async () => {
+  let go; const answers = [new Promise((r) => { go = r; }), { ok: false, status: 400, error: "x", code: "bad_people", who: ["binh"] }, { ok: false, status: 409, error: "Đủ nhóm" }];
+  const p = await creating(ONE, () => answers.shift());
+  await p.write("#gchatName", "A"); await p.pick("people", "binh");
+  const b = p.q("[data-make]");
+  await p.press(b);
+  assert.ok(on(p) === b && p.q("[data-make]") === b && b.textContent === vi["mg.making"]);
+  go({ drop: true }); await settle();
+  assert.ok(on(p) === b && b.textContent === vi["mg.send_again"]);
+  assert.ok(p.q('.gchat-pf [role="alert"]').textContent.includes(vi["mg.err_make"]));
+  await p.press(b);
+  assert.equal(on(p).id, "gchat-peopleE");
+  await p.press(p.q("[data-make]"));
+  assert.ok(p.q('.gchat-pf [role="alert"]').textContent.includes("Đủ nhóm"));
+});
+check("a name is compared as the server keeps it", async () => {
+  const now = { team: { name: "Nội dung mới" }, people: [], agents: [] }, none = { add: [], remove: [] };
+  const of = (name) => ({ name, people: none, agents: none });
+  assert.deepEqual(P.calls(of("  Nội   dung mới "), now), []);
+  assert.equal(P.rebase(of("Nội dung mới "), now).name, null);
+  assert.equal(P.calls(of(" A  B "), now)[0].body.name, "A B");
+  const sv = groupServer(), p = await info(sv);
+  await p.write("#gchatName", "Nội dung ");
+  assert.ok(!p.q("[data-save]"), "nothing to save");
+  await p.write("#gchatName", "Mới "); await p.save();
+  assert.ok(!p.q("[data-save]") && p.panel().includes(vi["mg.saved"]));
+});
+check("no manager any more, or archived, while it asks: what was dropped is said", async () => {
+  for (const more of [{ manage: false }, { status: "archived" }]) {
+    const sv = groupServer(), p = await info(sv);
+    await p.out("people", "ha"); await p.save();
+    Object.assign(sv, more); await changed(p);
+    await p.press("[data-yes]");
+    assert.deepEqual(sv.got, []);
+    assert.ok(p.panel().includes(vi["mg.dropped"]) && !p.panel().includes(vi["mg.saved"]) && !p.panel().includes(vi["mg.changed_since"]), p.panel());
+  }
+});
+check("somebody else did it while it asks: changed somewhere else, not saved", async () => {
+  const sv = groupServer(), p = await info(sv);
+  await p.out("people", "ha"); await p.save();
+  sv.people = [AN]; await changed(p);
+  await p.press("[data-yes]");
+  assert.deepEqual(sv.got, []);
+  assert.ok(p.panel().includes(vi["mg.changed_since"]) && !p.panel().includes(vi["mg.saved"]), p.panel());
+  assert.equal(on(p).tagName, "H2");
+});
+check("a read from before the press does not turn mute back", async () => {
+  const sv = groupServer({ manage: false }), p = await info(sv), kit = p.win.JavisMemberGroups.kit, call = kit.call, waits = [];
+  kit.call = (url, body) => (/t1$/.test(url) ? new Promise((r) => { const d = sv.detail; waits.push(async () => { r({ ok: true, status: 200, data: d }); await settle(); }); }) : call(url, body));
+  await changed(p);
+  await p.press("[data-mute]");
+  await waits[0]();
+  assert.equal(p.q("[data-mute]").getAttribute("aria-checked"), "true");
+  sv.muted = false; await changed(p); await waits[1]();
+  assert.equal(p.q("[data-mute]").getAttribute("aria-checked"), "false", "a later read counts again");
+});
+check("names are compared once per draw, not each with every other", async () => {
+  const sv = groupServer(); sv.team = [AN, HA].concat(many(300));
+  const p = await info(sv), M = p.win.JavisMemberGroupsModel, plain = M.plain; let n = 0;
+  M.plain = (s) => { n++; return plain(s); };
+  await p.write("#gchatName", "Mới");
+  assert.ok(n < 2000, n + " names read for one key");
+});
+check("gone: after closing, the focus is on the page below", async () => {
+  const sv = groupServer({ manage: false }), p = await info(sv);
+  sv.gone = true; await changed(p);
+  await p.press(".gchat-pf [data-shut]");
+  assert.ok(on(p) !== p.doc.body && p.host.contains(on(p)), on(p).tagName);
+});
+check("taking out says that what they asked stops", () => assert.ok(vi["mg.out_p"].includes("sẽ dừng") && /stop/.test(en["mg.out_p"])));
+check("an account id is text too", async () => {
+  const id = '"><b id="q">', sv = groupServer({ people: [AN, person(id, "Lan"), person("lan", "Lan")] }); sv.team = sv.people;
+  const p = await info(sv);
+  assert.equal(p.q("#q"), null);
+  const b = p.qq("[data-take]").filter((x) => x.dataset.take === id)[0];
+  assert.ok(b && b.getAttribute("aria-label").includes(id) && p.part("people").textContent.includes(id));
+});
+check("Escape over the archive question closes the question only", async () => {
+  const sv = groupServer(), p = await info(sv);
+  await p.press("[data-archive]"); await p.key2("Escape");
+  assert.ok(p.up() && !p.asked2() && on(p) === p.q("[data-archive]"));
+  assert.deepEqual(sv.got, []);
 });
 check("the fixed words", () => {
   assert.equal(vi["mg.owner_reads"], "Chủ máy đọc được nhóm này.");

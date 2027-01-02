@@ -56,7 +56,10 @@
       document.removeEventListener("focusin", onFocus);
     }
     layer.el.remove();
-    if (layer.from && layer.from.isConnected) layer.from.focus({ preventScroll: true });
+    var to = layer.from && layer.from.isConnected ? layer.from : null, said = document.querySelector(".gchat-said");
+    // What opened it may be gone with its group: then the line that says so, else the first group there is.
+    if (!to && !stack.length) to = (said && said.textContent ? said : document.querySelector("[data-open]")) || said;
+    if (to) to.focus({ preventScroll: true });
   }
   function layerOf(cls, html) {
     var el = document.createElement("div");
@@ -156,12 +159,20 @@
     el.querySelector("#gchatNameE").textContent = bad || "";
   }
 
+  // The words and the state of a button change, the button stays: it keeps the focus.
+  function fillButton(el, what, busy, words) {
+    var b = el.querySelector(what);
+    if (!b) return;
+    b.setAttribute("aria-disabled", String(!!busy));
+    b.querySelector("span").textContent = words;
+  }
+
   var WORDS = { people: { add: "mg.add_people", find: "mg.find_people" }, agents: { add: "mg.add_agents", find: "mg.find_agents" } };
   // The list `kind` ("people", "agents") of a form. Its html never changes, fillPart() puts in what does.
   function partRow(kind, edit, toggles) {
     var id = "gchat-" + kind;
     return { key: kind, html: '<div class="gchat-part" data-part="' + kind + '" role="group" aria-labelledby="' + id + 'H" aria-describedby="' + id + 'E">' +
-      '<h3 id="' + id + 'H" tabindex="-1"></h3><ul class="gchat-here"></ul><p class="gchat-bad" id="' + id + 'E" role="alert"></p>' + (!edit ? "" :
+      '<h3 id="' + id + 'H" tabindex="-1"></h3><ul class="gchat-here"></ul><p class="gchat-bad" id="' + id + 'E" role="alert" tabindex="-1"></p>' + (!edit ? "" :
         (toggles ? '<button type="button" class="uk-btn gchat-add" data-add aria-expanded="false" aria-controls="' + id + 'M">' + ic("plus") + "<span>" + esc(t(WORDS[kind].add)) + "</span></button>" : "") +
         '<div class="gchat-can" id="' + id + 'M"><label class="gchat-find">' + ic("search") + '<input type="text" data-find autocomplete="off" spellcheck="false" placeholder="' + esc(t(WORDS[kind].find)) +
         '" aria-label="' + esc(t(WORDS[kind].find)) + '"></label><p class="gchat-none"></p><ul></ul></div>') + "</div>" };
@@ -203,6 +214,6 @@
     (all[Math.min(index, all.length - 1)] || (find && !find.hidden ? find.querySelector("input") : part.querySelector("h3"))).focus({ preventScroll: true });
   }
 
-  root.JavisMemberGroupPanel = { open: open, ask: ask, line: line, nameRow: nameRow, fillName: fillName, partRow: partRow, fillPart: fillPart,
+  root.JavisMemberGroupPanel = { open: open, ask: ask, line: line, nameRow: nameRow, fillName: fillName, fillButton: fillButton, partRow: partRow, fillPart: fillPart,
     focusAfterPut: focusAfterPut };
 })(window);

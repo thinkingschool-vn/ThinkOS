@@ -43,6 +43,9 @@
   }
   function changes(before, after) { return { add: without(after, before), remove: without(before, after) }; }
 
+  // A name as the server keeps it (team_store.clean_name): one space between words, none around them.
+  function tidy(name) { return String(name || "").trim().replace(/\s+/g, " "); }
+
   function empty() { return { name: null, people: { add: [], remove: [] }, agents: { add: [], remove: [] } }; }
   function idsOf(now) {
     return { people: now.people.map(function (x) { return x.user_id; }), agents: now.agents.map(function (x) { return x.ref; }) };
@@ -51,14 +54,14 @@
   // the group and offered too was deleted and made again: adding it is still something to do.
   function rebase(draft, now) {
     var here = idsOf(now), offered = ((now.options && now.options.agents) || []).map(function (a) { return a.slug; });
-    return { name: draft.name === now.team.name ? null : draft.name,
+    return { name: draft.name === null || tidy(draft.name) === now.team.name ? null : draft.name,
       people: { add: without(draft.people.add, here.people), remove: draft.people.remove.filter(function (x) { return here.people.indexOf(x) >= 0; }) },
       agents: { add: draft.agents.add.filter(function (x) { return here.agents.indexOf(x) < 0 || offered.indexOf(x) >= 0; }),
         remove: draft.agents.remove.filter(function (x) { return here.agents.indexOf(x) >= 0; }) } };
   }
   // The calls a draft needs: [{what, tail, body}], only for what changed.
   function calls(draft, now) {
-    var out = [], here = idsOf(now), name = draft.name === null ? "" : draft.name.trim();
+    var out = [], here = idsOf(now), name = draft.name === null ? "" : tidy(draft.name);
     if (name && name !== now.team.name) out.push({ what: "name", tail: "/update", body: { name: name } });
     ["people", "agents"].forEach(function (kind) {
       var d = draft[kind], body = changes(here[kind], without(here[kind], d.remove).concat(d.add));
@@ -99,12 +102,18 @@
 
   // Names by id, of everybody this panel has seen: a refusal may be about somebody who is in no list any more.
   function learn(p, kind, list) {
+    p.same = null;
     (list || []).forEach(function (x) { p.names[kind][x.user_id || x.slug || x.ref] = x.name; });
   }
   // What tells this one from another of the same name: the id, "" when nobody else is called so.
+  // How often each name is there is counted once after learn().
   function hint(p, kind, id) {
-    var plain = root.JavisMemberGroupsModel.plain, all = p.names[kind], me = plain(all[id]);
-    return Object.keys(all).some(function (x) { return x !== id && plain(all[x]) === me; }) ? id : "";
+    var plain = root.JavisMemberGroupsModel.plain, all = p.names[kind], same = p.same || (p.same = {});
+    if (!same[kind]) {
+      same[kind] = new Map();
+      Object.keys(all).forEach(function (x) { var name = plain(all[x]); same[kind].set(name, (same[kind].get(name) || 0) + 1); });
+    }
+    return same[kind].get(plain(all[id])) > 1 ? id : "";
   }
   function nameOf(p, kind, id) {
     var name = p.names[kind][id] || "";
@@ -155,6 +164,12 @@
     var b = what && Array.prototype.filter.call(part.querySelectorAll("[data-" + what + "]"), function (x) { return x.dataset[what] === id; })[0];
     (b || part.querySelector("h3")).focus({ preventScroll: true });
   }
+  // To what was refused, with the view: the words stand under a list that can be long.
+  function focusBad(p, what) {
+    var el = p.ui.el.querySelector(what === "name" ? "#gchatName" : "#gchat-" + what + "E");
+    el.focus({ preventScroll: true });
+    el.scrollIntoView({ block: "center" });
+  }
   function onType(p, e) {
     if (e.target.id === "gchatName") p.typed(e.target.value);
     else if ("find" in e.target.dataset) { p.part[kindAt(e.target)].q = e.target.value; p.draw(); }
@@ -171,7 +186,7 @@
   // ---- making a group ----
   // The id belongs to the open form and stays for every try of it: the server gives back the first group made with it, in
   // the same brain. So after a try without an answer the brain is held, or one more group could be made; and when other
-  // words were sent after such a try, the group may be the one of before: the panel says so.
+  // words were sent after such a try and the server says `duplicate`, the group is the one of before: the panel says so.
   function openCreate(options, done) {
     var f = { options: options, form: Object.assign({ req: newId(), name: "", people: [], agents: [] }, start(options)), names: { people: {}, agents: {} },
       part: parts(true), errs: {}, said: "", busy: false, tried: [], made: "" };
@@ -203,9 +218,10 @@
       body.push(ui.line("owner", "", "eye", t("mg.owner_reads")));
       if (team) body.push(ui.partRow("people", true, false));
       if (brain) body.push(ui.partRow("agents", true, false));
-      var foot = f.said ? [ui.line("said", "bad", "", f.said)] : [];
+      var foot = f.said ? [{ key: "said", html: '<p class="gchat-line bad" role="alert"><span>' + esc(f.said) + "</span></p>" }] : [];
       f.ui.draw(body, foot.concat({ key: "acts", html: '<div class="gchat-acts">' + button("data-shut", t("common.cancel")) +
-        button('data-make aria-disabled="' + f.busy + '"', t(f.busy ? "mg.making" : f.tried.length ? "mg.send_again" : "mg.create"), "uk-btn-pri") + "</div>" }));
+        button("data-make", t("mg.create"), "uk-btn-pri") + "</div>" }));
+      ui.fillButton(f.ui.el, "[data-make]", f.busy, t(f.busy ? "mg.making" : f.tried.length ? "mg.send_again" : "mg.create"));
       ui.fillName(f.ui.el, form.name, f.errs.name, f.busy);
       fillRadios("team", form.team);
       fillRadios("brain", form.brain);
@@ -239,7 +255,7 @@
       f.busy = false;
       if (!f.ui.up()) return done("");          // closed meanwhile: it may be there
       if (r.ok) {
-        if (f.tried.some(function (x) { return x !== key; })) {
+        if (r.data.duplicate && f.tried.some(function (x) { return x !== key; })) {
           f.made = r.data.team_id;
           f.draw();
           return f.ui.el.querySelector("h2").focus({ preventScroll: true });
@@ -255,7 +271,7 @@
       else if (kind) markBad(f, kind, r);
       else f.said = refused(f, "", r);
       f.draw();
-      if (kind) focusIn(f, kind);
+      if (kind) focusBad(f, kind);
     }
     f.enter = make;
 
@@ -291,12 +307,12 @@
   // ---- the info panel ----
   function openInfo(id, done) {
     var p = { id: id, now: null, failed: false, lost: false, draft: empty(), names: { people: {}, agents: {} }, part: parts(false), nameBad: "", muteBad: "",
-      said: "", note: "", busy: "", asked: 0, due: false };
+      said: "", note: "", busy: "", asked: 0, due: false, mutedNow: null };
     var me = kit().me();
 
     function edits() { return !!(p.now && p.now.team.can_manage && p.now.options); }
     function todo() { return edits() ? calls(p.draft, p.now) : []; }
-    function dirty() { return edits() && (todo().length > 0 || (p.draft.name !== null && p.draft.name !== p.now.team.name)); }
+    function dirty() { return edits() && (todo().length > 0 || (p.draft.name !== null && tidy(p.draft.name) !== p.now.team.name)); }
     function change(kind, more) {
       var next = {};
       next[kind] = kind === "name" ? more : Object.assign({}, p.draft[kind], more);
@@ -314,7 +330,11 @@
         return p.ui.el.querySelector("h2").focus({ preventScroll: true });
       }
       p.failed = !r.ok;
-      if (r.ok) take(r.data);
+      if (r.ok) {
+        // Read before the switch was pressed: it knows the old state of it.
+        var m = p.mutedNow;
+        take(m && mine <= m.asked ? Object.assign({}, r.data, { team: Object.assign({}, r.data.team, { muted: m.on }) }) : r.data);
+      }
       p.draw();
     }
     function take(now) {
@@ -344,8 +364,7 @@
       if (without(add, [me]).length) out.push(ui.line("fromnow", "", "info", t("mg.from_now")));
       if (p.said) out.push({ key: "said", html: '<p class="gchat-line' + (changed ? " bad" : "") + '" role="status"><span>' + esc(p.said) + "</span></p>" });
       if (changed || p.busy === "save") {
-        out.push({ key: "acts", html: '<div class="gchat-acts">' + button('data-undo aria-disabled="' + !!p.busy + '"', t("mg.discard")) +
-          button('data-save aria-disabled="' + !!p.busy + '"', t(p.busy === "save" ? "mg.saving" : "common.save"), "uk-btn-pri") + "</div>" });
+        out.push({ key: "acts", html: '<div class="gchat-acts">' + button("data-undo", t("mg.discard")) + button("data-save", t("common.save"), "uk-btn-pri") + "</div>" });
       }
       return out;
     }
@@ -372,6 +391,8 @@
       body.push(ui.partRow("people", can, true), ui.partRow("agents", can, true));
       if (can) body.push({ key: "archive", html: '<div class="gchat-end">' + button("data-archive", t("mg.archive"), "uk-btn-danger", "archive") + "</div>" });
       p.ui.draw(body, footRows());
+      ui.fillButton(p.ui.el, "[data-undo]", !!p.busy, t("mg.discard"));
+      ui.fillButton(p.ui.el, "[data-save]", !!p.busy, t(p.busy === "save" ? "mg.saving" : "common.save"));
       ui.fillName(p.ui.el, p.draft.name === null ? g.name : p.draft.name, p.nameBad, !!p.busy);
       if (g.inside) {
         p.ui.el.querySelector("[data-mute]").setAttribute("aria-checked", String(!!g.muted));
@@ -402,7 +423,7 @@
     // after them, and the words come from what is then still to be saved.
     async function save() {
       if (p.busy || !dirty()) return;
-      if (p.draft.name !== null && !p.draft.name.trim()) {
+      if (p.draft.name !== null && !tidy(p.draft.name)) {
         p.nameBad = t("mg.need_name");
         p.draw();
         return p.ui.el.querySelector("#gchatName").focus();
@@ -411,25 +432,32 @@
         p.busy = "ask";
         var yes = await panel().ask(outQuestion());
         p.busy = "";
-        if (!yes || !p.ui.up()) return p.draw();
+        if (!yes || !p.ui.up() || !edits()) return p.draw();       // no manager any more: take() has said what was dropped
       }
       var list = todo(), saved = [], not = [];
+      if (!list.length) {           // somebody else did it while the question was open
+        p.said = t("mg.changed_since");
+        p.draw();
+        return p.ui.el.querySelector("h2").focus({ preventScroll: true });
+      }
       p.busy = "save";
       p.asked++;                    // an answer on its way was read before this
       ["people", "agents"].forEach(function (kind) { clearBad(p, kind); });
       p.nameBad = p.note = "";
       p.draw();
-      for (var i = 0, go = true; i < list.length && go; i++) {
+      for (var i = 0, go = true; i < list.length && go && p.ui.up(); i++) {      // closed: what is not sent yet is not sent
         var r = await kit().call(kit().url(id, list[i].tail), list[i].body);
         if (r.ok) saved.push(list[i].what);
         else not.push({ what: list[i].what, r: r });
         go = r.ok || !(unsure(r) || r.status === 403 || r.status === 404 || r.data.code === "archived");
         if (r.ok) keep(list[i].what, r.data, list[i].body);
       }
-      await freshen();
+      if (p.ui.up()) await freshen();
       if (!p.ui.up()) return done();
-      tell(saved, not);
+      var bad = tell(saved, not);
       p.draw();
+      if (bad) focusBad(p, bad);
+      else if (!p.ui.el.querySelector("[data-save]")) p.ui.el.querySelector("h2").focus({ preventScroll: true });       // it is gone
       done();
     }
     // What a call has saved, kept also when the group cannot be read again.
@@ -445,18 +473,21 @@
       }
       p.draft = rebase(what === "name" ? Object.assign({}, p.draft, { name: null }) : p.draft, p.now);
     }
+    // Gives back the first part that was refused, "" when none was.
     function tell(saved, not) {
-      if (!edits()) return;
-      var still = todo().map(function (x) { return x.what; }), moved = false, words = function (list) { return list.map(function (x) { return t(SAVED[x]); }).join(", "); };
+      if (!edits()) return "";
+      var bad = "", still = todo().map(function (x) { return x.what; }), moved = false, words = function (list) { return list.map(function (x) { return t(SAVED[x]); }).join(", "); };
       not.forEach(function (x) {
         if (still.indexOf(x.what) < 0) { if (unsure(x.r)) saved.push(x.what); else moved = true; }
         else if (unsure(x.r)) return;
         else if (x.what === "name") p.nameBad = refused(p, "", x.r);
         else markBad(p, x.what, x.r);
+        if (still.indexOf(x.what) >= 0 && !unsure(x.r)) bad = bad || x.what;
       });
       if (!still.length) p.part = parts(false);
       p.said = !still.length ? t(moved ? "mg.changed_since" : "mg.saved") : t(saved.length ? "mg.saved_some" : "mg.saved_none", { done: words(saved), left: words(still) }) +
         (not.some(function (x) { return unsure(x.r) && still.indexOf(x.what) >= 0; }) ? " " + t("mg.err_save") : "");
+      return bad;
     }
     async function archive() {
       if (p.busy) return;
@@ -482,7 +513,10 @@
       p.muting = false;
       if (r.status === 404) return load();
       p.muteBad = r.ok ? "" : t("mg.err_do");
-      if (r.ok) p.now = Object.assign({}, p.now, { team: Object.assign({}, p.now.team, { muted: r.data.muted }) });
+      if (r.ok) {
+        p.now = Object.assign({}, p.now, { team: Object.assign({}, p.now.team, { muted: r.data.muted }) });
+        p.mutedNow = { on: r.data.muted, asked: p.asked };
+      }
       p.draw();
       done();
     }
@@ -504,6 +538,7 @@
     p.news = function () { if (p.busy === "save" || p.busy === "archive") p.due = true; else if (!p.lost) load(); };
 
     show(p, "mg.info", function () {
+      if (p.busy === "save") return { title: t("mg.saving_h"), text: t("mg.saving_p"), yes: t("common.close"), no: t("mg.saving_stay") };
       return !p.lost && dirty() ? { title: t("mg.unsaved_h"), text: t("mg.unsaved_p"), yes: t("mg.discard"), no: t("mg.keep_on") } : null;
     }, function () {}, function (near) {
       var b;
