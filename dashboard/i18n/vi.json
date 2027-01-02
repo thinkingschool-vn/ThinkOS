@@ -320,6 +320,7 @@
   "today.more": "Hiện thêm {n} việc",
   "today.ask_ph": "Giao việc hoặc hỏi",
   "today.send": "Gửi vào cuộc trò chuyện mới",
+  "today.not_sent": "Chưa gửi được. Chữ của bạn vẫn ở đây, thử lại sau.",
   "today.open_to_decide": "Mở để quyết",
   "today.view_job": "Xem việc",
   "today.incident": "Gặp lỗi",

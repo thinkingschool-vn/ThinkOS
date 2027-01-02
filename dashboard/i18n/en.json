@@ -320,6 +320,7 @@
   "today.more": "Show {n} more",
   "today.ask_ph": "Give work or ask",
   "today.send": "Send in a new chat",
+  "today.not_sent": "Not sent. Your words are still here, try again in a moment.",
   "today.open_to_decide": "Open to decide",
   "today.view_job": "View job",
   "today.incident": "Something broke",

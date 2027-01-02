@@ -70,6 +70,9 @@ const jobs = T.build({ ...b, tasks: tasks({ kanban: board({ queue: [card("q", "r
 check("a queued job without a time is not on the clock, one with a start time is", ids(jobs.schedule) === "k:s", jobs.schedule);
 check("what runs now is under Running, not on the clock", ids(T.build({ ...b, tasks: tasks({ viec: viec([loop("x", { running: true })]) }) }).schedule) === "");
 
+const quiet = T.build({ ...b, errors: { kanban: "x" } });
+check("the board failed: the schedule says so, its timed jobs are missing", quiet.errors.schedule.join() === "kanban" && quiet.errors.running.join() === "kanban", quiet.errors);
+
 // ───────────── running ─────────────
 const running = { ...b, tasks: tasks({ kanban: board({ active: [card("run", "running")] }) }) };
 check("steps only when real", T.build(running).running[0].steps === null && ids(T.build(running).running) === "k:run");
@@ -95,7 +98,7 @@ check("a loop that ran many times is one line, with its own name", T.build(fiveM
 const off = (mode) => T.build({ ...b, tasks: tasks({ kanban: board({ queue: [card("q", "ready"), card("q2", "todo")] }, { orchestration: mode }) }) }).boardOff;
 check("self-driving off: how many jobs only wait", off("off") === 2 && off("auto") === 0);
 const broken = T.build({ ...b, errors: { kanban: "x", calendar: "y", loopLog: "z" } }).errors;
-check("each part names its own failed sources", broken.need.join() === "" && broken.schedule.join() === "calendar" && broken.running.join() === "kanban"
+check("each part names its own failed sources", broken.need.join() === "" && broken.schedule.join() === "calendar,kanban" && broken.running.join() === "kanban"
   && broken.done.join() === "kanban,loopLog", broken);
 check("nothing loaded yet is not an error and has no rows", (() => { const e = T.build({ attention: null, tasks: null, mine: null, errors: {}, now: NOW });
   return !e.schedule.length && !e.running.length && !e.done.length && e.boardOff === 0 && !e.errors.done.length; })());

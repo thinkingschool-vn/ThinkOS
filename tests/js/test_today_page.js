@@ -35,11 +35,11 @@ const answer = (items, errors = []) => ({ ok: true, count: items.length, at: NOW
 const card = (id, status, more) => Object.assign({ id, title: "Việc " + id, status, created_at: NOW - 9000, updated_at: NOW - 600, metadata: {} }, more);
 
 // One open page. `routes`: url start -> the answer, or a function of (url, body) that gives one (or a promise, or throws).
-async function open({ routes = {}, brain = "B", hidden = false, aiDown = false, wait = true, chatDraft = "" } = {}) {
+async function open({ routes = {}, brain = "B", hidden = false, aiDown = false, wait = true, refuse = false } = {}) {
   const doc = makeDocument(), on = {}, calls = [], went = [], timers = [], toasts = [];
   const r = { "/attention": answer([]), "/kanban?": { ok: true, orchestration: "auto", operations: {} }, "/viec/all": { ok: true, brains: [] }, "/reminders": { ok: true, history: [] },
     "/loops/log": { entries: [] }, "/agents": { agents: [{ slug: "lan", name: "Lan" }, { slug: "javis-core", name: "ThinkOS Core" }] }, "/my-tasks?": { ok: true, tasks: [], projects: [] },
-    "/my-tasks/calendar": { ok: true, connected: true, events: [] }, "/tasks/bots": { ok: true, bots: [], jobs: {} }, "/sessions": { sessions: [{ id: "s" }] }, "/settings": { locale_fmt: { tz: "Asia/Ho_Chi_Minh" } }, ...routes };
+    "/my-tasks/calendar": { ok: true, connected: true, events: [] }, "/tasks/bots": { ok: true, bots: [], jobs: {} }, "/sessions": { sessions: [{ id: "s" }] }, "/connect/health": { engines: {} }, "/settings": { locale_fmt: { tz: "Asia/Ho_Chi_Minh" } }, ...routes };
   doc.hidden = hidden;
   const box = { console, Promise, JSON, Object, Array, String, Number, Date, Math, Intl, Set, Map, RegExp, Error, encodeURIComponent, isNaN, parseInt, document: doc, location: { hash: "" },
     setTimeout: (f, ms) => { const x = { f, ms: ms || 0 }; timers.push(x); return x; }, clearTimeout: (x) => { if (x) x.off = true; },
@@ -56,13 +56,12 @@ async function open({ routes = {}, brain = "B", hidden = false, aiDown = false, 
   box.window = box;
   box.t = t; box.ic = (n) => `<svg data-i="${n}"></svg>`;
   box.JavisI18n = { locale: () => "vi-VN", lang: () => "vi" };
-  const env = { brain, aiDown, draft: chatDraft };
+  const env = { brain, aiDown, refuse };
   box.currentBrainPath = () => env.brain;
   box.JavisAiHealth = { down: () => env.aiDown };
   box.JavisNav = { go: (id) => went.push(id) };
   box.JavisShell = { openTab: (id) => went.push("tab:" + id) };
-  box.JavisSessions = { new: () => went.push("new-chat") };
-  box.JavisSend = (text) => { went.push(text); doc.getElementById("chatInput").value = ""; };
+  box.JavisChatApi = { sendNew: (text) => { went.push("new-chat:" + text); return !env.refuse; } };
   box.JavisOpenTask = (id) => went.push("task:" + id);
   box.JavisNapCham = { goi: (group, fn) => Promise.resolve(fn()) };
   box.JavisWorkspace = { openCommand: (k, slug, sid) => went.push([k, slug, sid].join("/")) };
@@ -70,10 +69,8 @@ async function open({ routes = {}, brain = "B", hidden = false, aiDown = false, 
   vm.createContext(box);
   ["ui-kit.js", "task-model.js", "ask-actions.js", "agent-jobs.js", "today-model.js", "today.js"].forEach((f) => vm.runInContext(read("dashboard/" + f), box, { filename: f }));
   box.JavisUiKit.toast = (text, o) => toasts.push({ text, undo: o && o.undo });
-  const chat = doc.body.appendChild(doc.createElement("textarea"));
-  chat.setAttribute("id", "chatInput"); chat.value = chatDraft;
   const el = doc.body.appendChild(doc.createElement("div"));
-  const p = { box, doc, el, r, env, calls, went, timers, toasts, chat,
+  const p = { box, doc, el, r, env, calls, went, timers, toasts,
     mount() { box.JavisToday.mount(el); },
     $: (s) => el.querySelector(s), $$: (s) => el.querySelectorAll(s), text: () => el.textContent, head: () => el.querySelector("h1").textContent,
     part: (n) => el.querySelector('[data-part="' + n + '"]'), card: (key) => el.querySelector('[data-key="' + key + '"]'),
@@ -106,7 +103,7 @@ async function open({ routes = {}, brain = "B", hidden = false, aiDown = false, 
     && p.part("need").textContent.includes("Lan"), p.part("need").textContent);
   p = await open({ routes: { "/attention": answer([asking("1", "review")], [{ source: "moi", error: "x" }]), "/kanban?": () => { throw new Error("offline"); } } });
   check("with some found the number is a lower bound; the other parts still show", p.head() === t("today.h_partial", { n: 1 }) && !!p.card("kanban:1")
-    && p.part("running").textContent.includes(t("today.failed")) && p.part("done").textContent.includes(t("today.failed")) && !p.part("schedule").textContent.includes(t("today.failed")), p.head());
+    && p.part("running").textContent.includes(t("today.failed")) && p.part("done").textContent.includes(t("today.failed")) && p.part("schedule").textContent.includes(t("today.src.kanban")), p.head());
 
   // ───────────── the cards ─────────────
   const many = [incident("i1", "reminder", "r1", "Google Calendar token expired"), asking("1", "review"), asking("2", "question"), item(flow, { source: "workflow" }), asking("3", "check", { points: ["Sai giá"] })];
@@ -127,6 +124,13 @@ async function open({ routes = {}, brain = "B", hidden = false, aiDown = false, 
   p.card("incident:i1").querySelectorAll(".ws-btn")[1].click(); p.card("incident:i1").querySelectorAll(".ws-btn")[1].click(); await p.run();
   check("mark handled: one request, then a line", p.posts("/incidents/resolve").length === 1 && p.posts("/incidents/resolve")[0].body.id === "i1"
     && p.card("incident:i1").classList.contains("td-line") && !p.card("incident:i1").querySelector("button"), p.card("incident:i1").outerHTML);
+
+  const goal = { id: "goal:g1", source: "auto", title: "Mục tiêu", bucket: "needs_you", updated_at: NOW - 9000, roles: ["worker"], next: { code: "engine" }, fix: "models", open: { kind: "chat", session_id: "s9" } };
+  p = await open({ routes: { "/attention": answer([item(goal, { source: "auto" }), asking("1", "review")]) } });
+  check("a goal whose AI is not connected: one solid button, the one that fixes it; Open is a plain one", solid().length === 1 && solid()[0].dataset.go === "models"
+    && p.card("goal:g1").querySelectorAll("[data-open]").length === 1 && !p.card("goal:g1").querySelector("[data-open]").classList.contains("primary"), solid().map((x) => x.outerHTML));
+  p = await open({ aiDown: true, routes: { "/attention": answer([item(goal, { source: "auto" }), asking("1", "review")]) } });
+  check("the steps are shown: theirs is the only solid button of the page", solid().length === 1 && !!solid()[0].closest(".td-step"), solid().map((x) => x.outerHTML));
 
   // ───────────── a decision on the card ─────────────
   let release;
@@ -213,15 +217,20 @@ async function open({ routes = {}, brain = "B", hidden = false, aiDown = false, 
   check("and asks at once when it is looked at again", p.calls.length > quiet);
 
   // ───────────── giving work ─────────────
-  p = await open({ chatDraft: "câu đang viết dở" });
+  p = await open();
   const give = p.$(".td-ask textarea");
   give.type("  Tóm tắt email "); give.fire("keydown", { key: "Enter", isComposing: true });
   check("Enter that ends a word of the keyboard tool sends nothing", p.went.length === 0);
   give.fire("keydown", { key: "Enter" }); await settle();
-  check("give work opens a new chat with the same words, no Kanban job", p.went.join() === "chat,new-chat,Tóm tắt email" && p.posts("/").length === 0, p.went);
-  check("what was being written in the chat box is not lost", p.chat.value === "câu đang viết dở");
+  check("give work opens a new chat with the same words, no Kanban job", p.went.join() === "new-chat:Tóm tắt email,chat" && p.posts("/").length === 0, p.went);
   give.type("   "); give.fire("keydown", { key: "Enter" });
-  check("nothing typed, nothing sent", p.went.length === 3);
+  check("nothing typed, nothing sent", p.went.length === 2);
+  p = await open({ refuse: true });
+  p.$(".td-ask textarea").type("Tóm tắt email"); p.$(".td-send").click(); await settle();
+  check("the chat did not take it: the words stay here, the page too, and it is said", p.$(".td-ask textarea").value === "Tóm tắt email" && p.went.join() === "new-chat:Tóm tắt email"
+    && p.toasts.length === 1 && p.toasts[0].text === t("today.not_sent"), [p.went, p.toasts]);
+  p.box.JavisToday.unmount(); p.mount(); await settle();
+  check("... after a visit elsewhere as well", p.$(".td-ask textarea").value === "Tóm tắt email");
 
   // ───────────── schedule ─────────────
   const day = p.box.JavisTodayModel.clock(NOW).day;
@@ -239,6 +248,27 @@ async function open({ routes = {}, brain = "B", hidden = false, aiDown = false, 
   p.part("schedule").querySelector('[data-tick="m:y"]').click(); await p.run();
   check("a tick that was not saved is said", p.toasts.length === 2 && !p.toasts[1].undo && p.part("schedule").querySelector('[data-tick="m:y"]').getAttribute("aria-pressed") === "false", p.toasts[1]);
 
+  let cal;
+  p = await open({ routes: { "/my-tasks/calendar": () => new Promise((res) => { cal = res; }) } });
+  check("the calendar has not answered: it does not say that the day is empty", !p.part("schedule").textContent.includes(t("today.schedule_none")) && !!p.part("schedule").querySelector(".uk-skel"), p.part("schedule").textContent);
+  cal({ ok: true, connected: true, events: [] }); await settle();
+  check("... it does once it has", p.part("schedule").textContent.includes(t("today.schedule_none")) && !p.part("schedule").querySelector(".uk-skel"));
+  p = await open({ routes: { "/my-tasks/calendar": { http: 500 }, "/my-tasks?": { ok: true, tasks: [own("x", { time: "00:00" })] } } });
+  check("the calendar failed: its line, and what the others gave", p.part("schedule").textContent.includes(t("today.src.calendar")) && p.part("schedule").textContent.includes("Của tôi x") && !p.part("schedule").querySelector(".uk-skel"));
+
+  let saved, older, n = 0;
+  p = await open({ routes: { "/my-tasks?": () => (++n === 2 ? new Promise((res) => { older = res; }) : { ok: true, tasks: [own("y", n > 2 ? { status: "done" } : {})] }),
+    "/my-tasks/check": () => new Promise((res) => { saved = res; }) } });
+  const ticked = () => p.part("schedule").querySelector('[data-tick="m:y"]').getAttribute("aria-pressed");
+  await p.emit("javis:agent-jobs-changed");      // asked for before the tick
+  p.part("schedule").querySelector('[data-tick="m:y"]').click(); await settle();
+  older({ ok: true, tasks: [own("y")] }); await settle();
+  check("a list asked for before the tick does not show the task as not done", ticked() === "true", ticked());
+  saved({ ok: true }); await settle();
+  check("... nor once the tick is saved", ticked() === "true");
+  await p.run();
+  check("the list asked for after it says so itself", ticked() === "true" && n === 3, [ticked(), n]);
+
   // ───────────── self-driving off ─────────────
   p = await open({ routes: { "/kanban?": { ok: true, orchestration: "off", operations: { queue: [card("q", "ready")] } }, "/kanban/orchestration": { ok: true } } });
   check("jobs that only wait because self-driving is off: one line with a button", p.part("need").textContent.includes(t("nv.orch.waiting", { n: 1 })) && p.head() === t("today.h_clear"));
@@ -251,7 +281,10 @@ async function open({ routes = {}, brain = "B", hidden = false, aiDown = false, 
   p = await open({ routes: { "/sessions": { sessions: [] } } });
   check("never used: three steps in place of an empty page", p.$$(".td-step").length === 3 && p.head() === t("today.start_head") && p.$(".td-cols").hidden
     && p.$$(".ws-btn.primary, .uk-btn-pri").length === 1);
-  check("a step already done is ticked and has no button", p.$$(".td-step")[0].classList.contains("is-done") && !p.$$(".td-step")[0].querySelector("button") && !!p.$$(".td-step")[2].querySelector("button"));
+  check("a step already done is ticked and has no button", p.$$(".td-step")[1].classList.contains("is-done") && !p.$$(".td-step")[1].querySelector("button") && !!p.$$(".td-step")[2].querySelector("button"));
+  check("no failure known is no proof that an AI works: step 1 is not ticked", !p.$$(".td-step")[0].classList.contains("is-done") && !!p.$$(".td-step")[0].querySelector("button"));
+  p = await open({ routes: { "/sessions": { sessions: [] }, "/connect/health": { engines: { claude: { ok: true } } } } });
+  check("the AI was seen to answer: ticked, and the next step is the solid one", p.$$(".td-step")[0].classList.contains("is-done") && !!p.$$(".td-step")[2].querySelector(".primary"));
   p = await open({ routes: { "/sessions": { http: 500 } } });
   check("not known whether it was used: not called new", p.$$(".td-step").length === 0 && p.head() === t("today.h_clear"));
   p = await open({ aiDown: true, routes: { "/attention": answer([asking("1", "review")]) } });

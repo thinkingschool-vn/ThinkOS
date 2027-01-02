@@ -87,7 +87,7 @@
     });
   }
   async function loadTasks(st) {
-    var mine = turn(st, "tasks"), want = ["kanban", "viec", "rems", "loopLog", "my"];
+    var mine = turn(st, "tasks"), clock = ++st.desk.clock, want = ["kanban", "viec", "rems", "loopLog", "my"];
     ["agents", "bots"].forEach(function (name) { if (!st.data[name]) want.push(name); });
     var got = await TM.loadSources(st.brain, want);
     if (((got.data.loopLog || {}).entries || []).length && zone === null) await readZone();
@@ -95,7 +95,8 @@
     if (!mine()) return;
     take(st, got);
     Object.assign(runStarts, starts);
-    st.ticked = {};
+    // A tick counts until a list asked for after it was saved has come.
+    Object.keys(st.ticked).forEach(function (id) { if (st.ticked[id].saved && st.ticked[id].saved < clock) delete st.ticked[id]; });
     model(st);
     draw();
   }
@@ -123,13 +124,16 @@
     model(st);
     draw();
   }
-  // Whether this brain ever had a chat. Asked until it is known to have one.
-  async function loadChats(st) {
-    if (st.chats) return;
-    var mine = turn(st, "chats"), n = null;
-    try { n = ((await getJson("/sessions?brain=" + enc(st.brain) + "&limit=1")).sessions || []).length; } catch (e) { /* not known */ }
+  // What the steps for a new user need: whether this brain ever had a chat, and whether an AI was seen to answer. Asked
+  // until both are so.
+  async function loadStart(st) {
+    if (st.chats && st.aiSeen) return;
+    var mine = turn(st, "start"), got = await Promise.all([
+      getJson("/sessions?brain=" + enc(st.brain) + "&limit=1").then(function (j) { return (j.sessions || []).length; }, function () { return null; }),
+      getJson("/connect/health").then(function (j) { return Object.keys(j.engines || {}).some(function (k) { return j.engines[k].ok === true; }); }, function () { return false; })]);
     if (!mine()) return;
-    st.chats = n;
+    st.chats = got[0];
+    st.aiSeen = got[1];
     draw();
   }
 
@@ -148,7 +152,7 @@
     clearTimeout(st.timer);
     clearTimeout(st.soon);
     st.soon = null;
-    Promise.all([loadNeed(st), loadTasks(st), loadCalendar(st), loadChats(st)]).then(function () { if (S === st) rhythm(st); });
+    Promise.all([loadNeed(st), loadTasks(st), loadCalendar(st), loadStart(st)]).then(function () { if (S === st) rhythm(st); });
   }
   // The rhythm of the Tasks page. A hidden browser tab asks nothing; it refreshes when it is looked at again.
   function rhythm(st) {
@@ -260,9 +264,10 @@
     var st = S, row = view(st).schedule.filter(function (r) { return r.id === id; })[0];
     if (!row || id in st.ticked) return;
     var on = !row.done, body = { brain: st.brain, id: row.ref, date: row.occ };
-    st.ticked[id] = on; draw();
+    st.ticked[id] = { on: on, saved: 0 }; draw();
     var res = await postJson(on ? "/my-tasks/check" : "/my-tasks/uncheck", body);
     if (!res.ok) { delete st.ticked[id]; UK.toast(t("ajobs.action_err", { e: res.error })); if (S === st) draw(); return; }
+    if (st.ticked[id]) st.ticked[id].saved = ++st.desk.clock;
     // The Tasks page may hold an older copy of this list.
     var told = function () { if (window.JavisTasks) window.JavisTasks.invalidateMine(body.brain); soon(0); };
     told();
@@ -291,16 +296,13 @@
     try { localStorage.setItem("javis.nv.view.ai", "done"); } catch (e) { /* it opens on the list used last */ }
     go("tasks");
   }
-  // A new chat with exactly these words. What is being written in the chat box stays there.
+  // A new chat with exactly these words (app.js). They leave this page only once the chat has taken them.
   function giveWork() {
     var box = S.el.querySelector(".td-ask textarea"), text = box.value.trim();
     if (!text) { box.focus(); return; }
-    S.desk.text = "";
+    if (!window.JavisChatApi.sendNew(text)) { UK.toast(t("today.not_sent")); return; }
+    S.desk.text = box.value = "";
     go("chat");
-    window.JavisSessions.new();
-    var chat = document.getElementById("chatInput"), draft = chat.value;
-    window.JavisSend(text);
-    if (draft && !chat.value) chat.value = draft;
   }
 
   // ---------- drawing ----------
@@ -342,11 +344,11 @@
     var job = item.job, html;
     if (item.incident) html = incidentHtml(item, ui);
     else {
-      var open = ' data-open="' + esc(item.key) + '"';
+      var open = ' data-open="' + esc(item.key) + '"', fixes = job.fix === "models";
       html = AJ.askHtml(job, Object.assign({}, ui, { name: item.who.name }), { title: AJ.titleText(job), lines: [item.who.name],
         why: job.last_error || "", link: "", roles: "", resume: "", prio: "", cancel: "",
-        fix: job.fix === "models" ? button(' data-go="models"', "today.fix_ai") : "",
-        open: item.ask ? button(open, "today.view_job") : button(open, "today.open_to_decide", true) });
+        fix: fixes ? button(' data-go="models"', "today.fix_ai") : "",
+        open: item.ask ? button(open, "today.view_job") : button(open, "today.open_to_decide", !fixes) });
     }
     if (!first) html = html.replace(/(class="ws-btn )primary /g, "$1");   // one solid button on the page
     return html.replace("<li ", '<li data-key="' + esc(item.key) + '" ');
@@ -381,8 +383,9 @@
 
   // Each card is replaced on its own, when its own words changed. The box being typed in is left alone unless the card
   // has something to say (an error, a request on its way).
-  function drawCards(st, ul, list) {
-    var ui = st.desk.ui, blank = Object.assign({}, ui, { askDraft: {} }), have = {}, want = {}, first = true;
+  // `solid`: the first card has the page's one solid button.
+  function drawCards(st, ul, list, solid) {
+    var ui = st.desk.ui, blank = Object.assign({}, ui, { askDraft: {} }), have = {}, want = {}, first = solid;
     list.forEach(function (x) { want[x.key] = true; });
     Array.prototype.slice.call(ul.children).forEach(function (li) {
       if (want[li.dataset.key]) have[li.dataset.key] = li;
@@ -405,7 +408,7 @@
       if (ul.children[i] !== li) ul.insertBefore(li, ul.children[i] || null);
     });
   }
-  function drawNeed(st, v) {
+  function drawNeed(st, v, start) {
     var ui = st.desk.ui, root = part(st, "need"), loading = v.headline.kind === "loading";
     var items = v.need.concat(st.kept), lines = Object.keys(st.desk.decided).map(function (k) { return st.desk.decided[k]; });
     var all = items.concat(lines).sort(byWait), shown = st.all ? all : all.slice(0, NEED_SHOWN);
@@ -414,7 +417,7 @@
     put(st, root.querySelector(".td-need-top"), "needTop", (loading ? UK.skeleton(3) : "") + failedHtml(st, v.errors.need) + (v.boardOff
       ? '<div class="td-off">' + ic("power") + "<span>" + esc(t("nv.orch.waiting", { n: v.boardOff })) + "</span>" +
         button(" data-orch" + (ui.busy.orch ? " disabled" : ""), "nv.orch.on") + "</div>" : ""));
-    drawCards(st, root.querySelector(".td-list"), shown);
+    drawCards(st, root.querySelector(".td-list"), shown, !start);
     put(st, root.querySelector(".td-need-end"), "needEnd", all.length > shown.length
       ? '<button type="button" class="uk-btn" data-more>' + esc(t("today.more", { n: all.length - shown.length })) + "</button>"
       : v.headline.kind === "clear" && !all.length ? '<p class="td-none">' + esc(t("today.need_none")) + "</p>" : "");
@@ -429,7 +432,7 @@
   function scheduleHtml(st, v) {
     var hm = MODEL.clock(now()).time, marked = false, mark = '<li class="td-now"><span>' + esc(t("today.now", { time: hm })) + "</span></li>";
     var html = v.schedule.map(function (r) {
-      var on = r.id in st.ticked ? st.ticked[r.id] : r.done, before = "", id = esc(r.id);
+      var on = r.id in st.ticked ? st.ticked[r.id].on : r.done, before = "", id = esc(r.id);
       if (!marked && (!r.time || r.time > hm)) { marked = true; before = mark; }
       var who = r.src === "gcal" ? t("nv.g.src") : r.src === "mine" ? t("today.mine") : whoName(st, r.who) + (r.rep ? ", " + r.rep : "");
       var words = "<b>" + esc(r.title) + "</b><small>" + esc(who) + "</small>";
@@ -468,8 +471,10 @@
   }
 
   function stepsHtml(st, aiDown) {
+    // No failure known is no proof: an AI counts as connected once one was seen to answer, or has finished a job here.
+    var works = !aiDown && (st.aiSeen || !!(st.tasks && st.tasks.log.some(function (e) { return e.ok && (!e.ref || e.ref.indexOf("k:") === 0); })));
     var used = !!st.chats || count(st) > 0, main = true;
-    return [["today.start_ai", "today.start_ai_sub", "today.start_ai_go", "models", !aiDown],
+    return [["today.start_ai", "today.start_ai_sub", "today.start_ai_go", "models", works],
       ["today.start_apps", "today.start_apps_sub", "today.start_apps_go", "mcp", !!(st.data.calendar && st.data.calendar.connected !== false)],
       ["today.start_work", "today.start_work_sub", "today.start_work_go", "chat", used]].map(function (s) {
       var html = '<li class="td-step' + (s[4] ? " is-done" : "") + '"><div><h3>' + (s[4] ? ic("circle-check") : "") + esc(t(s[0])) + "</h3><p>" + esc(t(s[1])) + "</p></div>" +
@@ -505,9 +510,10 @@
     put(st, st.el.querySelector("h1"), "head", esc(bare ? t("today.start_head") : headText(v.headline)).replace(/\d+/, "<em>$&</em>"));
     put(st, st.el.querySelector(".td-sub"), "sub", esc(bare ? t("today.start_sub") : dateText()));
     put(st, st.el.querySelector(".td-start"), "start", start ? stepsHtml(st, aiDown) : "");
-    drawNeed(st, v);
-    var cal = st.data.calendar;
-    section(st, "schedule", scheduleHtml(st, v), v.errors.schedule, "today.schedule_none");
+    drawNeed(st, v, start);
+    var cal = st.data.calendar, rows = scheduleHtml(st, v);
+    // The calendar is often the slowest to answer: until it has, a day without rows is not an empty day.
+    section(st, "schedule", rows || (cal || st.errors.calendar ? "" : UK.skeleton(1)), v.errors.schedule, "today.schedule_none");
     put(st, part(st, "schedule").querySelector(".td-invite"), "invite", cal && cal.connected === false
       ? '<button type="button" class="uk-btn uk-btn-txt" data-go="mcp">' + ic("calendar") + esc(t("today.connect_calendar")) + "</button>" : "");
     section(st, "running", runningHtml(st, v), v.errors.running, "today.running_none");
@@ -603,7 +609,7 @@
     unmount();
     host.innerHTML = '<div class="today uk-page"></div>';
     var brain = window.currentBrainPath(), el = host.firstElementChild;
-    S = { el: el, brain: brain, desk: desk(brain), attention: null, attentionClock: 0, tasks: null, mine: null, chats: null, data: {}, errors: {}, asked: {}, taken: {},
+    S = { el: el, brain: brain, desk: desk(brain), attention: null, attentionClock: 0, tasks: null, mine: null, chats: null, aiSeen: false, data: {}, errors: {}, asked: {}, taken: {},
       drawn: {}, cards: {}, ticked: {}, items: [], shown: [], kept: [], all: false, composing: false, calendarAt: 0, timer: null, soon: null };
     S.desk.decided = {};
     frame(S);

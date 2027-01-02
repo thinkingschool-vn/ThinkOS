@@ -14,7 +14,7 @@
 
   var DAY_S = 86400, DONE_MAX = 5;
   // The sources each part is made of. "attention" names its own failed sources (the `errors` of its answer).
-  var PART_SOURCES = { schedule: ["my", "calendar", "viec"], running: ["kanban", "viec"], done: ["kanban", "rems", "loopLog"] };
+  var PART_SOURCES = { schedule: ["my", "calendar", "viec", "kanban"], running: ["kanban", "viec"], done: ["kanban", "rems", "loopLog"] };
 
   function two(n) { return (n < 10 ? "0" : "") + n; }
   function clock(now) {
