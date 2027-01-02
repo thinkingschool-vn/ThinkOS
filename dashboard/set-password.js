@@ -129,7 +129,10 @@
       change ? null : el("h1", { class: "sp-title", i18n: "pw1.title", text: t("pw1.title") }),
       change ? null : el("p", { class: "sp-lead", i18n: mode === "invite" ? "pw1.lead_invite" : "pw1.lead_first",
         text: t(mode === "invite" ? "pw1.lead_invite" : "pw1.lead_first") }),
-      cur && cur.wrap, pass.wrap, again.wrap, err, btn,
+      cur && cur.wrap, pass.wrap, again.wrap, err,
+      // Read before the button: what an account here means, whoever made the link.
+      mode === "invite" ? el("p", { class: "sp-lead sp-owner", i18n: "pw1.owner_sees", text: t("pw1.owner_sees") }) : null,
+      btn,
       mode === "first" ? el("button", { type: "button", class: "sp-out", i18n: "pw1.sign_out", text: t("pw1.sign_out") }) : null,
       // A link works once: someone who opens it again already has a password and only needs the sign-in form.
       mode === "invite" ? el("a", { href: "/", class: "sp-out", i18n: "pw1.sign_in", text: t("pw1.sign_in") }) : null,

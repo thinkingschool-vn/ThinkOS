@@ -89,6 +89,22 @@ const CARDS = [{ id: "anthropic-cli", signin: true }, { id: "antigravity-cli", s
   assert.deepEqual([a.list.hidden, a.add.hidden, a.kids.length], [true, true, 1]);
   console.log("ok   an older plugin draws its own list in place of the core's rows");
 
+  // The hooks: an own account signed in again keeps its id, and a sign-in under way can be stopped.
+  const sent = [];
+  const win = { t: (k) => k };
+  vm.runInNewContext(SRC, { window: win, document: {}, setTimeout, Promise, Date, encodeURIComponent, console,
+    fetch: (url, o) => { sent.push([url, JSON.parse(o.body)]); return Promise.resolve({ json: () => Promise.resolve({ ok: true, account_id: "acc_9", url: "https://v.example" }) }); } });
+  const h = win.JavisAiSlot.hooks("anthropic-cli", null, null);
+  await h.stop();
+  assert.equal(sent.length, 0, "nothing under way, nothing to stop");
+  await h.link({ account_id: "acc_9", choice: { name: "x" } });
+  assert.equal(sent[0][1].account_id, "acc_9");
+  await h.stop();
+  assert.deepEqual(sent[1], ["/plan-accounts/login-cancel", { account_id: "acc_9" }]);
+  await h.link({ choice: {} });
+  assert.equal("account_id" in sent[2][1], false);
+  console.log("ok   sign in again, and stopping a sign-in");
+
   P = page(CARDS, { load: () => Promise.resolve({ supported: false }) });
   assert.equal(await P.slot.staff(), null);
   P = page(CARDS, { load: () => Promise.reject(new Error("offline")) });

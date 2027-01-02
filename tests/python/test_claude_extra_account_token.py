@@ -95,6 +95,16 @@ e3 = _Eng()
 plan_accounts.use(e3, CLAUDE, "acc3")
 check("an extra account still on its old sign-in runs on its folder, without account 1's token",
       "CLAUDE_CODE_OAUTH_TOKEN" not in e3._options().env)
+os.environ["CLAUDE_CODE_OAUTH_TOKEN"] = "sk-ant-oat01-server-wide-token-xxxxxxxxxxxxxxxx"
+# The Agent SDK lays the options' env over the server's own.
+check("the server's own token does not come back through the SDK",
+      not {**os.environ, **e3._options().env}.get("CLAUDE_CODE_OAUTH_TOKEN")
+      and {**os.environ, **e2._options().env}.get("CLAUDE_CODE_OAUTH_TOKEN") == TOK2)
+_pick, plan_accounts.current = plan_accounts.current, lambda *_a: "acc3"
+check("... nor in a voice call", not {**os.environ, **plan_accounts.claude_env({}, dict(os.environ))}.get(
+    "CLAUDE_CODE_OAUTH_TOKEN"))
+plan_accounts.current = _pick
+os.environ.pop("CLAUDE_CODE_OAUTH_TOKEN")
 e1 = _Eng()
 plan_accounts.use(e1, CLAUDE, plan_accounts.MAIN)
 check("account 1 keeps the card's token", e1._options().env.get("CLAUDE_CODE_OAUTH_TOKEN") == TOK1)

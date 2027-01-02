@@ -2289,6 +2289,9 @@ async def auth_status(request: Request):
             # The account of this browser: "owner", the id of another account (accounts.py), or "" when not signed
             # in. A local install with no sign-in is the owner's.
             "user": _status_user(request, authed),
+            # 2027-01-02: signed in, but the account may do nothing now (the app that manages people is off). Its page
+            # says so instead of taking the refused socket for a lost connection.
+            "paused": bool(authed and not access.account_open(_status_user(request, authed))),
             "username": _status_username(request, cfg, authed),
             # 2026-12-20: this browser's account signed in with a temporary password and must set its own first.
             "must_change_password": bool(authed and accounts.must_change_password(_status_user(request, authed)))}
@@ -2493,8 +2496,8 @@ async def auth_login(request: Request, username: str = Form(...), password: str 
             # off or gone. It opens again by itself when the plugin is back.
             _sec(request, "login_fail", user=username, detail="account paused: no permission provider")
             return JSONResponse({"ok": False, "paused": True, "error": localefmt.chu(
-                "Tài khoản này đang tạm dừng. Hãy báo chủ máy ThinkOS bật lại phần quản lý người dùng.",
-                "This account is paused. Ask the owner of this ThinkOS to turn user management back on.")},
+                "Tài khoản này đang tạm dừng. Hãy báo chủ máy ThinkOS bật lại trang Nhân viên.",
+                "This account is paused. Ask the owner of this ThinkOS to turn the Staff page back on.")},
                 status_code=403)
         keep = str(remember or "").strip().lower() not in ("0", "false", "no", "off")
         # A temporary password (2026-12-20): the session is made, held to setting the account's own password
@@ -2916,9 +2919,9 @@ async def invite_redeem(request: Request):
         # D12: the password is set, but nothing can say what this account may do while user management is off. The
         # person signs in once it is back on.
         return JSONResponse({"ok": False, "paused": True, "error": localefmt.chu(
-            "Đã lưu mật khẩu. Tài khoản đang tạm dừng: hãy báo chủ máy ThinkOS bật lại phần quản lý người dùng, rồi "
+            "Đã lưu mật khẩu. Tài khoản đang tạm dừng: hãy báo chủ máy ThinkOS bật lại trang Nhân viên, rồi "
             "đăng nhập.",
-            "Your password is saved. The account is paused: ask the owner of this ThinkOS to turn user management back "
+            "Your password is saved. The account is paused: ask the owner of this ThinkOS to turn the Staff page back "
             "on, then sign in.")}, status_code=403)
     # `user`: the name this person signs in with next time; the page shows it once (set-password.js).
     return _session_cookie(JSONResponse({"ok": True, "user": user}),
@@ -3269,6 +3272,7 @@ aux_engine.CONNECTED_IDS = lambda cfg: _routing_connected_ids(cfg)
 ai_accounts.API_CARDS = _routing_key_fields()
 ai_accounts.CONNECTED = lambda cfg: _routing_connected_ids(cfg)
 ai_accounts.FIRST_OUT = lambda prov: _first_account_out(prov)
+ai_accounts.MODELS = lambda prov: _models_that_run(cfgmod.read_settings().get("model"), prov)
 aux_engine.LINK_EFFORT = lambda eng, prov, level: _link_effort(eng, prov, level)
 
 
@@ -5886,7 +5890,10 @@ async def _claude_sub_doc(cli, prompt, model):
             to = int(ev.get("tokens_out") or 0)
             if ti or to:
                 # On an API key Claude Code's own figure is what the turn costs: it knows the cached part.
-                paid = {"cost": ev.get("cost_usd")} if claude_auth.paid_by_key() else {}
+                account = getattr(cli, "account_id", None)
+                paid = {"cost": ev.get("cost_usd")} if claude_auth.paid_by_key(account=account) else {}
+                if account:
+                    paid["account"] = account      # for the usage line: another account's turn is on its own plan
                 yield {"type": "usage", "input": ti, "output": to, **paid}
         elif et == "error":
             yield {"type": "error", "content": str(ev.get("content") or localefmt.chu("lỗi không rõ", "unknown error"))}
@@ -7290,6 +7297,7 @@ async def _fast_path_core(plan, provider: str, api_key: str, model: str, reasoni
     final_text = ""
     tokens_in = 0
     tokens_out = 0
+    account = None
     _CONTEXT_RUNTIME.record_runtime_event(runtime_trace, "fast_path.started", {
         "provider": provider, "model": actual_model, "model_rounds": 1,
         "capsule_hash": plan.capsule_hash,
@@ -7306,6 +7314,7 @@ async def _fast_path_core(plan, provider: str, api_key: str, model: str, reasoni
         elif ev["type"] == "usage":
             tokens_in += int(ev.get("input") or 0)
             tokens_out += int(ev.get("output") or 0)
+            account = ev.get("account")
         elif ev["type"] == "text":
             final_text += ev["content"]
             if gui_stream:
@@ -7326,7 +7335,7 @@ async def _fast_path_core(plan, provider: str, api_key: str, model: str, reasoni
             "provider": provider, "model": actual_model})
         return "", actual_model, 0
     if tokens_in or tokens_out:
-        usage_store.record(provider, actual_model, tokens_in, tokens_out)
+        usage_store.record(provider, actual_model, tokens_in, tokens_out, account=account)
         _CONTEXT_RUNTIME.consume_quota(
             runtime_trace, plan.reservation_id, tokens_in, tokens_out
         )
@@ -27058,12 +27067,12 @@ def _member_model_refusal(user_id, settings, prov, model="") -> str:
     mcfg = (settings or {}).get("model") or {}
     d = _provider_def(prov)
     if not d:
-        return localefmt.chu("Không có bộ não này.", "There is no such model.")
+        return localefmt.chu("Không có model này.", "There is no such model.")
     why = member_chat.engine_refusal(prov, d.get("kind", "cli"), _provider_key(mcfg, d))
     if why:
         return why
     if prov not in _member_connected_ids(user_id, settings or {}):
-        return localefmt.chu("Bộ não này chưa được kết nối trên máy. Nhờ chủ máy kiểm tra trang Models.",
+        return localefmt.chu("Model này chưa được kết nối trên máy. Nhờ chủ máy kiểm tra trang Models.",
                              "This model is not connected on this install. Ask the owner to check the Models page.")
     if not access.model_allowed(user_id, prov, model):
         return _member_model_not_granted()
@@ -27071,8 +27080,8 @@ def _member_model_refusal(user_id, settings, prov, model="") -> str:
 
 
 def _member_model_not_granted() -> str:
-    return localefmt.chu("Tài khoản này chưa được cấp bộ não này. Nhờ chủ máy cấp quyền ở phần quản lý người dùng.",
-                         "This model is not granted to your account. Ask the owner to grant it in user management.")
+    return localefmt.chu("Bạn chưa được cấp model AI này. Nhờ chủ máy cấp quyền.",
+                         "You may not use this AI model yet. Ask the owner to allow it.")
 
 
 def _plan_cli_found(prov) -> bool:
@@ -27123,6 +27132,12 @@ def _card_models(mcfg, prov) -> list:
     d = _provider_def(prov) or {}
     known = ((mcfg or {}).get("catalog") or {}).get(d.get("catalog_key")) or d.get("default_models") or []
     return [x for x in known if isinstance(x, str) and x]
+
+
+def _models_that_run(mcfg, prov) -> list:
+    """`_card_models` by the names a turn sends, each once: what an owner may grant. A grant of a retired name would
+    refuse every turn, since its successor runs and was not granted."""
+    return list(dict.fromkeys(_model_that_runs(mcfg, prov, x) or x for x in _card_models(mcfg, prov)))
 
 
 def _member_card(user_id, mcfg, prefs, prov, turn=False):
@@ -27466,7 +27481,7 @@ async def _account_background_stream(user_id, root, prompt, *, mode="suggest", t
                 actual_model = ev.get("model") or actual_model
             elif et == "usage":
                 usage_store.record(prov, _billed_model(prov, actual_model or api_model), ev.get("input", 0),
-                                   ev.get("output", 0), ev.get("cost"))
+                                   ev.get("output", 0), ev.get("cost"), account=ev.get("account"))
             elif et == "spend_stop":
                 if engine is not None:
                     engine.spend_stopped = engine.spend_began = True
@@ -27610,7 +27625,7 @@ async def _member_answer(principal, conv_sid, text, root, user_mid, tag, prov, a
                 actual_model = ev.get("model") or actual_model
             elif et == "usage":
                 usage_store.record(prov, _billed_model(prov, actual_model or api_model), ev.get("input", 0),
-                                   ev.get("output", 0), ev.get("cost"))
+                                   ev.get("output", 0), ev.get("cost"), account=ev.get("account"))
             elif et == "spend_stop":
                 # The daily limit, reached between two rounds: what was written stays and the reason follows it.
                 why = str(ev.get("content") or "")
@@ -29900,7 +29915,8 @@ async def _chat_socket(ws):
                                 elif ev["type"] == "usage":
                                     _ctx_in += int(ev.get("input", 0) or 0)
                                     usage_store.record(
-                                        prov, actual_model, ev.get("input", 0), ev.get("output", 0), ev.get("cost"))
+                                        prov, actual_model, ev.get("input", 0), ev.get("output", 0), ev.get("cost"),
+                                        account=ev.get("account"))
                                     _CONTEXT_RUNTIME.record_usage(
                                         runtime_trace, ev.get("input", 0), ev.get("output", 0)
                                     )
@@ -30177,7 +30193,8 @@ async def _chat_socket(ws):
                             _ctx_in += int(event.get("tokens_in", 0) or 0)
                             _ctx_cache += int(event.get("tokens_cache_read", 0) or 0)
                             usage_store.record("cli", cli.model or mcfg.get("claude_model") or "mặc định",
-                                               event.get("tokens_in", 0), event.get("tokens_out", 0), event.get("cost_usd") or 0)
+                                               event.get("tokens_in", 0), event.get("tokens_out", 0), event.get("cost_usd") or 0,
+                                               account=getattr(cli, "account_id", None))
                             _CONTEXT_RUNTIME.record_usage(
                                 runtime_trace, event.get("tokens_in", 0), event.get("tokens_out", 0))
                         elif etype == "error":
@@ -36089,7 +36106,8 @@ async def _bot_doc_stream(stream, *, progress, runtime_trace, prov, api_model):
                 turn.step()
                 await progress(f"⚙ Đang dùng công cụ: {ev.get('name', '')}")
             elif t == "usage":
-                usage_store.record(prov, actual_model, ev.get("input", 0), ev.get("output", 0), ev.get("cost"))
+                usage_store.record(prov, actual_model, ev.get("input", 0), ev.get("output", 0), ev.get("cost"),
+                                   account=ev.get("account"))
                 _CONTEXT_RUNTIME.record_usage(runtime_trace, ev.get("input", 0), ev.get("output", 0))
             elif t == "error":
                 loi.append(str(ev.get("content") or "lỗi không rõ"))
@@ -36184,7 +36202,8 @@ async def _mat_muon_stream(prov, model, messages):
         if t == "meta":
             actual = ev.get("model") or actual
         elif t == "usage":
-            usage_store.record(prov, actual, ev.get("input", 0), ev.get("output", 0), ev.get("cost"))
+            usage_store.record(prov, actual, ev.get("input", 0), ev.get("output", 0), ev.get("cost"),
+                               account=ev.get("account"))
         elif t == "text":
             parts.append(str(ev.get("content") or ""))
         elif t == "error":
@@ -37311,7 +37330,8 @@ async def _tg_answer_engine(text, meta, progress, *, chat_id, sess, brain, mcfg,
                 elif ev["type"] == "usage":
                     # Thiếu dòng này tới 0.9.244: mọi lượt Telegram không đi qua Codex đều không
                     # được tính vào bảng Mức dùng.
-                    usage_store.record(prov, actual_model, ev.get("input", 0), ev.get("output", 0), ev.get("cost"))
+                    usage_store.record(prov, actual_model, ev.get("input", 0), ev.get("output", 0), ev.get("cost"),
+                                       account=ev.get("account"))
                     _CONTEXT_RUNTIME.record_usage(
                         runtime_trace, ev.get("input", 0), ev.get("output", 0))
                 elif ev["type"] == "tool_call":
@@ -37408,7 +37428,7 @@ async def _tg_answer_engine(text, meta, progress, *, chat_id, sess, brain, mcfg,
                     # Claude Code không được tính vào bảng Mức dùng.
                     usage_store.record("cli", cli.model or mcfg.get("claude_model") or "mặc định",
                                        ev.get("tokens_in", 0), ev.get("tokens_out", 0),
-                                       ev.get("cost_usd") or 0)
+                                       ev.get("cost_usd") or 0, account=getattr(cli, "account_id", None))
                     _CONTEXT_RUNTIME.record_usage(
                         runtime_trace, ev.get("tokens_in", 0), ev.get("tokens_out", 0))
                 elif et == "tool_call":
@@ -41808,7 +41828,8 @@ def _team_gate_choices(current, settings):
     return out
 
 
-def _team_record_usage(provider: str, model: str, outcome, *, execution=None, status=None, expected_requests=None) -> None:
+def _team_record_usage(provider: str, model: str, outcome, *, execution=None, status=None, expected_requests=None,
+                       account=None) -> None:
     """Count one team member turn in the usage ledger, like a chat turn (Settings > Usage, usage-events.jsonl).
 
     Team turns used to write nothing there, so a team run on Claude Code or Codex was invisible on the Usage page.
@@ -41827,7 +41848,7 @@ def _team_record_usage(provider: str, model: str, outcome, *, execution=None, st
         if not execution and not (tin or tout):
             return
         usage_store.record(prov, model or "?", tin, tout, getattr(outcome, "cost_usd", None),
-                           execution=execution, event_kind="cli_fallback", status=status)
+                           execution=execution, event_kind="cli_fallback", status=status, account=account)
     except Exception as e:  # noqa: BLE001
         usage_store.note_telemetry_error(execution)
         print(f"[team usage] {type(e).__name__}: {e}", file=sys.stderr)
@@ -42315,7 +42336,8 @@ def _team_engine_for(team, agent_key, role):
                 # Usage survives failure and cancellation; telemetry can never determine execution policy.
                 _team_record_usage(used["provider"], getattr(eng, "model", None) or used.get("model") or "", outcome,
                                    execution=execution, status=usage_status,
-                                   expected_requests=getattr(eng, "usage_request_count", None))
+                                   expected_requests=getattr(eng, "usage_request_count", None),
+                                   account=getattr(eng, "account_id", None))
             if failed is None:
                 break
             # The account that ran out rests whatever happens next. The turn itself runs again only when it called no

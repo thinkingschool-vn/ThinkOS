@@ -124,12 +124,13 @@ def _prices() -> dict:
     return _PRICE_CACHE["prices"]
 
 
-def _on_api_key(provider: str) -> bool:
-    """Whether a turn of this provider, recorded now, is Claude Code paid by an API key (claude_auth.paid_by_key)."""
+def _on_api_key(provider: str, account=None) -> bool:
+    """Whether a turn of this provider, recorded now, is Claude Code paid by an API key (claude_auth.paid_by_key).
+    `account`: the account of the card its engine ran on, when the caller knows it."""
     if str(provider or "").lower() not in usage_parsers.CLAUDE_CODE:
         return False
     import claude_auth
-    return claude_auth.paid_by_key()
+    return claude_auth.paid_by_key(account=account or None)
 
 
 def _cost_for(provider: str, model: str, tin: int, tout: int, cost: float, by_key: bool = False):
@@ -369,8 +370,9 @@ def _project_improvement(provider, model, metadata):
 def record(provider: str, model: str, tin=0, tout=0, cost=None, *, execution=None,
            event_id=None, request_id=None, source_id=None, event_kind="request", status=None,
            billing_mode=None, price_version=None, cache_read=0, cache_create=0,
-           expected_requests=None, telemetry_errors=0, usage_complete=None) -> None:
-    """Cộng dồn 1 lượt vào ngày hôm nay + tổng. Bỏ qua nếu không có token nào (lượt lỗi)."""
+           expected_requests=None, telemetry_errors=0, usage_complete=None, account=None) -> None:
+    """Cộng dồn 1 lượt vào ngày hôm nay + tổng. Bỏ qua nếu không có token nào (lượt lỗi).
+    `account`: the account of a Claude Code turn (`engine.account_id`), which says whether a key or a plan paid."""
     import turn_context
     ex = turn_context.execution_metadata(execution or (turn_context.current() or {}).get("execution"))
     input_known = tin is not None and event_kind != "execution"
@@ -383,7 +385,7 @@ def record(provider: str, model: str, tin=0, tout=0, cost=None, *, execution=Non
     cost = float(reported or 0.0)
     if tin <= 0 and tout <= 0 and cost <= 0 and not ex:
         return
-    by_key = _on_api_key(provider)
+    by_key = _on_api_key(provider, account)
     cost_ev = _cost_for(provider, model, tin, tout, cost, by_key)
     cost = float(cost_ev or 0.0)
     metadata = {"paid": usage_parsers.PAID_BY_KEY} if by_key else {}

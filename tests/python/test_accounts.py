@@ -90,7 +90,10 @@ check("still nothing written after refusals", not accounts.path().exists())
 lan = accounts.create("lan", " Lan Hương ", LAN_PW)
 check("the account is returned without its hash",
       lan == {"id": "lan", "name": "Lan Hương", "status": "active", "created": lan["created"], "has_password": True,
-              "avatar": "", "must_change_password": False})
+              "avatar": "", "status_changed": 0.0, "must_change_password": False})
+marks = [accounts.set_status("lan", s)["status_changed"] for s in ("locked", "locked", "active")]
+check("every lock and unlock has a mark of its own, kept in the file", 0 < marks[0] < marks[1] < marks[2]
+      and (accounts.forget() or accounts.get("lan")["status_changed"]) == marks[2], marks)
 check("an id is used once", refused("taken", accounts.create, "lan"))
 tam = accounts.create("tam")
 check("an account can exist before it has a password", tam["has_password"] is False and tam["name"] == "tam")
