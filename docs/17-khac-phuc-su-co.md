@@ -24,6 +24,7 @@ Rất nhiều lỗi biến mất sau một trong hai việc này, nên thử tr�
 |---|---|
 | Sửa code (hoặc vừa cập nhật) mà **không thấy đổi** | Nếu đổi file `.py`: **khởi động lại server** (Windows: `stop-javis.bat` rồi `start-javis.vbs`; Docker: `docker compose restart`). Nếu chỉ đổi giao diện: nhấn **Ctrl+Shift+R**. |
 | **Cổng 7787 bị giữ**, bản mới không lên được | Tắt tiến trình cũ TRƯỚC rồi mới bật lại. Windows: chạy `stop-javis.bat`, hoặc `taskkill /F /PID <pid>` với PID đang giữ cổng. Docker: `docker compose down` rồi `docker compose up -d`. |
+| Bấm **biểu tượng ThinkOS** trên Desktop mà không mở, hoặc Windows báo mã độc ở tệp `open-javis.vbs` | Windows Defender nhận nhầm một tệp mở app của bản cũ và xoá nó. Dữ liệu không mất. Mở bằng `ThinkOS.bat` trong thư mục ThinkOS, rồi cập nhật lên bản mới. Bản mới thay tệp đó, biểu tượng cũ dùng lại được. Xem mục riêng bên dưới. |
 | **Hostinger không pull được image** | ThinkOS không có image dựng sẵn: VPS tự dựng từ mã nguồn, lần Deploy đầu mất vài phút. Xem nhật ký dựng trong Docker Manager rồi bấm Deploy lại. |
 | Mở app ra **màn tạo tài khoản admin** trên server public | Chưa có admin nên ai mở link trước sẽ tạo được admin. Tạo tài khoản ngay (mật khẩu tối thiểu 8 ký tự), hoặc lần sau đặt sẵn env `JAVIS_ADMIN_USER` và `JAVIS_ADMIN_PASSWORD` lúc deploy để đăng nhập luôn. Vào được rồi thì bật 2FA. |
 | **Claude báo chưa đăng nhập** (ThinkOS không trả lời được) | Kết nối lại "bộ não" Claude 1 lần. Cách trong app: mở **Cài đặt > AI**, ở thẻ Claude Code bấm **Kết nối Claude**, mở link, dán mã nếu trang hiện mã rồi bấm **Xác nhận mã**. Đường lui bằng lệnh: `claude auth login --claudeai` (Docker: chạy trong App terminal), nhưng kiểu đăng nhập này có thể hết hạn giữa chừng. |
@@ -58,6 +59,20 @@ Cổng mặc định của ThinkOS là **7787**. Khi một tiến trình cũ ch�
 2. Bật lại. Windows: `start-javis.vbs`. Docker: `docker compose up -d`.
 
 Muốn đổi sang cổng khác (khi 7787 đụng phần mềm khác), đặt biến `JAVIS_PORT` trong file `.env`; xem [Cấu hình .env](16-cau-hinh-env.md).
+
+## Biểu tượng ThinkOS không mở, Defender xoá `open-javis.vbs`
+
+Ở bản cũ, biểu tượng trên Desktop chạy tệp `open-javis.vbs`. Windows Defender đoán nhầm tệp này là mã độc và xoá nó. Bản mới mở app bằng chính Python của ThinkOS, tệp cũ chỉ còn vài dòng cho các biểu tượng đã có.
+
+1. Mở thư mục ThinkOS, bấm đúp `ThinkOS.bat` để dùng ngay.
+2. Cập nhật ThinkOS. Tệp bị xoá được tạo lại và biểu tượng cũ chạy tiếp.
+3. Nếu lần cập nhật này báo **sửa đổi cục bộ chưa khôi phục được** và bạn chưa từng sửa mã của ThinkOS, thì thứ được nhắc tới chỉ là tệp đã bị xoá. Bản mới vẫn đã cài xong. Nếu bạn có sửa mã, phần sửa vẫn nằm trong `git stash`.
+4. Nếu cập nhật dừng vì **cây git chưa sạch**, Defender vừa xoá tệp thêm lần nữa. Bấm cập nhật lại.
+
+5. Chạy lại `ThinkOS-Setup.exe` cũng được: biểu tượng mới mở được cả bản cũ lẫn bản mới. Bộ cài giữ nguyên bản ThinkOS đang có, nên vẫn cần bấm **Cập nhật** trong ThinkOS.
+6. Nếu bạn quay về một bản cũ, biểu tượng do bộ cài mới tạo vẫn mở được. Biểu tượng cũ hơn lại dùng tệp `open-javis.vbs` cũ và có thể bị xoá lần nữa: mở bằng `ThinkOS.bat`.
+
+Không cần tắt Defender hay thêm ngoại lệ.
 
 ## Hostinger không pull được image
 

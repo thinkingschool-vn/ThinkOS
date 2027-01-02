@@ -62,8 +62,10 @@
 
   // host: the #bkLink element. opts.onLinked(): run the first sync; opts.onChange(): reload the box;
   // opts.showManual(on): open or close the pasted-token form.
+  var shown = null;     // what is on the page now, for a sync that ends with a question
   function mount(host, bk, gh, opts) {
     opts = opts || {};
+    shown = { host: host, bk: bk, gh: gh, opts: opts };
     var ph = phase(bk, gh);
     gh = gh || {};
     host.setAttribute("data-phase", ph);
@@ -104,6 +106,7 @@
         (ph === "lost" ? '<div class="si-actions"><button type="button" class="s-btn bl-gh" data-bl="connect">' + LOGO + "<span>" + esc(tw("bl.connect")) + "</span></button></div>" : "") +
         '<div class="lv-msg" role="status" data-bl="msg"></div>';
     }
+    if (bk.repo_url) drawWaiting(host, bk.waiting || [], opts);
     var msg = host.querySelector('[data-bl="msg"]');
     function say(t) { if (msg) msg.textContent = t || ""; }
     function on(sel, fn) { var b = host.querySelector('[data-bl="' + sel + '"]'); if (b) b.onclick = fn; }
@@ -138,8 +141,44 @@
     });
   }
 
+  // Brains of which the sync would delete very many files (server/sync_brake.py). It has stopped there, and the owner
+  // takes the files back or confirms. `id` names the very files shown: when they have changed, the server asks again.
+  function waitingLine(q) {
+    if (q.here && q.there) return tw("bl.wait_both", { brain: q.label, n: q.here, m: q.there });
+    return q.here ? tw("bl.wait_here", { brain: q.label, n: q.here, total: q.total }) : tw("bl.wait_there", { brain: q.label, n: q.there, total: q.total });
+  }
+  function drawWaiting(host, list, opts) {
+    list.forEach(function (q) {
+      var box = document.createElement("div"), names = (q.sample || []).join(", ") + (q.here + q.there > (q.sample || []).length ? "..." : "");
+      box.className = "bl-wait";
+      box.innerHTML = '<div class="lv-note">' + ic("triangle-alert", { cls: "ic-warn" }) + " " + esc(waitingLine(q)) + "</div>" +
+        '<div class="lv-meta">' + esc(tw("bl.wait_sub")) + "</div>" + '<div class="lv-meta">' + esc(names) + "</div>" +
+        '<div class="si-actions"><button type="button" class="s-btn">' + esc(tw(q.here ? "bl.wait_back" : "bl.wait_keep")) + "</button>" +
+        '<button type="button" class="s-btn-ghost">' + esc(tw("bl.wait_delete")) + '</button></div><div class="lv-msg" role="status"></div>';
+      var buttons = box.querySelectorAll("button"), msg = box.querySelector(".lv-msg");
+      async function answer(del) {
+        if (del && !window.confirm(tw(q.here && q.there ? "bl.wait_q_both" : q.here ? "bl.wait_q_here" : "bl.wait_q_there",
+          { brain: q.label, n: q.here || q.there, m: q.there }))) return;
+        buttons.forEach(function (b) { b.disabled = true; });
+        msg.textContent = tw("cs.bk_syncing");
+        var r = await api("/backup/deletions", { brain: q.brain, id: q.id, "delete": del ? "1" : "0" });
+        buttons.forEach(function (b) { b.disabled = false; });
+        if (!r || !r.ok) { msg.textContent = (r && r.error) || tw("gh.err_net"); return; }
+        if ((r.waiting || []).some(function (x) { return x.brain === q.brain; })) window.alert(tw("bl.wait_changed"));
+        if (opts.onChange) opts.onChange();
+      }
+      buttons[0].onclick = function () { return answer(false); };
+      buttons[1].onclick = function () { return answer(true); };
+      host.appendChild(box);
+    });
+  }
+
   // r: the answer of a sync. Files it could not read are not in the backup, and the owner has to know.
   function notCopied(r) {
+    if (r.waiting && shown && (r.waiting.length || (shown.bk.waiting || []).length)) {
+      shown.bk.waiting = r.waiting;
+      mount(shown.host, shown.bk, shown.gh, shown.opts);
+    }
     if (!r.not_copied) return "";
     return '<div style="color:var(--warn-ink);font-size:12.5px;margin-top:3px">' + ic("triangle-alert", { cls: "ic-warn" }) + " " +
       esc(tw("cs.bk_not_copied", { so: r.not_copied })) + ": " + esc((r.not_copied_sample || []).slice(0, 3).join(", ")) +

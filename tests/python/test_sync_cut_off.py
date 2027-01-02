@@ -32,7 +32,7 @@ def busy(tmp_path_factory):
     return busy_world(tmp_path_factory.mktemp("busy") / "world")
 
 
-def sync_cut_at(machine, point, how):
+def sync_cut_at(machine, point, how, **more):
     """One sync in which call number `point` goes wrong. Returns whether there was such a call."""
     count, run = [0], subprocess.run
     fails = {"killed before": Killed(), "killed after": Killed(), "disk full": OSError(28, "No space left on device")}
@@ -66,7 +66,7 @@ def sync_cut_at(machine, point, how):
             for module, name in FILE_CALLS:
                 patch.setattr(module, name, broken(getattr(module, name)))
         try:
-            machine.sync()
+            machine.sync(**more)
         except Killed:
             pass
     return count[0] >= point
@@ -213,7 +213,9 @@ def test_a_brain_that_is_copied_back_only_in_part(tmp_path, monkeypatch):
     here.synced()
     there.synced()
     before = here.files()
-    shutil.rmtree(here.brains / "Shop")                 # by hand: the sync brings it back
+    # An older version did this on its own for a folder that was gone (sync_brake.py asks now), and ended in the middle.
+    shutil.rmtree(here.brains / "Shop")
+    sync_step.write(here.mirror, sync_step.read(here.mirror)._replace(refill=("Shop",)))
     failed = cut_while_applying(monkeypatch, here, 2, PermissionError)
     assert not failed["ok"] and "Shop" in failed["error"] and not failed.get("pushed")
     cut_while_applying(monkeypatch, here, 1)
@@ -231,8 +233,14 @@ def test_an_emptied_folder_that_fills_only_in_part(tmp_path, monkeypatch):
     before = here.files()
     for name in "abcd":
         here.delete(f"Shop/{name}.md")
-    cut_while_applying(monkeypatch, here, 2)
+    question, = here.synced()["waiting"]
+    assert here.files() == {} and there.synced() and there.files() == before
+    take_back = {"Shop": {"id": question["id"], "delete": False}}
+    cut_while_applying(monkeypatch, here, 2, answers=take_back)
     assert len(here.files()) == 2
+    question, = here.synced()["waiting"]                # the two that did not come are not deleted either
+    assert question["here"] == 2 and len(remote_files(world)) == 4
+    here.synced(answers={"Shop": {"id": question["id"], "delete": False}})
     settle(world)
     assert here.files() == there.files() == before
 
