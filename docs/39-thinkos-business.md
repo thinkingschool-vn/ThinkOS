@@ -58,7 +58,7 @@ Không có quyền kiểu "cấm". Muốn bỏ một quyền thì gỡ ở chỗ
 
 1. Tab **Người**, bấm **Mời người**. Gõ tên, chọn vai trò và team. Mã đăng nhập được gợi ý từ tên và về sau không đổi được.
 2. Bấm **Tạo lời mời**, rồi **Chép** link và gửi cho đúng người đó. Link chỉ hiện một lần và dùng được trong 7 ngày. Ai mở link trước là người đặt mật khẩu.
-3. Người đó mở link, đặt mật khẩu và bấm **Vào ThinkOS**. Ngay trên nút đặt mật khẩu có một dòng nói rằng chủ máy xem được chat và bộ não riêng của họ.
+3. Người đó mở link, đặt mật khẩu và bấm **Vào ThinkOS**. Ngay trên nút đặt mật khẩu có ghi rằng chủ máy xem được chat và bộ não riêng của họ, và chủ cùng quản lý thấy gì về việc họ dùng AI.
 
 Mất link hay link hết hạn thì bấm **Tạo link mới** ở trang của người đó. Người đã từng vào mà quên mật khẩu thì bạn bấm **Đặt lại mật khẩu**.
 
@@ -107,21 +107,65 @@ Quản lý mở **Nhân viên** và chỉ thấy team mình phụ trách. Họ:
 - lấy link mới cho người chưa từng vào. Người đó có quyền hay hạn mức riêng, hoặc còn ở một team do người khác phụ trách, thì chỉ bạn lấy link mới được;
 - khóa và mở khóa Thành viên, nếu mọi team của người đó đều do họ phụ trách. Người do bạn khóa thì chỉ bạn mở được.
 
-Quản lý xem được quyền và hạn mức nhưng không sửa được, không tạo thêm Quản lý và không xóa ai.
+Quản lý xem được quyền và hạn mức nhưng không sửa được, không tạo thêm Quản lý và không xóa ai. Họ thấy số liệu của team mình ở tab **Hoạt động**, xem mục 9.
 
 Quản lý cũng lập được **nhóm chat** cho team của mình, để mọi người nhắn nhau và gọi trợ lý trong cùng một chỗ. Xem [Nhóm chat cho người và trợ lý](40-nhom-chat.md).
 
-## 9. Xem chat của một người
+## 9. Xem hoạt động của các team
+
+Tab **Hoạt động** của trang Nhân viên cho biết mỗi team dùng AI bao nhiêu và ai đang cần giúp. Chọn 7 hoặc 30 ngày. Bấm một team để xem từng người, nhóm chat và kết nối; bấm một người để tới trang của họ, nơi có cùng các số đó ở mục **Mức dùng AI**.
+
+Trang này chỉ có con số, tên và ngày. Không có câu chat, tên việc hay dữ liệu lấy qua kết nối. Dùng nhiều AI không có nghĩa là làm tốt hơn, nên trang không xếp hạng ai.
+
+| Con số | Nghĩa là gì |
+|---|---|
+| **Người có dùng** | Có ít nhất một lượt AI, hoặc một tin trong nhóm chat, trên tổng số người của team |
+| **Lượt AI** | Một lần AI làm việc cho người đó. Một câu hỏi là một lượt, dù bên trong AI làm nhiều bước. Một việc nền có thể là vài lượt |
+| **Chi phí ước tính** | Tiền khóa API, tính theo bảng giá như hạn mức. Lượt bằng gói cá nhân là 0 và được ghi riêng. Lượt của model chưa có giá cũng ghi riêng và chưa cộng vào |
+| **Phần trăm** | So với cùng số ngày ngay trước đó. Không hiện khi trước đó không có gì, quá ít để so, hoặc nhật ký chưa đủ dài |
+| **Kết nối** | Số lần AI gọi tới kết nối, kể cả lần không thành. Danh sách bên dưới chia ra lần đọc, lần ghi và lần không thành |
+| **Việc nền** | Việc và vòng lặp của lúc này, không theo kỳ: đang chạy, đang chờ, lỗi, chờ trả lời, vòng lặp tự dừng vì lỗi |
+| **Gần nhất** | Lần cuối dùng AI hay viết trong nhóm chat |
+
+**Ai thấy gì**
+
+- **Bạn** thấy mọi team, người chưa vào team nào, và một dòng gộp cho những người đã nghỉ. Lần gần nhất có cả giờ, trừ khi đó là một tin trong nhóm chat.
+- **Quản lý** chỉ thấy team mình phụ trách, và chỉ thấy ngày, không thấy giờ. Người chuyển vào team sau khi đã có tài khoản thì quản lý thấy số của họ từ ngày hôm sau. Kết nối mà team không được cấp thì chỉ hiện "Có dùng kết nối khác", không có tên và số.
+- **Thành viên** không mở được trang này.
+
+Người ở nhiều team được tính đủ ở mỗi team, kể cả việc họ làm cho team khác. Dòng **Tổng** của bạn chỉ tính mỗi người một lần.
+
+**Cần chú ý** liệt kê tối đa 10 việc, việc nặng trước. Nút ở mỗi dòng dẫn tới chỗ xử lý:
+
+- hôm nay đã hết hạn mức, hoặc chạm hạn mức từ 3 ngày trở lên trong kỳ. Các ngày cũ cũng được so với hạn mức hiện tại;
+- có việc nền bị lỗi hay chờ trả lời, hoặc vòng lặp tự dừng vì lỗi;
+- một kết nối không thành từ 5 lần trở lên và quá nửa số lần gọi;
+- được mời quá 3 ngày mà chưa vào;
+- đã vào từ 7 ngày trước mà chưa dùng lần nào, hoặc 14 ngày không dùng.
+
+Người đang bị khóa không nằm trong danh sách này.
+
+**Những giới hạn cần biết**
+
+- Số của hôm nay còn thay đổi trong ngày, và có thể chậm khoảng một phút.
+- Nhật ký kết nối chỉ giữ phần mới nhất, khoảng 5 đến 10 MB. Khi nó không đủ dài cho kỳ đang xem, trang ghi "Kết nối: chỉ có từ ngày ...". Không có nhật ký thì trang cũng nói rõ.
+- "Chưa đọc được" nghĩa là nhật ký đó đang lỗi, không phải là 0.
+- Việc của chính bạn, chatbot và việc nền của bạn không nằm ở đây.
+- **Người đã nghỉ** không nằm trong số của team. Chỉ bạn thấy lượt AI và chi phí của họ, gộp chung một dòng. Tin và lượt AI của họ trong nhóm chat vẫn nằm trong số của nhóm khi bạn xem, quản lý thì không thấy.
+
+**Nhân viên được báo trước.** Trang nhận lời mời ghi rõ chủ và quản lý thấy gì. Người đã có tài khoản từ trước nhận một thông báo ở chuông. Chưa báo được cho ai thì số của người đó chưa hiện, và ThinkOS tự báo lại.
+
+## 10. Xem chat của một người
 
 Ở trang của người đó, bấm **Xem chat**. Bạn chỉ xem, không sửa. Người đó nhận được thông báo ở chuông, tối đa một lần mỗi giờ.
 
-## 10. Khóa và mở khóa
+## 11. Khóa và mở khóa
 
 Bấm **Khóa**: người đó bị đăng xuất ngay ở mọi máy, câu đang trả lời dừng lại, dữ liệu giữ nguyên. Khi cố đăng nhập, họ thấy "Sai tài khoản hoặc mật khẩu", nên hãy báo trước cho họ.
 
 Bấm **Mở khóa** là họ đăng nhập lại được. Người chưa vào lần nào thì cần một link mời mới. Việc nền đã bị tạm dừng trong lúc khóa thì người đó tự bật lại.
 
-## 11. Cho một người nghỉ
+## 12. Cho một người nghỉ
 
 Chỉ Chủ máy làm được, và **xóa rồi không lấy lại được**.
 
@@ -131,7 +175,7 @@ Chỉ Chủ máy làm được, và **xóa rồi không lấy lại được**.
 
 Nhắc hẹn và vòng lặp chuyển về bạn ở trạng thái tắt, vẫn nằm trong bộ não cũ. Muốn bật lại: chọn bộ não đó ở góc trên, mở **Nhiệm vụ > Lặp lại**, gạt công tắc. Bộ não riêng của người đó ở lại máy và chỉ bạn mở được.
 
-## 12. Tắt ThinkOS Business
+## 13. Tắt ThinkOS Business
 
 Ở **Đội AI > Công cụ**, gạt công tắc sang tắt. ThinkOS hỏi lại và nói rõ bao nhiêu tài khoản sẽ không đăng nhập được. Tắt thì mọi người ngoài bạn dừng. Tài khoản, quyền, chat và bộ não của họ vẫn còn: bật lại là họ đăng nhập và chat tiếp được.
 
@@ -148,7 +192,6 @@ Ngay sau khi khởi động lại máy chủ, hộp hỏi này có thể không 
 
 ## Chưa có ở bản này
 
-- Trang theo dõi hoạt động của từng người, từng team.
 - Chia sẻ agent, workflow và skill cho người khác.
 - Nhân viên tự chạy workflow.
 

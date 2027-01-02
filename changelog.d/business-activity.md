@@ -1,13 +1,15 @@
 ---
 bump: minor
-title: ThinkOS Business counts how much each team uses AI
+title: ThinkOS Business shows how much each team uses AI
 ---
 ## vi
 ### Thêm mới
-- **ThinkOS Business đếm được mỗi team dùng AI bao nhiêu và ai đang cần giúp.** Chưa có màn hình để xem, phần đó ở bản sau.
-- **Nhân viên được báo ai thấy gì.** Chủ và quản lý team chỉ thấy con số và ngày gần nhất, quản lý không thấy nội dung chat riêng.
+- **Trang Nhân viên có thêm tab Hoạt động.** Xem mỗi team dùng AI bao nhiêu, tốn khoảng bao nhiêu, và ai đang cần giúp. Mỗi dòng cần chú ý có nút dẫn tới chỗ xử lý.
+- **Quản lý chỉ thấy team mình phụ trách.** Trang này chỉ có con số và ngày, không có nội dung chat. Quản lý không bao giờ thấy chat riêng.
+- **Nhân viên được báo ai thấy gì**, ở chuông hoặc ngay trên trang nhận lời mời.
 
 ## en
 ### Added
-- **ThinkOS Business counts how much each team uses AI and who needs help.** There is no screen for it yet; that comes in the next version.
-- **Staff are told who sees what.** The owner and team managers see only numbers and the last day, and managers do not see what is written in private chats.
+- **The Staff page has an Activity tab.** See how much each team uses AI, about what it costs, and who needs help. Every line that needs attention has a button that leads to where it is dealt with.
+- **Managers see only the teams they run.** This page has numbers and days only, no chat messages. Managers never see private chats.
+- **Staff are told who sees what**, in their bell or right on the invite page.

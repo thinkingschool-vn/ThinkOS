@@ -58,7 +58,7 @@ There is no right that forbids something. To take a right away, remove it where 
 
 1. On the **People** tab press **Invite**. Type the name, choose the role and the teams. The sign-in name is suggested from the name and cannot be changed later.
 2. Press **Create invite**, then **Copy** the link and send it to that person only. It is shown once and works for 7 days. Whoever opens it first sets the password.
-3. They open the link, set a password and go into ThinkOS. Right above the button, a line tells them that the owner can see their chats and their private brain.
+3. They open the link, set a password and go into ThinkOS. Right above the button, the page tells them that the owner can see their chats and their private brain, and what the owner and managers see of their use of AI.
 
 If the link is lost or has expired, press **New link** on the page of that person. If somebody who has come in before forgot their password, press **Reset password**.
 
@@ -107,21 +107,65 @@ A manager opens **Staff** and sees only the teams they run. They can:
 - make a new link for somebody who has never come in. If that person has rights or a limit of their own, or is also in a team somebody else runs, only you can make it;
 - lock and unlock a Member, if they run every team that person is in. Only you can unlock somebody you locked.
 
-A manager can see rights and limits but not change them, cannot make managers and cannot delete anybody.
+A manager can see rights and limits but not change them, cannot make managers and cannot delete anybody. The numbers of their teams are on the **Activity** tab, see section 9.
 
 A manager can also make **group chats** for their team, where people write to each other and call assistants in one place. See [Group chats for people and assistants](40-group-chat.md).
 
-## 9. Look at somebody's chats
+## 9. See the activity of the teams
+
+The **Activity** tab of the Staff page says how much each team uses AI and who needs help. Choose 7 or 30 days. Press a team to see its people, group chats and connections; press a person to open their page, which has the same numbers under **AI use**.
+
+This page has numbers, names and days only. There are no chat messages, no names of tasks and no data from connections. Using more AI does not mean doing better, so nobody is ranked.
+
+| Number | What it means |
+|---|---|
+| **People using it** | Who had at least one AI turn, or wrote one message in a group chat, out of everybody in the team |
+| **AI turns** | One time the AI works for that person. One question is one turn, however many steps the AI takes. One background job can be several turns |
+| **Estimated cost** | The money of API keys, from the same price list as the limit. Turns on a personal plan are 0 and named separately. Turns of a model without a price are named separately too and not added yet |
+| **Percent** | Against the same number of days right before. Not shown when there was nothing before, too little to compare with, or the log is not long enough |
+| **Connections** | How often the AI called a connection, failed calls included. The list below splits them into reads, writes and failed calls |
+| **Background work** | Tasks and loops as they are now, whatever the period: running, waiting, failed, waiting for an answer, loops that stopped by themselves after errors |
+| **Last used** | When they last used AI or wrote in a group chat |
+
+**Who sees what**
+
+- **You** see every team, the people in no team, and one line for everybody who left. The last use has its hour as well, unless it was a message in a group chat.
+- **A manager** sees only the teams they run, and only days, never hours. When somebody who already had an account moves into the team, the manager sees their numbers from the next day on. A connection the team was not given shows only as "Uses other connections too", without its name or a number.
+- **A Member** cannot open this page.
+
+Somebody in several teams counts in full in each of them, work for other teams included. Your **Total** counts everybody once.
+
+**Needs attention** lists at most 10 things, the heaviest first. The button on each line leads to where it is dealt with:
+
+- today's limit is used up, or the limit was reached on 3 days or more of the period. Earlier days are held against the limit of now as well;
+- background work that failed or waits for an answer, or a loop that stopped by itself after errors;
+- a connection with 5 failed calls or more, when that is more than half of its calls;
+- somebody invited more than 3 days ago who has not come in;
+- somebody who came in 7 days ago or more and never used AI, or has not used it for 14 days.
+
+People who are locked are not in this list.
+
+**What to know about the limits**
+
+- Today's numbers still change during the day, and can be about a minute late.
+- The log of connections keeps only its newest part, about 5 to 10 MB. When it is not long enough for the period, the page says "Connections: only since ...". When there is no log, the page says so too.
+- "Could not be read" means that log has a problem. It is not a 0.
+- Your own work, your chatbots and your background work are not here.
+- **People who left** are not in the numbers of a team. Only you see their AI turns and cost, all in one line. Their messages and AI turns in a group chat stay in the numbers of that group for you, and not for a manager.
+
+**Staff are told beforehand.** The invite page says what the owner and managers see. Those who had an account before get a notice in their bell. Until somebody could be told, their numbers are not shown, and ThinkOS tries again by itself.
+
+## 10. Look at somebody's chats
 
 On the page of that person press **View chats**. You can only look, not change anything. They get a notice in their bell, at most once an hour.
 
-## 10. Lock and unlock
+## 11. Lock and unlock
 
 **Lock**: the person is signed out everywhere at once, an answer in progress stops, and their data stays. If they try to sign in they read "Wrong username or password", so tell them beforehand.
 
 **Unlock**: they can sign in again. Somebody who has never come in needs a new invite link. Background work that was paused meanwhile has to be turned on again by that person.
 
-## 11. Let somebody go
+## 12. Let somebody go
 
 Only the owner can do this, and **a deleted account cannot be brought back**.
 
@@ -131,7 +175,7 @@ Only the owner can do this, and **a deleted account cannot be brought back**.
 
 Reminders and loops come to you turned off, in the brain they were in. To turn one on, choose that brain at the top, open **Tasks > Recurring** and use the switch. The person's private brain stays on the machine and only you can open it.
 
-## 12. Turn ThinkOS Business off
+## 13. Turn ThinkOS Business off
 
 In **AI team > Plugins**, turn the switch off. ThinkOS asks first and says how many accounts will not be able to sign in. Everybody but you is stopped. Their accounts, rights, chats and brains stay: turn it on and they can sign in and chat again.
 
@@ -148,7 +192,6 @@ Right after the server was restarted, this question may not appear.
 
 ## Not there yet
 
-- A page that shows the activity of each person and team.
 - Sharing agents, workflows and skills with others.
 - Staff running workflows themselves.
 
