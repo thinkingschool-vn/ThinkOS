@@ -364,15 +364,17 @@ Javis'i açın; kurulum sihirbazı tarayıcınızın dilinde size rehberlik edec
 
 ## 📖 Javis'i Kullanma
 
-Sol şerit sayfaları **5 grupta** toplar. Her sayfanın [docs/en/](../../../docs/en/README.md) içinde bir kılavuzu vardır.
+Sol şerit sayfaları **7 bölümde** toplar. Her sayfanın [docs/en/](../../../docs/en/README.md) içinde bir kılavuzu vardır.
 
 | Grup | Sayfalar | Kılavuzlar |
 |---|---|---|
-| **Brain** | Graph, Chat, Files, Self-learning | [Sohbet ve ses](../../../docs/en/02-chat-and-voice.md) · [Bilgi grafiği](../../../docs/en/03-knowledge-graph.md) · [Oturumlar](../../../docs/en/04-sessions.md) · [Dosya yöneticisi](../../../docs/en/05-file-manager.md) · [Kendi kendine öğrenme](../../../docs/en/22-self-learning.md) |
-| **Capabilities** | Partners (ajanlar ve iş akışları), Chatbot, Skills, Plugins, Terminal | [Ajanlar ve iş akışları](../../../docs/en/07-agents-and-workflows.md) · [Sohbet botları](../../../docs/en/25-chatbots.md) · [Müşteri sohbetleri](../../../docs/en/28-customer-conversations.md) · [Beceriler](../../../docs/en/06-skills.md) · [Eklentiler](../../../docs/en/20-plugins.md) · [Terminal](../../../docs/en/27-code-terminal.md) |
-| **Work** | Tasks, Scheduled | [Görevler (Kanban)](../../../docs/en/21-kanban-work.md) · [Yinelenen işler ve hatırlatıcılar](../../../docs/en/08-recurring-jobs.md) |
-| **Connections** | Apps, Javis Store, Channels, Models | [Bağlantılar ve iş verileri](../../../docs/en/09-connections-and-business-data.md) · [Telegram](../../../docs/en/11-telegram.md) · [Zalo](../../../docs/en/12-zalo-agent-mcp.md) · [Modeller ve motorlar](../../../docs/en/10-models-and-engines.md) |
-| **System** | Settings, Share links, Account | [Başlarken](../../../docs/en/01-getting-started.md) · [Güvenlik ve hesaplar](../../../docs/en/14-security-and-accounts.md) · [Kullanım ve maliyet](../../../docs/en/23-usage-and-cost.md) · [Javis CLI](../../../docs/en/24-cli.md) |
+| **Today** | Today | [Başlarken](../../../docs/en/01-getting-started.md) |
+| **Chat** | Chat | [Sohbet ve ses](../../../docs/en/02-chat-and-voice.md) · [Oturumlar](../../../docs/en/04-sessions.md) |
+| **Work** | Tasks | [Görevler (Kanban)](../../../docs/en/21-kanban-work.md) · [Yinelenen işler ve hatırlatıcılar](../../../docs/en/08-recurring-jobs.md) |
+| **Customers** | Chatbot | [Sohbet botları](../../../docs/en/25-chatbots.md) · [Müşteri sohbetleri](../../../docs/en/28-customer-conversations.md) |
+| **AI team** | Partners, Teams, Workflows, Skills, Plugins | [Ajanlar ve iş akışları](../../../docs/en/07-agents-and-workflows.md) · [Beceriler](../../../docs/en/06-skills.md) · [Eklentiler](../../../docs/en/20-plugins.md) |
+| **Knowledge** | Files, Neurons, Self-learning, Sharing | [Dosya yöneticisi](../../../docs/en/05-file-manager.md) · [Bilgi grafiği](../../../docs/en/03-knowledge-graph.md) · [Kendi kendine öğrenme](../../../docs/en/22-self-learning.md) |
+| **Settings** | General, AI, Apps, Admin channels, Store, Account, Advanced | [Modeller ve motorlar](../../../docs/en/10-models-and-engines.md) · [Bağlantılar ve iş verileri](../../../docs/en/09-connections-and-business-data.md) · [Telegram](../../../docs/en/11-telegram.md) · [Zalo](../../../docs/en/12-zalo-agent-mcp.md) · [Güvenlik ve hesaplar](../../../docs/en/14-security-and-accounts.md) · [Kullanım ve maliyet](../../../docs/en/23-usage-and-cost.md) · [Terminal](../../../docs/en/27-code-terminal.md) · [Javis CLI](../../../docs/en/24-cli.md) |
 
 Daha fazlası: [İkinci Beyin: bellek, Wiki ve INGEST](../../../docs/en/13-second-brain.md) · [GitHub yedekleme](../../../docs/en/18-github-backup.md) · [Notlarda görevler ve Dataview](../../../docs/en/19-tasks-and-dataview.md) · [Markalama ve özel alan adları](../../../docs/en/15-branding-and-domains.md) · [Sorun giderme](../../../docs/en/17-troubleshooting.md)
 
@@ -381,7 +383,7 @@ Daha fazlası: [İkinci Beyin: bellek, Wiki ve INGEST](../../../docs/en/13-secon
 - **Sayıları sorun:** *"Bugünkü gelir dünle karşılaştırıldığında nasıl?"* Javis doğru bağlantıyı çağırır ve gerçek rakamlarla birlikte öneriler sunar.
 - **Bilgiyi özümseyin:** bir dosya veya not bırakın. Javis özetler, içgörü çıkarır, Wiki'ye yazar ve görevler önerir.
 - **Arka plan işini devredin:** **Tasks** → **+ Assign goal** → *"bu haftanın satışlarını özetle, yavaş giden stokları bul, bunu öne çıkarmak için üç başlık taslağı hazırla"*. Yapay zekâ şartnameyi yazar, çalıştırır ve geri bildirir.
-- **Bir şey zamanlayın:** sohbette veya **Scheduled** sayfasında *"her hafta içi saat 8:30'da reklam bütçesini kontrol etmemi hatırlat"*.
+- **Bir şey zamanlayın:** sohbette veya **Work > Recurring** sayfasında *"her hafta içi saat 8:30'da reklam bütçesini kontrol etmemi hatırlat"*.
 - **Sesinizi kullanın:** mikrofona basın (veya eller serbest modunu açın), konuşun ve Javis sesli yanıt versin.
 
 <div align="center">

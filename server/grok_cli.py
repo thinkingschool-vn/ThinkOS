@@ -76,6 +76,7 @@ from typing import AsyncIterator, Optional
 import child_env
 import localefmt
 import own_writes
+import signin_loss
 from claude_cli import _home_dir, _no_window, _yield_cpu, find_binary
 
 try:                       # Python 3.11+ có sẵn; đọc TOML, KHÔNG ghi được.
@@ -772,6 +773,48 @@ def auth_status(home=None) -> dict:
     return {"connected": False, "method": "", "account": "", "plan": "",
             "error": localefmt.chu("Đã cài Grok CLI nhưng chưa đăng nhập. Bấm \"Đăng nhập\" ngay trên thẻ này.",
                                    "Grok CLI is installed but not signed in. Click \"Sign in\" on this card.")}
+
+
+_SIGN_IN_NAME = re.compile(r"auth|cred|token|login|account", re.I)
+
+
+def _plainly_empty(f: Path) -> bool:
+    """A sign-in file that holds nothing: no text at all, or JSON without one word in it."""
+    def words(o) -> bool:
+        if isinstance(o, dict):
+            return any(words(v) for v in o.values())
+        return any(words(v) for v in o) if isinstance(o, list) else isinstance(o, str) and bool(o.strip())
+    try:
+        text = f.read_text(encoding="utf-8").strip()
+        return not text or not words(json.loads(text))
+    except (OSError, ValueError, RecursionError):
+        return False
+
+
+def sign_in_state() -> str:
+    """Account 1 as its files tell it, for a light that must not be wrong: "in", "out", "none" (no `grok` here), or
+    "unknown" when something that looks like a sign-in is there and this version cannot read it."""
+    if not find_grok_cli():
+        return "none"
+    if auth_status().get("connected"):
+        return "in"
+    try:
+        files = [f for f in _grok_home().iterdir() if f.is_file()]
+    except FileNotFoundError:
+        return "out"
+    except OSError:
+        return "unknown"
+    left = [f for f in files if (f.name in _FILE_PHIEN or _SIGN_IN_NAME.search(f.name)) and not _plainly_empty(f)]
+    return "unknown" if left else "out"
+
+
+def _refusal(said: str) -> str:
+    """What the error of a run that failed was about: "signin", "plan" (no right to Grok Build), or "". Lines about a
+    connector are left out: its 401 is not Grok's."""
+    text = "\n".join(signin_loss.own_lines(said))
+    if "xai_api_key" in text or "not authenticated" in text or "unauthorized" in text:
+        return "signin"
+    return "plan" if "subscription" in text or "not eligible" in text or "forbidden" in text else ""
 
 
 def _liet_ke_home() -> list:
@@ -1625,6 +1668,12 @@ class GrokCLI:
             chan = chan2
 
         if text:
+            if not da_loi and not signin_loss.is_signin_answer(text):
+                # Not at the top: they pull in the connection stores and the settings.
+                import connect_health
+                import plan_accounts
+                if plan_accounts.is_owners("grok-cli", getattr(self, "account_id", "")):
+                    connect_health.engine_run_ok("grok-cli")
             yield {"type": "final", "content": text}
         elif not da_loi:
             yield {"type": "error", "content": self._loi_trong(chan)}
@@ -1892,8 +1941,7 @@ class GrokCLI:
             loi = str(ev.get("_err") or "").strip()
             if ev.get("_exit") == 0 and not loi:
                 return []
-            l = loi.lower()
-            if "xai_api_key" in l or "not authenticated" in l or "unauthorized" in l:
+            if _refusal(loi) == "signin":
                 return [{"type": "error",
                          "content": localefmt.chu(
                              "Grok CLI chưa đăng nhập. Mở trang Models bấm \"Đăng nhập\", "
@@ -2036,18 +2084,19 @@ def kiem_tra_nhanh(timeout: float = 30.0) -> dict:
         return {"ok": False, "error": f"{type(e).__name__}: {e}"}
     if r.returncode != 0:
         loi = (r.stderr or r.stdout or "").strip()
-        l = loi.lower()
-        if "xai_api_key" in l or "not authenticated" in l or "unauthorized" in l:
+        refused = _refusal(loi)
+        if refused == "signin":
             loi = localefmt.chu("Chưa đăng nhập. Bấm \"Đăng nhập\" trên thẻ này, hoặc chạy "
                                 "`grok login --device-auth`.",
                                 "Not signed in. Click \"Sign in\" on this card, or run "
                                 "`grok login --device-auth`.")
-        elif "subscription" in l or "not eligible" in l or "forbidden" in l:
+        elif refused == "plan":
             loi = localefmt.chu("Tài khoản đăng nhập không có quyền dùng Grok Build. Nó đi kèm gói SuperGrok "
                                 "hoặc X Premium+, không phải cứ có API key là chạy được.",
                                 "The signed-in account has no access to Grok Build. It comes with a SuperGrok "
                                 "or X Premium+ plan; an API key alone is not enough.")
-        return {"ok": False, "error": loi[:400] or localefmt.chu(f"Thoát mã {r.returncode}", f"Exit code {r.returncode}")}
+        return {"ok": False, "refused": refused,
+                "error": loi[:400] or localefmt.chu(f"Thoát mã {r.returncode}", f"Exit code {r.returncode}")}
     tho = (r.stdout or "").strip()
     try:
         d = json.loads(tho or "{}")

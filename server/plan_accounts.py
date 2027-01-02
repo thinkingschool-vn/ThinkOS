@@ -311,6 +311,23 @@ def usable(m: dict, provider: str, now: float = None) -> list:
                                    and signed_in(provider, a["id"])])
 
 
+def is_owners(provider: str, account_id: str) -> bool:
+    """Whether the account is one of the owner's, not one a team member added for themselves."""
+    if not account_id or account_id == MAIN:
+        return True
+    import ai_accounts
+    return ai_accounts.holder(cfgmod.read_settings().get("model") or {}, provider, account_id) == ai_accounts.OWNER
+
+
+def owner_has_other(provider: str, account_id: str = MAIN) -> bool:
+    """Whether the owner can run this card on an account other than `account_id`, whoever's turn is in progress. Ask it
+    with account 1 to learn about the others: account 1 itself always counts as signed in (`signed_in`)."""
+    import ai_accounts
+    m = cfgmod.read_settings().get("model") or {}
+    with ai_accounts.acting_as(""):     # shared work: the owner's accounts only
+        return any(a["id"] != (account_id or MAIN) for a in usable(m, provider))
+
+
 def has_extra(m: dict, provider: str) -> bool:
     return any(a["id"] != MAIN for a in accounts(m, provider))
 

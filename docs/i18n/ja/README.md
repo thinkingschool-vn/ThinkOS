@@ -356,16 +356,17 @@ Javis を開くと、セットアップウィザードがブラウザの言語�
 
 ## 📖 Javis の使い方
 
-左側のナビゲーションは、ページを **6 つのグループ** にまとめています。各ページのガイドは [docs/en/](../../../docs/en/README.md) にあります（英語）。
+左側のナビゲーションは、ページを **7 つのグループ** にまとめています。各ページのガイドは [docs/en/](../../../docs/en/README.md) にあります（英語）。
 
 | グループ | ページ | ガイド |
 |---|---|---|
-| **Brain** | Graph、Chat、Files、Self-learning | [チャットと音声](../../../docs/en/02-chat-and-voice.md) · [ナレッジグラフ](../../../docs/en/03-knowledge-graph.md) · [セッション](../../../docs/en/04-sessions.md) · [ファイルマネージャー](../../../docs/en/05-file-manager.md) · [自己学習](../../../docs/en/22-self-learning.md) |
-| **Code** | Terminal、Coding | [コードターミナル](../../../docs/en/27-code-terminal.md) |
-| **Capabilities** | Partners（Agent と Workflow）、Chatbot、Skills、Plugins | [Agent と Workflow](../../../docs/en/07-agents-and-workflows.md) · [チャットボット](../../../docs/en/25-chatbots.md) · [顧客との会話](../../../docs/en/28-customer-conversations.md) · [Skill](../../../docs/en/06-skills.md) · [Plugin](../../../docs/en/20-plugins.md) |
-| **Work** | Tasks、Scheduled | [タスク（Kanban）](../../../docs/en/21-kanban-work.md) · [定期ジョブとリマインダー](../../../docs/en/08-recurring-jobs.md) |
-| **Connections** | Apps、Javis Store、Channels、Models | [接続とビジネスデータ](../../../docs/en/09-connections-and-business-data.md) · [Telegram](../../../docs/en/11-telegram.md) · [Zalo](../../../docs/en/12-zalo-agent-mcp.md) · [モデルとエンジン](../../../docs/en/10-models-and-engines.md) |
-| **System** | Settings、Share links、Account | [はじめに](../../../docs/en/01-getting-started.md) · [セキュリティとアカウント](../../../docs/en/14-security-and-accounts.md) · [使用量とコスト](../../../docs/en/23-usage-and-cost.md) · [Javis CLI](../../../docs/en/24-cli.md) |
+| **Today** | Today | [はじめに](../../../docs/en/01-getting-started.md) |
+| **Chat** | Chat | [チャットと音声](../../../docs/en/02-chat-and-voice.md) · [セッション](../../../docs/en/04-sessions.md) |
+| **Work** | Tasks | [タスク（Kanban）](../../../docs/en/21-kanban-work.md) · [定期ジョブとリマインダー](../../../docs/en/08-recurring-jobs.md) |
+| **Customers** | Chatbot | [チャットボット](../../../docs/en/25-chatbots.md) · [顧客との会話](../../../docs/en/28-customer-conversations.md) |
+| **AI team** | Partners, Teams, Workflows, Skills, Plugins | [Agent と Workflow](../../../docs/en/07-agents-and-workflows.md) · [Skill](../../../docs/en/06-skills.md) · [Plugin](../../../docs/en/20-plugins.md) |
+| **Knowledge** | Files, Neurons, Self-learning, Sharing | [ファイルマネージャー](../../../docs/en/05-file-manager.md) · [ナレッジグラフ](../../../docs/en/03-knowledge-graph.md) · [自己学習](../../../docs/en/22-self-learning.md) |
+| **Settings** | General, AI, Apps, Admin channels, Store, Account, Advanced | [モデルとエンジン](../../../docs/en/10-models-and-engines.md) · [接続とビジネスデータ](../../../docs/en/09-connections-and-business-data.md) · [Telegram](../../../docs/en/11-telegram.md) · [Zalo](../../../docs/en/12-zalo-agent-mcp.md) · [セキュリティとアカウント](../../../docs/en/14-security-and-accounts.md) · [使用量とコスト](../../../docs/en/23-usage-and-cost.md) · [コードターミナル](../../../docs/en/27-code-terminal.md) · [Javis CLI](../../../docs/en/24-cli.md) |
 
 その他：[Second Brain：メモリ、Wiki と INGEST](../../../docs/en/13-second-brain.md) · [GitHub へのバックアップ](../../../docs/en/18-github-backup.md) · [ノート内のタスクと Dataview](../../../docs/en/19-tasks-and-dataview.md) · [ブランディングと独自ドメイン](../../../docs/en/15-branding-and-domains.md) · [トラブルシューティング](../../../docs/en/17-troubleshooting.md)
 
@@ -374,7 +375,7 @@ Javis を開くと、セットアップウィザードがブラウザの言語�
 - **数字を聞く：** *「今日の売上は昨日と比べてどう？」* Javis が適切な接続を呼び出し、実際の数値と提案を添えて答えます。
 - **知識を取り込む：** ファイルやノートを放り込むだけ。Javis が要約し、洞察を抽出して Wiki に書き込み、タスクを提案します。
 - **バックグラウンド作業を任せる：** **Tasks** → **+ Assign goal** → *「今週の売上をまとめて、動きの鈍い在庫を見つけ、それを売り込むキャプションを 3 案書いて」*。AI が仕様を立てて実行し、結果を報告します。
-- **予定を組む：** *「平日は毎朝 8:30 に広告予算を確認するようリマインドして」*。チャットからでも **Scheduled** ページからでも設定できます。
+- **予定を組む：** *「平日は毎朝 8:30 に広告予算を確認するようリマインドして」*。チャットからでも **Work > Recurring** ページからでも設定できます。
 - **声を使う：** マイクを押して（またはハンズフリーをオンにして）話すと、Javis が声で答えます。
 
 <div align="center">

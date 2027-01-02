@@ -178,6 +178,13 @@
     return thu(0);
   }
 
+  function _memberLang() {
+    try {
+      var page = JSON.parse(document.getElementById("javis-fresh").textContent);
+      return page.member === true && /^[a-z]{2,3}$/.test(page.me_lang) ? page.me_lang : "";
+    } catch (e) { return ""; }
+  }
+
   /* Nạp từ điển. Gọi MỘT lần lúc khởi động, TRƯỚC khi vẽ.
    *
    * Luôn nạp `vi` kể cả khi đang chọn ngôn ngữ khác: nó là lưới an toàn của luật suy biến, và
@@ -318,5 +325,7 @@
   // Nạp NGAY, không chờ ai gọi. Script này đứng đầu danh sách trong index.html nên nó khởi
   // động sớm nhất có thể; các script sau vẫn chạy ngay (fetch là bất đồng bộ) và tự vẽ lại
   // khi nghe "javis:i18n".
-  init();
+  // A member's page carries the language of that account (main.py _page_language): this browser's saved language is the
+  // owner's on a shared device, and asking /me/prefs later raced this first init and lost. Applied, never saved here.
+  init(_memberLang());
 })();

@@ -305,8 +305,8 @@ async def monitor(notify):
                     if time.monotonic() - sent.get(key, -DAY) < 3600:
                         continue
                     name = {"cpu": "CPU", "ram": "RAM", "disk": localefmt.chu("Ổ lưu trữ", "Disk")}[key]
-                    text = localefmt.chu("Cảnh báo {name}. Xem Hệ thống → Tài nguyên máy.",
-                                         "{name} alert. See System → Resources.", name=name)
+                    text = localefmt.chu("Cảnh báo {name}. Xem Cài đặt > Nâng cao > Tài nguyên máy.",
+                                         "{name} alert. See Settings > Advanced > Resources.", name=name)
                     await notify("", text, kind="system", source="resources", group="incident",
                                  level="important", dedup=f"resources:{key}:{int(time.time() // 3600)}")
                     sent[key] = time.monotonic()
