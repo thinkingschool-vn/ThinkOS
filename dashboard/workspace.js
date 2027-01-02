@@ -1014,11 +1014,13 @@
   function openCommand(kind, slug, sid) {
     return new Promise(function (resolve) {
       var cmd = {kind: kind, slug: slug, sid: sid || "", resolve: resolve};
-      if (active) { selectCommand(cmd); return; }
-      if (!window.JavisNav) { resolve(false); return; }
+      // The page is there but its list is not yet: wait for it (loadFirstList), or the partner asked for is not found.
+      var listed = drawnFor === lanDung;
+      if (active && listed) { selectCommand(cmd); return; }
+      if (!active && !window.JavisNav) { resolve(false); return; }
       if (pendingCommand) pendingCommand.resolve(false);
       pendingCommand = cmd;
-      window.JavisNav.go("workspace");
+      if (!active) window.JavisNav.go("workspace");
     });
   }
   // A workflow run from a card, on its chat. A waiting run without a chat: its approval card shows beside the workflow's
@@ -2001,6 +2003,7 @@
     chatReady(false); veGiua(item);
     // The reads below belong to this open, not to the chat that is leaving the screen (fetch-gop.js endMoment).
     try { if (window.JavisFetchGop && window.JavisFetchGop.endMoment) window.JavisFetchGop.endMoment("chat"); } catch (e) {}
+    S.askedChat = item && sidChiDinh ? { slug: item.slug, sid: sidChiDinh } : null;     // what Retry opens (lamLai)
     if (!item) return false;
     var still = function () { return active && ticket === opening && conDangXem(item); };
     // 2026-11-08 (customer report: "chỉ bấm vào chat là không được"): the chat box stays locked until this open ends,
@@ -2150,7 +2153,7 @@
   // cũ chỉ gọi moPhien(null): nó xoá câu lỗi, thay bằng lời mời chọn một cộng sự ở một cột
   // trái không có gì, và không tải lại thứ vừa hỏng. Chủ dự án gặp đúng màn này (15/09).
   async function lamLai() {
-    var lanNay = lanDung, moi;
+    var lanNay = lanDung, moi, asked = S.askedChat;
     try { moi = await loadListFresh(); } catch (e) { moi = null; }
     if (!active || lanNay !== lanDung) return;
     if (!moi) { veGiua(dangChon()); veLoi(t("ws.err_list")); return; }
@@ -2158,6 +2161,9 @@
     clearOpenError();
     // A partner asked for from a link (openCommand) while the list hung still opens, not the default one.
     if (pendingCommand) { var cmd = pendingCommand; pendingCommand = null; selectCommand(cmd); return; }
+    chonSan();
+    var it = dangChon();
+    if (asked && it && it.slug === asked.slug) { veTrai(); moPhien(it, false, asked.sid); return; }
     chonSan(); veTrai(); chonMacDinh();
   }
   // `nhac` = câu thay cho lời mời chọn mục, dùng khi danh sách rỗng (chưa có gì để chọn cả).
@@ -2443,7 +2449,7 @@
         '<button type="button" class="ws-btn primary ws-run-button" id="wsRun">'+ic("play")+' '+esc(t("ws.run"))+'</button></div>'+ '<div class="ws-rtitle">' + esc(t("ws.wf_progress")) + '</div>' +
         '<div class="ws-prog"><div style="width:' + phanTram(td) + '%"></div></div>' +
         '<div class="ws-status" id="wsWfStatus">' + esc(nhanTienDo(td)) + '</div>' +
-        '<div class="ws-steps" id="wsSteps"></div>' +
+        '<div class="ws-steps" id="wsSteps" tabindex="-1"></div>' +
         '<div class="ws-acts"><button type="button" class="ws-btn" id="wsEditWf">' + esc(t("ws.edit_steps")) + '</button>' +
         '<button type="button" class="ws-btn" id="wsExport">' + esc(t("studio.export")) + '</button>' +
         '<button type="button" class="ws-btn danger" id="wsDel">' + esc(t("common.delete")) + '</button></div>';
@@ -2506,7 +2512,7 @@
   }
   function veBuoc(item, td) {
     var host = S.el && S.el.querySelector("#wsSteps"); if (!host) return;
-    var buocs = cacBuoc(item);
+    var buocs = cacBuoc(item), held = waitFocus();
     host.innerHTML = td.buoc.map(function (b, i) {
       var step = buocs[i] || {};
       var task = (step.name || step.title || step.task || "").replace(/\{\{input\}\}/g, t("ws.input_label")).replace(/\{\{prev\}\}/g, t("ws.previous_result"));
@@ -2517,6 +2523,7 @@
         '<div class="ws-who">' + avatar(agent, 26, b.trang_thai === "dang" ? "thinking" : "idle") + ' ' + esc(agent.name || b.agent || step.agent) + '</div></div>';
     }).join("") + waitsHtml();
     host.querySelectorAll("[data-wfa]").forEach(function (b) { b.onclick = function () { decideWait(b.dataset.run, b.dataset.wfa); }; });
+    backTo(held);
     var run = S.el.querySelector("#wsRun");
     if (run) { run.disabled = !ready || td.trang_thai === "dang" || !!td.cho_duyet; run.textContent = t(td.trang_thai === "dang" ? "ws.running" : "ws.run"); }
     var stt = S.el.querySelector("#wsWfStatus"); if (stt) stt.textContent = nhanTienDo(td);
@@ -2530,18 +2537,19 @@
     var w = waitsNow(), A = window.JavisWorkflowApproval;
     if (!w) return "";
     return (w.said ? '<div class="ws-wait" role="status" tabindex="-1">' + esc(w.said) + "</div>" : "") + w.list.map(function (x) {
-      return '<div class="ws-wait">' + A.bodyHtml(x) + (x.error ? '<p class="wfa-err" role="alert">' + esc(x.error) + "</p>" : "") +
+      return '<div class="ws-wait" tabindex="-1">' + A.bodyHtml(x) + (x.error ? '<p class="wfa-err" role="alert">' + esc(x.error) + "</p>" : "") +
         '<div class="wfa-acts">' + A.buttonsHtml(x, x.busy, true) + "</div></div>";
     }).join("");
   }
-  // The keyboard in these cards, kept over a redraw: the same button while it is there, else what was said, else the next button.
+  // The keyboard in these cards, kept over a redraw: the same button while it is there, else what was said, else the next
+  // card. Never on another button: Enter pressed twice must not approve the next step.
   function waitFocus() {
     var at = document.activeElement, host = S.el && S.el.querySelector("#wsSteps");
     return at && host && host.contains(at) ? (at.dataset.wfa ? '[data-run="' + at.dataset.run + '"][data-wfa="' + at.dataset.wfa + '"]' : "said") : "";
   }
   function backTo(held) {
     var host = held && S.el && S.el.querySelector("#wsSteps");
-    var to = host && ((held !== "said" && host.querySelector(held)) || host.querySelector('.ws-wait[role="status"]') || host.querySelector("[data-wfa]"));
+    var to = host && ((held !== "said" && host.querySelector(held)) || host.querySelector('.ws-wait[role="status"]') || host.querySelector(".ws-wait") || host);
     if (to) to.focus({ preventScroll: true });
   }
   async function loadWaits(sid, said) {
@@ -2553,11 +2561,10 @@
       if (extra) list = list.concat((await window.JavisWorkflowApproval.load({ brain: b, run_id: extra })).filter(function (x) { return !x.session_id; }));
     } catch (e) { list = []; said = said || (tienDoHienTai(item).cho_duyet ? t("wfa.unread") : ""); }
     if (ask !== S.waitsAsk || !conDangXem(item) || !window.JavisSessions || window.JavisSessions.current() !== sid) return;
-    var shown = ((waitsNow() || {}).list || []).length, td = tienDoHienTai(item), held = waitFocus();
+    var shown = ((waitsNow() || {}).list || []).length, td = tienDoHienTai(item);
     S.waits = { sid: sid, list: list, said: said || "" };
     if (!list.length && td.cho_duyet && !S.waits.said) td.cho_duyet = null;   // decided on another page
     veBuoc(item, td);
-    backTo(held);
     if (!list.length || shown) return;
     if (S.tabPhai !== "cai") chonTabPhai("cai");
     datPhai(true, true);   // the card is in this tab of the right column, which is closed by default

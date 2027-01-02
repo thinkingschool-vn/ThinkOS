@@ -40,6 +40,7 @@ function world() {
       if (url.startsWith("/workflows/approval") && body) return J(...(await srv.decide(body)));
       if (url.startsWith("/workflows/approval")) return srv.down ? J(403, { ok: false }) : J(200, { ok: true, waiting: q.get("wait") ? [srv.jobWait].filter(Boolean) : srv.waits.filter((w) => w.run_id === q.get("run_id") || (q.get("session_id") && w.session_id === q.get("session_id"))) });
       if (url.startsWith("/attention")) return J(200, { ok: true, count: srv.items.length, at: NOW, errors: [], items: srv.items });
+      if (srv.lists && /^\/(agents|workflows)\?/.test(url)) return J(200, await srv.lists);
       if (url.startsWith("/sessions?")) return J(200, { sessions: [{ id: "s" }] });
       return srv.chat ? new Promise(() => {}) : J(200, { ok: true });   // the chat page's own lists are not what is tested
     } };
@@ -129,7 +130,7 @@ async function today() {
     Object.assign(q.box, { JavisSessions: { current: () => current, brain: () => "B" }, JavisWsSend: () => { throw new Error("the socket approves nothing"); } });
     q.load("workflow-approval.js", "workspace.js");
     const W = q.box.JavisWorkspace, S = W.state();
-    q.el.innerHTML = '<div id="wsPage" class="right-open"><div id="wsSteps"></div><div id="wsWfStatus"></div><button id="wsRun"></button><div id="wsList"></div></div>';
+    q.el.innerHTML = '<div id="wsPage" class="right-open"><div id="wsSteps" tabindex="-1"></div><div id="wsWfStatus"></div><button id="wsRun"></button><div id="wsList"></div></div>';
     Object.assign(S, { el: q.el, loai: "workflow", workflows: [FLOW], agents: [] });
     S.chon.workflow = "dang-bai";
     return Object.assign(q, { W, S, show: (sid) => { current = sid; }, cards: () => q.el.querySelectorAll(".ws-wait .wfa"), btn: (run, what) => q.el.querySelector(`[data-run="${run}"][data-wfa="${what}"]`),
@@ -169,6 +170,34 @@ async function today() {
   p = chat(); p.srv.down = true;
   await p.event({ type: "wait_user", node: "duyet", run_id: "r1" });
   check("it cannot be read: the page says so instead of staying silent", p.el.textContent.includes(t("wfa.unread")));
+
+  // ───────────── Retry after a link's chat did not open ─────────────
+  p = chat();
+  const opened = [];
+  let fine = false;
+  p.srv.chat = false; p.srv.lists = { agents: [], workflows: [Object.assign({ status: "active" }, FLOW)] };
+  p.box.JavisSessions.open = async (id) => { opened.push(id); if (fine) p.show(id); };
+  p.box.JavisSessions.new = () => p.show(null);
+  p.el.innerHTML += '<div id="wsIdentity"></div>';
+  p.S.el = p.el;
+  p.W.openCommand("workflow", "dang-bai", "s2"); await settle();
+  if (p.W.render) { p.W.render(p.el); await settle(); }
+  opened.length = 0; fine = false;
+  await p.W.openCommand("workflow", "dang-bai", "s2"); await settle();
+  const retry = p.el.querySelector("#wsRetry");
+  check("the chat of the link did not open: the page says so", opened.join() === "s2" && !!retry, [opened, p.el.innerHTML.slice(0, 300)]);
+  fine = true; if (retry) retry.onclick(); await settle(); await settle();
+  check("Retry opens that chat", opened.slice(-1)[0] === "s2" && p.box.JavisSessions.current() === "s2", opened);
+
+  // ───────────── a link that comes while the page still waits for its list ─────────────
+  p = chat();
+  let give; const lists = new Promise((r) => { give = r; }), got = [];
+  p.srv.chat = false; p.srv.lists = lists;
+  p.box.JavisSessions.open = async (id) => { got.push(id); p.show(id); };
+  p.W.render(p.el); await settle();
+  p.W.openCommand("workflow", "dang-bai", "s2"); await settle();
+  give({ agents: [], workflows: [Object.assign({ status: "active" }, FLOW)] }); await settle(); await settle();
+  check("the chat of the link opens, and no other", got.join() === "s2" && p.box.JavisSessions.current() === "s2", got);
 
   // ───────────── leaving the page from a tab of its header ─────────────
   p = chat();
@@ -244,6 +273,14 @@ async function today() {
   p.srv.decide = () => { p.srv.waits = []; return [200, { ok: true }]; };
   p.doc.activeElement = p.doc.body; p.btn("r1", "approve").onclick(); await settle();
   check("taken: it is on what was said", !!p.doc.activeElement && p.doc.activeElement.textContent.includes(t("wfa.approved", { step: "duyet", name: "Đăng bài" })));
+  const steps = () => p.el.querySelector("#wsSteps"), at = () => p.doc.activeElement;
+  await p.event({ type: "resume", run_id: "r1", steps: 2 }); await p.event({ type: "step_start", i: 0, agent: "Lan" });
+  check("the card is drawn again while the run goes on: it stays on that line", at().textContent.includes(t("wfa.approved", { step: "duyet", name: "Đăng bài" })) && steps().contains(at()), at().outerHTML);
+  p.srv.waits = [wait("r1", { node: "gui" })];
+  await p.event({ type: "wait_user", node: "gui", run_id: "r1" });
+  check("the next step asks: it is on that card, not on a button", at().classList.contains("ws-wait") && at().textContent.includes("gui") && !at().dataset.wfa, at().outerHTML);
+  p.srv.waits = []; await p.event({ type: "done" });
+  check("nothing is left to say: it keeps its place", at() === steps() || steps().contains(at()), at().outerHTML);
   p = await today(); p.set(wait("r1")); p.srv.decide = () => [409, { ok: false, code: "busy", error: "Đang bận." }];
   await p.open(); p.doc.activeElement = p.doc.body; p.press("r1", "approve"); await settle();
   check("refused on Today: the keyboard is back on the button", p.doc.activeElement === p.card("r1").querySelector('[data-wfa="approve"]'));
