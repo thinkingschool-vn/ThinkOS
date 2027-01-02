@@ -893,6 +893,7 @@ def test_an_older_version_goes_on_while_a_brain_waits(tmp_path):
     before = there.files()
     lose(here, keep=5)
     here.synced()
+    time.sleep(1.1)             # the later edit wins, and git knows only whole seconds
     there.write(note("Shop", 1), "edited there")
     there.synced()
     here.synced()
