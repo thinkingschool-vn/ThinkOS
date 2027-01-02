@@ -274,7 +274,7 @@
     const item = _railPlugins.find(x => x.id === id);
     if (!item && !_pluginsRead && _pluginMenuP) {   // opened while the app starts
       const gen = _renderGen;
-      el.innerHTML = `<div class="pg-loading pg-page">${esc(window.t("common.loading"))}</div>`;
+      el.innerHTML = waitHtml();
       _pluginMenuP.then(() => { if (gen === _renderGen) renderPage(id); });
       return;
     }
@@ -320,7 +320,7 @@
   // page opens instead (an old link, a bell notice).
   async function renderLockPage(el, id) {
     const gen = _renderGen;
-    el.innerHTML = `<div class="pg-loading pg-page">${esc(window.t("common.loading"))}</div>`;
+    el.innerHTML = waitHtml();
     // Read the menu again (the server answers from caches, no network): the Store check may have found the pack
     // after the first load, and the bell notice it rang opens this page expecting the Upgrade state (review 2026-12-21).
     if (_pluginMenuP) { try { await _pluginMenuP; } catch (e) {} }
@@ -364,10 +364,7 @@
   let _fmSauKhiDong = null;    // việc trang Tệp tin cần làm khi đóng trình sửa (nạp lại danh sách)
   let graphEnabled = true;
   const isNarrow = () => window.matchMedia("(max-width: 860px)").matches;
-  // Màn hẹp KHÔNG còn tự tắt đồ thị (0.422.0). Lệnh tắt đó có từ trước khi đồ thị biết tự thôi vẽ lúc đứng yên
-  // (autoPauseRedraw, 0.63.7). Từ 0.415.0 nó còn chạy ngay sau khi đồ thị dựng xong, tức là dừng TRƯỚC khung vẽ đầu
-  // tiên, nên trên điện thoại khoang não trống trơn, chỉ còn tên các cụm (chủ repo báo 30/10/2026). Giờ đồ thị đứng
-  // yên thì cũng không tốn gì, nên điện thoại chạy như máy tính; chỉ công tắc Đồ thị trong Cài đặt tắt được nó.
+  // A phone draws the graph too: standing still it costs nothing. Only the switch in Settings turns it off.
   const liteMode = () => !graphEnabled;
 
   const SECRET_ATTRS = 'type="text" data-secret autocomplete="off" autocapitalize="off" spellcheck="false"';
@@ -962,6 +959,17 @@
     return fd;
   }
 
+  // ---- A page waits for its words ----
+  const WORDS_FAIL_MS = 4000, WORDS_MAX_MS = 15000;   // the dictionary could not be read; it is still on its way
+  const startedAt = Date.now();
+  let _bare = false;   // a page was drawn without words: drawn again when they come
+  const hasWords = () => { const I = window.JavisI18n; return !I || !I.hasWords || I.hasWords(); };
+  const waitHtml = () => `<div class="pg-loading pg-page" data-i18n="common.loading">${hasWords() ? esc(window.t("common.loading")) : ""}</div>`;
+  async function wordsHere() {
+    while (!hasWords() && Date.now() - startedAt < (JavisI18n.ready() ? WORDS_FAIL_MS : WORDS_MAX_MS)) await new Promise(r => setTimeout(r, 30));
+    if (!hasWords()) _bare = true;
+  }
+
   async function renderPage(id) {
     let el = body();
     if (!el) return;
@@ -993,14 +1001,13 @@
     _renderGen++;   // đổi trang → vô hiệu mọi render async đang dở (guard bổ sung cho renderer đã có)
     // 0.417.0: code của trang này có thể chưa nạp (nap-cham.js). Chờ ĐỦ nhóm rồi mới vẽ; trong lúc chờ mà người dùng đã
     // sang trang khác thì dừng hẳn, đừng vẽ (renderWorkspace mượn khung chat: vẽ vào trang đã tháo là mất khung chat).
-    const nhomCan = NHOM_TRANG[id];
-    if (nhomCan && window.JavisNapCham) {
+    // Its words may be on their way too: the page the app opens on is drawn at once, a page draws its words only once.
+    const N = window.JavisNapCham, nhomCan = N && NHOM_TRANG[id];
+    if (nhomCan || !hasWords()) {
       const gen = _renderGen;
-      // 2026-11-09: the page's code is still on its way: the shared "Loading..." look, not the placeholder that read
-      // "<page> - in development".
-      el.innerHTML = `<div class="pg-loading pg-page">${esc(window.t("common.loading"))}</div>`;
-      if (window.JavisNapCham.remember && !isMember()) window.JavisNapCham.remember(nhomCan);
-      await window.JavisNapCham.cho(nhomCan);
+      el.innerHTML = waitHtml();
+      if (nhomCan && N.remember && !isMember()) N.remember(nhomCan);
+      await Promise.all([nhomCan && N.cho(nhomCan), wordsHere()]);
       if (gen !== _renderGen) return;
       el.innerHTML = "";
       if (id === "conversations" && _tabHoiThoaiCho) {
@@ -4640,16 +4647,8 @@
 
   function _borrowNoteEditor(into) {
     const ed = document.getElementById("noteEditor");
-    // Bỏ trống `into` = tự tìm khung của trang ĐANG mở. Có HAI trang mượn khung chat và cùng
-    // mang lớp body.on-chat: Trò chuyện (#chatPageEdit) và Cộng sự (#wsEdit). Trước 0.59.2 chỗ
-    // này tra cứng #chatPageEdit, nên ở trang Cộng sự `into` là null và cú bấm vào một file .md
-    // trong chat LẶNG LẼ không làm gì - không lỗi, không toast, chỉ là không có gì mở ra.
-    // Khung nào nhận trình sửa thì TỰ KHAI bằng `data-ne-host`, thay cho danh sách id viết
-    // cứng ở đây. Danh sách cứng đã cắn hai lần đúng một kiểu: trang Cộng sự (0.59.2) rồi
-    // trang Coding (0.63.4) mở file ra LẶNG LẼ không có gì xảy ra, vì tên khung của trang mới
-    // không có trong danh sách. Không lỗi, không toast, nên rất khó đoán ra.
-    // The Teams page (2026-11-15) bit a third time the same way: no frame at all, so the editor opened behind the page.
-    // It now has its own frame, and openVaultPath sends any page without one to the popup editor (_neCanDock).
+    // Without `into`: the frame of the page that is open. A page says it has one with `data-ne-host`; a list of ids kept here
+    // missed each new page, and its files opened with nothing to see. A page without a frame: the popup editor (_neCanDock).
     // Mỗi lúc chỉ một trang dựng trong cviewBody nên chỉ có tối đa một khung mang dấu này.
     into = into || document.querySelector("[data-ne-host]");
     if (!ed || !into) return false;
@@ -5245,12 +5244,6 @@
   }
 
   // Tìm theo TÊN: hỏi server MỘT phát (`/files/search?mode=name`), y như trang Tệp tin vẫn làm.
-  //
-  // Trước 0.52.9 chỗ này gọi `_vtBuildIndex`, tức là BÒ CẢ VAULT TỪ TRÌNH DUYỆT: mỗi thư mục
-  // một request `/files/list`, và bò TUẦN TỰ. Trên máy mình thì không thấy gì vì round-trip
-  // gần bằng 0; trên VPS mỗi request mất cả trăm mili giây, vault trăm thư mục là hàng chục
-  // giây trắng màn hình. Đúng chỗ chủ repo báo 01/09/2026: "tìm ở panel này rất chậm, trong
-  // khi tìm trong Tệp tin thì file ra cực nhanh" - trang Tệp tin vốn đã hỏi server một phát.
   //
   // Đường bò cũ vẫn giữ làm DỰ PHÒNG, đúng lý do nó sinh ra: server cũ chưa có endpoint này
   // (404) thì panel vẫn phải tìm được, không bắt người dùng khởi động lại mới dùng được.
@@ -6280,6 +6273,12 @@
     try {
       const st = window.Alpine && Alpine.store("nav");
       if (st) st.i18nTick++;
+      if (st && _bare && hasWords()) {
+        _bare = false;
+        const leave = _pageLeave; _pageLeave = null;
+        if (leave) leave();
+        if (st.active !== "home") renderPage(st.active);
+      }
     } catch (e) { /* Alpine chưa dựng xong - lát nữa nó đọc từ điển đã đầy rồi */ }
     // Trang Cộng sự dựng khung bằng t() và không tự nghe sự kiện này. Trang cuối được khôi phục
     // NGAY lúc khởi động, nên từ điển về chậm một nhịp là khung kẹt ở mã khoá (`ws.tab_agent`,

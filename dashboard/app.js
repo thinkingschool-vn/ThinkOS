@@ -1074,6 +1074,7 @@ window.addEventListener("javis:i18n", () => {
   if (ws && ws.readyState === WebSocket.OPEN) {
     ws.send(JSON.stringify({ action: "ping", ui_lang: window.JavisI18n.lang() }));
   }
+  if (_dangBaoDutMang) _sayOffline();
 });
 
 function connect() {
@@ -1875,13 +1876,17 @@ let _luotDaDung = {}, _luotSeq = 0;
 // Chờ 2,5 giây mới báo: iOS đóng socket mỗi lần trang bị ẩn rồi nối lại sau một nhịp, báo
 // ngay là nhấp nháy suốt ngày vì một chuyện tự khỏi.
 let _dutMangTimer = null, _dangBaoDutMang = false;
+// Without its words yet: said when they come.
+function _sayOffline() {
+  if (window.JavisI18n.ready()) showActivity(Icons.warn(window.t("app.ws_mat_ket_noi")), true);
+}
 function baoDutMang(dut) {
   if (dut) {
     if (_accountPaused) return;
     if (_dutMangTimer || _dangBaoDutMang) return;
     _dutMangTimer = setTimeout(() => {
       _dutMangTimer = null;
-      if (!ws || ws.readyState !== WebSocket.OPEN) { _dangBaoDutMang = true; showActivity(Icons.warn(window.t("app.ws_mat_ket_noi")), true); }
+      if (!ws || ws.readyState !== WebSocket.OPEN) { _dangBaoDutMang = true; _sayOffline(); }
     }, 2500);
     return;
   }

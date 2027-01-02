@@ -67,6 +67,7 @@ function page({ session = null, hash = "", search = "", inbox = false, member = 
     const _goiNhom = () => {}, openTaskLink = (id) => { __opened.push("task:" + id); Alpine.store("nav").go("tasks"); }, openConvLink = (id) => { __opened.push("conv:" + id); Alpine.store("nav").go("conversations"); };
     window.__opened = __opened;
     const openVaultPath = (x) => { __opened.push("file:" + x); }, moCongSu = () => { __opened.push("cs"); setTimeout(() => Alpine.store("nav").go("workspace"), 0); };
+    const waitHtml = () => '<div class="pg-loading"></div>';   // tests/js/test_page_waits_for_words.js
     let _pageLeave = null, _pagePrev = "", _tabHoiThoaiCho = "", _renderGen = 0;
     ${cut("  const RAIL_ITEMS = [", "const RAIL_BY_ID = Object.fromEntries(RAIL_ITEMS.map(i => [i.id, i]));")}
     ${cut("  let _railPlugins = [];", "\n  }\n")}

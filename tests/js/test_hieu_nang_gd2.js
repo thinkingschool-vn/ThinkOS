@@ -44,7 +44,7 @@ check("every page that needs lazy code is mapped in NHOM_TRANG",
   // 2026-12-13: the Usage page is drawn by console-settings.js, so it waits for that group too.
   && /usage: \["usage", "settings"\]/.test(map) && /webhooks: \["webhooks"\]/.test(map));
 check("renderPage waits for the page's group, and stops if the user moved on meanwhile",
-  /await window\.JavisNapCham\.cho\(nhomCan\);\n\s+if \(gen !== _renderGen\) return;/.test(con));
+  /await Promise\.all\(\[nhomCan && N\.cho\(nhomCan\), wordsHere\(\)\]\);\n\s+if \(gen !== _renderGen\) return;/.test(con));
 // 2026-12-13: the Settings page lives in console-settings.js.
 check("the Settings usage tab waits for usage.js itself", /if \(!window\.JavisUsage && window\.JavisNapCham\) await window\.JavisNapCham\.cho\("usage"\);/.test(read("dashboard/console-settings.js")));
 check("the zip plugin button is not deferred (the file picker only opens inside the click)",

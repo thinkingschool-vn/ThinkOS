@@ -24,7 +24,7 @@
   // The words of a section or a tab: its dictionary key, or the plugin's own label when the key has no translation.
   function word(x) {
     var s = x.labelKey ? window.t(x.labelKey) : "";
-    return s && s !== x.labelKey ? s : x.label || s;
+    return s && s !== x.labelKey ? s : x.label || "";
   }
   function pageWord(id, part) { return word({ labelKey: "page." + id + "." + part }); }
   function byId(list, id) { return list.filter(function (x) { return x.id === id; })[0]; }

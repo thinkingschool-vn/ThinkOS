@@ -62,11 +62,10 @@
     h.setAttribute("role", "separator");
     h.setAttribute("aria-orientation", "vertical");
     h.tabIndex = 0;
-    // Nhãn đặt lại lúc trỏ vào hay focus: trang đồ thị gắn tay kéo trước khi từ điển i18n tải xong.
-    var nhan = function () { h.setAttribute("aria-label", t(o.label || "common.resize_col")); h.title = t("common.resize_hint"); };
-    nhan();
-    h.addEventListener("pointerenter", nhan);
-    h.addEventListener("focus", nhan);
+    // The graph page adds its handles before the dictionary is in: i18n/index.js writes the words when it comes.
+    var word = function (attr, data, key) { h.setAttribute(data, key); if (t(key) !== key) h.setAttribute(attr, t(key)); };
+    word("aria-label", "data-i18n-aria", o.label || "common.resize_col");
+    word("title", "data-i18n-title", "common.resize_hint");
     col.appendChild(h);
     var dau = null;
     // `raw`: the width the pointer asks for, before clamping; used to tell "let go to fold it away" (0.196.0).
