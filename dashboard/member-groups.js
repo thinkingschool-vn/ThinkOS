@@ -213,6 +213,7 @@
     if (r.ok) { chat.people = r.data.people || []; chat.agents = r.data.agents || []; }
     drawHead();
     write.draw();
+    if (document.activeElement && document.activeElement === at(".gchat-in")) write.typing();      // an "@" may wait for them
   }
 
   function readPage(chat) {

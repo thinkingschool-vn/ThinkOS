@@ -284,6 +284,12 @@ check("after Stop the focus is not lost", async () => {
   await p.emit(state(1, "failed", { can_retry: false }));
   assert.ok(p.$(".gchat-main").contains(p.doc.activeElement));
 });
+check("after Send the focus is in the box, for the next words", async () => {
+  const p = await inGroup();
+  p.type("một");
+  await p.tap(".gchat-send");
+  assert.equal(p.doc.activeElement, p.$(".gchat-in"));
+});
 check("429 on Try again says the group is full", async () => {
   const p = await inGroup({ msgs: [own(1, { answers: state(1, "failed").answers })], post: () => ({ status: 429, ok: false, error: "x" }) });
   await p.tap("[data-retry]");
@@ -309,6 +315,14 @@ check("a long press on the list under @ still picks; leaving the box closes it",
   p.type("@v");
   p.$(".gchat-in").fire("blur"); await new Promise((r) => setTimeout(r, 5));
   assert.ok(p.$(".gchat-pop").hidden);
+});
+check("@ typed before the people and assistants are there: the list opens when they come", async () => {
+  const p = await open({ hold: /t1$/ });
+  await p.tap('[data-open="t1"]');
+  p.type("@v");
+  assert.ok(p.$(".gchat-pop").hidden);
+  await p.arrive();
+  assert.ok(p.text(".gchat-pop").includes("Viết bài"));
 });
 check("Enter while a word is still being composed does nothing", async () => {
   const p = await inGroup();

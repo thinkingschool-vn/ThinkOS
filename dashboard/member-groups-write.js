@@ -168,6 +168,7 @@
       sending[id] = true;
       chat.note = null;
       closePop();
+      box().focus({ preventScroll: true });       // the button that was pressed is switched off now
       draw();
       var r = await page.call(page.url(id, "/messages"), Object.assign({ client_msg_id: was.cmid }, body));
       delete sending[id];
@@ -182,7 +183,7 @@
       if (r.ok) await page.sent(chat);
     }
 
-    return { draw: draw, drawNote: drawNote, note: note, pick: pick, typeAt: typeAt, send: send,
+    return { draw: draw, drawNote: drawNote, note: note, pick: pick, typing: typing, typeAt: typeAt, send: send,
       forget: function (id) { if (id) delete drafts[id]; else drafts = {}; } };
   }
 
