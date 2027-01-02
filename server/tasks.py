@@ -724,8 +724,10 @@ class TasksFeature:
         dedupe_title: bool = True,
         acceptance: Optional[List[str]] = None,
         supersedes: Optional[List[str]] = None,
+        self_woken: bool = False,
     ) -> str:
-        """`acceptance` (issue 1481): fixed done-criteria from whoever handed the job out. The specifier then keeps
+        """`self_woken`: an assistant that woke by itself made it (self_woken_turn.self_woken).
+        `acceptance` (issue 1481): fixed done-criteria from whoever handed the job out. The specifier then keeps
         the intent word for word and the acceptance check reads exactly these lines instead of ones it invented.
         `supersedes` (issue #2676): blocked jobs this one replaces, archived with its creation (TaskStore.enqueue;
         raises task_store.SupersedeError)."""
@@ -746,7 +748,8 @@ class TasksFeature:
             idempotency_key,
             status,
             dedupe_title=dedupe_title,
-            metadata=({FIXED_ACCEPTANCE: list(acceptance)} if acceptance else None),
+            metadata={**({FIXED_ACCEPTANCE: list(acceptance)} if acceptance else {}),
+                      **({"self_woken": True} if self_woken else {})} or None,
             supersedes=supersedes,
         )
         self.store.promote_dependencies(root)
@@ -1067,6 +1070,7 @@ class TasksFeature:
             import bot_jobs
             _turn = turn_context.make("kanban", chat_id=str(task.get("chat_id") or ""), job=job)
             _turn["by_bot"] = bot_jobs.bot_of(task.get("created_by"))     # made in a chatbot's turn (key_box.may_connect)
+            _turn["self_woken"] = bool((task.get("metadata") or {}).get("self_woken"))
             install_ping.poke("activity")   # a turn begins: real activity for the daily install count
             tok = turn_context.bind(identity.stamp_turn(
                 _turn, identity.user(identity.created_by(task.get("user_id")), "system"), str(task.get("brain_root") or "")))

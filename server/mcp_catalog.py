@@ -766,6 +766,22 @@ def classify(connector, tool, args=None, unknown="read"):
     return unknown if unknown in ("read", "write", "danger") else "read"
 
 
+def declared_read(connector, tool, schema=None) -> bool:
+    """Is `tool` named a read in the connector's own `tool_meta.read`, with one meaning only: no `call_rules` rule picks
+    its class by the call, and it does not take the parameter that `arg_rules` picks a class by. A connector with
+    `arg_rules` needs the tool's `schema` to tell; without it the answer is no. Never the name heuristic."""
+    c = connector or {}
+    t = (tool or "").lower()
+    if not any(fnmatch(t, str(p).lower()) for p in ((c.get("tool_meta") or {}).get("read") or [])):
+        return False
+    if call_rule(c, tool) is not None:
+        return False
+    param = (c.get("arg_rules") or {}).get("param")
+    if not param:
+        return True
+    return isinstance(schema, dict) and param not in (schema.get("properties") or {})
+
+
 def stricter(perm, other):
     """The lower of two connection levels. A level this version does not know counts as full, as elsewhere."""
     perm = perm if perm in PERM_RANK else "full"

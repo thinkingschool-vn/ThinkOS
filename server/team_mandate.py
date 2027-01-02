@@ -497,6 +497,10 @@ class MandateEngine:
         for m in self.store.active():
             try:
                 team = self.runner.teams.get(m["team_id"])
+                if self.runner.people_in(m["team_id"]):
+                    # People are in the team: it looks for no work of its own, whoever switched it on (spec: paused).
+                    self.runner.pause_mandate(m["team_id"])
+                    continue
                 if not team or team.get("status") != "active" or not self.due(m, now):
                     continue
                 self.store.mark_observed(m["team_id"], now)
@@ -617,9 +621,9 @@ class MandateEngine:
         return n
 
     def _act(self, team: dict, m: dict, ev: dict, now: float) -> Optional[dict]:
-        with team_lock(team["team_id"]):
-            if self._still(m) is None:
-                return None   # paused, revoked or edited while the sources were read: act on nothing
+        with self.runner.people_lock(team["team_id"]):
+            if self._still(m) is None or self.runner.people_in(team["team_id"]):
+                return None   # paused, revoked, edited or somebody came in while the sources were read: act on nothing
             return self._act_locked(team, m, ev, now)
 
     def _act_locked(self, team: dict, m: dict, ev: dict, now: float) -> Optional[dict]:

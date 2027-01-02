@@ -16,6 +16,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -107,10 +108,26 @@ def build_env(root: Path, port: int) -> dict:
     return env
 
 
-def free_port() -> int:
+def _unused_port() -> int:
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         return probe.getsockname()[1]
+
+
+_given: set = set()
+_given_lock = threading.Lock()
+
+
+def free_port() -> int:
+    """A port nobody holds and no other server of this run was given. A server binds its port seconds after it got it, and
+    the system may name the same one again meanwhile. Then one of two servers started at once leaves ("address already in
+    use"), its test takes the answers of the other one for its own, and finds nobody there once that one is stopped."""
+    while True:
+        port = _unused_port()
+        with _given_lock:
+            if port not in _given:
+                _given.add(port)
+                return port
 
 
 def python_command(port: int) -> list:
