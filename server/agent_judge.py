@@ -756,8 +756,8 @@ class Judge:
     async def _ask(self, prompt: str, ask: AskFn, marker: LoopMarker, on_cancel: Callable[[], Awaitable[Any]],
                    context_ref: str = "") -> tuple:
         """Phần chờ model: chỗ trong tối đa `concurrency` lô, hạn `timeout_s`. Trả (kết cục, raw). Kết cục: ok,
-        judge_busy, engine_unavailable, timeout, policy_error, people_in_team (`quiet`, asked right before the model). Bị huỷ: nhả chỗ, chạy `on_cancel()` (ghi sổ ở luồng phụ)
-        rồi ném lại."""
+        judge_busy, engine_unavailable, timeout, policy_error, people_in_team (`quiet`, asked right before the model).
+        Bị huỷ: nhả chỗ, chạy `on_cancel()` (ghi sổ ở luồng phụ) rồi ném lại."""
         sem = _slots(self.concurrency)
         try:
             await asyncio.wait_for(sem.acquire(), timeout=self.timeout_s)

@@ -20,9 +20,10 @@ object only runs it:
 - An answer is posted under an id made of its question and its assistant. One question never gets two answers from the
   same assistant, also when the server died between the message and the row.
 
-Threads. `_turns`, `_dropping`, `hold` and `release` belong to the event loop. `pump` and `drop_person` may be called from anywhere;
-`add`, `stop`, `retry` and `sweep` read and write the store, so call them on a worker thread. Lock order: the mandate's
-lock, then `lock` (TeamRunner.accept_lock), then the store's own transaction. Nothing waits for the loop under `lock`.
+Threads. `_turns`, `_dropping`, `hold` and `release` belong to the event loop. `pump` and `drop_person` may be
+called from anywhere; `add`, `stop`, `retry` and `sweep` read and write the store, so call them on a worker thread. Lock
+order: the mandate's lock, then `lock` (TeamRunner.accept_lock), then the store's own transaction. Nothing waits for the
+loop under `lock`.
 """
 from __future__ import annotations
 
@@ -136,7 +137,6 @@ class GroupQueue:
         self._turns: dict = {}                      # turn_key -> _Turn
         self._dropping: list = []                   # (asker, team id or "") being dropped right now
         self._loop: Optional[asyncio.AbstractEventLoop] = None
-        self._loop_thread = 0
         self._pumping: Optional[asyncio.Future] = None
         self._again = False
         self._deaf: set = set()                     # calls that did not stop, held until they end
@@ -486,7 +486,7 @@ class GroupQueue:
             loop = asyncio.get_running_loop()
         except RuntimeError:
             return False
-        self._loop, self._loop_thread = loop, threading.get_ident()
+        self._loop = loop
         return True
 
     def _on_loop(self, fn: Callable, *args) -> None:

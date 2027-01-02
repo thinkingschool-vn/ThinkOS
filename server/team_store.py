@@ -1644,7 +1644,8 @@ class TeamStore:
 
     def drop_open_replies(self, team_id: str, reason: str) -> list:
         """Close every reply of the owner's lane in the team that waits or is being written as `error` with `reason`.
-        The group's lane (`asker`) keeps its own. Returns their message ids. An answer that was already posted still gets its `done` (settle_reply with its message)."""
+        The group's lane (`asker`) keeps its own. Returns their message ids. An answer that was already posted still gets
+        its `done` (settle_reply with its message)."""
         with self._Tx(self) as c:
             ids = [int(r[0]) for r in c.execute("SELECT DISTINCT message_id FROM team_replies WHERE team_id=? AND "
                                                 "asker='' AND status IN ('queued','running')", (team_id,)).fetchall()]

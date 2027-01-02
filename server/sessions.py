@@ -1409,7 +1409,8 @@ class SessionStore:
         """Tin chủ nhóm ghim làm quyết định ("Sổ quyết định", spec 11.2), cũ trước, tối đa `limit` tin gần nhất.
 
         G1: never a person's message, nor the quoted lines of one. Pinned decisions are instructions every agent turn
-        follows, with the owner's rights, and the route refuses to pin one; this keeps any that slipped in out of the prompt too."""
+        follows, with the owner's rights, and the route refuses to pin one; this keeps any that slipped in out of the
+        prompt too."""
         # Mẫu LIKE viết thẳng (không qua tham số) để SQLite dùng được chỉ mục từng phần `idx_messages_team_decision`.
         rows = self._read(f"SELECT {self._TEAM_COLS} FROM messages WHERE session_id = ? AND meta_json LIKE "
                           f"'{TEAM_DECISION_LIKE}' {_NOT_PEOPLE}ORDER BY id DESC LIMIT ?",
@@ -1572,7 +1573,9 @@ class SessionStore:
         d = dict(r)
         if d.pop(QUOTES_PERSON, None):
             # A team's owner message with a person's words on top: these reads feed the main chat's prompts, voice and
-            # public shares, and none of them knows an author. The Teams page reads `get_team_messages_page`.
+            # public shares, and none of them knows an author. The Teams page reads `get_team_messages_page`. Not so the
+            # owner's `GET /sessions/{id}` when the Rust server answers it (rust/crates/thinkos-store/src/get.rs): that
+            # one gives the stored text, quote included, to the owner's page and to no prompt.
             d["content"] = owner_words({"content": d.get("content"), "meta": {QUOTES_PERSON: True}})
         if "content" in d:
             d["content_sha"] = content_sha(d.get("content"))
