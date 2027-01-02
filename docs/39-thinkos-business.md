@@ -115,17 +115,17 @@ Quản lý cũng lập được **nhóm chat** cho team của mình, để mọi
 
 Tab **Hoạt động** của trang Nhân viên cho biết mỗi team dùng AI bao nhiêu và ai đang cần giúp. Chọn 7 hoặc 30 ngày. Bấm một team để xem từng người, nhóm chat và kết nối; bấm một người để tới trang của họ, nơi có cùng các số đó ở mục **Mức dùng AI**.
 
-Trang này chỉ có con số, tên và ngày. Không có câu chat, tên việc hay dữ liệu lấy qua kết nối. Dùng nhiều AI không có nghĩa là làm tốt hơn, nên trang không xếp hạng ai.
+Trang này chỉ có con số, tên và ngày; riêng bạn còn thấy giờ của lần dùng gần nhất. Không có câu chat, tên việc hay dữ liệu lấy qua kết nối. Dùng nhiều AI không có nghĩa là làm tốt hơn, nên trang không xếp hạng ai.
 
 | Con số | Nghĩa là gì |
 |---|---|
 | **Người có dùng** | Có ít nhất một lượt AI, hoặc một tin trong nhóm chat, trên tổng số người của team |
 | **Lượt AI** | Một lần AI làm việc cho người đó. Một câu hỏi là một lượt, dù bên trong AI làm nhiều bước. Một việc nền có thể là vài lượt |
 | **Chi phí ước tính** | Tiền khóa API, tính theo bảng giá như hạn mức. Lượt bằng gói cá nhân là 0 và được ghi riêng. Lượt của model chưa có giá cũng ghi riêng và chưa cộng vào |
-| **Phần trăm** | So với cùng số ngày ngay trước đó. Không hiện khi trước đó không có gì, quá ít để so, hoặc nhật ký chưa đủ dài |
+| **Phần trăm** | So với cùng số ngày ngay trước đó. Không hiện khi trước đó không có gì, quá ít để so (dưới 5 lượt hay 0,01 USD), nhật ký chưa đủ dài, hoặc quản lý không được thấy một phần của thời gian đó. "Hơn 10 lần" nghĩa là số lúc này lớn hơn 10 lần số trước đó |
 | **Kết nối** | Số lần AI gọi tới kết nối, kể cả lần không thành. Danh sách bên dưới chia ra lần đọc, lần ghi và lần không thành |
 | **Việc nền** | Việc và vòng lặp của lúc này, không theo kỳ: đang chạy, đang chờ, lỗi, chờ trả lời, vòng lặp tự dừng vì lỗi |
-| **Gần nhất** | Lần cuối dùng AI hay viết trong nhóm chat |
+| **Gần nhất** | Lần cuối dùng AI hay viết trong nhóm chat. "Không có trong 60 ngày qua" nghĩa là lần cuối, nếu có, đã lâu hơn thế |
 
 **Ai thấy gì**
 
@@ -148,12 +148,12 @@ Người đang bị khóa không nằm trong danh sách này.
 **Những giới hạn cần biết**
 
 - Số của hôm nay còn thay đổi trong ngày, và có thể chậm khoảng một phút.
-- Nhật ký kết nối chỉ giữ phần mới nhất, khoảng 5 đến 10 MB. Khi nó không đủ dài cho kỳ đang xem, trang ghi "Kết nối: chỉ có từ ngày ...". Không có nhật ký thì trang cũng nói rõ.
+- Nhật ký kết nối chỉ giữ phần mới nhất, khoảng 5 đến 10 MB. Khi nó không đủ dài cho kỳ đang xem, trang ghi "Kết nối: chỉ có từ ngày ...". Ở máy mới cài, đó là ngày có lần gọi kết nối đầu tiên. Không có nhật ký thì trang cũng nói rõ.
 - "Chưa đọc được" nghĩa là nhật ký đó đang lỗi, không phải là 0.
 - Việc của chính bạn, chatbot và việc nền của bạn không nằm ở đây.
 - **Người đã nghỉ** không nằm trong số của team. Chỉ bạn thấy lượt AI và chi phí của họ, gộp chung một dòng. Tin và lượt AI của họ trong nhóm chat vẫn nằm trong số của nhóm khi bạn xem, quản lý thì không thấy.
 
-**Nhân viên được báo trước.** Trang nhận lời mời ghi rõ chủ và quản lý thấy gì. Người đã có tài khoản từ trước nhận một thông báo ở chuông. Chưa báo được cho ai thì số của người đó chưa hiện, và ThinkOS tự báo lại.
+**Nhân viên được báo trước.** Trang nhận lời mời ghi rõ chủ và quản lý thấy gì. Người đã có tài khoản từ trước nhận một thông báo ở chuông. Chưa báo được cho ai thì số của người đó chưa hiện, và ThinkOS tự báo lại. Người bị khóa trước khi được báo thì số cũng chưa hiện, tới khi được mở khóa và báo. Dưới bảng ghi rõ có bao nhiêu người như vậy.
 
 ## 10. Xem chat của một người
 

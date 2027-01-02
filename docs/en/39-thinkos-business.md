@@ -115,17 +115,17 @@ A manager can also make **group chats** for their team, where people write to ea
 
 The **Activity** tab of the Staff page says how much each team uses AI and who needs help. Choose 7 or 30 days. Press a team to see its people, group chats and connections; press a person to open their page, which has the same numbers under **AI use**.
 
-This page has numbers, names and days only. There are no chat messages, no names of tasks and no data from connections. Using more AI does not mean doing better, so nobody is ranked.
+This page has numbers, names and days only; you alone also see the hour of the last use. There are no chat messages, no names of tasks and no data from connections. Using more AI does not mean doing better, so nobody is ranked.
 
 | Number | What it means |
 |---|---|
 | **People using it** | Who had at least one AI turn, or wrote one message in a group chat, out of everybody in the team |
 | **AI turns** | One time the AI works for that person. One question is one turn, however many steps the AI takes. One background job can be several turns |
 | **Estimated cost** | The money of API keys, from the same price list as the limit. Turns on a personal plan are 0 and named separately. Turns of a model without a price are named separately too and not added yet |
-| **Percent** | Against the same number of days right before. Not shown when there was nothing before, too little to compare with, or the log is not long enough |
+| **Percent** | Against the same number of days right before. Not shown when there was nothing before, too little to compare with (under 5 turns or 0.01 USD), when the log is not long enough, or when a manager may not see a part of that time. "Over 10 times" means the number is now more than 10 times the one before |
 | **Connections** | How often the AI called a connection, failed calls included. The list below splits them into reads, writes and failed calls |
 | **Background work** | Tasks and loops as they are now, whatever the period: running, waiting, failed, waiting for an answer, loops that stopped by themselves after errors |
-| **Last used** | When they last used AI or wrote in a group chat |
+| **Last used** | When they last used AI or wrote in a group chat. "Not in the last 60 days" means the last time, if there was one, is longer ago |
 
 **Who sees what**
 
@@ -148,12 +148,12 @@ People who are locked are not in this list.
 **What to know about the limits**
 
 - Today's numbers still change during the day, and can be about a minute late.
-- The log of connections keeps only its newest part, about 5 to 10 MB. When it is not long enough for the period, the page says "Connections: only since ...". When there is no log, the page says so too.
+- The log of connections keeps only its newest part, about 5 to 10 MB. When it is not long enough for the period, the page says "Connections: only since ...". On a new install that is the day of the first call ever. When there is no log, the page says so too.
 - "Could not be read" means that log has a problem. It is not a 0.
 - Your own work, your chatbots and your background work are not here.
 - **People who left** are not in the numbers of a team. Only you see their AI turns and cost, all in one line. Their messages and AI turns in a group chat stay in the numbers of that group for you, and not for a manager.
 
-**Staff are told beforehand.** The invite page says what the owner and managers see. Those who had an account before get a notice in their bell. Until somebody could be told, their numbers are not shown, and ThinkOS tries again by itself.
+**Staff are told beforehand.** The invite page says what the owner and managers see. Those who had an account before get a notice in their bell. Until somebody could be told, their numbers are not shown, and ThinkOS tries again by itself. Somebody locked before they were told has no numbers here either, until they are unlocked and told. A line under the table says how many there are.
 
 ## 10. Look at somebody's chats
 
