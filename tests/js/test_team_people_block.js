@@ -281,6 +281,9 @@ check("many to choose from: a field to find them, accents or not", async () => {
   await p.tap('[data-tp="add"]');
   p.$('[data-tp="find"]').type("ha");
   assert.deepEqual(p.$$('[data-tp="pick"]').filter((e) => !e.hidden).map((e) => e.getAttribute("data-uid")), ["ha"]);
+  await p.emit({ type: "team_state", team_id: "tm_1" });
+  p.$('[data-tab="info"]').click(); await settle();
+  assert.deepEqual(p.$$('[data-tp="pick"]').filter((e) => !e.hidden).map((e) => e.getAttribute("data-uid")), ["ha"], "drawn anew: still what was looked for");
   p.$('[data-tp="find"]').type("zz");
   assert.ok(!p.$("[data-tp-nomatch]").hidden);
 });
@@ -312,6 +315,13 @@ check("@all calls the assistants only; more than three are refused before sendin
   const q = await open({ team: Object.assign({}, TEAM, { members: four }), data: data() });
   q.type("@all hi");
   assert.equal(q.hint(), t("teams.hint_all", { n: 4 }));
+});
+check("@all sends no person", async () => {
+  const p = await open({ data: data({ people: [AN] }) });
+  p.type("@all hi");
+  await p.tap(".tm-send");
+  const body = p.sent()[0].body;
+  assert.deepEqual([body.mention_all, body.mentions, "people" in body], [true, ["ag_1", "ag_2"], false]);
 });
 check("a reply to an assistant that calls a person asks the person only", async () => {
   const p = await open({ data: data({ people: [HA] }), msgs: [{ id: 5, ts: 5, author_kind: "agent", author_ref: "ag_1", content: "xong", meta: {} }] });
