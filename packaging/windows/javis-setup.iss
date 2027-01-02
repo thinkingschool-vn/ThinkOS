@@ -127,14 +127,14 @@ Source: "bootstrap.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\assets\javis.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-; wscript + open-javis.vbs: no console window, and a second click only reopens the window
-; instead of restarting the server (see the header of open-javis.vbs).
-Name: "{autoprograms}\ThinkOS"; Filename: "{sys}\wscript.exe"; Parameters: "//nologo ""{code:CodeDir}\open-javis.vbs"""; WorkingDir: "{code:CodeDir}"; IconFilename: "{app}\javis.ico"
-Name: "{autodesktop}\ThinkOS"; Filename: "{sys}\wscript.exe"; Parameters: "//nologo ""{code:CodeDir}\open-javis.vbs"""; WorkingDir: "{code:CodeDir}"; IconFilename: "{app}\javis.ico"; Tasks: desktopicon
+; The Python of ThinkOS itself, without a console window. A second click only reopens the window instead of
+; restarting the server (see the header of server\open_app.py). No script for wscript: antivirus programs deleted it.
+Name: "{autoprograms}\ThinkOS"; Filename: "{code:CodeDir}\.venv\Scripts\pythonw.exe"; Parameters: """{code:CodeDir}\server\open_app.py"""; WorkingDir: "{code:CodeDir}"; IconFilename: "{app}\javis.ico"
+Name: "{autodesktop}\ThinkOS"; Filename: "{code:CodeDir}\.venv\Scripts\pythonw.exe"; Parameters: """{code:CodeDir}\server\open_app.py"""; WorkingDir: "{code:CodeDir}"; IconFilename: "{app}\javis.ico"; Tasks: desktopicon
 Name: "{autoprograms}\{cm:StopApp}"; Filename: "{code:CodeDir}\stop-javis.bat"; WorkingDir: "{code:CodeDir}"; IconFilename: "{app}\javis.ico"
 
 [Run]
-Filename: "{sys}\wscript.exe"; Parameters: "//nologo ""{code:CodeDir}\open-javis.vbs"""; Description: "{cm:LaunchNow}"; Flags: postinstall nowait skipifsilent; Check: BootstrapOk
+Filename: "{code:CodeDir}\.venv\Scripts\pythonw.exe"; Parameters: """{code:CodeDir}\server\open_app.py"""; Description: "{cm:LaunchNow}"; Flags: postinstall nowait skipifsilent; Check: BootstrapOk
 
 [UninstallDelete]
 Type: files; Name: "{app}\install.log"

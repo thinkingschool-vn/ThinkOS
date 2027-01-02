@@ -18,6 +18,7 @@ server/*.log
 server/watchdog-fails
 server/stopped-on-purpose
 server/server.lock
+server/open-app.lock
 server/watchdog-off
 server/loop_config.json
 server/accepted_brains.json*

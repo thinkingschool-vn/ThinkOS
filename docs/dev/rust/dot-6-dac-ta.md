@@ -19,7 +19,7 @@ Vì sao chưa bật cho mọi người: lần cập nhật đầu tiên do bộ 
 
 ## 2. Trình khởi chạy
 
-`server/launch.py` là nơi duy nhất quyết định chạy gì. Mọi đường khởi động gọi nó: `start-javis.vbs`, `setup.bat`, `install.ps1`, `bin/javis-start.sh`, `bin/javis-autostart.sh`, `install.sh`, `update.sh`, `updater.py`, `Dockerfile`, các tệp compose.
+`server/launch.py` là nơi duy nhất quyết định chạy gì. Mọi đường khởi động gọi nó: `start-javis.vbs`, `server/open_app.py` (biểu tượng trên Windows), `setup.bat`, `install.ps1`, `bin/javis-start.sh`, `bin/javis-autostart.sh`, `install.sh`, `update.sh`, `updater.py`, `Dockerfile`, các tệp compose.
 
 1. Đọc `.env` bằng đúng thư viện mà `main.py` dùng. Biến của tiến trình thắng `.env`.
 2. `THINKOS_SERVER=rust` (không phân biệt hoa thường, ở mọi nơi) thì thử Rust. Để trống hoặc `python` thì chạy Python như hôm nay, cùng dòng lệnh.

@@ -5,7 +5,7 @@
 The .exe and .dmg are only built by hand on Windows and macOS (ThinkOS has no installer workflow, see
 test_ci_policy.py). This Linux test guards the invariants whose breakage
 installs fine and fails later, where nobody looks:
-- the shortcut must open Javis WITHOUT restarting it (start-javis.vbs always kills first);
+- the shortcut must open ThinkOS WITHOUT restarting it (start-javis.vbs always kills first);
 - the code must be a git clone in a folder the app and the uninstaller agree on, or the
   Update button stops working and the uninstaller loses track of the brain;
 - Windows script files must stay ASCII (PowerShell 5.1 and wscript read them as ANSI), and the
@@ -31,19 +31,19 @@ def check(name, cond, extra=""):
 PK = ROOT / "packaging"
 ISS = PK / "windows" / "javis-setup.iss"
 BOOT_PS1 = PK / "windows" / "bootstrap.ps1"
-OPEN_VBS = ROOT / "open-javis.vbs"
+OPEN_VBS = ROOT / "open-javis.vbs"      # only for shortcuts of older installs
+OPEN_APP = ROOT / "server" / "open_app.py"
 LAUNCHER = PK / "macos" / "launcher.sh"
 BOOT_SH = PK / "macos" / "bootstrap.sh"
 BUILD_DMG = PK / "macos" / "build-dmg.sh"
 
-for f in (ISS, BOOT_PS1, OPEN_VBS, LAUNCHER, BOOT_SH, BUILD_DMG,
+for f in (ISS, BOOT_PS1, OPEN_VBS, OPEN_APP, LAUNCHER, BOOT_SH, BUILD_DMG,
           PK / "assets" / "javis.ico", PK / "assets" / "javis.icns"):
     check(f"exists: {f.relative_to(ROOT)}", f.exists())
 
 iss_raw = ISS.read_bytes()
 iss = iss_raw.decode("utf-8-sig")
 boot = BOOT_PS1.read_text(encoding="utf-8")
-vbs = OPEN_VBS.read_text(encoding="utf-8")
 launcher = LAUNCHER.read_text(encoding="utf-8")
 boot_sh = BOOT_SH.read_text(encoding="utf-8")
 install_ps1 = (ROOT / "install.ps1").read_text(encoding="utf-8")
@@ -56,21 +56,15 @@ for f in (BOOT_PS1, OPEN_VBS, ROOT / "install.ps1"):
 check("javis-setup.iss starts with a UTF-8 BOM (Vietnamese messages)", iss_raw.startswith(b"\xef\xbb\xbf"))
 
 # ---- open without restarting ----
-server_up = vbs.split("Function ServerUp()", 1)[-1].split("End Function", 1)[0]
-answers = vbs.split("Function Answers(path)", 1)[-1].split("End Function", 1)[0]
-check("CANARY: open-javis.vbs only calls start-javis.vbs (which kills the running server) when neither /healthz nor /health answers",
-      re.search(r'If ServerUp\(\) Then\s+OpenWindow\s+Else\s+sh\.Run "wscript\.exe //nologo """ & root & "\\start-javis\.vbs"" /open"',
-                vbs) is not None and 'Answers("/healthz")' in server_up and 'Answers("/health")' in server_up
-      and "http.Status = 200" in answers)
-check("open-javis.vbs opens an app window (--app=) with a default-browser fallback",
-      "--app=" in vbs and "sh.Run url, 1, False" in vbs)
-check("open-javis.vbs honours JAVIS_PORT", "JAVIS_PORT" in vbs)
-shortcut_lines = [ln for ln in iss.splitlines() if ln.startswith("Name: \"{auto") and "wscript.exe" in ln]
-check("every wscript shortcut in the installer runs open-javis.vbs, never start-javis.vbs",
-      len(shortcut_lines) == 2 and all("open-javis.vbs" in ln and "start-javis.vbs" not in ln for ln in shortcut_lines),
-      shortcut_lines)
-check("the 'open now' checkbox also uses open-javis.vbs and only after a good bootstrap",
-      re.search(r'^Filename: "\{sys\}\\wscript\.exe";.*open-javis\.vbs.*postinstall.*Check: BootstrapOk', iss, re.M) is not None)
+# How it opens, and that it never restarts a server that runs, is tested by running it: test_open_app.py.
+shortcut_lines = [ln for ln in iss.splitlines() if ln.startswith('Name: "{auto') and "{cm:StopApp}" not in ln]
+LAUNCH = r'Filename: "{code:CodeDir}\.venv\Scripts\pythonw.exe"; Parameters: """{code:CodeDir}\server\open_app.py""";'
+check("every shortcut in the installer runs server/open_app.py with the Python of ThinkOS, without a console",
+      len(shortcut_lines) == 2 and all(LAUNCH in ln for ln in shortcut_lines), shortcut_lines)
+check("the 'open now' checkbox does the same, and only after a good bootstrap",
+      any(ln.startswith(LAUNCH) and "postinstall" in ln and "Check: BootstrapOk" in ln for ln in iss.splitlines()))
+check("CANARY: the installer starts nothing through Windows Script Host (antivirus programs deleted that script)",
+      not [ln for ln in iss.splitlines() if not ln.startswith(";") and re.search(r"[wc]script|\.vbs", ln, re.I)])
 check("CANARY: macOS launcher hands an installed Javis to bin/javis-start.sh (opens, never restarts)",
       'exec "${THINKOS_HOME}/bin/javis-start.sh"' in launcher)
 
@@ -436,7 +430,7 @@ for f in (ROOT / "docs" / "code-signing-policy.md", ROOT / "PRIVACY.md"):
     check(f"{f.name} has no em/en dash", "\u2014" not in t and "\u2013" not in t)
 
 # ---- repo rule: no long dashes ----
-for f in (ISS, BOOT_PS1, OPEN_VBS, LAUNCHER, BOOT_SH, BUILD_DMG, PUBLISH, PK / "make_icons.py", PK / "check_brains.py"):
+for f in (ISS, BOOT_PS1, OPEN_VBS, OPEN_APP, LAUNCHER, BOOT_SH, BUILD_DMG, PUBLISH, PK / "make_icons.py", PK / "check_brains.py"):
     s = f.read_text(encoding="utf-8-sig")
     check(f"{f.name} has no em/en dash", "—" not in s and "–" not in s)
 
