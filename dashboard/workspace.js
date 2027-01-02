@@ -1972,7 +1972,9 @@
     // khung chat là tin kế tiếp ở trang Trò chuyện rơi vào phiên trợ lý. Chỉ đúng một trường
     // hợp không đụng: khung chat vẫn đang ở đúng cuộc của bộ não chính lúc vào trang.
     if (!cur || (!laPhienCongSu(cur) && cur === _phienTruoc)) return;
-    window.JavisSessions.new();
+    var at = document.activeElement;
+    window.JavisSessions.new();     // it puts the keyboard in the chat box, which leaves with this page
+    if (at && at.focus && at !== document.activeElement && at !== document.body) at.focus({ preventScroll: true });
     if (_phienTruoc && _phienTruoc !== cur && !laPhienCongSu(_phienTruoc)) {
       try { window.JavisSessions.open(_phienTruoc); } catch (e) {}
     }

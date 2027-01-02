@@ -170,6 +170,13 @@ async function today() {
   await p.event({ type: "wait_user", node: "duyet", run_id: "r1" });
   check("it cannot be read: the page says so instead of staying silent", p.el.textContent.includes(t("wfa.unread")));
 
+  // ───────────── leaving the page from a tab of its header ─────────────
+  p = chat();
+  const tab = p.doc.body.appendChild(p.doc.createElement("button")), chatBox = p.doc.body.appendChild(p.doc.createElement("textarea"));
+  p.box.JavisSessions.new = () => chatBox.focus();
+  tab.focus(); p.W.roi();
+  check("the keyboard stays on the tab that was pressed", p.doc.activeElement === tab);
+
   // ───────────── a job whose workflow waits: every box that answers it names the wait it showed ─────────────
   p = world(); p.load("chat-viec.js");
   Object.getPrototypeOf(p.doc.createElement("div")).insertAdjacentHTML = function (where, html) {
