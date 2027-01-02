@@ -190,9 +190,9 @@ except ValueError:
 dates.now = real_now
 
 # ---- 4. the sentence on the invite page ----
-SENTENCE = ("Chủ và quản lý team của bạn thấy bạn dùng AI và kết nối nào, bao nhiêu, và ngày gần nhất, kể cả việc cho "
+SENTENCE = ("Chủ và quản lý team của bạn thấy bạn dùng AI và kết nối nào, bao nhiêu, và lần dùng gần nhất, kể cả việc cho "
             "team khác. Quản lý không thấy nội dung chat riêng.",
-            "The owner and the managers of your team see which AI and connections you use, how much, and the last day, "
+            "The owner and the managers of your team see which AI and connections you use, how much, and when you last did, "
             "work for other teams included. Managers do not see what you write in private chats.")
 check("the sentence is the one agreed on", (told.VI, told.EN) == SENTENCE)
 

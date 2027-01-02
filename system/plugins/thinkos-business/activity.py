@@ -9,7 +9,7 @@ for a minute, never an answer):
 - A manager gets the name and the numbers of a connection only when the team they look at was granted it; any other is
   one yes, `other_connections`. Group chats follow the rule of their own page (team_chat.answer).
 - Of somebody who was not told yet (told.py) there is no number, in no sum either. `untold` says how many of them could
-  not be told; the others are locked and are told when they are open again.
+  not be told, `untold_locked` how many are locked and are told when they are open again.
 - A log that cannot be read gives None, never 0."""
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -18,7 +18,7 @@ from typing import Optional
 
 from . import attention, dates, grants, rules, team_chat, told
 from .errors import Refused
-from .readings import PERIODS, Reading, day_of, days_after, groups_now
+from .readings import NEVER, PERIODS, READ_DAYS, Reading, day_of, days_after, groups_now
 
 LOOSE = ""                  # in place of a team's id: people who are in none
 MAX_ID = 200
@@ -125,6 +125,11 @@ class _Seen:
                 found[cid] = [row[0], row[1] + n["reads"], row[2] + n["writes"], row[3] + n["failed"]]
         return found
 
+    @property
+    def held_back(self) -> bool:
+        """Is there a time of theirs before `start`. Not when the account was made on that day."""
+        return self.start > day_of(self.person.account["created"])
+
     @cached_property
     def last(self) -> tuple:
         """(the last day of any use or None, the time of it when it is known)."""
@@ -157,8 +162,10 @@ class _Page:
     def _readable(self, *parts: str) -> bool:
         return all(self._reading.readable[part] for part in parts)
 
-    def _not_told(self, people: list) -> int:
-        return sum(self._untold.get(p.id) == "failed" for p in people)
+    def _not_told(self, people: list) -> dict:
+        """How many of them have no number here: they could not be told, or are locked and told when they are open again."""
+        why = [self._untold.get(p.id) for p in people]
+        return {"untold": why.count("failed"), "untold_locked": why.count("locked")}
 
     # ---- who is seen, and since when ----
 
@@ -182,7 +189,7 @@ class _Page:
         teams = [team_id for team_id in self._view["teams"] if self._who.owner or team_id in self._who.teams]
         found, more = attention.lines([facts for p in self._people if (facts := self._facts(p))], self._who.owner)
         return {"ok": True, "days": len(self._days), "from": self._days[0], "to": self._last,
-                "readable": dict(self._reading.readable), "compare": self._compare, "untold": self._not_told(self._people),
+                "readable": dict(self._reading.readable), "compare": self._compare, **self._not_told(self._people),
                 "teams": [{"id": team_id, "name": self._name(team_id), **self._sums(self._members(team_id), team_id)}
                           for team_id in teams],
                 **(self._for_owner() if self._who.owner else {}), "attention": found, "attention_more": more}
@@ -200,7 +207,9 @@ class _Page:
 
     def _sums(self, people: list, team_id: str) -> dict:
         seen, now, before = self._seen(people, team_id), set(self._days), set(self._before)
-        out = {"members": len(people), "active": None, **dict.fromkeys(
+        # `held_back`: a part of these days is not shown to the manager, so a 0 is no "never".
+        out = {"members": len(people), "held_back": any(one.held_back and one.start > self._days[0] for one in seen),
+               "active": None, **dict.fromkeys(
             ("asks", "asks_before", "cost_usd", "cost_before", "estimated", "plan_asks", "unpriced_asks"))}
         if self._readable("usage", "groups"):
             out["active"] = sum(1 for one in seen if one.sum("asks", now) or one.wrote(now))
@@ -210,13 +219,10 @@ class _Page:
         out["cost_usd"] = _usd(sum(one.sum("cost_usd", now) for one in seen))
         out["estimated"] = any(one.sum("estimated", now) for one in seen)
         # A time before of which a part is kept from the manager is nothing to compare with.
-        if self._compare and not any(self._hides_before(one) for one in seen):
+        if self._compare and not any(one.held_back and one.start > self._before[0] for one in seen):
             out["asks_before"] = sum(one.sum("asks", before) for one in seen) or None
             out["cost_before"] = _usd(sum(one.sum("cost_usd", before) for one in seen)) or None
         return out
-
-    def _hides_before(self, one: _Seen) -> bool:
-        return one.start > self._before[0] and one.start > day_of(one.person.account["created"])
 
     # ---- one team, or one person of it ----
 
@@ -229,16 +235,34 @@ class _Page:
                 raise Refused("unknown_person")
         seen = self._seen(people, team_id)
         answer = {"ok": True, "id": team_id, "name": self._name(team_id), "from": self._days[0], "to": self._last,
-                  "readable": dict(self._reading.readable), "untold": self._not_told(people),
+                  "readable": dict(self._reading.readable), **self._not_told(people),
                   "days": [{"day": day, "asks": sum(one.sum("asks", {day}) for one in seen)
                             if self._readable("usage") else None} for day in self._days],
                   "people": [self._row(one, team_id) for one in seen],
-                  "connections": self._connections(seen, team_id), "connections_from": self._connections_from()}
+                  "connections": self._connections(seen, team_id), "connections_from": self._connections_from(team_id),
+                  "connections_log": self._connections_log(team_id)}
         return answer if person is not None else {**answer, "groups": self._groups(seen, team_id)}
 
-    def _connections_from(self) -> str:
-        since = self._reading.connections["covers_from"]
-        return since if since > self._days[0] else ""
+    def _may_call(self, team_id: str) -> bool:
+        """Are there connections the one who asks knows these people could call."""
+        labels = self._known.connection_labels
+        return bool(labels if self._who.owner else labels.keys() & grants.team_connections(self._view, team_id))
+
+    def _connections_from(self, team_id: str) -> str:
+        """When a team was given none, its manager is not told since when others call theirs."""
+        since = self._reading.connections["log_from"]
+        return since if since > self._days[0] and (self._who.owner or self._may_call(team_id)) else ""
+
+    def _connections_log(self, team_id: str) -> bool:
+        """False: there is no log of calls although there are connections these people could call, so a 0 means little."""
+        return not self._may_call(team_id) or not self._readable("connections") or bool(self._reading.connections["log_from"])
+
+    def _none_in_days(self, one: _Seen) -> int:
+        """In how many days nothing was found, of somebody who was here before those: they may have used it earlier. 0: what
+        is known of them is known from the beginning."""
+        came_in = dates.joined_at(one.person.record)
+        begin = max(one.start, day_of(came_in)) if came_in else NEVER
+        return READ_DAYS if one.last[0] is None and begin < self._reading.first else 0
 
     def _row(self, one: _Seen, team_id: str) -> dict:
         now, usage = set(self._days), self._readable("usage")
@@ -249,11 +273,13 @@ class _Page:
             **{key: one.sum(key, now) if usage else None for key in ("asks", "plan_asks", "unpriced_asks")},
             "cost_usd": _usd(one.sum("cost_usd", now)) if usage else None,
             "calls": sum(row[1] + row[2] for row in named.values()) if self._readable("connections") else None,
+            "failed": sum(row[3] for row in named.values()) if self._readable("connections") else None,
             "other_connections": others if self._readable("connections") else None,
             "jobs": dict(one.jobs) if one.jobs is not None and self._readable("background") else None,
             "last_day": last_day, **({"last_at": last_at} if self._who.owner else {}),
             "also_elsewhere": len(one.person.has.teams) > 1,
-            "seen_from": one.start if one.start > self._days[0] else "",
+            "seen_from": one.start if one.start > self._days[0] else "", "held_back": one.held_back,
+            "none_in_days": self._none_in_days(one),
         }
 
     # ---- connections ----
@@ -267,8 +293,8 @@ class _Page:
         return named, any(row[1] + row[2] for cid, row in calls.items() if cid not in named)
 
     def _label(self, cid: str, in_log: str) -> str:
-        """What it is called now; for one that is gone what the log says, "" when its name was taken out."""
-        return self._known.connection_labels.get(cid, in_log)
+        """What it is called now; for one that is gone what the log says, "" when its name was taken out (the page has words for it)."""
+        return self._known.connection_labels.get(cid, in_log).strip()
 
     def _connections(self, seen: list, team_id: str) -> Optional[list]:
         if not self._readable("connections"):
@@ -290,7 +316,8 @@ class _Page:
         groups = groups_now(uids, self._who.owner and team_id == LOOSE)
         if groups is None or not self._readable("groups"):
             return None
-        writers = self._seen(self._people, LOOSE) if self._who.owner else seen
+        # What people who left wrote is in the owner's numbers, and nowhere in a manager's.
+        writers = [*self._seen(self._people, LOOSE), self._reading.gone] if self._who.owner else seen
         rows = [self._group(group, writers) for group in groups if self._who.owner or self._manages(group)]
         return sorted((row for row, archived in rows if row["messages"] or not archived),
                       key=lambda row: row["name"].casefold())

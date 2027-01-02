@@ -172,7 +172,7 @@ LOG = [use("an", 70), use("an", 6, "t1"), use("an", 6, "t1"), use("an", 0, "t2",
 usage(*LOG)
 week = overview()
 BY_HAND = {"id": kd, "name": "Kinh doanh", "members": 4, "active": 2, "asks": 7, "asks_before": 2, "cost_usd": 3.0,
-           "cost_before": 1.0, "estimated": True, "plan_asks": 1, "unpriced_asks": 1}
+           "cost_before": 1.0, "estimated": True, "plan_asks": 1, "unpriced_asks": 1, "held_back": False}
 check("1. numbers equal a log counted by hand", by_name(week)["Kinh doanh"] == BY_HAND, by_name(week)["Kinh doanh"])
 check("1. a person in two teams is in both, and once in the total",
       (by_name(week)["Kinh doanh"]["asks"], by_name(week)["Nội dung"]["asks"], week["total"]["asks"],
@@ -215,9 +215,19 @@ check("1. an id given out again begins at 0", (row_of(again, "an")["asks"], row_
 check("1. ... and the earlier person's work is with those who left", overview()["gone"] == {"asks": 3, "cost_usd": 3.0})
 account("an", "An", [kd])
 
+account("cu", "Cúc", made=59)
+young = row_of(team("", ""), "cu")["none_in_days"]
+account("cu", "Cúc", made=80, joined_at=ago(5))
+late = row_of(team("", ""), "cu")["none_in_days"]
+account("cu", "Cúc", made=80, joined_at=ago(61))
+check("1. no use in the days that were read: how many, when they were here before that; else it is a never",
+      (young, late, row_of(team("", ""), "cu")["none_in_days"], row_of(team("", kd), "an")["none_in_days"]) == (0, 0, 60, 0),
+      (young, late, row_of(team("", ""), "cu")))
+account("cu", "Cúc")
+
 # ---- 2. what a manager sees ----
 seen = overview("ql")
-EXPECTED = {"ok", "days", "from", "to", "readable", "compare", "untold", "teams", "attention", "attention_more"}
+EXPECTED = {"ok", "days", "from", "to", "readable", "compare", "untold", "untold_locked", "teams", "attention", "attention_more"}
 check("2. a manager gets only teams they run, no loose, gone or total", set(seen) == EXPECTED
       and list(by_name(seen)) == ["Kinh doanh"], seen)
 check("2. ... all of theirs", list(by_name(overview("ql2"))) == ["Kinh doanh", "Nội dung"])
@@ -247,6 +257,15 @@ check("2. work from before they came into this manager's team is not shown", (ha
 check("2. ... nor from the day they came in, nor in days, sums or connections",
       [d["asks"] for d in team("ql", kd)["days"]] == [1, 0, 0, 0, 1, 2, 1]
       and by_name(overview("ql"))["Kinh doanh"]["asks"] == 5 and ha["calls"] == 1, ha)
+flags = {(who, days): [t["held_back"] for t in overview(who, days)["teams"]] for who, days in (("", 7), ("ql", 7), ("ql2", 7))}
+check("2. ... which the overview says, by team and only to the manager", flags
+      == {("", 7): [False, False], ("ql", 7): [True], ("ql2", 7): [True, False]}, flags)
+check("2. ... and the row of the person", [(row_of(team(who, kd), uid)["held_back"]) for who, uid in (("ql", "ha"), ("ql", "an"), ("", "ha"))]
+      == [True, False, False])
+patch("ha", team_since={kd: ago(10, 10), nd: accounts.get("ha")["created"]})
+check("2. came in before the period: the period is whole, their time before that is still held back", (by_name(overview("ql"))
+      ["Kinh doanh"]["held_back"], row_of(team("ql", kd), "ha")["held_back"], row_of(team("ql", kd), "ha")["seen_from"]) == (False, True, ""))
+patch("ha", team_since={kd: ago(3, 10), nd: accounts.get("ha")["created"]})
 both = by_name(overview("ql2"))
 check("2. in two teams of one manager: a start for each", (both["Kinh doanh"]["asks"], both["Nội dung"]["asks"]) == (5, 5), both)
 check("2. a time before that is partly hidden is no comparison", (both["Kinh doanh"]["asks_before"],
@@ -304,7 +323,19 @@ check("2. the owner sees all groups of the team, and their own with the people i
       sorted(g["name"] for g in full["groups"]) == ["Nhóm ở kho", "Nội dung tuần"]
       and [(g["name"], g["messages"]) for g in team("", "")["groups"]] == [("Của chủ", 1)], full["groups"])
 check("2. ... with what somebody wrote who is not in the team; a manager without", [g["messages"] for g in full["groups"]
-      if g["name"] == "Nội dung tuần"] == [3] and part["groups"][0]["messages"] == 2, full["groups"])
+      if g["name"] == "Nội dung tuần"] == [4] and part["groups"][0]["messages"] == 2, full["groups"])
+usage(*LOG, use("an", 2, "g1", group=weekly["team_id"]), use("nghi", 1, "g2", group=weekly["team_id"]))
+check("2. ... and of somebody who left: for the owner in every number of the group, for a manager in none",
+      [next({k: g[k] for k in ("messages", "asks", "last_day")} for g in team(who, kd)["groups"] if g["name"] == "Nội dung tuần")
+       for who in ("", "ql")] == [{"messages": 4, "asks": 2, "last_day": day(0)}, {"messages": 2, "asks": 1, "last_day": day(1)}],
+      (team("", kd)["groups"], team("ql", kd)["groups"]))
+records = accounts._read_to_change()
+accounts._write({**records, "an": {**records["an"], "created": ago(0, 11)}})
+patch("an", since=ago(0, 11), team_since={kd: ago(0, 11)}, told=ago(0, 11))
+fresh()
+check("2. ... the same for the earlier person of an id given out again", [[g["messages"] for g in team(who, kd)["groups"]
+      if g["name"] == "Nội dung tuần"] for who in ("", "ql")] == [[4], [1]] and row_of(team("", kd), "an")["asks"] == 0)
+account("an", "An", [kd])
 check("2. a message alone is use", overview()["loose"]["active"] == 1 and row_of(team("", ""), "cu")["last_day"] == day(5)
       and row_of(team("", ""), "cu")["last_at"] is None, team("", ""))
 usage(*LOG, use("an", 2, "g1", group=weekly["team_id"]), use("cu", 6))
@@ -349,13 +380,25 @@ fresh()
 hidden, inside, line = overview(), team("", kd), team("", kd, person="ha")
 check("3. somebody not told yet: no number of theirs, and the page knows",
       (hidden["untold"], hidden["total"]["asks"], by_name(hidden)["Kinh doanh"]["asks"], row_of(inside, "ha"), inside["untold"],
-       [g["messages"] for g in inside["groups"] if g["name"] == "Nội dung tuần"]) == (1, 3, 3, None, 1, [2]), hidden)
+       [g["messages"] for g in inside["groups"] if g["name"] == "Nội dung tuần"]) == (1, 3, 3, None, 1, [3]), hidden)
 check("3. ... and alone", (line["people"], line["untold"], line["connections"]) == ([], 1, []), line)
 check("3. ... for a manager too", (overview("ql")["untold"], row_of(team("ql", kd), "ha")) == (1, None))
 check("3. ... and in no line of what needs attention", "ha" not in {x["person"]["id"] for x in hidden["attention"]})
+patch("binh", told=None)
+check("3. ... who is told only of people of their own teams", (overview("ql")["untold"], overview("ql2")["untold"],
+      overview()["untold"]) == (1, 2, 2), (overview("ql"), overview("ql2")))
+patch("binh", told=accounts.get("binh")["created"])
 accounts.set_status("ha", accounts.LOCKED)
 check("3. locked before they could be told: hidden too, but that is not waited for",
       (overview()["untold"], overview()["total"]["asks"], row_of(team("", kd), "ha")) == (0, 3, None))
+patch("binh", told=None)
+accounts.set_status("binh", accounts.LOCKED)
+check("3. ... and counted on their own, a manager's only in their teams", ([overview(who)["untold_locked"] for who in ("", "ql", "ql2")],
+      team("ql", kd)["untold_locked"], team("", kd, person="ha")["untold_locked"], team("", kd, person="an")["untold_locked"])
+      == ([2, 1, 2], 1, 1, 0), overview("ql"))
+patch("binh", told=accounts.get("binh")["created"])
+accounts.set_status("binh", accounts.ACTIVE)
+check("3. ... not who was told and is locked", overview()["untold_locked"] == 1)
 accounts.set_status("ha", accounts.ACTIVE)
 told._notify = notify
 check("3. the next request tells them, and shows their numbers", (overview()["untold"], told.is_told(
@@ -420,9 +463,14 @@ OWNER_SEES = [("limit_today", "an", "limit", None), ("limit_days", "ha", "limit"
               ("connection", "ha", "person", "Kế toán"), ("connection", "an", "person", "Bán hàng"),
               ("connection", "binh", "person", "Kế toán"), ("not_joined", "moi", "new_link", None),
               ("never_used", "kin", "person", None), ("never_used", "ql", "person", None), ("quiet", "ql2", "person", None)]
+check("4. an account made in the period and put into the team that day holds nothing back", by_name(overview("ql"))["Kinh doanh"]["held_back"]
+      is False and row_of(team("ql", kd), "moi")["seen_from"] == day(5), team("ql", kd))
 check("4. who never came in is not waited for to be told, and has no numbers", overview()["untold"] == 0
       and row_of(team("", kd), "moi")["asks"] == 0 and overview()["total"]["cost_usd"] < 40)
 check("4. what the owner is shown", told_of("") == OWNER_SEES, told_of(""))
+check("4. calls that did not go through are in the row of the person, for a manager those of the team's connections only",
+      [(row_of(team(who, kd), uid)["calls"], row_of(team(who, kd), uid)["failed"]) for who, uid in (("", "an"), ("", "ha"), ("ql", "an"),
+      ("ql", "ha"))] == [(0, 5), (0, 6), (0, 5), (0, 0)], team("ql", kd)["people"])
 check("4. a manager: a connection only when their team was granted it", told_of("ql") == [
     ("limit_today", "an", "person", None), ("limit_days", "ha", "person", None), ("jobs", "an", "person", None),
     ("connection", "an", "person", "Bán hàng"), ("not_joined", "moi", "new_link", None), ("never_used", "kin", "person", None),
@@ -482,7 +530,7 @@ with broken("_audit_paths"):
     answer, lines = team("", kd), told_of("")
 row = row_of(answer, "an")
 check("5. a log that cannot be read is said, not shown as nothing", answer["readable"]["connections"] is False
-      and row["calls"] is None and row["other_connections"] is None and answer["connections"] is None and row["asks"] == 2, answer)
+      and row["calls"] is None and row["failed"] is None and row["other_connections"] is None and answer["connections"] is None and row["asks"] == 2, answer)
 check("5. ... its rules say nothing, the others go on", {"connection"} & {x[0] for x in lines} == set() and lines, lines)
 with broken("_scan_usage"):
     answer, top = team("", kd), overview()
@@ -516,10 +564,57 @@ log("mcp_audit.jsonl.1", called("an", 20, POS))
 check("5. from when on connections are known, only when that is inside the period",
       (late, team("", kd)["connections_from"]) == ((day(3), day(3)), ""), late)
 (STATE / "mcp_audit.jsonl.1").unlink()
+audit(called("", 3, POS))
+check("5. a log that only begins inside the period says so too: an earlier one may have been deleted",
+      (team("", kd)["connections_from"], team("", kd)["connections_log"]) == (day(3), True))
+(STATE / "mcp_audit.jsonl").unlink()
+fresh()
+gone = team("", kd), team("ql", kd), team("ql", kd, person="an")
+check("5. no log at all, by hand or not yet: said, where a connection was given", [(a["connections_log"], a["connections_from"],
+      a["readable"]["connections"]) for a in gone] == [(False, "", True)] * 3, gone[0])
+store.change(lambda doc: {**doc, "teams": {**doc["teams"], kd: {**doc["teams"][kd], "grants": {"brains": {"Shop": "view"}}}}})
+check("5. ... not to a manager whose team was given none", (team("ql", kd)["connections_log"], team("", kd)["connections_log"]) == (True, False))
+store.change(lambda doc: {**doc, "teams": {**doc["teams"], kd: {**doc["teams"][kd], "grants": {
+    "brains": {"Shop": "view"}, "connections": {POS: "safe"}}}}})
+audit(called("", 3, POS))
+store.change(lambda doc: {**doc, "teams": {**doc["teams"], kd: {**doc["teams"][kd], "grants": {"brains": {"Shop": "view"}}}}})
+check("5. since when calls are known is nothing to a manager whose team was given no connection", (team("ql", kd)["connections_from"],
+      team("", kd)["connections_from"]) == ("", day(3)))
+store.change(lambda doc: {**doc, "teams": {**doc["teams"], kd: {**doc["teams"][kd], "grants": {
+    "brains": {"Shop": "view"}, "connections": {POS: "safe"}}}}})
+audit(called("an", 1, POS))
 readable = accounts.readable
 accounts.readable = lambda: False
 check("5. accounts that cannot be read: an error, not everybody gone", get("", "api/activity").status_code == 500)
 accounts.readable = readable
+
+
+def breaks(*_a, **_k):
+    raise OSError(SECRET)
+
+
+PRINTED = io.StringIO()
+read_state, store.read = store.read, breaks
+with contextlib.redirect_stderr(PRINTED):
+    wrong = [get("", route, **params).json()["code"] for route, params in (("api/activity", {}), ("api/activity-team", {"id": kd}))]
+store.read = read_state
+check("5. an unexpected error: the log gets its kind and never its text", wrong == ["not_saved"] * 2
+      and PRINTED.getvalue().count("OSError") == 2 and SECRET not in PRINTED.getvalue(), (wrong, PRINTED.getvalue()))
+scrubbed = called("an", 1, "da-xoa", label=" ")
+audit(scrubbed)
+check("5. a deleted connection whose name was taken out: an empty name, and the page has words for it",
+      team("", kd)["connections"] == [{"label": "", "reads": 1, "writes": 0, "failed": 0}], team("", kd)["connections"])
+
+usage(use("binh", 1))
+audit(called("binh", 1, BOOKS))
+account("xa", "Xa", [kd], since={kd: 20})
+recent = row_of(team("ql", kd), "xa")
+patch("xa", team_since={kd: ago(65, 10)})
+long = row_of(team("ql", kd), "xa")
+check("5. the same for a manager, from when the person came into the team", [(r["last_day"], r["held_back"], r["none_in_days"])
+      for r in (recent, long)] == [(None, True, 0), (None, True, 60)], (recent, long))
+accounts.remove("xa")
+store.change(lambda doc: {**doc, "people": {k: v for k, v in doc["people"].items() if k != "xa"}})
 
 # ---- 6. one reading ----
 READS = []
@@ -624,6 +719,25 @@ held = overview()["readable"]["background"]
 readings.time = SimpleNamespace(monotonic=lambda: clock() + 6)
 check("6. what could not be read is tried again after seconds, not at every request",
       (held, overview()["readable"]["background"]) == (False, True))
+readings.time = time
+
+TRIES, by_writer = [], readings._by_writer
+
+
+def raises(*_a):
+    TRIES.append(1)
+    raise ValueError(SECRET)
+
+
+readings._by_writer = raises
+fresh()
+with contextlib.redirect_stderr(NOISE):
+    held = [get("", "api/activity") for _ in range(20)]
+check("6. a reading that raises is remembered: twenty who ask do not read twenty times",
+      (len(TRIES), {r.status_code for r in held}, {r.json()["code"] for r in held}) == (1, {500}, {"failed"}), (len(TRIES), held[0].text))
+readings._by_writer = by_writer
+readings.time = SimpleNamespace(monotonic=lambda: clock() + 6)
+check("6. ... for seconds only", get("", "api/activity").status_code == 200)
 readings.time = time
 
 # ---- nothing secret anywhere ----

@@ -110,7 +110,7 @@ check("an ordinary plugin may not ask", refused_plugin)
 - Trong hồ sơ một người, tất cả có thể thiếu: `joined_at: float`, `team_since: {team_id: float}`, `told: float`. Người có từ trước: coi như `joined_at` và `team_since` bằng lúc lập tài khoản. Mọi chỗ đổi `teams` giữ ngày của team còn lại, ghi ngày cho team mới, bỏ team đã rời; rời rồi vào lại là ngày mới.
 - `ctx.set_invite_note(vi: str, en: str) -> None`: câu thêm trên trang nhận lời mời, chỉ khi plugin gọi nó đang là nhà cấp quyền; chữ thuần, tối đa 400 ký tự. Lõi trả nó cùng thông tin lời mời.
 - `told.tell_all(live, ctx) -> None`: báo cho mọi người đã vào mà chưa có `told`, ghi `told` theo từng người ngay sau khi báo được. Chạy ở luồng phụ lúc plugin khởi động và trước khi trả số liệu. Người nhận lời mời từ bản này được ghi `told` khi đã vào, vì trang lời mời có câu đó.
-- Câu cố định: "Chủ và quản lý team của bạn thấy bạn dùng AI và kết nối nào, bao nhiêu, và ngày gần nhất, kể cả việc cho team khác. Quản lý không thấy nội dung chat riêng." / "The owner and the managers of your team see which AI and connections you use, how much, and the last day, work for other teams included. Managers do not see what you write in private chats."
+- Câu cố định: "Chủ và quản lý team của bạn thấy bạn dùng AI và kết nối nào, bao nhiêu, và lần dùng gần nhất, kể cả việc cho team khác. Quản lý không thấy nội dung chat riêng." / "The owner and the managers of your team see which AI and connections you use, how much, and the last day, work for other teams included. Managers do not see what you write in private chats."
 
 - [ ] **Step 1: Test đỏ**
 

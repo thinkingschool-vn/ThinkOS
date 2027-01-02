@@ -145,6 +145,8 @@ log(AUDIT, call(at(25, 9)), call(at(31, 9)))
 fresh = counts()
 log(BEFORE, b'{"ts": "20', call(at(30, 9)), call(at(30, 10)))
 turned = counts()
+check("1. log_from: the first day of what there is, turned over or not", (bool(fresh["log_from"]), turned["log_from"]) == (True, D30),
+      (fresh["log_from"], turned["log_from"]))
 check("1. covers_from only after the log turned over", (fresh["covers_from"], turned["covers_from"]) == ("", D30), turned)
 check("1. and both files are counted", sum(d["sales"]["reads"] for d in turned["people"]["an"].values()) == 4, turned)
 gone_name = [call(at(31, 9), label=""), call(at(31, 9, 1), label=None)]
@@ -203,7 +205,14 @@ log(AUDIT, call(at(31, 5)))
 check("1. the day is that of the configured time zone", list(counts()["people"]["an"]) == [D30])
 CLOCK.update(now=float(at(31, 12)), tz=HN)
 AUDIT.unlink()
-check("1. no log: nothing, readable", counts() == {"readable": True, "covers_from": "", "people": {}})
+log(AUDIT, b"[]", b"\xff\xfe")
+unread = counts()
+log(AUDIT, b"", b"  ")
+blank = counts()
+AUDIT.unlink()
+check("1. a log with nothing in it that can be read is not read; an empty one is no log", (unread["readable"], blank["readable"],
+      blank["log_from"]) == (False, True, ""), (unread, blank))
+check("1. no log: nothing, readable, and no first day", counts() == {"readable": True, "covers_from": "", "log_from": "", "people": {}})
 localefmt.tz, localefmt.now = REAL_TZ, REAL_NOW
 
 # ---- 2. group messages ----
@@ -403,7 +412,7 @@ tasks.counts_by_user = torn
 states.append(quiet(work_counts.background_counts, ["an"])["readable"])
 tasks.counts_by_user = real_counts
 check("4. a store that cannot be read: readable False, no exception", states == [False, False, False], states)
-check("4. one of the two files is not enough", half == {"readable": False, "covers_from": "", "people": {}}, half)
+check("4. one of the two files is not enough", half == {"readable": False, "covers_from": "", "log_from": "", "people": {}}, half)
 real_state = loops.read_state
 
 

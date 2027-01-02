@@ -8,7 +8,8 @@
   var WORDS = root ? root.ThinkStaffWords : require("./page-words.js");
   var UNLIMITED = "unlimited", MAX_LIMIT = 10000, ID_MAX = 40;
   var STATES = ["active", "invited", "expired", "reset", "capped", "locked", "leaving", "none"];
-  var TABS = ["people", "teams", "settings"];
+  var TABS = ["people", "teams", "activity", "settings"];
+  var LOOSE = "-";            // in the address, where the id of a team stands: people in no team. Activity tab only.
   var BRAIN_LEVELS = ["view", "edit"], CONNECTION_LEVELS = ["readonly", "safe", "full"], BACKGROUND_LEVELS = ["reminder", "loop"];
   var PROVIDERS = {
     "anthropic-cli": "Claude Code", "openai-oauth": "ChatGPT", "grok-cli": "Grok Build", "antigravity-cli": "Antigravity",
@@ -81,8 +82,8 @@
   // ---- the address of the page ----
 
   function routeOf(hash) {
-    var m = /^#([a-z]+)(?:\/([a-z0-9][a-z0-9_-]{0,63}))?$/.exec(String(hash || ""));
-    return m && TABS.indexOf(m[1]) >= 0 ? { tab: m[1], id: m[2] || "" } : { tab: "people", id: "" };
+    var m = /^#([a-z]+)(?:\/([a-z0-9][a-z0-9_-]{0,63}|-))?$/.exec(String(hash || ""));
+    return m && TABS.indexOf(m[1]) >= 0 && (m[2] !== LOOSE || m[1] === "activity") ? { tab: m[1], id: m[2] || "" } : { tab: "people", id: "" };
   }
   function hashOf(route) { return "#" + route.tab + (route.id ? "/" + route.id : ""); }
 
@@ -329,9 +330,9 @@
   }
 
   var api = {
-    STATES: STATES, TABS: TABS, UNLIMITED: UNLIMITED, MAX_LIMIT: MAX_LIMIT, CHANNELS: CHANNELS,
+    STATES: STATES, TABS: TABS, LOOSE: LOOSE, UNLIMITED: UNLIMITED, MAX_LIMIT: MAX_LIMIT, CHANNELS: CHANNELS,
     BRAIN_LEVELS: BRAIN_LEVELS, CONNECTION_LEVELS: CONNECTION_LEVELS, BACKGROUND_LEVELS: BACKGROUND_LEVELS,
-    word: word, has: has, isOpen: isOpen, money: money, limitText: limitText, parseLimit: parseLimit, limitInput: limitInput, inviteUrl: inviteUrl,
+    word: word, has: has, isOpen: isOpen, spent: spent, money: money, limitText: limitText, parseLimit: parseLimit, limitInput: limitInput, inviteUrl: inviteUrl,
     isLocalOrigin: isLocalOrigin, suggestId: suggestId, idProblem: idProblem, routeOf: routeOf, hashOf: hashOf, stateOf: stateOf,
     whyNot: whyNot, accountKey: accountKey, accountOf: accountOf, providerName: providerName, grantRows: grantRows,
     teamRows: teamRows, givenByTeams: givenByTeams, limitFrom: limitFrom, draftOf: draftOf, bodyOf: bodyOf, differs: differs, mergeDraft: mergeDraft,

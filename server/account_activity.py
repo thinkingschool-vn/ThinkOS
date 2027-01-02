@@ -571,14 +571,15 @@ def _say_unreadable(what: str, e: Exception) -> None:
 def connection_counts(since, days: int = 7) -> dict:
     """How often each account used which connection over the last `days` days (today included, clamped to 1..90).
 
-    {"readable": bool, "covers_from": "YYYY-MM-DD" or "", "people": {user_id: {day: {connection id: {"label", "reads",
+    {"readable": bool, "covers_from": "YYYY-MM-DD" or "", "log_from": the same, "people": {user_id: {day: {connection id: {"label", "reads",
     "writes", "failed"}}}}}. `since` {user_id: time}: whose calls, and from when on they are theirs (ids are given out
     again); nobody else is in the answer, and the owner never is. A call that did not go through is in `failed` only,
     whatever it was. `label` is the connection's newest name in the log, whoever's call says it, "" when it has none (the
     name of a deleted connection is taken out). The log keeps about the last 5 to 10 MB: `covers_from` is the first day
-    it still holds (maybe not all of it) once older calls were dropped, today when nothing in it can be read, "" before.
+    it still holds (maybe not all of it) once older calls were dropped, today when nothing in it can be read, "" before. `log_from` is the first
+    day of what there is, also when nothing was dropped, "" without a log: nobody called anything yet, or it was deleted.
     No tool, argument or error text. Blocking: call it from a thread. Never raises: a log that cannot be
-    read, in whole or in part, gives {"readable": False, "covers_from": "", "people": {}}."""
+    read, in whole or in part, gives {"readable": False, "covers_from": "", "log_from": "", "people": {}}."""
     try:
         marks = {uid: at for uid, at in (_marks(since) or {}).items() if uid != identity.OWNER_ID}
         calls = _Calls(_Window(days), marks)
@@ -589,10 +590,13 @@ def connection_counts(since, days: int = 7) -> dict:
             covers_from = _first_day(base, calls.window.day_of) or calls.window.last
         if not calls.done:
             calls.scan(older, skip=read)
-        return {"readable": True, "covers_from": covers_from, "people": calls.finish()}
+        log_from = covers_from or _first_day(base, calls.window.day_of)
+        if not log_from and base.exists() and any(line.strip() for line in _lines_backwards(base)):
+            raise ValueError("no line of the log can be read")      # not the same as no log
+        return {"readable": True, "covers_from": covers_from, "log_from": log_from, "people": calls.finish()}
     except Exception as e:  # noqa: BLE001
         _say_unreadable("connection counts", e)
-        return {"readable": False, "covers_from": "", "people": {}}
+        return {"readable": False, "covers_from": "", "log_from": "", "people": {}}
 
 
 class _Calls:

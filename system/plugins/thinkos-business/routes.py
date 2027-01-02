@@ -61,12 +61,12 @@ def _owned(request, ctx):
 
 
 def _activity(request, ctx):
-    return _answer(lambda: _activity_of(request, ctx).overview(request.query_params.get("days")))
+    return _answer(lambda: _activity_of(request, ctx).overview(request.query_params.get("days")), say=False)
 
 
 def _activity_team(request, ctx):
     asked = request.query_params
-    return _answer(lambda: _activity_of(request, ctx).team(asked.get("id"), asked.get("days"), asked.get("person")))
+    return _answer(lambda: _activity_of(request, ctx).team(asked.get("id"), asked.get("days"), asked.get("person")), say=False)
 
 
 def _activity_of(request, ctx) -> Activity:
@@ -93,7 +93,9 @@ def _post(action: str):
     return handler
 
 
-def _answer(work) -> JSONResponse:
+def _answer(work, say: bool = True) -> JSONResponse:
+    """`say`: the log gets the text of an unexpected error as well. Not where the logs of staff are read: the text may
+    quote a line of them."""
     try:
         status, answer = 200, work()
     except Refused as e:
@@ -101,7 +103,7 @@ def _answer(work) -> JSONResponse:
     except Exception as e:  # noqa: BLE001 - the page gets words, the log gets the error
         refused = _as_refused(e)
         if refused.code in ("failed", "not_saved"):
-            print(f"[thinkos-business] {type(e).__name__}: {e}", file=sys.stderr)
+            print(f"[thinkos-business] {type(e).__name__}" + (f": {e}" if say else ""), file=sys.stderr)
         status, answer = refused.status, refused.answer()
     return JSONResponse(answer, status_code=status, headers={"Cache-Control": "no-store"})
 

@@ -1178,7 +1178,8 @@ Chỉ chủ máy đọc được chat của một người, mỗi lần đọc �
     được, đừng hiện số 0), không ném lỗi, gọi từ luồng phụ, không hỏi quyền (plugin tự quyết ai thấy gì):
     - `ctx.connection_counts(since, days=7)`: `people[tài khoản][ngày][kết nối]` = `label`, `reads`, `writes`, `failed`.
       Lần không thành chỉ vào `failed`. Chỉ các tài khoản trong `since`, từ mốc của họ, không bao giờ có chủ.
-      `covers_from`: ngày sớm nhất còn giữ, chỉ khi nhật ký đã xoay vòng.
+      `covers_from`: ngày sớm nhất còn giữ, chỉ khi nhật ký đã xoay vòng. `log_from`: ngày đầu của nhật ký dù đã xoay hay chưa,
+      rỗng khi không có nhật ký. Nhật ký có chữ mà không dòng nào đọc được thì `readable` là False.
     - `ctx.group_activity(business_teams, days=7, owner_groups=False)`: tin nhân viên viết trong nhóm chat theo ngày và
       người; tin của tài khoản không còn (kể cả khi mã đã cấp lại) nằm dưới khoá `""`.
     - `ctx.background_counts(user_ids)` (`server/work_counts.py`): việc trên bảng `running`, `waiting` (hàng đợi, kể cả
@@ -1288,6 +1289,8 @@ cho người dùng ở [39 - ThinkOS Business](39-thinkos-business.md). Mã ở 
 | `rules.py`, `checks.py`, `errors.py` | Ai được làm gì với ai; kiểm đầu vào; câu báo lỗi và mã lỗi |
 | `people.py`, `offboard.py`, `own_ai.py` | Mời, khóa, cấp quyền, team; cho nghỉ; gói AI của chính người đó |
 | `dates.py`, `told.py` | Ngày vào, ngày vào từng team; báo cho nhân viên biết ai thấy gì |
+| `readings.py`, `activity.py`, `attention.py` | Tab Hoạt động: đọc nhật ký một lần cho mọi người; ai thấy số nào; luật của mục Cần chú ý |
+| `page-activity.js` | Tab Hoạt động và mục Mức dùng AI ở trang từng người |
 | `known.py`, `views.py`, `sign_ins.py` | Những gì đang có trên máy; dữ liệu cho trang; ai đã đăng nhập gói của mình |
 | `routes.py`, `pages.py`, `page*.js`, `page.css`, `page.html` | Route `/ext/thinkos-business/` và trang Nhân viên, không có bước build |
 | `ai.js` | `window.JBAI` cho trang Models (khuôn ở `dashboard/ai-share-slot.js`) |
@@ -1329,6 +1332,26 @@ ghi sổ (`Store(..., finish=)`) và tự giữ `team_since`, nên hành động
 ngày nghĩa là từ lúc lập tài khoản, và lần ghi sổ kế tiếp ghi rõ điều đó; đọc bằng `dates.joined_at`, `dates.team_since`. `told.tell_all(live, ctx)` báo ở chuông cho
 ai chưa biết chủ và quản lý thấy gì, từng người một, ghi dấu ngay sau khi báo; gọi trước khi trả số liệu, từ luồng phụ, ngoài
 mọi hành động. Chưa có `told.is_told(hồ sơ)` thì không hiện số của người đó; `told.why_not` cho biết vì sao chưa báo.
+
+**Hoạt động.** `GET api/activity?days=7|30` (mọi team, dòng tổng, Cần chú ý) và `GET api/activity-team?id=&days=&person=` (một
+team, hoặc một người trong đó; `id=` rỗng là người chưa vào team nào, chỉ cho chủ). `days` khác là 400; team hay người ngoài
+quyền trả lời như không có (404). Câu trả lời chỉ có số, ngày và tên: không bao giờ chữ chat, tên việc, tham số hay câu lỗi.
+
+- `readings.py` giữ số thô trong 60 giây, một lần đọc cho mọi người hỏi; có nhật ký không đọc được hay phép đọc ném lỗi thì giữ 5
+  giây. Nó không biết ai được thấy gì: quyền hỏi lại sổ ở mỗi yêu cầu, sau khi đọc xong nhật ký. Đừng giữ câu trả lời.
+- **`null` là không biết, khác với 0.** Nhật ký nào không đọc được thì mọi số của nó là `null` và `readable` nói nhật ký nào. Trang
+  phải nói ra, không hiện 0. `*_before` là `null` khi không có gì để so.
+- `seen_from`: ngày số của một người bắt đầu, khi sau đầu kỳ; chỉ có với quản lý (từ hôm sau ngày vào team, hoặc đúng ngày lập
+  tài khoản). `held_back`: có thời gian trước đó mà quản lý không được thấy; khi đó đừng nói "chưa dùng bao giờ".
+- `no_record`: số tài khoản chưa có hồ sơ trong sổ, không nằm ở số nào. `untold`: số người chưa báo được, số của họ bị giấu; `untold_locked`: như vậy nhưng
+  đang bị khóa, sẽ báo khi mở khóa. `none_in_days`: 60 khi không thấy lần dùng nào trong số ngày đã đọc của người đã ở đây từ trước đó,
+  tức là không biết, đừng nói "chưa bao giờ".
+- `calls` là lần đọc cộng lần ghi, `failed` là lần không thành; trang cộng hai số này thành "lần gọi". `connections_from`: ngày
+  đầu còn nhật ký khi sau đầu kỳ. `connections_log` False: có kết nối mà không có nhật ký nào. Quản lý của team không
+  được cấp kết nối nào thì không nhận hai điều này.
+- Người đã nghỉ (`gone`): dòng riêng của chủ, và trong số của nhóm chat khi chủ xem. Quản lý không bao giờ thấy.
+- Hai route này chỉ ghi loại lỗi ra nhật ký máy chủ, không ghi chữ của lỗi. Ngưỡng của Cần chú ý là hằng số trong `attention.py`,
+  đổi thì sửa cả hướng dẫn hai thứ tiếng. Trả thêm trường nào thì thêm vào phần dò bí mật cuối `test_business_activity.py`.
 
 **Khoảng trống.** Bộ não bị xóa trong lúc plugin tắt thì quyền trên nó còn trong sổ; tạo lại đúng tên đó là quyền cũ có hiệu
 lực. Ngay sau khi khởi động lại, trang Công cụ có thể không hỏi trước khi tắt plugin.
