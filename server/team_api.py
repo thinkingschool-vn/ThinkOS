@@ -255,6 +255,7 @@ class TeamApi:
         self._bg: set = set()
         self._group_queue: Optional[group_queue.GroupQueue] = None
         self.staff_groups = group_manage.StaffGroups(self)
+        self._arrivals_due: set = set()     # groups where `person_arrived` failed, for the next tick
         self._answer_locks: dict = {}       # ("team" or "person", id) -> asyncio.Lock, see _send_answers
 
     def path(self) -> Path:
@@ -667,14 +668,45 @@ class TeamApi:
 
     def change_people(self, team_id: str, add: list, remove: list, by: str, limits: Optional[dict] = None) -> tuple:
         """`add_person` and taking people out, all of it or nothing (TeamStore.change_people): (who came in, who went
-        out). Call `people_left` with those that went, when the lock is let go."""
+        out). Call `people_changed` with both when the lock is let go.
+
+        Once people are stored as in, every chat turn of the owner's asks TeamRunner.people_in before its model call and
+        before its post, and a mandate before it acts: none of them goes on, whether or not `person_arrived` could say so.
+        When it fails, what is being written is still cut here, and the next tick does the rest."""
         runner = self.runner()
         with runner.people_lock(team_id):
-            came, gone = self.teams().change_people(
-                team_id, add, {uid: team_people.account_now(uid) for uid in remove}, by, limits)
-            if add:
-                runner.person_arrived(team_id)
+            with access.one_batch():
+                known = {uid: team_people.account_now(uid) for uid in remove}
+            came, gone = self.teams().change_people(team_id, add, known, by, limits)
+            if add and not self._quietly("people came into a group", runner.person_arrived, team_id):
+                self._arrivals_due.add(team_id)
+                self._quietly("stopping what is written there", runner.cut_chat_calls, team_id)
         return came, gone
+
+    @staticmethod
+    def _quietly(what: str, fn: Callable, *args) -> bool:
+        """Do something that follows a change already stored: when it fails, the change stands and the rest goes on."""
+        try:
+            fn(*args)
+            return True
+        except Exception as ex:  # noqa: BLE001
+            print(f"[team] {what}: {type(ex).__name__}", file=sys.stderr)
+            return False
+
+    def people_changed(self, team_id: str, came: list, gone: list, by: str) -> None:
+        """What follows `change_people`, each part whether or not another one fails."""
+        self.people_left(team_id, gone)
+        self._quietly("telling the pages", self.runner()._publish, {"type": "team_state", "team_id": team_id})
+        for uid in came:
+            self._quietly("a notice about a group", lambda who=uid: self.notify_added(self.teams().get(team_id), who, by))
+
+    def _late_arrivals(self) -> None:
+        """`person_arrived` again where it failed, while somebody is still in."""
+        for team_id in list(self._arrivals_due):
+            runner = self.runner()
+            with runner.people_lock(team_id):
+                if not runner.people_in(team_id) or self._quietly("people came into a group", runner.person_arrived, team_id):
+                    self._arrivals_due.discard(team_id)
 
     def people_left(self, team_id: str, gone: list) -> None:
         """The answers these people wait for in this group stop now."""
@@ -973,6 +1005,7 @@ class TeamApi:
     async def _group_tick(self, r: TeamRunner) -> None:
         """Answers in groups with people: end those that may not run any more, start what has a place."""
         try:
+            await r._io(self._late_arrivals)
             queue = await r._io(self.group_queue)
             if queue is not None:
                 await r._io(queue.sweep)
@@ -2454,9 +2487,7 @@ def _register_people(app, api: "TeamApi") -> None:
                 added = api.add_person(team_id, uid)
             except TeamError as ex:
                 return _team_err(ex)
-            api.runner()._publish({"type": "team_state", "team_id": team_id})
-            if added:
-                api.notify_added(team, uid, identity.OWNER_ID)
+            api.people_changed(team_id, [uid] if added else [], [], identity.OWNER_ID)
             return {"ok": True, "people": api.people_view(team_id)}
         return await api.io(_do)
 
@@ -2467,10 +2498,9 @@ def _register_people(app, api: "TeamApi") -> None:
             if err:
                 return err
             _came, gone = api.change_people(team_id, [], [user_id], identity.OWNER_ID)
-            api.people_left(team_id, gone)
             if not gone:
                 return _err(404, "Người này không ở trong nhóm", "This person is not in the team")
-            api.runner()._publish({"type": "team_state", "team_id": team_id})
+            api.people_changed(team_id, [], gone, identity.OWNER_ID)
             return {"ok": True, "people": api.people_view(team_id)}
         return await api.io(_do)
 

@@ -956,13 +956,17 @@ class TeamRunner:
             try:
                 self.pause_mandate(team_id)
             finally:
-                self._on_loop(self._cut_chat_calls, team_id)
+                self.cut_chat_calls(team_id)
                 for mid in self.teams.drop_open_replies(team_id, PEOPLE_JOINED):
                     self._publish_replies(team_id, mid)
 
+    def cut_chat_calls(self, team_id: str) -> None:
+        """Stop the model calls of chat turns in this team. From any thread; once is enough, twice does no harm."""
+        self._on_loop(self._cut_chat_calls, team_id)
+
     def _cut_chat_calls(self, team_id: str) -> None:
         for call in list(self._chat_calls.get(team_id) or ()):
-            if not call.done():
+            if not call.done() and call not in self._cut:       # a second cancel would break into its clean-up
                 self._cut.add(call)
                 call.cancel()
 
