@@ -6,8 +6,8 @@ over logs the core already keeps, offered to plugins as `ctx.connection_audit` a
 - `connection_audit(user_ids, since, limit)`: the connection calls of the hub audit (`mcp_audit.jsonl`, written by
   `mcp_hub._guard`), newest first: when, whose turn, which connection and tool, at which level, allowed or not. Never
   the arguments (their key names at most), never the error text or the result, which can carry content.
-- `usage_for(user_ids, days)`: per account per day, model calls, tokens and cost from `usage-events.jsonl` (each line
-  carries `who.user`, E4a), plus when each account was last active.
+- `usage_for(user_ids, days, since)`: per account per day, runs of the AI ("asks"), model calls, tokens and cost from
+  `usage-events.jsonl` (each line carries `who.user`, E4a), plus when each account was last active.
 
 Both read their file from the end and stop at the start of the window, so a long history costs nothing: the audit is
 two files of at most 5 MB, the usage log grows without end and is never read whole here.
@@ -19,6 +19,7 @@ or a line written before E4a); lines naming nobody are not counted for anyone.
 from __future__ import annotations
 
 import json
+import math
 import os
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -36,8 +37,18 @@ _CHUNK = 64 * 1024
 _NOT_CONNECTIONS = frozenset({"javis-terminal"})
 # The keys a plugin may rely on (plugin_api.contract): one action-log entry, one day or total of usage, one account.
 AUDIT_KEYS = ("ts", "user_id", "connection", "connector", "label", "tool", "level", "kind", "ok", "args_keys")
-USAGE_KEYS = ("turns", "tokens_in", "tokens_out", "cost_usd", "estimated", "plan_turns", "unpriced_turns")
+USAGE_KEYS = ("turns", "tokens_in", "tokens_out", "cost_usd", "estimated", "plan_turns", "unpriced_turns", "asks",
+              "plan_asks", "unpriced_asks")
 USAGE_ACCOUNT_KEYS = ("days", "total", "last_used")
+# 2027-01-02: what a day holds only when there is some, and the answer around the accounts ("gone" only with `since`).
+USAGE_DAY_KEYS = ("ai_accounts", "groups")
+USAGE_ANSWER_KEYS = ("from", "to", "accounts", "log_from", "readable", "gone")
+# How far before a window (or before the mark of an account) a run can have begun and still be told apart from one that
+# began inside it.
+_ASK_LOOKBACK_S = 6 * 3600
+# A clock that was wrong for a while leaves a few lines with an old time: a scan that must not miss what is before them
+# stops only after more old lines than this in a row.
+_OLD_LINES = 50
 
 
 def _state_dir() -> Path:
@@ -112,7 +123,7 @@ def _epoch(value) -> Optional[float]:
     if isinstance(value, bool):
         return None
     if isinstance(value, (int, float)):
-        return float(value)
+        return float(value) if math.isfinite(value) else None
     if isinstance(value, datetime):
         return value.timestamp()
     try:
@@ -194,34 +205,46 @@ def _cost_of(rec: dict):
             return 0.0, "plan"
         if provenance == "local":
             return 0.0, "local"
-        if amount is None:
+        usd = _usd(amount)
+        if usd is None:
             return 0.0, "unknown"
-        return float(amount), "reported" if provenance == "provider_reported" else "estimated"
+        return usd, "reported" if provenance == "provider_reported" else "estimated"
     import usage_parsers
     provider = str(rec.get("provider") or "").lower()
     if provider == "ollama-local":
         return 0.0, "local"
     if provider not in usage_parsers.PER_TOKEN_PROVIDERS and not usage_parsers.paid_by_key(rec):
         return 0.0, "plan"
-    cost = rec.get("cost")
-    if cost is None:
-        return 0.0, "unknown"
+    usd = _usd(rec.get("cost"))
+    return (0.0, "unknown") if usd is None else (usd, "estimated")
+
+
+def _usd(value) -> Optional[float]:
+    """An amount of a line, None when it has none or a damaged one: unknown, never free."""
     try:
-        return float(cost), "estimated"
-    except (TypeError, ValueError):
-        return 0.0, "unknown"
+        usd = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return usd if math.isfinite(usd) else None
+
+
+def _tokens(value) -> int:
+    try:
+        return max(0, int(value or 0))
+    except (TypeError, ValueError, OverflowError):
+        return 0
 
 
 def _empty_day() -> dict:
     return {"turns": 0, "tokens_in": 0, "tokens_out": 0, "cost_usd": 0.0, "estimated": False, "plan_turns": 0,
-            "unpriced_turns": 0}
+            "unpriced_turns": 0, "asks": 0, "plan_asks": 0, "unpriced_asks": 0}
 
 
-def _add(bucket: dict, rec: dict) -> None:
-    usd, basis = _cost_of(rec)
+def _add(bucket: dict, rec: dict, cost: tuple) -> None:
+    usd, basis = cost
     bucket["turns"] += 1
-    bucket["tokens_in"] += max(0, int(rec.get("in") or 0))
-    bucket["tokens_out"] += max(0, int(rec.get("out") or 0))
+    bucket["tokens_in"] += _tokens(rec.get("in"))
+    bucket["tokens_out"] += _tokens(rec.get("out"))
     bucket["cost_usd"] += max(0.0, usd)
     if basis == "estimated" and usd > 0:
         bucket["estimated"] = True
@@ -245,11 +268,185 @@ def _last_chat(user_id: str) -> Optional[float]:
         return None
 
 
-def usage_for(user_ids=None, days: int = 7, *, last_used: bool = True) -> dict:
+def _marks(since) -> Optional[dict]:
+    """{account id: epoch} of the `since` of usage_for, None without one. An account whose mark is no time is left out:
+    which lines are its own cannot be told."""
+    if since is None:
+        return None
+    times = ((identity.clean_user_id(uid), _epoch(at)) for uid, at in since.items())
+    return {uid: at for uid, at in times if uid and at is not None}
+
+
+def _day_names(tz):
+    """fn(ts) -> "YYYY-MM-DD" in `tz`, "" for a time no calendar has. Kept per quarter of an hour, the smallest step
+    between two time zones."""
+    names: dict = {}
+
+    def name(ts: float) -> str:
+        quarter = ts // 900
+        if quarter not in names:
+            try:
+                names[quarter] = datetime.fromtimestamp(ts, tz).strftime("%Y-%m-%d")
+            except (ValueError, OverflowError, OSError):
+                names[quarter] = ""
+        return names[quarter]
+    return name
+
+
+def _first_day(path: Path, day_of) -> str:
+    """The day of the first line of a log that can be read, "" for a log without one. Raises OSError like
+    `_lines_backwards`."""
+    try:
+        fh = open(path, "rb")
+    except FileNotFoundError:
+        return ""
+    with fh:
+        for raw in iter(lambda: fh.readline(_CHUNK), b""):
+            try:
+                rec = json.loads(raw.decode("utf-8"))
+            except (ValueError, UnicodeDecodeError):
+                continue
+            ts = _epoch(rec.get("ts")) if isinstance(rec, dict) else None
+            if ts is not None and day_of(ts):
+                return day_of(ts)
+    return ""
+
+
+class _Usage:
+    """The sums of usage_for, fed with the lines of the log from the newest to the oldest.
+
+    An ask (one run of the AI, `who.ai_turn`) is counted on the day of its oldest line, and belongs to whom that line
+    belongs to, so it is settled at the end (`finish`)."""
+
+    def __init__(self, want: Optional[set], marks: Optional[dict]):
+        self.want, self.marks = want, marks
+        self.accounts = {uid: self._account() for uid in sorted(want or ())}
+        self.gone = {"days": {}, "total": _empty_day()}
+        self.asks: dict = {}          # (user_id, turn id) -> [entry, day, bases of its calls, group]
+        self._held: dict = {}         # the same key -> [(rec, who, ts, day)]: see `take`
+        self._events: set = set()
+        self._ai_turns: set = set()
+
+    @staticmethod
+    def _account() -> dict:
+        return {"days": {}, "total": _empty_day(), "last_used": None}
+
+    def _is_gone(self, uid: str, ts: float) -> bool:
+        if self.marks is None or uid == identity.OWNER_ID:
+            return False
+        return uid not in self.marks or ts < self.marks[uid]
+
+    def _entry(self, uid: str, ts: float) -> Optional[dict]:
+        """Where a line of this person and time is counted, None when nobody asked for it."""
+        if self._is_gone(uid, ts):
+            return self.gone
+        if self.want is not None and uid not in self.want:
+            return None
+        return self.accounts.setdefault(uid, self._account())
+
+    @staticmethod
+    def _key(uid: str, who: dict) -> Optional[tuple]:
+        turn = str(who.get("ai_turn") or "")[:40]
+        return (uid, turn) if turn else None
+
+    def take(self, rec: dict, ts: float, day: str) -> None:
+        """A line of the window."""
+        who = rec.get("who") if isinstance(rec.get("who"), dict) else {}
+        uid = identity.clean_user_id(who.get("user"))
+        if not uid or rec.get("event_kind") in ("cli_detail", "execution"):
+            return
+        gone = self._is_gone(uid, ts)
+        if not gone and self.want is not None and uid not in self.want:
+            return
+        # A replayed observation (the same request written again) is counted once: the newest copy, read first.
+        event_id = str(rec.get("event_id") or "")
+        if event_id:
+            if event_id in self._events:
+                return
+            self._events.add(event_id)
+        entry, key = self._entry(uid, ts), self._key(uid, who)
+        if key and self.marks and not gone and ts < self.marks.get(uid, 0) + _ASK_LOOKBACK_S:
+            # Soon after the account was made: an older line may show that the run is the earlier person's.
+            self._held.setdefault(key, []).append((rec, who, ts, day))
+            return
+        if gone and key:
+            self._release(key, entry)
+        self._count(entry, key, rec, who, ts, day)
+
+    def before(self, rec: dict, ts: float) -> None:
+        """A line from before the window: a run of the window that began there is not one of its asks."""
+        who = rec.get("who") if isinstance(rec.get("who"), dict) else {}
+        uid = identity.clean_user_id(who.get("user"))
+        key = self._key(uid, who) if uid else None
+        if key is None or (key not in self.asks and key not in self._held):
+            return
+        entry = self._entry(uid, ts)
+        self._release(key, entry)
+        self.asks[key][:2] = [entry, ""]
+
+    def open(self) -> bool:
+        """Whether a line from before the window can still change an ask."""
+        return bool(self.asks or self._held)
+
+    def _release(self, key: tuple, entry: dict) -> None:
+        for rec, who, ts, day in self._held.pop(key, ()):
+            self._count(entry, key, rec, who, ts, day)
+
+    def _count(self, entry: dict, key: Optional[tuple], rec: dict, who: dict, ts: float, day: str) -> None:
+        cost = _cost_of(rec)
+        bucket = entry["days"].setdefault(day, _empty_day())
+        _add(bucket, rec, cost)
+        _add(entry["total"], rec, cost)
+        group = who.get("group")
+        group = group[:200] if isinstance(group, str) else ""
+        if key is None:
+            self._ask(entry, day, {cost[1]}, group)
+        else:
+            ask = self.asks.setdefault(key, [entry, day, set(), group])
+            ask[0], ask[1] = entry, day
+            ask[2].add(cost[1])
+        if entry is self.gone:
+            return
+        ai_key, ai_turn = str(who.get("ai_account") or "")[:200], key[1] if key else ""
+        if ai_key and (not ai_turn or (day, ai_key, ai_turn) not in self._ai_turns):
+            # 2026-12-22: turns per AI account of the Models page, "<card>|<account id>" (ai_accounts.py): the calls
+            # (tool rounds) of one turn count once. A day with none has no such key.
+            if ai_turn:
+                self._ai_turns.add((day, ai_key, ai_turn))
+            per = bucket.setdefault("ai_accounts", {})
+            per[ai_key] = per.get(ai_key, 0) + 1
+        if entry["last_used"] is None or ts > entry["last_used"]:
+            entry["last_used"] = ts
+
+    @staticmethod
+    def _ask(entry: dict, day: str, bases: set, group: str) -> None:
+        bucket = entry["days"][day]
+        for b in (bucket, entry["total"]):
+            b["asks"] += 1
+            b["plan_asks"] += "plan" in bases and bases <= {"plan", "local"}
+            b["unpriced_asks"] += "unknown" in bases
+        if group:
+            per = bucket.setdefault("groups", {})
+            per[group] = per.get(group, 0) + 1
+
+    def finish(self) -> None:
+        for key in list(self._held):
+            self._release(key, self.accounts[key[0]])
+        for entry, day, bases, group in self.asks.values():
+            if day:
+                self._ask(entry, day, bases, group)
+        for entry in [self.gone, *self.accounts.values()]:
+            for bucket in [entry["total"], *entry["days"].values()]:
+                bucket["cost_usd"] = round(bucket["cost_usd"], 6)
+            entry["days"] = dict(sorted(entry["days"].items()))
+
+
+def usage_for(user_ids=None, days: int = 7, *, last_used: bool = True, since=None) -> dict:
     """Usage of the given accounts over the last `days` days (today included, clamped to 1..90), from usage-events.jsonl.
 
     {"from": "YYYY-MM-DD", "to": "YYYY-MM-DD", "accounts": {user_id: {"days": {day: {...}}, "total": {...},
-    "last_used": epoch seconds or None}}}. Each day and the total hold `turns` (model calls recorded; an API engine
+    "last_used": epoch seconds or None}}, "log_from": "YYYY-MM-DD" or "", "readable": bool}. Each day and the total hold
+    `turns` (model calls recorded; an API engine
     records one per tool round), `tokens_in`, `tokens_out`, `cost_usd`, `estimated` (true when any of that cost is
     Javis's own estimate from its price table, not a bill), `plan_turns` (calls on a subscription plan: no cost per
     call to the owner, so 0 here) and `unpriced_turns` (API calls of a model missing from the price table, cost
@@ -259,68 +456,74 @@ def usage_for(user_ids=None, days: int = 7, *, last_used: bool = True) -> dict:
     line in the window and its newest chat. Every
     account asked for has an entry, even with no use. `user_ids` None gives every account seen in the window. Days
     follow the configured time zone. `last_used=False` leaves the chats unasked, for a caller that only wants the
-    numbers. Never raises: a log that cannot be read gives {"from": "", "to": "", "accounts": {}}."""
+    numbers.
+
+    2027-01-02: `asks` counts runs of the AI for the person, each once, on the day it began, however many calls it made
+    (`who.ai_turn`; a line without that id is one ask, as is every line of the owner's own chats). `plan_asks` of them
+    ran on a subscription plan only, `unpriced_asks` hold a call whose cost is unknown. A day also holds `groups`,
+    {team id: asks}, for answers in group chats. A run that began before the window leaves its calls in it and no ask.
+    `log_from` is the day of the first line of the whole log, "" when it has none.
+
+    `since` {user_id: time} says from when on an account's lines are its own (ids are given out again): older ones are
+    not counted for it. The answer then also has "gone": {"days", "total"}, the sum of those lines and of every account
+    `since` does not name (or names without a time), whoever was asked for, never the owner's. With `since` a line's day
+    is read from its time in the zone configured now; without it, the day written when it was made.
+
+    Never raises: a log that cannot be read gives {"from": "", "to": "", "accounts": {}, "log_from": "",
+    "readable": False}. No log at all is an empty one, readable."""
     try:
         import localefmt
         days = max(1, min(int(7 if days is None else days), MAX_USAGE_DAYS))
-        want = _wanted(user_ids)
-        today = localefmt.now().date()
-        first_day = (today - timedelta(days=days - 1)).strftime("%Y-%m-%d")
-        start = datetime.combine(today - timedelta(days=days - 1), datetime.min.time(),
-                                 tzinfo=localefmt.tz()).timestamp()
-        accounts = {uid: {"days": {}, "total": _empty_day(), "last_used": None} for uid in sorted(want or ())}
-        seen_events = set()
-        seen_turns = set()
-        if want is None or want:
-            for rec in _records_backwards([_state_dir() / "usage-events.jsonl"]):
-                ts = _epoch(rec.get("ts"))
-                if ts is None:
-                    continue
-                if ts < start:
-                    if ts < start - _ORDER_SLACK_S:
-                        break
-                    continue
-                who = rec.get("who") if isinstance(rec.get("who"), dict) else {}
-                uid = identity.clean_user_id(who.get("user"))
-                if not uid or (want is not None and uid not in want):
-                    continue
-                if rec.get("event_kind") in ("cli_detail", "execution"):
-                    continue
-                # A replayed observation (the same request written again) is counted once: the newest copy, read first.
-                event_id = rec.get("event_id")
-                if event_id:
-                    if event_id in seen_events:
-                        continue
-                    seen_events.add(event_id)
-                day = str(rec.get("day") or "")[:10] or datetime.fromtimestamp(ts, localefmt.tz()).strftime("%Y-%m-%d")
-                if day < first_day:
-                    continue
-                entry = accounts.setdefault(uid, {"days": {}, "total": _empty_day(), "last_used": None})
-                bucket = entry["days"].setdefault(day, _empty_day())
-                _add(bucket, rec)
-                ai_key = str(who.get("ai_account") or "")[:200]
-                ai_turn = str(who.get("ai_turn") or "")[:40]
-                if ai_key and (not ai_turn or (day, ai_key, ai_turn) not in seen_turns):
-                    # 2026-12-22: turns per AI account of the Models page, "<card>|<account id>" (ai_accounts.py): the
-                    # calls (tool rounds) of one turn count once. A day with none has no such key.
-                    if ai_turn:
-                        seen_turns.add((day, ai_key, ai_turn))
-                    per = bucket.setdefault("ai_accounts", {})
-                    per[ai_key] = per.get(ai_key, 0) + 1
-                _add(entry["total"], rec)
-                if entry["last_used"] is None or ts > entry["last_used"]:
-                    entry["last_used"] = ts
-        for uid, entry in accounts.items():
+        want, marks = _wanted(user_ids), _marks(since)
+        tz, today = localefmt.tz(), localefmt.now().date()
+        first, last = (today - timedelta(days=days - 1)).strftime("%Y-%m-%d"), today.strftime("%Y-%m-%d")
+        start = datetime.combine(today - timedelta(days=days - 1), datetime.min.time(), tzinfo=tz).timestamp()
+        path, day_of, usage = _state_dir() / "usage-events.jsonl", _day_names(tz), _Usage(want, marks)
+        if want is None or want or marks is not None:
+            _scan_usage(path, usage, start, first, last, day_of)
+        usage.finish()
+        for uid, entry in usage.accounts.items():
             chat = _last_chat(uid) if last_used else None
+            if chat is not None and marks is not None and usage._is_gone(uid, chat):
+                chat = None
             if chat is not None and (entry["last_used"] is None or chat > entry["last_used"]):
                 entry["last_used"] = chat
             if entry["last_used"] is not None:
                 entry["last_used"] = int(entry["last_used"])
-            for bucket in [entry["total"], *entry["days"].values()]:
-                bucket["cost_usd"] = round(bucket["cost_usd"], 6)
-            entry["days"] = dict(sorted(entry["days"].items()))
-        return {"from": first_day, "to": today.strftime("%Y-%m-%d"), "accounts": accounts}
+        out = {"from": first, "to": last, "accounts": usage.accounts, "log_from": "", "readable": True}
+        if marks is not None:
+            out["gone"] = usage.gone
+        try:
+            out["log_from"] = _first_day(path, day_of)
+        except OSError:
+            out["readable"] = False
+        return out
     except Exception as e:  # noqa: BLE001
         print(f"[account activity] usage: {type(e).__name__}: {e}", file=__import__("sys").stderr)
-        return {"from": "", "to": "", "accounts": {}}
+        return {"from": "", "to": "", "accounts": {}, "log_from": "", "readable": False}
 
+
+def _scan_usage(path: Path, usage: _Usage, start: float, first: str, last: str, day_of) -> None:
+    """Feed `usage` the lines of the window from `start` on (days `first` to `last`), and as many before it as can hold
+    the start of a run."""
+    by_time = usage.marks is not None
+    old = 0                             # lines before the window in a row
+    for rec in _records_backwards([path]):
+        ts = _epoch(rec.get("ts"))
+        if ts is None:
+            continue
+        if ts < start:
+            old += 1
+            if (ts < start - _ORDER_SLACK_S and old > (_OLD_LINES if by_time else 0)
+                    and (ts < start - _ASK_LOOKBACK_S or not usage.open())):
+                break
+            usage.before(rec, ts)
+            continue
+        old = 0
+        day = (day_of(ts) if by_time else str(rec.get("day") or "")[:10]) or day_of(ts)
+        if not day or (by_time and day > last):
+            continue                    # no time a calendar has, or a clock that was ahead
+        if day < first:
+            usage.before(rec, ts)
+            continue
+        usage.take(rec, ts, day)

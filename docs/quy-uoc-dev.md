@@ -1161,6 +1161,13 @@ Chỉ chủ máy đọc được chat của một người, mỗi lần đọc �
     ký tính 0 (`plan_turns`), không lấy con số "tương đương" Claude Code báo; model không có trong bảng giá đếm vào
     `unpriced_turns`. Một yêu cầu ghi lại hai lần (cùng `event_id`) chỉ đếm một; dòng `cli_detail`, `execution` và dòng
     không nêu người bị bỏ. Ngày theo múi giờ đã đặt, tối đa 90 ngày.
+    Từ 2027-01-02, `ctx.usage_for(user_ids=None, days=7, since=None, last_used=True)`: thêm `asks` (lượt AI: một lần chạy
+    là một, dù gọi model nhiều lần; dòng không có `who.ai_turn` tính mỗi dòng một lượt), `plan_asks`, `unpriced_asks`, và
+    `groups` (`{mã nhóm: lượt}`) trong ngày có trả lời ở nhóm. Lượt qua nửa đêm tính cho ngày nó bắt đầu. Câu trả lời có
+    thêm `log_from` (ngày đầu của nhật ký) và `readable`: False là không đọc được, đừng hiện số 0. `since`
+    (`{tài khoản: thời điểm lập}`): dòng cũ hơn mốc là của người trước dùng cùng mã, gộp vào `gone` cùng các mã không có
+    trong `since`, không bao giờ gồm chủ. Có `since` thì ngày tính lại theo múi giờ đang đặt. Gọi từ luồng phụ. Test:
+    `tests/python/test_activity_usage.py`.
   - Cả hai đọc file từ cuối lên và dừng ở đầu khung giờ (`_lines_backwards`, chừa `_ORDER_SLACK_S` cho dòng ghi lệch),
     nên lịch sử dài không tốn gì. Hợp đồng plugin (`plugin_api.contract()["activity"]`) ghi các khoá này.
 - **Chủ xem như một người** (`server/view_as.py`, route ở `server/routes/view_as.py`, lớp `owner`, route tự kiểm chủ

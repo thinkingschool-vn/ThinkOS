@@ -160,7 +160,10 @@ def contract() -> dict:
         # C10 (2026-12-20): what `ctx.connection_audit` and `ctx.usage_for` return (account_activity.py).
         "activity": {"audit_keys": list(account_activity.AUDIT_KEYS),
                      "usage_keys": list(account_activity.USAGE_KEYS),
-                     "usage_account_keys": list(account_activity.USAGE_ACCOUNT_KEYS)},
+                     "usage_account_keys": list(account_activity.USAGE_ACCOUNT_KEYS),
+                     # 2027-01-02: what a day holds only when there is some, and the keys around the accounts.
+                     "usage_day_keys": list(account_activity.USAGE_DAY_KEYS),
+                     "usage_answer_keys": list(account_activity.USAGE_ANSWER_KEYS)},
     }
 
 
@@ -194,7 +197,7 @@ def broken_promises(stored: dict, now: dict) -> list:
             elif after[:len(before)] != before:
                 out.append(f"{group}.{name}: parameters changed from {before} to {after}")
     act, act_now = stored.get("activity") or {}, now.get("activity") or {}
-    for key in ("audit_keys", "usage_keys", "usage_account_keys"):
+    for key in ("audit_keys", "usage_keys", "usage_account_keys", "usage_day_keys", "usage_answer_keys"):
         gone("activity " + key[:-1].replace("_", " "), act.get(key), act_now.get(key))
     a, b = stored.get("access") or {}, now.get("access") or {}
     gone("access question key", a.get("question_keys"), b.get("question_keys"))

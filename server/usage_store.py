@@ -187,9 +187,10 @@ def _brain_label(raw) -> str:
 
 
 def who() -> dict:
-    """{"user", "brain", "conversation", "channel", "group", "ai_account"} of the turn running now, only the keys it has.
-    {} outside a turn. `group`: the team chat with people it answers in (group_turn.py). `ai_account` is
-    "<card>|<account id>" of a person's turn (ai_accounts.track).
+    """{"user", "brain", "conversation", "channel", "group", "ai_account", "ai_turn"} of the turn running now, only the
+    keys it has. {} outside a turn. `group`: the team chat with people it answers in (group_turn.py). `ai_account` is
+    "<card>|<account id>" of a person's turn (ai_accounts.track), `ai_turn` the id of that turn: every line of a person
+    who is not the owner has it, so one answer counts once however many calls (tool rounds) it made.
     Never raises."""
     try:
         import identity
@@ -218,9 +219,11 @@ def who() -> dict:
         ai_key = ai_accounts.current_key()[:200]   # the AI account a person's turn runs on (2026-12-22)
         if ai_key:
             out["ai_account"] = ai_key
+        # The owner's turns are not tracked: inside somebody's box they would all look like one.
+        if ai_key or (user and user != identity.OWNER_ID):
             turn_id = ai_accounts.current_turn()[:40]
             if turn_id:
-                out["ai_turn"] = turn_id      # one turn per account, however many calls (tool rounds) it made
+                out["ai_turn"] = turn_id
         return out
     except Exception:  # noqa: BLE001
         return {}

@@ -644,15 +644,19 @@ class PluginContext:
         import account_activity
         return account_activity.connection_audit(user_ids, since, limit)
 
-    def usage_for(self, user_ids=None, days: int = 7) -> dict:
+    def usage_for(self, user_ids=None, days: int = 7, since=None, last_used: bool = True) -> dict:
         """Per account per day model calls, tokens and cost over the last `days` days (1 to 90), with `last_used`:
         {"from", "to", "accounts": {id: {"days": {day: {...}}, "total": {...}, "last_used"}}}. `cost_usd` is Javis's
         estimate from its price table (`estimated`) for API models and 0 for subscription plans (`plan_turns`).
+        2027-01-02: each day and the total also count `asks` (runs of the AI, however many calls each made), and the
+        answer says `log_from` (first day of the log) and `readable`. `since` {id: time}: only lines from that time on
+        are the account's; the others, and those of ids it does not name, are summed in `gone`. `last_used=False` leaves
+        the chats unasked. account_activity.usage_for has the whole shape. Blocking: call it from a thread.
         Only for a bundled plugin or a plugin of an installed pack."""
         if self.source not in ("bundled", "pack"):
             raise PermissionError("only a bundled plugin or a plugin of an installed pack may read usage")
         import account_activity
-        return account_activity.usage_for(user_ids, days)
+        return account_activity.usage_for(user_ids, days, last_used=last_used, since=since)
 
     def cloud_code(self) -> str:
         """The activation code the owner saved on the Javis Store for paid packs (the token of packs_fetch.CLOUD_HOST), or "".

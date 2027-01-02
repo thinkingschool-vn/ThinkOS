@@ -142,7 +142,9 @@
   ],
   "usage_for": [
    "user_ids=",
-   "days="
+   "days=",
+   "since=",
+   "last_used="
   ]
  },
  "context_attributes": [
@@ -403,12 +405,27 @@
    "cost_usd",
    "estimated",
    "plan_turns",
-   "unpriced_turns"
+   "unpriced_turns",
+   "asks",
+   "plan_asks",
+   "unpriced_asks"
   ],
   "usage_account_keys": [
    "days",
    "total",
    "last_used"
+  ],
+  "usage_day_keys": [
+   "ai_accounts",
+   "groups"
+  ],
+  "usage_answer_keys": [
+   "from",
+   "to",
+   "accounts",
+   "log_from",
+   "readable",
+   "gone"
   ]
  }
 }
