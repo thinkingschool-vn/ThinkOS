@@ -220,10 +220,10 @@
     modal.addEventListener("click", function (e) { if (e.target === modal) close(); });
     // Nut Back cua dien thoai (va cu vuot canh man hinh) phai dong trinh sua, khong phai thoat
     // ca app. Truoc day khong co nhanh nay nen nguoi dung bam Back la bay ra khoi Javis - mot
-    // duong "lui" ma khong ai muon. Ca app khong dung History API o cho nao khac, nen chen mot
-    // buoc o day khong dam vao dieu huong nao.
-    window.addEventListener("popstate", function () {
-      if (!isOpen()) return;
+    // duong "lui" ma khong ai muon.
+    // 2027-01-02: a Back that ends on our own step closed a layer above (the notices, a picture): the file stays.
+    window.addEventListener("popstate", function (e) {
+      if (!isOpen() || (e.state && e.state.jvfe)) return;
       daDayLichSu = false;      // buoc vua bi go chinh la buoc minh chen
       close();
     });
@@ -273,7 +273,8 @@
     modal.classList.add("open");
     document.body.classList.add("jvfe-open");
     if (!daDayLichSu) {
-      try { history.pushState({ jvfe: 1 }, ""); daDayLichSu = true; } catch (e) {}
+      // A step left by a reload with a file open is taken over, or one Back would end on it.
+      try { if (!(history.state && history.state.jvfe)) history.pushState({ jvfe: 1 }, ""); daDayLichSu = true; } catch (e) {}
     }
   }
   // This file and editor-bar.js are the lazy group "editor" (2026-11-30), editor-bar.js first, so the shared toolbar is
