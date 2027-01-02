@@ -5187,6 +5187,8 @@ def _note_signin_lost(provider: str, account: str = None, now: float = None, tex
     if first:
         print(f"[routing] {prov} lost its sign-in: turns use the next card for {int(signin_loss.RETRY_S)} s",
               file=sys.stderr)
+    if prov == "grok-cli":
+        connect_health.engine_refused(prov)     # no other account of the card can run; Claude's engine says it itself
     if now - float(_SIGNED_OUT_TOLD.get(prov, 0) or 0) < SIGNED_OUT_NOTICE_EVERY_S:
         return
     _SIGNED_OUT_TOLD[prov] = now
@@ -9721,6 +9723,7 @@ def grok_login_poll():
     if d.get("connected") and _GROK_MAIN_LOGIN_PENDING:
         _GROK_MAIN_LOGIN_PENDING = False
         _plan_main_signed_in("grok-cli")
+        connect_health.engine_reconnected("grok-cli")
     return d
 
 
@@ -9745,6 +9748,7 @@ async def grok_logout():
         await asyncio.to_thread(_drop)
     except Exception as e:  # noqa: BLE001 - the logout itself already happened
         print(f"[routing] grok logout: {type(e).__name__}: {e}", file=sys.stderr)
+    await asyncio.to_thread(connect_health.engine_reconnected, "grok-cli")     # asks the sign-in file again
     return out
 
 
@@ -9808,6 +9812,16 @@ async def routing_retry(provider: str = Form(...)):
     return {"ok": True, "lifted": await asyncio.to_thread(_clear_pin_limit, provider)}
 
 
+def _grok_light(check: dict) -> None:
+    """The light after "Check again" on the Grok card, which is a real run of account 1."""
+    if check.get("ok"):
+        connect_health.engine_run_ok("grok-cli")
+    elif check.get("refused") and not [a for a in plan_accounts.usable(cfgmod.read_settings().get("model") or {},
+                                                                      "grok-cli") if a["id"] != plan_accounts.MAIN]:
+        connect_health.engine_refused("grok-cli", *(
+            ["Tài khoản Grok này không có quyền dùng Grok Build."] if check["refused"] == "plan" else []))
+
+
 @app.post("/grok/check")
 async def grok_check(brain: str = "brain"):
     """Chạy thử MỘT lượt thật, VÀ soát lại xem hub MCP đã vào cấu hình của `grok` chưa.
@@ -9827,6 +9841,7 @@ async def grok_check(brain: str = "brain"):
     except Exception as e:
         print(f"[grok check] ghi cấu hình MCP: {e}", file=__import__('sys').stderr)
     d = await asyncio.to_thread(grok_cli.kiem_tra_nhanh)
+    await asyncio.to_thread(_grok_light, d)
     try:
         mcp = grok_cli.trang_thai_mcp(root)
         mcp["hub_bat"] = _hub_enabled()

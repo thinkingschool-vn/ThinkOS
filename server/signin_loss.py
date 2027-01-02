@@ -28,7 +28,7 @@ _PATTERNS = (
     "401 unauthorized", "token_invalidated", "token has been invalidated", "sign in again", "signing in again",
     "refresh token has expired", "refresh token was revoked",
     # Grok Build
-    "not authenticated",
+    "not authenticated", "grok cli chưa đăng nhập",     # the second: Javis's own sentence (grok_cli._doi_su_kien)
     # Antigravity CLI (antigravity_cli._la_loi_chua_dang_nhap; with no session it opens its sign-in menu instead)
     "not signed in", "login required", "unauthenticated", "select login method",
     # Javis's own sentences for a ChatGPT turn with no usable token (engine.py, the bot paths in main.py)

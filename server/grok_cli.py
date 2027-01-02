@@ -76,6 +76,7 @@ from typing import AsyncIterator, Optional
 import child_env
 import localefmt
 import own_writes
+import signin_loss
 from claude_cli import _home_dir, _no_window, _yield_cpu, find_binary
 
 try:                       # Python 3.11+ có sẵn; đọc TOML, KHÔNG ghi được.
@@ -1625,6 +1626,9 @@ class GrokCLI:
             chan = chan2
 
         if text:
+            if not da_loi and not signin_loss.is_signin_answer(text):
+                import connect_health       # not at the top: it pulls in the connection stores
+                connect_health.engine_run_ok("grok-cli")
             yield {"type": "final", "content": text}
         elif not da_loi:
             yield {"type": "error", "content": self._loi_trong(chan)}
@@ -2036,18 +2040,21 @@ def kiem_tra_nhanh(timeout: float = 30.0) -> dict:
         return {"ok": False, "error": f"{type(e).__name__}: {e}"}
     if r.returncode != 0:
         loi = (r.stderr or r.stdout or "").strip()
-        l = loi.lower()
+        l, refused = loi.lower(), ""
         if "xai_api_key" in l or "not authenticated" in l or "unauthorized" in l:
+            refused = "signin"
             loi = localefmt.chu("Chưa đăng nhập. Bấm \"Đăng nhập\" trên thẻ này, hoặc chạy "
                                 "`grok login --device-auth`.",
                                 "Not signed in. Click \"Sign in\" on this card, or run "
                                 "`grok login --device-auth`.")
         elif "subscription" in l or "not eligible" in l or "forbidden" in l:
+            refused = "plan"
             loi = localefmt.chu("Tài khoản đăng nhập không có quyền dùng Grok Build. Nó đi kèm gói SuperGrok "
                                 "hoặc X Premium+, không phải cứ có API key là chạy được.",
                                 "The signed-in account has no access to Grok Build. It comes with a SuperGrok "
                                 "or X Premium+ plan; an API key alone is not enough.")
-        return {"ok": False, "error": loi[:400] or localefmt.chu(f"Thoát mã {r.returncode}", f"Exit code {r.returncode}")}
+        return {"ok": False, "refused": refused,
+                "error": loi[:400] or localefmt.chu(f"Thoát mã {r.returncode}", f"Exit code {r.returncode}")}
     tho = (r.stdout or "").strip()
     try:
         d = json.loads(tho or "{}")

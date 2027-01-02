@@ -68,6 +68,8 @@ _EN = {
     "Phiên đăng nhập Claude Code đã hết hạn và không tự làm mới được.":
         "The Claude Code session has expired and could not refresh itself.",
     "Chưa kết nối ChatGPT (OAuth).": "ChatGPT (OAuth) is not connected.",
+    "Chưa đăng nhập Grok Build trên máy này.": "Grok Build is not signed in on this machine.",
+    "Tài khoản Grok này không có quyền dùng Grok Build.": "This Grok account has no access to Grok Build.",
     "Token dài hạn của Claude đã hết hạn.": "The long-lived Claude token has expired.",
     "Đang khởi động (lần chạy đầu có thể phải tải gói cài đặt) - chưa phải lỗi. Chờ một lát rồi "
     "bấm Kiểm tra.":
@@ -431,11 +433,13 @@ _ENGINE_AUTH_PATTERNS = ("failed to authenticate", "oauth session expired",
 ENGINE_FIX = {
     "claude": "Vào trang Models để kết nối lại.",
     "codex": "Vào trang Models để kết nối lại ChatGPT.",
+    "grok-cli": "Vào trang Models để đăng nhập lại Grok.",
 }
 ENGINE_FIX_DEFAULT = "Vào trang Models để kết nối và sử dụng ThinkOS."
 ENGINE_FIX_EN = {
     "claude": "Go to the Models page to reconnect.",
     "codex": "Go to the Models page to reconnect ChatGPT.",
+    "grok-cli": "Go to the Models page to sign in to Grok again.",
 }
 ENGINE_FIX_DEFAULT_EN = "Go to the Models page to connect and use ThinkOS."
 
@@ -564,8 +568,13 @@ def flag_engine_auth_error(name, raw) -> bool:
                 return True
         except Exception as e:  # noqa: BLE001 - the light below still tells the owner
             print(f"[engine health] login to token: {type(e).__name__}: {e}", file=sys.stderr)
-    _set_engine(name, False, "Hết phiên đăng nhập (phát hiện khi chạy).", "run")
+    engine_refused(name)
     return True
+
+
+def engine_refused(name, message: str = "Hết phiên đăng nhập (phát hiện khi chạy).") -> None:
+    """A real run was refused. For a caller that already read the error itself (Grok Build: main._note_signin_lost)."""
+    _set_engine(name, False, message, "run")
 
 
 def engine_run_ok(name) -> None:
@@ -702,6 +711,8 @@ def probe_engines() -> None:
                             "" if ok else "Chưa kết nối ChatGPT (OAuth).", "probe")
         except Exception:
             pass
+    if "grok-cli" in live:
+        _probe_grok()
     if "claude" not in live:
         return
     # Gói Claude Code chạy bằng API KEY (chọn ở trang Models) thì không có "phiên đăng nhập
@@ -735,6 +746,23 @@ def probe_engines() -> None:
     if ok and cur.get("source") == "run" and not cur.get("ok"):
         return   # đèn đỏ do lượt chạy thật - chờ engine_run_ok tắt, probe không đè
     _set_engine("claude", ok, msg, "probe")
+
+
+def _probe_grok() -> None:
+    """Grok Build keeps its sign-in in a file: read it, never start `grok`. What a real run said weighs more, both ways:
+    the file stays after the session died, and a CLI that renamed its file still answers."""
+    if (_engines.get("grok-cli") or {}).get("source") == "run":
+        return
+    try:
+        import config as _cfg
+        import grok_cli
+        import plan_accounts
+        ok = bool(grok_cli.auth_status().get("connected")
+                  or plan_accounts.usable(_cfg.read_settings().get("model") or {}, "grok-cli"))
+    except Exception as e:  # noqa: BLE001 - unknown is not signed out
+        print(f"[engine health] grok: {type(e).__name__}: {e}", file=sys.stderr)
+        return
+    _set_engine("grok-cli", ok, "" if ok else "Chưa đăng nhập Grok Build trên máy này.", "probe")
 
 
 def engine_reconnected(name) -> None:
