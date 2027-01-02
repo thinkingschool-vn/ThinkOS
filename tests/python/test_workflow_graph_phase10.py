@@ -736,33 +736,15 @@ def test_kanban_surfaces_an_agent_escalation_too(tmp_path):
     assert needs_input is True and "repeated_failure_signature" in result
 
 
-def test_studio_asks_for_the_code_of_the_run_it_shows():
-    """The drawer's button approves the one wait of the one run it was drawn for: the page reads it by run id."""
+def test_studio_says_where_to_approve():
+    """Approving has one place, the card on Today and in the workflow's chat; the drawer only points there."""
     from pathlib import Path
 
     studio = (Path(__file__).resolve().parents[2] / "dashboard" / "studio.js").read_text(
         encoding="utf-8")
     block = studio.split('d.type === "wait_user"', 1)[1].split("} else if", 1)[0]
-    assert "JavisWorkflowApproval.load" in block and "d.run_id" in block
-    assert "d.code" not in studio
-    assert 't("studio.wait_warn")' in block, "phải cảnh báo trước khi bấm"
-    handler = studio.split("/workflows/resume", 1)[0][-600:]
-    for field in ("task_id", "node", "code"):
-        assert field in handler, field
-
-
-def test_resume_endpoint_refuses_a_task_it_cannot_resume(tmp_path, monkeypatch):
-    """Task không tồn tại thì báo lỗi rõ, không im lặng chạy gì cả."""
-    import main
-
-    async def go():
-        return [x async for x in main.execute_workflow_resume(
-            "brain", "demo", "khong-co-task", "w", "ABC123")]
-
-    monkeypatch.setattr(main, "load_workflow_graph",
-                        lambda b, s: wg.compile_workflow(LEGACY, "demo"))
-    events = asyncio.run(go())
-    assert events and events[0]["type"] == "error"
+    assert 't("wfa.on_today")' in block
+    assert "d.code" not in studio and "/workflows/resume" not in studio
 
 
 def test_main_capability_runner_refuses_a_write_before_approval(tmp_path, monkeypatch):

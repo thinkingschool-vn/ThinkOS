@@ -82,6 +82,8 @@ async def step(node, _prompt, *_a, **_k):
 async def discover(*_a, **_k):
     async def mail_send(args):
         steps.append("gui")
+        if "gui" in gate:
+            await gate["gui"].wait()
         return "đã gửi " + args["to"]
 
     async def broken(_args):
@@ -167,7 +169,7 @@ async def main_flow(one):
           and live[0]["node"] == "duyet" and "code" not in live[0], live)
     w = (await waits(one, session_id=sid))[0]
     check("after a reload the page reads the step, its question and the draft to approve", w["run_id"] == run["id"] and w["node"] == "duyet"
-          and w["prompt"] == "Duyệt bài này nhé" and w["content"] == "Xong soan" and w["name"] == "Đăng bài" and len(w["code"]) >= 20, w)
+          and w["prompt"] == "Duyệt bài này nhé" and w["inputs"] == [{"step": "soan", "text": "Xong soan"}] and w["name"] == "Đăng bài" and len(w["code"]) >= 20, w)
     r = await one.get("/workflows/approval", params={"brain": B, "run_id": run["id"]}, headers=PAGE)
     check("the same by run id, kept by no cache", r.json()["waiting"] == [w] and r.headers["cache-control"] == "no-store", r.text)
     check("another chat, another brain: none", await waits(one, session_id="khac") == []
@@ -202,8 +204,6 @@ async def main_flow(one):
     before = row(run["id"])
     late = await decide(one, w)
     check("during the step: refused as already decided", late.status_code == 409 and late.json()["code"] == "already_decided" and bool(late.json()["error"]), late.text)
-    evs = await drain(main.execute_workflow_resume(B, SLUG, w["task_id"], w["node"], w["code"]))
-    check("the other way in is refused too, and starts nothing", [e["type"] for e in evs] == ["error"] and evs[0].get("refused") == "already_decided", evs)
     check("stopping it is refused too", (await decide(one, w, decision="stop")).status_code == 409)
     check("the running record is untouched", row(run["id"]) == before and runs.lay(run["id"])["status"] == "running")
     used = w["code"]
@@ -216,7 +216,7 @@ async def main_flow(one):
     # ───────────── the next wait: an outside tool ─────────────
     w = (await waits(one, run_id=run["id"]))[0]
     check("it stops at the next step, with a new code and what the tool is given", w["node"] == "gui" and w["tool"] == "mail_send"
-          and "khach@vidu.com" in w["arguments"] and "Lịch khai giảng" in w["arguments"] and w["content"] == "Xong dang" and "gui" not in steps, w)
+          and "khach@vidu.com" in w["arguments"] and "Lịch khai giảng" in w["arguments"] and [x["text"] for x in w["inputs"]] == ["Xong dang"] and "gui" not in steps, w)
     check("the first code opens nothing any more", (await decide(one, w, code=used)).status_code == 409)
     check("approve", (await decide(one, w)).json() == {"ok": True})
     await settled()
@@ -274,6 +274,15 @@ async def main_flow(one):
     await decide(one, w)
     await settled()
     check("approving it does not repeat the one that failed", steps.count("hong") == 1 and "z" in steps, steps)
+    check("the run is recorded as failed, by the name of its step", runs.lay(two["id"])["status"] == "error" and "hong" not in runs.lay(two["id"])["output"]
+          and '"a"' in runs.lay(two["id"])["error"], runs.lay(two["id"]))
+    check("and the owner is told that it failed", '"a"' in told[-1][1] and "Đã chạy xong" not in told[-1][1], told[-1])
+    sid = new_chat(TWO)
+    two, _ = await start(slug=TWO, sid=sid)
+    for _ in range(2):
+        await decide(one, (await waits(one, run_id=two["id"]))[0])
+        await settled()
+    check("a chat says it too", "không xong" in words(sid)[-1] and runs.lay(two["id"])["status"] == "error", words(sid)[-2:])
 
     # ───────────── the workflow was edited while it waited ─────────────
     edited, _ = await start(sid=new_chat())
@@ -285,6 +294,10 @@ async def main_flow(one):
     check("approving is refused", r.status_code == 409 and r.json()["code"] == "workflow_revision_mismatch" and runs.lay(edited["id"])["status"] == "waiting", r.text)
     check("stopping works", (await decide(one, w, decision="stop")).status_code == 200)
     (BR / "workflows" / f"{SLUG}.md").write_text(FLOW, encoding="utf-8", newline="\n")
+
+
+def busy(_task_id):
+    raise sqlite3.OperationalError("database is locked")
 
 
 async def restarts(one):
@@ -310,19 +323,59 @@ async def restarts(one):
     main._PROCESS_STARTED = was
     for x in (run, alone):
         check("the run is closed as cut short", runs.lay(x["id"])["status"] == "error" and bool(runs.lay(x["id"])["error"]), runs.lay(x["id"]))
-    check("its chat says the approved step may have been done", "đã duyệt" in words(sid)[-1].lower(), words(sid))
+    check("its chat says that the work may have been done, without naming the finished approval as what ran", "có thể đã xong" in words(sid)[-1]
+          and "duyet" not in words(sid)[-1], words(sid))
     check("the one without a chat is reported to the owner", len(told) == 1 and "Đăng bài" in told[0][1], told)
     before = row(run["id"])
     for w in ws:
         r = await decide(one, w)
         check("the code is dead", r.status_code == 409 and r.json()["code"] == "not_waiting", r.text)
-    evs = await drain(main.execute_workflow_resume(B, SLUG, ws[0]["task_id"], "duyet", ws[0]["code"]))
-    check("for every way in", evs[0].get("refused") == "not_waiting" and row(run["id"]) == before and steps.count("dang") == n + 2, evs)
+    check("and nothing ran on it", row(run["id"]) == before and steps.count("dang") == n + 2)
     check("a run that only waited is still there", [x["node"] for x in await waits(one, run_id=untouched["id"])] == ["duyet"])
     for j in jobs:
         j.cancel()
     await settled()
     gate.clear()
+    # At the approved step itself: that one is named.
+    sid = new_chat()
+    run, _ = await start(sid=sid)
+    await decide(one, (await waits(one, run_id=run["id"]))[0])
+    await settled()
+    gate["gui"], k = asyncio.Event(), steps.count("gui")
+    await decide(one, (await waits(one, run_id=run["id"]))[0])
+    await until(lambda: steps.count("gui") == k + 1)
+    jobs, main._PROCESS_STARTED = list(main._APPROVED_RUNS), time.time() + 1
+    await main._close_cut_workflow_runs()
+    main._PROCESS_STARTED = was
+    check("cut at the step that was approved: the chat names it", '"gui" bạn đã duyệt' in words(sid)[-1], words(sid)[-1])
+    for j in jobs:
+        j.cancel()
+    await settled()
+    gate.clear()
+    n = steps.count("dang") - 2
+
+    # ───────────── Stop, and a page that goes away, during an approved step ─────────────
+    sid = new_chat()
+    run, _ = await start(sid=sid)
+    gate["dang"] = asyncio.Event()
+    await decide(one, (await waits(one, run_id=run["id"]))[0])
+    await until(lambda: steps.count("dang") == n + 3)
+    main._CHAT_RUNTIME.cancel_session(sid)
+    gate.pop("dang").set()
+    await settled()
+    check("Stop ends the run at that step: nothing after it starts", runs.lay(run["id"])["status"] == "error" and await waits(one, run_id=run["id"]) == []
+          and "dừng" in words(sid)[-1].lower() and main._get_workflow_canary(B).load_state(run["task_id"])["status"] == "RUNNING", (main._get_workflow_canary(B).load_state(run["task_id"]), steps[-4:]))
+    run, _ = await start(sid=new_chat())
+    w = (await waits(one, run_id=run["id"]))[0]
+    gate["dang"] = asyncio.Event()
+    claim, _why = main._claim_approval(runs.lay(run["id"]), "duyet", w["code"])
+    stream = main._approved_events(claim)
+    while (await stream.__anext__())["type"] != "step_start":
+        pass
+    await stream.aclose()
+    gate.pop("dang").set()
+    await asyncio.sleep(0.05)
+    check("its stream is closed: the same", runs.lay(run["id"])["status"] == "error" and main._get_workflow_canary(B).load_state(run["task_id"])["status"] == "RUNNING")
 
     # ───────────── runs waiting from before the update ─────────────
     osid = new_chat()
@@ -336,12 +389,30 @@ async def restarts(one):
     for code in ("ABC234", w["code"]):
         check("an old wait cannot be approved", (await decide(one, {**w, "code": code})).status_code == 409)
     check("the page is told so until the next start", (await waits(one, run_id=old["id"]))[0]["problem"] == "gone")
+    lone = runs.bat_dau(brain=KEY, slug=SLUG, name="Đăng bài", input="", source="webhook", session_id="")
+    runs.ket_thuc(lone, "waiting", task_id="rt_kept_too_long")
+    real, main._CONTEXT_RUNTIME.read_orchestrator_checkpoint = main._CONTEXT_RUNTIME.read_orchestrator_checkpoint, busy
     await main._close_cut_workflow_runs()
+    main._CONTEXT_RUNTIME.read_orchestrator_checkpoint = real
+    check("the store cannot be read at the start: no wait is closed", all(runs.lay(x)["status"] == "waiting" for x in (old["id"], gone, lone, untouched["id"])))
+    del told[:]
+    await main._close_cut_workflow_runs()
+    check("one without a chat is told to the owner", any("Đăng bài" in x[1] and "chạy lại" in x[1].lower() for x in told), told)
     check("the next start closes it with the reason, and one whose saved state is gone", all(runs.lay(x)["status"] == "error"
           and "chạy lại" in runs.lay(x)["error"].lower() for x in (old["id"], gone)), (runs.lay(old["id"]), runs.lay(gone)))
     check("its chat says so", "chạy lại" in words(osid)[-1].lower(), words(osid))
     check("a run that can be approved stays", runs.lay(untouched["id"])["status"] == "waiting")
     await decide(one, (await waits(one, run_id=untouched["id"]))[0], decision="stop")
+
+
+async def quiet():
+    return True, ""
+
+
+def older(task_id):
+    """This wait as an earlier version saved it."""
+    canary = main._get_workflow_canary(B)
+    canary._checkpoint(main._CONTEXT_RUNTIME.resume_trace(task_id), {**canary.load_state(task_id), "schema_version": "workflow-state-v1"})
 
 
 async def kanban(one):
@@ -383,7 +454,10 @@ async def kanban(one):
         r = await answer(tid, headers=h)
         check(f"{name} cannot approve the job", r.status_code == 403 and r.json()["code"] == "approve_on_page", r.text)
     r = await answer(tid, wait="")
-    check("an approval that does not say which wait it is for is not taken", r.status_code == 409, r.text)
+    check("an approval from a box that shows no step is not taken, with the place to approve", r.status_code == 403 and "Hôm nay" in r.json()["error"], r.text)
+    view = (await waits(one, wait=asks(tid)["wait"]))[0]
+    check("the job's card can show what is approved, without the code", view["inputs"] == [{"step": "soan", "text": "Xong soan"}] and view["code"] == "", view)
+    check("not for a wait that is not there, nor for another program", await waits(one, wait="rt_x:duyet") == [] and await waits(one, headers={}, wait=asks(tid)["wait"]) == 403)
     check("nothing ran, the job still waits", steps == ran and row(run["id"]) == before and feature.store.get_task(tid)["status"] == "blocked")
 
     first = asks(tid)["wait"]
@@ -414,6 +488,67 @@ async def kanban(one):
     check("the job asks instead of doing it again", steps == ran and task["status"] == "blocked" and task["block_kind"] == "needs_input"
           and not asks(tid).get("wait"), (task, steps[len(ran):]))
 
+    # Only the words for it run the workflow again.
+    for said, again in (("đã gửi rồi", False), ("đừng chạy lại", False), ("chạy lại", True)):
+        ran = list(steps)
+        await answer(tid, said)
+        task = await work(tid)
+        check(f"'{said}': " + ("runs from the start" if again else "starts nothing and asks again"), (steps[len(ran):] == ["soan"]) == again and (steps == ran) != again
+              and bool(asks(tid).get("wait")) == again, (steps[len(ran):], task["metadata"]["qa"][-2:]))
+
+    async def gated(name, slug=SLUG):
+        tid = feature.store.enqueue(root, name, name, capability="files", status="ready", route=f"wf:{slug}")
+        await work(tid)
+        return tid, [r for r in runs.gan_nhat(KEY, slug=slug, status="waiting") if r["source"] == "kanban"][0]
+
+    # An approved tool that fails: a question by name, and no round of the automatic check starts the workflow over.
+    tid, run = await gated("Bài hỏng", TWO)
+    await answer(tid)
+    await work(tid)
+    await answer(tid)
+    ran = list(steps)
+    task = await work(tid)
+    check("the job asks, naming the failed step", task["status"] == "blocked" and '"a"' in asks(tid)["text"] and "chạy lại" in asks(tid)["text"] and steps[len(ran):] == ["z"], (task, steps[len(ran):]))
+    tid, run = await gated("Bài kiểm")
+    await answer(tid)
+    await work(tid)
+    await answer(tid)
+    await work(tid)
+    check("a job that finished", runs.lay(run["id"])["status"] == "done")
+    ready = feature.store.get_task(tid)
+    with contextlib.closing(sqlite3.connect(feature.store.path)) as con:
+        con.execute("UPDATE tasks SET status='ready' WHERE id=?", (tid,))
+        con.commit()
+    feature.store.acceptance_failed(tid, feature.store.claim(tid, "w9")["claimed_by"], "thiếu giá", metadata=ready["metadata"])
+    ran = list(steps)
+    task = await work(tid)
+    check("its automatic check sends it back: it asks instead of doing it again", steps == ran and task["status"] == "blocked" and "thiếu giá" in asks(tid)["text"], (steps[len(ran):], task["status"], asks(tid)))
+
+    # The wait cannot be taken up when the worker gets to it.
+    for name, spoil in (("edited", lambda run: (BR / "workflows" / f"{SLUG}.md").write_text(FLOW.replace("khach@", "khac@"), encoding="utf-8", newline="\n")),
+                        ("old", lambda run: older(run["task_id"]))):
+        tid, run = await gated(f"Bài {name}")
+        await answer(tid)
+        spoil(run)
+        ran = list(steps)
+        task = await work(tid)
+        check(f"{name}: nothing runs, the job says why and how to run it again", steps == ran and task["status"] == "blocked" and "chạy lại" in asks(tid)["text"] and not asks(tid).get("wait"), (steps[len(ran):], asks(tid)))
+        (BR / "workflows" / f"{SLUG}.md").write_text(FLOW, encoding="utf-8", newline="\n")
+    tid, run = await gated("Bài chờ lâu")
+    older(run["task_id"])
+    await main._close_cut_workflow_runs()
+    check("a wait closed at the start: its job asks whether to run again, not to approve", runs.lay(run["id"])["status"] == "error" and not asks(tid).get("wait") and "chạy lại" in asks(tid)["text"], asks(tid))
+
+    # The card in the chat that asked, from the server's side on.
+    tid = feature.store.enqueue(root, "Bài từ chat", "x", capability="files", status="ready", route=f"wf:{SLUG}", chat_id="web:s9")
+    sent = []
+    real, feature.deps.report = feature.deps.report, lambda *a, **k: sent.append((a, k)) or quiet()
+    await work(tid)
+    await feature._bao_cau_hoi(feature.store.get_task(tid))
+    feature.deps.report = real
+    card = main.khoi_viec(sent[-1][1]["viec"])
+    check("a step to approve comes as a card without an answer box, and says where", '"status": "duyet"' in card and "wait" not in card and "Hôm nay" in sent[-1][1]["web"] and "ô ngay bên dưới" not in sent[-1][1]["web"], (card, sent[-1][1]["web"]))
+
     # An ordinary question of a job is answered from a chat as before.
     tid = feature.store.enqueue(root, "Hỏi thường", "x", capability="files", status="ready")
     feature.store.claim(tid, "w9")
@@ -438,9 +573,8 @@ async def callers():
         before, ran = row(run["id"]), list(steps)
 
         async def all_three(one, headers):
-            q = {"task_id": w["task_id"], "node": w["node"], "code": w["code"], "slug": SLUG, "brain": B}
             return [await waits(one, headers=headers, run_id=run["id"]), (await decide(one, w, headers=headers)).status_code,
-                    (await one.get("/workflows/resume", params=q, headers=headers)).status_code]
+                    (await decide(one, w, headers=headers, decision="stop")).status_code]
 
         async def refused(name, want, headers, cookie=""):
             async with browser(cookie) as other:
@@ -469,10 +603,13 @@ async def callers():
         async with browser(owner) as page:
             check("the signed-in owner reads it, also over plain http where a browser sends no fetch headers", (await waits(page, run_id=run["id"])) == [w]
                   and (await waits(page, headers={}, run_id=run["id"])) == [w])
-            async with page.stream("GET", "/workflows/resume", params={"task_id": w["task_id"], "node": w["node"], "code": w["code"], "slug": SLUG, "brain": B},
-                                   headers=PAGE) as s:
-                body = "".join([x async for x in s.aiter_text()])
-            check("and runs it on from the run drawer", s.status_code == 200 and '"type": "resume"' in body and '"wait_user"' in body and steps.count("dang") == ran.count("dang") + 1, body)
+            port = {"Host": "192.168.1.5:7777"}
+            check("a page on another port of the same host is not it", await waits(page, headers={**port, "Origin": "http://192.168.1.5:3000"}, run_id=run["id"]) == 403
+                  and await waits(page, headers={**port, "Origin": "http://192.168.1.5:7777"}, run_id=run["id"]) == [w])
+            check("behind a proxy that hands on another port it is", await waits(page, headers={**port, "Origin": "http://192.168.1.5:8443", "X-Forwarded-Proto": "https"}, run_id=run["id"]) == [w])
+            check("the owner approves", (await decide(page, w)).status_code == 200)
+            await settled()
+            check("and it runs on", steps.count("dang") == ran.count("dang") + 1)
         async with browser(Authorization=f"Bearer {token}") as program:
             tid = main.tasks_feature.store.enqueue(main.tasks_feature._ensure(B), "Bài bốn", "x", capability="files", status="ready", route=f"wf:{SLUG}")
             await main.tasks_feature._run_worker(main.tasks_feature.store.claim(tid, "w9"), "w9")
@@ -520,9 +657,10 @@ with contextlib.redirect_stderr(printed):
     asyncio.run(everything())
 
 ws = (SERVER / "main.py").read_text(encoding="utf-8")
-check("the chat socket takes no approval", '"wf_resume"' not in ws)
+old_page = ws[ws.index('action == "wf_resume"'):ws.index('action == "resume_now"')]
+check("the chat socket takes no approval: an old page is asked to reload", "_claim_approval" not in old_page and "create_task" not in old_page and "Tải lại trang" in old_page)
 tools = "\n".join(p.read_text(encoding="utf-8") for p in (ROOT / "system").rglob("*.py")) + (SERVER / "mcp_hub.py").read_text(encoding="utf-8")
-check("no tool names the routes or the runner's approval", not [x for x in ("workflows/approval", "workflows/resume", "_claim_approval", "execute_workflow_resume") if x in tools])
+check("no tool names the routes or the runner's approval", not [x for x in ("workflows/approval", "_claim_approval", "_resume_job_workflow") if x in tools])
 
 print("\nFAIL:" if fails else "\nOK - workflow_approval", fails or "")
 sys.exit(1 if fails else 0)

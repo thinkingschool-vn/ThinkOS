@@ -395,7 +395,7 @@ class SQLiteContextProjection:
                     self._ownership(latest["brain"], root)
                     _text(latest["name"], 4000, empty=True)
                     _number(latest["started_at"])
-                    if latest["status"] not in {"running", "done", "error", "waiting"}:
+                    if latest["status"] not in {"running", "done", "error", "waiting", "cancelled"}:
                         raise ValueError("insufficient_source: unsupported_workflow_status")
                     _one(workflow, "SELECT id FROM main.workflow_runs WHERE id=? LIMIT 2", (latest["id"],))
             result = {"version": 1, "session": session, "project": project, "project_files": project_files,

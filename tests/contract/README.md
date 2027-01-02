@@ -115,7 +115,7 @@ mở máy chủ Rust (nhận ra nhờ `GET /healthz`).
 
 `route_inventory.json` sinh từ `tests/python/route_table.json`. Mỗi route có phương thức, đường dẫn và lớp quyền đo được khi
 gọi **không đăng nhập**: `sign_in` (bị chặn), `public` (có trả lời), `not_probed` (chưa bao giờ gọi). Chỉ GET an toàn và bắt tay
-WebSocket được gọi. POST, PUT, DELETE, PATCH, HEAD và hai GET có tác dụng phụ (`/workflows/run`, `/workflows/resume`) không
+WebSocket được gọi. POST, PUT, DELETE, PATCH, HEAD và GET có tác dụng phụ (`/workflows/run`) không
 bao giờ được gọi. `public` không có nghĩa là hở: nhiều route tự kiểm chữ ký hay mã riêng.
 
 Khi cố ý đổi route: cập nhật `route_table.json` như thường lệ, rồi chạy `python tests/contract/route_inventory.py`.

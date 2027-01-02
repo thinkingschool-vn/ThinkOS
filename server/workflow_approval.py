@@ -13,14 +13,14 @@ Rules:
 from __future__ import annotations
 
 import json
+import re
 from typing import Any, Optional
 
 import identity
 import localefmt
+import web_security
 import workflow_runtime as wr
 
-CONTENT_CHARS = 6000
-ARGUMENT_CHARS = 4000
 # Refusals of the host, beside those of workflow_runtime.
 BUSY = "busy"           # the chat of the run is answering something else
 ON_JOB = "on_job"       # a Kanban job started the run: it is decided on that job's card
@@ -37,8 +37,9 @@ def owner_page(request) -> bool:
 
     With sign-in: the owner's session cookie. An API token is not enough, nor is another account. A browser says where
     a request started (Sec-Fetch-Site) and anything but the dashboard's own code is refused. Over plain http to another
-    machine browsers leave that header out; such a request is taken on the cookie, which other sites cannot send along
-    with a script's request, and a decision needs the code besides.
+    machine browsers leave that header out, and the cookie also goes along from a page on another port of the same host.
+    Such a request is taken on the cookie unless its Origin names another port (web_security.other_port); the answer of
+    a read cannot be read by that page, and a decision needs the code or the wait from it.
 
     Without sign-in everything on this machine is the owner (main._auth_guard), and the header is then what tells the
     dashboard from other programs. It must be there. A program that runs on this machine and writes the header itself
@@ -47,33 +48,42 @@ def owner_page(request) -> bool:
     if not who.is_owner:
         return False
     if who.via == "session":
-        return _from_own_page(request) or not request.headers.get("sec-fetch-site")
+        return _from_own_page(request) or not (request.headers.get("sec-fetch-site") or web_security.other_port(request.headers))
     return who.via == "local" and _from_own_page(request)
 
 
 def _pretty(value: Any) -> str:
-    return json.dumps(value, ensure_ascii=False, indent=1, default=str)[:ARGUMENT_CHARS] if value else ""
+    return json.dumps(value, ensure_ascii=False, indent=1, default=str) if value else ""
 
 
-def _made_before(graph, node, state: dict) -> str:
-    """The output of the nearest step before `node` that worked. An approval step hands on the run's own input, which
-    carries context that is not for reading, so it is passed over."""
-    while node is not None and node.depends_on:
-        node = graph.node(node.depends_on[0])
-        if node is not None and node.kind != "wait_user":
-            return str((state["nodes"].get(node.id) or {}).get("output") or "")
-    return ""
+def _made_before(graph, node, state: dict) -> list:
+    """What each step `node` depends on produced: [{"step", "text"}]. An approval step hands on the run's own input, which
+    carries context that is not for reading, so the steps before it stand in its place."""
+    out, seen, todo = [], set(), list(node.depends_on)
+    while todo:
+        nid = todo.pop(0)
+        before = graph.node(nid)
+        if nid in seen or before is None:
+            continue
+        seen.add(nid)
+        if before.kind == "wait_user":
+            todo = list(before.depends_on) + todo
+            continue
+        text = str((state["nodes"].get(nid) or {}).get("output") or "")
+        if text:
+            out.append({"step": nid, "text": text})
+    return out
 
 
 def describe(run: dict, state: Optional[dict], graph) -> dict:
     """What the card of a waiting run shows, and the code that goes back with the decision.
 
-    `tool` and `arguments`: the outside step that runs once approved. `content`: what the last working step
-    before this one produced, which is what the owner approves. `problem`: "changed" (the workflow was edited since) or "gone" (nothing saved to go on
+    `tool` and `arguments`: the outside step that runs once approved. `inputs`: [{step, text}], what each
+    step before this one produced, in full: that is what the owner approves. `problem`: "changed" (the workflow was edited since) or "gone" (nothing saved to go on
     from): it can only be stopped."""
     view = {"run_id": run["id"], "task_id": run["task_id"], "slug": run["slug"], "name": run["name"],
             "session_id": run["session_id"], "started_at": run["started_at"], "since": run["finished_at"] or run["started_at"],
-            "node": "", "code": "", "prompt": "", "tool": "", "arguments": "", "content": "", "problem": ""}
+            "node": "", "code": "", "prompt": "", "tool": "", "arguments": "", "inputs": [], "problem": ""}
     if state is None or state.get("status") != "WAITING_USER":
         return {**view, "problem": "gone"}
     view.update(node=state["pending_node_id"], code=state["pending_code"])
@@ -81,7 +91,7 @@ def describe(run: dict, state: Optional[dict], graph) -> dict:
     if node is None or state.get("workflow_revision") != graph.revision:
         return {**view, "problem": "changed"}
     return {**view, "prompt": node.prompt or node.task, "tool": node.capability_name or node.capability_id,
-            "arguments": _pretty(node.arguments), "content": _made_before(graph, node, state)[:CONTENT_CHARS]}
+            "arguments": _pretty(node.arguments), "inputs": _made_before(graph, node, state)}
 
 
 def refusal(why: str) -> str:
@@ -102,6 +112,28 @@ def refusal(why: str) -> str:
     return localefmt.chu(vi, en)
 
 
+def job_cannot_go_on(why: str) -> str:
+    """The question of a Kanban job whose approval could not be taken up. Nothing ran."""
+    text = cannot_go_on() if why == wr.NOT_WAITING else refusal(wr.CODE_MISMATCH) if why != wr.REVISION_MISMATCH else localefmt.chu(
+        "Quy trình đã được sửa trong lúc chờ duyệt nên lần chạy này không tiếp tục được.",
+        "The workflow was edited while it waited for approval, so this run cannot go on.")
+    return text + " " + how_to_restart()
+
+
+def how_to_restart() -> str:
+    return localefmt.chu("Muốn chạy lại cả quy trình từ đầu thì trả lời \"chạy lại\", không thì huỷ việc.",
+                         "To run the whole workflow from the start, answer \"run again\"; otherwise cancel the job.")
+
+
+_RESTART = re.compile(r"chạy lại|chay lai|làm lại từ đầu|lam lai tu dau|run (it )?again|re-?run|restart|start over|from the start|from scratch", re.I)
+_NO_RESTART = re.compile(r"(đừng|dung|không|khong|chưa|chua|don'?t|do not|\bnot\b|\bnever\b)\s+(\S+\s+)?(chạy|chay|làm|lam|run|re-?run|restart|start)", re.I)
+
+
+def asks_to_restart(text: str) -> bool:
+    """Whether an answer to such a question says to run the workflow from the start."""
+    return bool(_RESTART.search(str(text or ""))) and not _NO_RESTART.search(str(text or ""))
+
+
 def approve_on_page() -> str:
     """For an approval that came from anywhere but the owner's page."""
     return localefmt.chu("Bước chờ duyệt của quy trình chỉ duyệt được trong ThinkOS: chủ tự bấm Duyệt ở trang Hôm nay, trên thẻ "
@@ -110,12 +142,13 @@ def approve_on_page() -> str:
                          "on the job's card on the Tasks page, or in the workflow's chat.")
 
 
-def tried_once() -> str:
-    """The question of a Kanban job whose approved step was started, and the run did not get to its end."""
-    return localefmt.chu("Bước đã duyệt đã được chạy một lần nhưng quy trình dừng giữa chừng, nên ThinkOS không tự làm lại. Kiểm tra xem bước "
-                         "đó đã xong chưa. Muốn chạy lại cả quy trình từ đầu thì trả lời \"chạy lại\", không thì huỷ việc.",
-                         "The approved step was started once, but the workflow stopped before its end, so ThinkOS does not do it again by itself. "
-                         "Check whether that step is done. To run the whole workflow from the start, answer \"run again\"; otherwise cancel the job.")
+def tried_once(why: str = "") -> str:
+    """The question of a Kanban job whose approved step was started already, and whose work did not end well (`why`)."""
+    why = " ".join(str(why or "").split())
+    return ((why.rstrip(".") + ". " if why else "") + localefmt.chu(
+        "Bước đã duyệt đã được chạy một lần nên ThinkOS không tự làm lại. Kiểm tra xem bước đó đã xong chưa.",
+        "The approved step was already started once, so ThinkOS does not do it again by itself. Check whether that step is done.")
+        + " " + how_to_restart())
 
 
 def cannot_go_on() -> str:

@@ -1935,6 +1935,30 @@ class TaskStore:
                 raise
         return self.get_task(task_id), ""
 
+    def wait_closed(self, run_task_id: str, question: str) -> list:
+        """Every job that asks the owner to approve a step of this workflow run asks `question` instead. Returns them."""
+        out = []
+        with self._lock:
+            self._tx()
+            try:
+                for row in self._db.execute("SELECT * FROM tasks WHERE status='blocked' AND block_kind='needs_input' "
+                                            "AND instr(metadata_json, ?) > 0", (str(run_task_id),)).fetchall():
+                    meta = _loads(row["metadata_json"], {})
+                    qa = [x for x in (meta.get("qa") or []) if isinstance(x, dict)]
+                    if not qa or qa[-1].get("a") or (qa[-1].get("wf_wait") or {}).get("task_id") != run_task_id:
+                        continue
+                    asked = {k: v for k, v in qa[-1].items() if k != "wf_wait"}
+                    meta["qa"] = [*qa[:-1], {**asked, "q": question[:QA_TEXT_MAX], "wf_restart": True}]
+                    self._db.execute("UPDATE tasks SET metadata_json=?, block_reason=?, result=?, updated_at=? WHERE id=?",
+                                     (_json(meta), question[:QA_TEXT_MAX], f"[[NEEDS_INPUT]] {question}", now(), row["id"]))
+                    self._event(row["id"], "blocked", question[:500])
+                    out.append(row["id"])
+                self._db.commit()
+            except Exception:
+                self._db.rollback()
+                raise
+        return [self.get_task(tid) for tid in out]
+
     # A follow-up can be sent to any job that is not running and not already waiting for an answer (that one goes
     # through `answer`). Finished jobs included: "make paragraph 2 shorter" on a done job is the common case.
     FOLLOWUP_STATUS = ("blocked", "review", "done", "cancelled", "triage", "todo", "ready")

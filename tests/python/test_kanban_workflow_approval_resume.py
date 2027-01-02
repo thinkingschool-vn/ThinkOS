@@ -34,7 +34,7 @@ def _feature(tmp_path, calls, resume=True, resume_works=True, used_before=False)
     async def _resume(_brain, slug, task_id, node, tools=None, mode=None):
         calls.append(("resume", slug, task_id, node))
         if not resume_works:
-            yield {"type": "error", "content": "This task was not found or cannot be resumed."}
+            yield {"type": "error", "refused": "workflow_revision_mismatch", "content": "The workflow was edited."}
             return
         if used_before:
             # main._resume_job_workflow when this approval was taken already.
@@ -103,7 +103,7 @@ def test_change_request_still_starts_again_with_the_answer(tmp_path):
     assert "Lập V005 đổi màu cyan" in calls[1][2]
 
 
-def test_resume_that_cannot_pick_up_falls_back_to_the_old_path(tmp_path):
+def test_an_approval_that_cannot_be_taken_up_asks_and_starts_nothing(tmp_path):
     calls = []
     feature, brain = _feature(tmp_path, calls, resume_works=False)
 
@@ -112,9 +112,9 @@ def test_resume_that_cannot_pick_up_falls_back_to_the_old_path(tmp_path):
         assert (await feature.answer(tid, "duyệt", on_page=True, wait=WAIT))["ok"]
         return await feature._execute(feature.store.get_task(tid))
 
-    _result, error, needs_input, _meta = asyncio.run(go())
-    assert [c[0] for c in calls] == ["run", "resume", "run"]
-    assert needs_input and not error                   # the job still waits for the owner, it does not end empty
+    result, error, needs_input, meta = asyncio.run(go())
+    assert [c[0] for c in calls] == ["run", "resume"]
+    assert needs_input and not error and meta["wf_restart"] and "chạy lại" in result
 
 
 def test_without_resume_wired_the_old_path_is_kept(tmp_path):

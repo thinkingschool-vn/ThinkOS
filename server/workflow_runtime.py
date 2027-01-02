@@ -33,7 +33,7 @@ import workflow_graph
 from workflow_graph import WorkflowGraph, WorkflowNode
 
 WORKFLOW_POLICY_VERSION = "workflow-graph-canary-v1"
-# v2: the approval code of a wait is random. A state of an earlier version is not read, so such a run is not taken up.
+# A state saved with another version is not read, so such a run is not taken up.
 STATE_SCHEMA_VERSION = "workflow-state-v2"
 CODE_BYTES = 24
 
@@ -484,13 +484,14 @@ class WorkflowCanary:
 
     def wait_state(self, task_id: str) -> str:
         """Where a run listed as waiting stands: "waiting", "taken" (approved, and it has not stopped again), "gone" (over,
-        saved by an earlier version, or nothing saved) or "unreadable" (saved, but it cannot be decrypted now)."""
-        snapshot = self.runtime.load_orchestrator_checkpoint(task_id)
-        if not snapshot or not snapshot.get("checkpoint") or self.runtime.resume_trace(task_id) is None:
-            return "gone"
+        saved by an earlier version, or nothing saved) or "unreadable" (the store cannot be read now, or the saved state
+        cannot be decrypted): only "gone" says that it can never go on."""
         try:
+            snapshot = self.runtime.read_orchestrator_checkpoint(task_id)
+            if snapshot is None or not self.runtime.can_go_on(snapshot):
+                return "gone"
             state = json.loads(self.state_decryptor(snapshot["checkpoint"]["state_encrypted"]))
-        except Exception:  # noqa: BLE001 - the key may be back at the next start
+        except Exception:  # noqa: BLE001 - a busy store or a missing key may be back at the next start
             return "unreadable"
         if state.get("schema_version") != STATE_SCHEMA_VERSION:
             return "gone"

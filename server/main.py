@@ -19324,11 +19324,43 @@ def _graph_owner_stop(canary, graph, result):
     return event
 
 
+_STEP_TROUBLE = {
+    "capability_returned_error": ("công cụ báo lỗi", "the tool returned an error"),
+    "capability_error": ("công cụ không chạy được", "the tool could not run"),
+    "capability_route_missing": ("không tìm thấy công cụ này", "this tool was not found"),
+    "node_timeout": ("quá thời gian cho phép", "it ran out of time"),
+    "node_error": ("lỗi trong lúc chạy", "it broke while running"),
+}
+
+
+def _graph_failed_step(canary, graph, result):
+    """The `error` event that ends a graph run with a failed step, by name, or None when the run did not fail."""
+    if getattr(result, "status", "") != "FAILED":
+        return None
+    try:
+        nodes = (canary.load_state(result.task_id) or {}).get("nodes") or {}
+    except Exception:  # noqa: BLE001 - no state to read: the run is still said to have failed
+        nodes = {}
+    nid, item = next(((n, x) for n, x in nodes.items() if x.get("status") == "FAILED"), ("", {}))
+    if not nid:
+        return {"type": "error", "content": localefmt.chu("Quy trình dừng giữa chừng.", "The workflow stopped half-way.")
+                + f" ({result.stop_reason or 'unknown'})"}
+    why, node = str(item.get("error") or ""), graph.node(nid) if graph is not None else None
+    said = _STEP_TROUBLE.get(why.split(":", 1)[0])
+    why = localefmt.chu(*said) if said else why or localefmt.chu("không rõ lý do", "reason unknown")
+    event = {"type": "error", "node": nid, "content": localefmt.chu(f"Bước \"{nid}\" không xong: {why}", f"Step \"{nid}\" did not finish: {why}")}
+    if node is not None:
+        meta = node.metadata or {}
+        event.update(i=int(meta.get("legacy_index", meta.get("declared_index", 0)) or 0), agent=str(node.agent or ""))
+    return event
+
+
 async def _graph_run_events(queue, task, canary, graph, end: dict):
     """The events of one graph run from its queue, in order, with its `done` held back until the end is known.
 
     Issue 1841: a run that stopped on a step still failing its check ends with the `_graph_owner_stop` event in place
-    of that `done`, as the linear runner does. `end["result"]` holds the run's result once the queue is closed."""
+    of that `done`, as the linear runner does, and one with a step that failed otherwise ends with
+    `_graph_failed_step`: a failed run is never `done`. `end["result"]` holds the run's result once the queue is closed."""
     held = None
     try:
         while True:
@@ -19347,6 +19379,8 @@ async def _graph_run_events(queue, task, canary, graph, end: dict):
         if not task.done():     # Stop, or the page that listened is gone: no further step starts on its own
             task.cancel()
     stop = _graph_owner_stop(canary, graph, end["result"])
+    if stop is None and held is not None:
+        stop = _graph_failed_step(canary, graph, end["result"])
     if stop is not None:
         yield stop
     elif held is not None:
@@ -19498,8 +19532,9 @@ async def execute_workflow_graph(brain, slug, input="", tools=None, session_id="
 
     task = asyncio.create_task(drive())
     end: dict = {}
-    async for event in _graph_run_events(queue, task, canary, graph, end):
-        yield event
+    async with contextlib.aclosing(_graph_run_events(queue, task, canary, graph, end)) as events:     # closed with this one
+        async for event in events:
+            yield event
     result = end["result"]
     # ESCALATED và STOPPED là dừng có chủ đích, không phải lỗi runtime.
     _CONTEXT_RUNTIME.finish(
@@ -19525,9 +19560,10 @@ async def _execute_workflow_raw(brain, slug, input="", tools=None, session_id=""
     # Lỗi ở đường mới không được cướp lượt chạy - rơi về runner cũ.
     emitted = False
     try:
-        async for event in execute_workflow_graph(brain, slug, input, tools, session_id, mode):
-            emitted = True
-            yield event
+        async with contextlib.aclosing(execute_workflow_graph(brain, slug, input, tools, session_id, mode)) as events:
+            async for event in events:
+                emitted = True
+                yield event
         if emitted:
             return
     except Exception as _wf_exc:
@@ -19689,6 +19725,8 @@ async def _ghi_lich_su(gen, *, brain, slug, name, input, source, session_id, run
             t = ev.get("type")
             if t == "start":
                 ev = dict(ev, run_id=rid)
+            elif t == "resume":
+                ev = dict(ev, run_id=rid)
             elif t == "step_start":
                 _aslug = str(ev.get("agent_slug") or "")
                 _akey = ""
@@ -19720,6 +19758,8 @@ async def _ghi_lich_su(gen, *, brain, slug, name, input, source, session_id, run
                     print(f"[auto-learning workflow] {type(_e).__name__}: {_e}", file=sys.stderr)
             yield ev
     finally:
+        with contextlib.suppress(Exception):
+            await gen.aclose()      # a run that is stopped here stops now, not when its stream is collected
         if ket is None:
             try:
                 st.ket_thuc(rid, "error", error="dừng giữa chừng")
@@ -19739,7 +19779,7 @@ def close_cut_workflow_runs() -> list:
       one stored line saying where the run stopped, and Run starts it again."""
     import workflow_runs
     cut = localefmt.chu("Máy chủ khởi động lại giữa chừng", "The server restarted in the middle of this run")
-    store = workflow_runs.get_store()
+    store, closed = workflow_runs.get_store(), []
     rows = store.close_cut(_PROCESS_STARTED, cut)
     # Approved, and the process died before the record said so: cut short like the others.
     for r in store.waiting_runs():
@@ -19751,28 +19791,43 @@ def close_cut_workflow_runs() -> list:
         if where == "taken" and store.close_waiting(r["id"], "error", cut):
             rows.append({**r, "approved": True})
         elif where == "gone" and store.close_waiting(r["id"], "error", workflow_approval.cannot_go_on()):
+            closed.append({**r, "tell": workflow_approval.cannot_go_on()})
             _tell_chat(r, workflow_approval.cannot_go_on())
     for r in rows:
-        r["approved"] = bool(r.get("approved") or r.get("finished_at"))     # close_cut: when its last step was approved
+        # close_cut: `finished_at` of a running run is when its last step was approved.
+        r["tell"] = _approved_run_cut(r) if r.get("approved") or r.get("finished_at") else ""
         if r.get("source") != "web" or not r.get("session_id"):
             continue
         done = sum(1 for b in (r.get("steps") or []) if b.get("output"))
         name = str(r.get("name") or r.get("slug") or "")
-        _tell_chat(r, _approved_step_cut(name) if r["approved"] else localefmt.chu(
+        _tell_chat(r, r["tell"] or localefmt.chu(
             f"Máy chủ khởi động lại khi quy trình \"{name}\" đang chạy (đã xong {done} bước). ThinkOS không tự chạy "
             "lại từ đầu, vì các bước đã xong có thể đã gửi hoặc đăng gì đó. Bấm Chạy để chạy lại.",
             f"The server restarted while the workflow \"{name}\" was running ({done} steps done). ThinkOS did not "
             "run it again from the start, because the finished steps may have sent or posted something. "
             "Press Run to run it again."))
-    return rows
+    return rows + closed
 
 
-def _approved_step_cut(name) -> str:
+def _approved_run_cut(run) -> str:
+    """What to say of a run the server's stop cut after an approval: whether it was at the approved step or past it."""
+    name = str(run.get("name") or run.get("slug") or "")
+    try:
+        state = _get_workflow_canary(run["brain"]).load_state(run["task_id"]) or {}
+    except Exception:  # noqa: BLE001 - said without the step then
+        state = {}
+    last = (state.get("approved_nodes") or [""])[-1]
+    if last and (state.get("nodes") or {}).get(last, {}).get("status") not in ("COMPLETED", "FAILED"):
+        return localefmt.chu(
+            f"Máy chủ khởi động lại khi quy trình \"{name}\" đang chạy bước \"{last}\" bạn đã duyệt. Bước đó có thể đã làm xong hoặc "
+            "chưa, nên ThinkOS không làm lại. Kiểm tra rồi hãy chạy lại quy trình.",
+            f"The server restarted while the workflow \"{name}\" was running step \"{last}\", which you approved. That step may or "
+            "may not be done, so ThinkOS does not do it again. Check before you run the workflow again.")
     return localefmt.chu(
-        f"Máy chủ khởi động lại khi quy trình \"{name}\" đang chạy bước đã duyệt. Bước đó có thể đã làm xong hoặc chưa, nên ThinkOS "
-        "không làm lại. Kiểm tra rồi hãy chạy lại quy trình.",
-        f"The server restarted while the workflow \"{name}\" was running the step you approved. That step may or may not be done, so "
-        "ThinkOS does not do it again. Check before you run the workflow again.")
+        f"Máy chủ khởi động lại khi quy trình \"{name}\" đang chạy tiếp sau lần duyệt gần nhất. Việc đang làm dở có thể đã xong hoặc chưa, "
+        "nên ThinkOS không làm lại. Kiểm tra rồi hãy chạy lại quy trình.",
+        f"The server restarted while the workflow \"{name}\" went on after your last approval. What it was doing may or may not be "
+        "done, so ThinkOS does not do it again. Check before you run the workflow again.")
 
 
 def _tell_chat(run, text) -> None:
@@ -19788,10 +19843,12 @@ def _tell_chat(run, text) -> None:
 async def _close_cut_workflow_runs():
     try:
         rows = await asyncio.to_thread(close_cut_workflow_runs)
-        # An approved run without a chat and without a job behind it has no other way to say that it stopped.
         for r in rows:
-            if r["approved"] and not r.get("session_id") and r.get("source") != "kanban":
-                await _tell_about_run(r, _approved_step_cut(str(r.get("name") or "")), urgent=True)
+            if r.get("source") == "kanban":
+                if r["status"] == "waiting" and r["tell"]:      # its job must not go on asking for an approval nobody can take
+                    await tasks_feature.wait_closed(r["task_id"], r["tell"])
+            elif r["tell"] and not r.get("session_id"):
+                await _tell_about_run(r, r["tell"], urgent=True)    # without a chat it has no other way to say so
     except Exception as ex:  # noqa: BLE001 - never keep the server from starting
         print(f"[workflow cut runs] {type(ex).__name__}: {ex}", file=sys.stderr)
 
@@ -19826,12 +19883,13 @@ async def execute_workflow(brain, slug, input="", tools=None, session_id="", sou
                    f"The workflow '{meta.get('name', slug)}' is switched off, so it does not "
                    "run in the background. Switch it on in Studio, then rerun this job.")}
         return
-    async for ev in _ghi_lich_su(
+    async with contextlib.aclosing(_ghi_lich_su(
             _execute_workflow_raw(brain, slug, input, tools, session_id, mode),
             brain=_brain_key(brain), slug=slug, name=meta.get("name", slug),
             input=input if input_luu is None else input_luu,
-            source=source, session_id=session_id):
-        yield ev
+            source=source, session_id=session_id)) as events:
+        async for ev in events:
+            yield ev
 
 
 def workflow_capability_guard(node, route_entry, approved: bool) -> str:
@@ -19925,8 +19983,9 @@ async def _execute_workflow_resume_raw(claim, tools=None, mode=None):
 
     task = asyncio.create_task(drive())
     end: dict = {}
-    async for event in _graph_run_events(queue, task, canary, graph, end):
-        yield event
+    async with contextlib.aclosing(_graph_run_events(queue, task, canary, graph, end)) as events:     # closed with this one
+        async for event in events:
+            yield event
     result = end["result"]
     _CONTEXT_RUNTIME.finish(
         trace, result.status if result.status in ("COMPLETED", "WAITING_USER") else "COMPLETED_WITH_ERROR",
@@ -19935,21 +19994,6 @@ async def _execute_workflow_resume_raw(claim, tools=None, mode=None):
 
 def _approval_refused(why) -> dict:
     return {"type": "error", "refused": why, "content": workflow_approval.refusal(why)}
-
-
-async def execute_workflow_resume(brain, slug, task_id, node_id, code):
-    """Duyệt bước đang chờ rồi chạy tiếp, ghi vào ĐÚNG bản ghi lịch sử đang `waiting`. Not taken: one `error` event with
-    `refused`, and nothing ran or changed."""
-    import workflow_runs
-    run = workflow_runs.get_store().tim_theo_task(task_id)
-    if run and (run["brain"] != _brain_key(brain) or run["slug"] != slug):
-        run = None
-    claim, why = _claim_approval(run, node_id, code)
-    if why:
-        yield _approval_refused(why)
-        return
-    async for ev in _approved_events(claim):
-        yield ev
 
 
 async def _resume_job_workflow(brain, slug, task_id, node, tools=None, mode=None):
@@ -19965,8 +20009,9 @@ async def _resume_job_workflow(brain, slug, task_id, node, tools=None, mode=None
         # The approval was used already, whatever became of the run since.
         yield _approval_refused(workflow_runtime.ALREADY_DECIDED if node in (state.get("approved_nodes") or []) else why)
         return
-    async for ev in _approved_events(claim, tools, mode):
-        yield ev
+    async with contextlib.aclosing(_approved_events(claim, tools, mode)) as events:
+        async for ev in events:
+            yield ev
 
 
 # What the owner approved and runs now, kept so that no task is collected half-way.
@@ -20052,27 +20097,6 @@ async def _tell_about_run(run, text, urgent=False) -> None:
                             brain=run["brain"], level="urgent" if urgent else "")
     except Exception as ex:  # noqa: BLE001 - the record of the run still says it
         print(f"[workflow report] {type(ex).__name__}: {ex}", file=sys.stderr)
-
-
-@app.get("/workflows/resume")
-async def resume_workflow(request: Request, task_id: str = Query(...), node: str = Query(...),
-                          code: str = Query(...), slug: str = Query(...),
-                          brain: str = Query("brain")):
-    """Duyệt một node đang chờ rồi chạy tiếp, stream như /workflows/run (khung chạy của Studio). Mã sai thì workflow đứng
-    yên. Only the owner's own page: see workflow_approval.owner_page for what that means with and without sign-in."""
-    if not workflow_approval.owner_page(request):
-        return JSONResponse({"ok": False, "error": "forbidden"}, status_code=403)
-
-    def sse(obj):
-        return f"data: {json.dumps(obj, ensure_ascii=False)}\n\n"
-
-    async def gen():
-        with brain_wall.coworker(_brain_root(brain)):     # as in /workflows/run
-            async for ev in execute_workflow_resume(brain, slug, task_id, node, code):
-                yield sse(ev)
-
-    return StreamingResponse(gen(), media_type="text/event-stream",
-                             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
 
 
 @app.get("/workflows/runs")
@@ -20262,7 +20286,7 @@ def khoi_viec(viec) -> str:
     # `acceptance_check` (#1737): "unverified" turns the card's green "done" into a warning in dashboard/chat-viec.js.
     # `at` (2026-12-02): when the result came, for the time on a folded reminder card.
     gon = {k: str(viec.get(k) or "")[:200]
-           for k in ("kind", "status", "title", "id", "call", "acceptance_check", "at", "wait") if viec.get(k)}
+           for k in ("kind", "status", "title", "id", "call", "acceptance_check", "at") if viec.get(k)}
     if not gon:
         return ""
     return "<!-- JAVIS_VIEC: " + json.dumps(gon, ensure_ascii=False).replace("-->", "- ->") + " -->"
@@ -31817,6 +31841,11 @@ async def _chat_socket(ws):
                                                               after=_CHAT_RUNTIME.get_job(_sid), client_ids=[_cid]))
                     await send_client({"type": "steer_ack", "session_id": _sid, "client_id": _cid,
                                        "steer_id": _id, "mode": _mode, "can_now": steer_inbox.INBOX.running(_sid)})
+                    continue
+                if action == "wf_resume":
+                    # A page from before the approval card moved to POST /workflows/approval.
+                    await send_client({"type": "error", "session_id": str(payload.get("session_id") or ""), "content": localefmt.chu(
+                        "Trang này đã cũ. Tải lại trang rồi duyệt lại.", "This page is out of date. Reload it, then approve again.")})
                     continue
                 if action == "resume_now":
                     # Nút "Chạy lại ngay" trên thẻ hết lượt: không đợi mốc reset.
@@ -46609,11 +46638,19 @@ async def attention_list(brain: str = "brain"):
     return await asyncio.to_thread(_attention_view, brain)
 
 
-def _waiting_approvals(brain: str, session_id: str, run_id: str) -> list:
+def _waiting_approvals(brain: str, session_id: str, run_id: str, wait: str = "") -> list:
     """What waits for the owner in this workflow chat, or in this one run, the one waiting longest first. A Kanban job's
-    run is not among them: it is decided on the job."""
+    run is decided on the job, so it is only given for the `wait` its question names (agent_jobs.ask_of), to be read,
+    without a code."""
     import workflow_runs
     st, key, out = workflow_runs.get_store(), _brain_key(brain), []
+    if wait:
+        task_id, _, node = wait.rpartition(":")
+        run = st.tim_theo_task(task_id)
+        if not run or run["status"] != "waiting" or run["brain"] != key or run["source"] != "kanban":
+            return []
+        view = workflow_approval.describe(run, _get_workflow_canary(key).load_state(task_id), load_workflow_graph(key, run["slug"]))
+        return [{**view, "code": ""}] if view["node"] in ("", node) else []
     rows = [st.lay(run_id)] if run_id else st.gan_nhat(key, session_id=session_id, status="waiting", limit=20) if session_id else []
     for run in rows:
         if run and run["status"] == "waiting" and run["brain"] == key and run["source"] != "kanban":
@@ -46622,14 +46659,14 @@ def _waiting_approvals(brain: str, session_id: str, run_id: str) -> list:
 
 
 @app.get("/workflows/approval")
-async def workflow_approvals(request: Request, run_id: str = Query(""), session_id: str = Query(""), brain: str = Query("brain")):
+async def workflow_approvals(request: Request, run_id: str = Query(""), session_id: str = Query(""), wait: str = Query(""), brain: str = Query("brain")):
     """What a waiting workflow asks the owner to approve, by run or by chat. Read-only.
 
     Only the owner's own page (workflow_approval.owner_page, which also says what that means without sign-in). The code is
     given out here and nowhere else: keep it out of every other answer, of tools and of logs."""
     if not workflow_approval.owner_page(request):
         return JSONResponse({"ok": False, "error": "forbidden"}, status_code=403)
-    return JSONResponse({"ok": True, "waiting": await asyncio.to_thread(_waiting_approvals, brain, session_id, run_id)},
+    return JSONResponse({"ok": True, "waiting": await asyncio.to_thread(_waiting_approvals, brain, session_id, run_id, wait)},
                         headers={"Cache-Control": "no-store"})
 
 

@@ -381,7 +381,6 @@
 "GET /whatsapp/webhook": "public",
 "GET /workflows": "owner",
 "GET /workflows/approval": "owner",
-"GET /workflows/resume": "owner",
 "GET /workflows/run": "owner",
 "GET /workflows/runs": "owner",
 "GET /workflows/runs/{run_id}": "owner",

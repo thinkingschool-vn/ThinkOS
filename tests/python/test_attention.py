@@ -405,8 +405,8 @@ with closing(sqlite3.connect(runs.path)) as con:      # asked yesterday, answere
                 (time.time() - 90000, time.time() - 80000, answered))
     con.commit()
 check("before the answer it is listed", f"workflow:{answered}" in keys_of(ask()))
-refused = asyncio.run(main.execute_workflow_resume(B, "tu-dang", "graph-web", "duyet", "ABC").__anext__())
-check("a wrong code answers nothing: it stays listed", refused.get("refused") and f"workflow:{answered}" in keys_of(ask()), refused)
+refused = main._claim_approval(runs.lay(answered), "duyet", "ABC")
+check("a wrong code answers nothing: it stays listed", refused[0] is None and f"workflow:{answered}" in keys_of(ask()), refused)
 resume_with({"type": "resume", "reused": 1}, {"type": "step_start", "i": 1, "agent": "Lan", "agent_slug": "lan"},
             {"type": "wait_user", "node": "duyet-2", "task_id": "graph-web"})
 check("approved: it runs and is not listed, however long ago it started",

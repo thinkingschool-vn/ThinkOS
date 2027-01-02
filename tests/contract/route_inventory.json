@@ -284,7 +284,6 @@
   {"method": "GET", "path": "/usage/tong-quan", "auth": "sign_in", "status": 401},
   {"method": "POST", "path": "/usage/ngan-sach", "auth": "not_probed", "reason": "only GET is probed"},
   {"method": "GET", "path": "/usage/bao-cao", "auth": "sign_in", "status": 401},
-  {"method": "GET", "path": "/workflows/resume", "auth": "not_probed", "reason": "this GET has side effects"},
   {"method": "GET", "path": "/workflows/runs", "auth": "sign_in", "status": 401},
   {"method": "GET", "path": "/workflows/runs/{run_id}", "auth": "sign_in", "status": 401},
   {"method": "GET", "path": "/workflows/run", "auth": "not_probed", "reason": "this GET has side effects"},

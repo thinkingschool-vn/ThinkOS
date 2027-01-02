@@ -1121,14 +1121,13 @@ class TasksFeature:
                                                      sandbox_block_reason(), result=result, transient=False,
                                                      metadata=_merge_run_metadata(task.get("metadata"), metadata))
             elif needs_input:
-                _wf_wait = (metadata or {}).get("wf_wait")
                 _ask_meta = {k: v for k, v in (metadata or {}).items()
                              if k in ("provider", "model", "fallback_from", "fallback_reason",
                                       "execution_mode", "tool_calls")}
                 final_task = await asyncio.to_thread(
                     self.store.ask, tid, worker_id, self._needs_input_reason(result, task_store.QA_TEXT_MAX),
                     result=result, extra_meta=_ask_meta or None,
-                    qa_extra={"wf_wait": _wf_wait} if _wf_wait else None,
+                    qa_extra={k: metadata[k] for k in ("wf_wait", "wf_restart") if (metadata or {}).get(k)} or None,
                     clear_keys=_STALE_RUN_META_KEYS + _LIMIT_META_KEYS)
             elif channel_context.is_silent_report(result):
                 # Issue 1483: "[SILENT]" means nothing to report, the same flag reminders and webhooks honour. The job
@@ -1687,18 +1686,28 @@ plainly that acting on its own is allowed; otherwise auto, so the kernel stops i
     def _duyet_cho_chay_tiep(self, task: dict, slug: str) -> dict:
         """The stopped workflow step to run on from, or {} to start the workflow again.
 
-        Only when the LAST question was a workflow approval step and the owner's page approved it (`answer`). A change
-        request still starts again with the answer in the brief, as before."""
+        Only when the LAST question was a workflow approval step and the owner's page approved it (`answer`). A round of
+        the automatic check after it is not an answer of the owner: the approval still stands there, used, and `why` is
+        what the check said. A change request starts again with the answer in the brief, as before."""
         if not self.deps.execute_workflow_resume:
             return {}
         qa = [x for x in ((task.get("metadata") or {}).get("qa") or []) if isinstance(x, dict)]
+        why = ""
+        while len(qa) > 1 and qa[-1].get("kind") == "acceptance_fix" and qa[-1].get("by") == "checker":
+            why = str(qa.pop().get("q") or "")
         cuoi = qa[-1] if qa else {}
         cho = cuoi.get("wf_wait") if isinstance(cuoi.get("wf_wait"), dict) else {}
         if not cho or not cuoi.get("a") or str(cho.get("slug") or slug) != slug:
             return {}
         if not cho.get("task_id") or not cho.get("node"):
             return {}
-        return cho if cuoi.get("approved") is True else {}
+        return {**cho, "why": why} if cuoi.get("approved") is True else {}
+
+    @staticmethod
+    def _holds_restart(task: dict) -> bool:
+        """The last question was whether to run the whole workflow again, and the answer did not say so."""
+        qa = [x for x in ((task.get("metadata") or {}).get("qa") or []) if isinstance(x, dict)]
+        return bool(qa and qa[-1].get("wf_restart") and not workflow_approval.asks_to_restart(qa[-1].get("a")))
 
     @staticmethod
     def _hoi_dap(task: dict) -> str:
@@ -1758,6 +1767,7 @@ plainly that acting on its own is allowed; otherwise auto, so the kernel stops i
             wf_wait: dict = {}
             step_limit: dict = {}   # issue 1607: a step stopped on an exhausted plan, with its reset point
             cho = self._duyet_cho_chay_tiep(task, slug)
+            restart_ask = False     # the question is whether to run the whole workflow again
 
             def _chay_moi():
                 return self.deps.execute_workflow(
@@ -1768,24 +1778,23 @@ plainly that acting on its own is allowed; otherwise auto, so the kernel stops i
             async def _su_kien():
                 # The owner approved the step the run is waiting on: run on from that step. Starting over would
                 # reach the same approval step and ask again, for ever (owner, 17/11/2026).
+                if self._holds_restart(task):
+                    yield {"type": "error", "needs_input": True, "restart": True, "content": workflow_approval.how_to_restart()}
+                    return
                 if cho:
-                    tien = False
                     async for ev in self.deps.execute_workflow_resume(
                         task["brain_root"], slug, cho["task_id"], cho["node"], tools=tools, mode=mode,
                     ):
-                        if ev.get("refused") == workflow_runtime.ALREADY_DECIDED:
-                            # The approved step was started before (the server stopped, or the run failed). Whether it got
-                            # done is the owner's to check: it is never started a second time on the same approval.
-                            yield {"type": "error", "needs_input": True, "content": workflow_approval.tried_once()}
-                            return
-                        if ev.get("type") in ("resume", "step_start", "done", "wait_user", "escalation"):
-                            tien = True
-                        if tien or ev.get("type") not in ("error",):
-                            yield ev
-                    if tien:
-                        return
-                    # The stopped run could not be picked up (state gone, the workflow file changed since): fall back
-                    # to the old path rather than ending the job with an empty result.
+                        # An approval is used once. Whatever keeps the approved run from its end is the owner's to look
+                        # at: nothing of it is started again until they say so.
+                        why = ev.get("refused")
+                        if why and why != workflow_runtime.ALREADY_DECIDED:
+                            ev = {"type": "error", "needs_input": True, "restart": True, "content": workflow_approval.job_cannot_go_on(why)}
+                        elif why or (ev.get("type") == "error" and not ev.get("needs_input")):
+                            ev = {"type": "error", "needs_input": True, "restart": True,
+                                  "content": workflow_approval.tried_once(cho.get("why") if why else ev.get("content"))}
+                        yield ev
+                    return
                 async for ev in _chay_moi():
                     yield ev
 
@@ -1815,6 +1824,7 @@ plainly that acting on its own is allowed; otherwise auto, so the kernel stops i
                         # The workflow stopped on purpose for a person: a step still failed
                         # its check after the last retry, or the workflow is switched off.
                         # That is a job waiting for the owner, not an engine failure to retry.
+                        restart_ask = bool(event.get("restart"))
                         result = (result or "") + (
                             f"\n[[NEEDS_INPUT]] {event.get('content') or 'Quy trình dừng chờ bạn.'}"
                         )
@@ -1834,6 +1844,8 @@ plainly that acting on its own is allowed; otherwise auto, so the kernel stops i
             meta_out = {"route": route, "capability": task.get("capability")}
             if wf_wait.get("task_id") and wf_wait.get("node"):
                 meta_out["wf_wait"] = {**wf_wait, "slug": slug}
+            if restart_ask:
+                meta_out["wf_restart"] = True
             if step_limit:
                 meta_out["limit"] = step_limit
             return (
@@ -2410,8 +2422,8 @@ Return ONLY one line of JSON, no markdown:
             "hoặc gõ vào ô trả lời của việc ở trang Nhiệm vụ.",
             f"Reply right here in this chat (say it is for job '{ten}', id {tid}), "
             "or type into the job's answer box on the Tasks page.")
-        wait = task_store.workflow_wait(task)
-        if wait:
+        waits = bool(task_store.workflow_wait(task))
+        if waits:
             cach = localefmt.chu("Duyệt trong ThinkOS, ở trang Hôm nay hoặc trên thẻ của việc ở trang Nhiệm vụ. Muốn sửa thì trả lời ngay "
                                  f"trong khung chat này (nói rõ là trả lời việc '{ten}', mã {tid}).",
                                  "Approve it in ThinkOS, on the Today page or on the job's card on the Tasks page. To ask for a change, reply "
@@ -2422,9 +2434,10 @@ Return ONLY one line of JSON, no markdown:
                 channel_context.strip_control_blocks("\n\n".join([dau, hoi, cach])),
                 quiet=False,
                 ngan=channel_context.strip_control_blocks("\n\n".join([dau, hoi[:400], cach])),
-                viec={"kind": "task", "status": "hoi", "title": ten, "id": tid, **({"wait": wait} if wait else {})},
+                # A step to approve has no answer box there: a chat shows text anyone may have written (chat-viec.js).
+                viec={"kind": "task", "status": "duyet" if waits else "hoi", "title": ten, "id": tid},
                 # Khung chat web có ô trả lời ngay dưới thẻ (dashboard/chat-viec.js).
-                web=channel_context.strip_control_blocks("\n\n".join([hoi, localefmt.chu(
+                web=channel_context.strip_control_blocks("\n\n".join([hoi, cach if waits else localefmt.chu(
                     f"Gõ câu trả lời vào ô ngay bên dưới, hoặc trả lời trong chat (mã việc {tid}).",
                     f"Type your answer in the box just below, or reply in chat (job id {tid}).")])),
                 **_report_extra(self.deps.report, task.get("brain_root"),
@@ -2958,6 +2971,8 @@ Return ONLY one line of JSON, no markdown:
         approves = bool(asked) and la_loi_duyet(text)
         if approves and not on_page:
             return {"ok": False, "code": "approve_on_page", "error": workflow_approval.approve_on_page()}
+        if approves and not wait:       # a box that does not show what would be approved
+            return {"ok": False, "code": "approve_on_page", "error": workflow_approval.approve_on_page()}
         if approves and wait != asked:
             return {"ok": False, "code": "other_wait", "error": workflow_approval.refusal(workflow_runtime.CODE_MISMATCH)}
         if (task.get("metadata") or {}).get("once_pending") and str(text or "").strip() \
@@ -2978,6 +2993,12 @@ Return ONLY one line of JSON, no markdown:
         self.wake()
         return {"ok": True, "status": done["status"],
                 "orchestration": await asyncio.to_thread(self.store.board_mode, str(done["brain_root"]))}
+
+    async def wait_closed(self, run_task_id: str, why: str) -> None:
+        """The workflow run a job waits on can no longer be approved: the job asks whether to run it again instead."""
+        for task in await asyncio.to_thread(self.store.wait_closed, run_task_id, f"{why} {workflow_approval.how_to_restart()}"):
+            with localefmt.job_context((task.get("metadata") or {}).get("languages")):
+                await self._bao_cau_hoi(task)
 
     def _make_router(self) -> APIRouter:
         router = APIRouter()
