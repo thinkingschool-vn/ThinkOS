@@ -257,6 +257,16 @@ check("no assistant at all is fine", r.status_code == 200 and detail(AN, r.json(
 twice = [make(client_req_id="same") for _ in range(2)]
 check("pressed twice: one group", [r.status_code for r in twice] == [200, 200]
       and len({r.json()["team_id"] for r in twice}) == 1)
+check("2. only the second is told that it was there before", [r.json().get("duplicate") for r in twice] == [None, True],
+      [r.text for r in twice])
+r = make(client_req_id="same", people=[LAM], agents=["cam"], name="Khác")
+check("2. an id used before gives its group, also when what is sent now would be refused", (r.status_code, r.json()) == (
+    200, {"ok": True, "team_id": twice[0].json()["team_id"], "duplicate": True}), r.text)
+groups, real_can_manage = count(), api.staff_groups.can_manage
+api.staff_groups.can_manage = lambda uid, team: False
+r = make(client_req_id="same")
+api.staff_groups.can_manage = real_can_manage
+check("2. but not to who does not manage it any more", r.status_code == 403 and "team_id" not in r.json() and count() == groups, r.text)
 
 MANY = [f"p{n}" for n in range(50)]
 for uid in MANY:
