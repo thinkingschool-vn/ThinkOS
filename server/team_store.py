@@ -1721,7 +1721,10 @@ class TeamStore:
 
     def remove_person_everywhere(self, user_id: str, by: str = "owner") -> int:
         """The account was removed (accounts.remove): take it out of every team it is active in, with its mute and read
-        cursor reset, so a later account with the same id starts in no team. Its messages stay. Returns how many."""
+        cursor reset, so a later account with the same id starts in no team. Its messages stay. Returns how many.
+
+        It runs on a store of its own, without TeamRunner.people_lock: accounts.py knows no runner. That is safe, since
+        taking people out stops nothing and starts nothing: what checked a moment ago saw a team with people."""
         uid = str(user_id or "")
         if not uid:
             return 0

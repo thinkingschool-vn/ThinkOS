@@ -408,12 +408,13 @@ class TeamApi:
 
     def will_stop(self, team_id: str) -> dict:
         """What adding a person to this team stops now, for the owner to read before they do it. With people already in
-        it nothing more stops. `running_jobs` go on to their end."""
+        it nothing more stops. `running_jobs` and `waiting_jobs` go on to their end and post their results."""
         runner = self.runner()
         first = not runner.people_in(team_id)
-        running = len(self.deps.task_store().team_queue(team_id)["running"])
+        queue = self.deps.task_store().team_queue(team_id)
         return {"first": first, "mandate": first and runner.mandate_active(team_id),
-                "waiting_replies": self.teams().open_replies(team_id) if first else 0, "running_jobs": running}
+                "waiting_replies": self.teams().open_replies(team_id) if first else 0, "running_jobs": len(queue["running"]),
+                "waiting_jobs": len(queue["waiting"])}
 
     def candidates(self, team: dict) -> list:
         """The accounts the owner may put in this team now, by name. Empty when the accounts cannot be read."""
@@ -429,17 +430,12 @@ class TeamApi:
         return sorted(out, key=lambda r: r["name"].casefold())
 
     def add_person(self, team_id: str, user_id: str) -> None:
-        """Put a person in the team. When they are its first, everything that runs there with the owner's rights, but
-        for jobs, stops in the same hold of the lock (TeamRunner.person_arrived)."""
+        """Put a person in the team. Everything that runs there with the owner's rights, but for jobs, stops in the same
+        hold of the lock (TeamRunner.person_arrived)."""
         runner = self.runner()
         with runner.people_lock(team_id):
-            try:
-                first = not self.teams().has_people(team_id)
-            except Exception:  # noqa: BLE001 - telling the runner once too often stops nothing that may run
-                first = True
             self.teams().add_person(team_id, user_id)
-            if first:
-                runner.person_arrived(team_id)
+            runner.person_arrived(team_id)
 
     def notify_people(self, team: dict, author: str, message_id: int, text: str, people: list) -> int:
         """One inbox notice for each person a message names, at most once per (team, message, person), none for a
@@ -1921,10 +1917,13 @@ def register(app, deps: TeamApiDeps) -> TeamApi:
                 "versions": [{"version": v["version"], "by": v["by"], "at": v["at"]} for v in st.versions(team_id)],
                 "observing": api.deps.mandate_deps is not None}
 
-    def _mandate_held() -> JSONResponse:
-        return _err(409, "Nhóm đang có người nên chưa bật được mục tiêu phòng ban. Bớt hết người ra rồi bật lại.",
-                    "There are people in this group, so its department goal cannot be turned on. Take everybody out, then "
-                    "turn it on.")
+    def _mandate_held(team_id: str) -> Optional[JSONResponse]:
+        """The refusal to turn the mandate on now, None when it may be. Call it under `people_lock`."""
+        why = api.runner().people_refusal(
+            team_id, "Nhóm đang có người nên chưa bật được mục tiêu phòng ban. Bớt hết người ra rồi bật lại.",
+            "There are people in this group, so its department goal cannot be turned on. Take everybody out, then turn "
+            "it on.")
+        return JSONResponse({"ok": False, "error": why}, status_code=409) if why else None
 
     @app.get("/teams/{team_id}/mandate")
     async def teams_mandate_get(team_id: str, brain: str = "brain"):
@@ -1947,8 +1946,9 @@ def register(app, deps: TeamApiDeps) -> TeamApi:
                 return err
             try:
                 with api.runner().people_lock(team_id):
-                    if body.get("status") == "active" and api.runner().people_in(team_id):
-                        return _mandate_held()
+                    held = _mandate_held(team_id) if body.get("status") == "active" else None
+                    if held:
+                        return held
                     api.mandates().put(team_id, body, by="owner", status=body.get("status") or None)
             except team_mandate.MandateError as ex:
                 return _err(400, f"Mục tiêu chưa hợp lệ: {ex}", f"The mandate is not valid: {ex}")
@@ -1977,8 +1977,9 @@ def register(app, deps: TeamApiDeps) -> TeamApi:
                     out = me.revoke(team_id, by="owner")
                 else:
                     with api.runner().people_lock(team_id):
-                        if status == "active" and api.runner().people_in(team_id):
-                            return _mandate_held()
+                        held = _mandate_held(team_id) if status == "active" else None
+                        if held:
+                            return held
                         api.mandates().set_status(team_id, status, by="owner")
                     out = {}
             except team_mandate.MandateError as ex:

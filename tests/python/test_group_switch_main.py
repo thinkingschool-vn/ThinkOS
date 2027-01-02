@@ -136,7 +136,7 @@ job = runner.submit(TID, "Việc của chủ", as_job=True, client_msg_id="job1"
 main.tasks_feature.store.claim_team_next(TID, "w", task_id=job)
 got = get(f"/teams/{TID}/people").json()
 check("2. the list of what stops", got.get("will_stop") == {"first": True, "mandate": True, "waiting_replies": 2,
-                                                            "running_jobs": 1}, got.get("will_stop"))
+                                                            "running_jobs": 1, "waiting_jobs": 0}, got.get("will_stop"))
 check("2. who may be added: accounts that may open the brain", got.get("candidates") == [
     {"user_id": "an", "name": "An"}, {"user_id": "ha", "name": "Hà"}], got.get("candidates"))
 scan = main._pulse_contexts(LEAD)
@@ -147,7 +147,7 @@ check("control: an assistant may speak there by itself", main._pulse_team_live(L
 check("3. the owner adds somebody", add("ha").status_code == 200)
 got = get(f"/teams/{TID}/people").json()
 check("3. nothing more stops for the next person", got.get("will_stop") == {
-    "first": False, "mandate": False, "waiting_replies": 0, "running_jobs": 1}, got.get("will_stop"))
+    "first": False, "mandate": False, "waiting_replies": 0, "running_jobs": 1, "waiting_jobs": 0}, got.get("will_stop"))
 check("3. who is in is no longer offered", [x["user_id"] for x in got.get("candidates") or []] == ["an"])
 rows = [store.reply(TID, a["message_id"], k) for a, k in zip(asked, (LEAD, OTHER))]
 check("3. waiting replies are dropped", [(x["status"], x["reason"]) for x in rows] == [("error", "people_joined")] * 2, rows)

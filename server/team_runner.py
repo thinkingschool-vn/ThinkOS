@@ -890,13 +890,28 @@ class TeamRunner:
     # While a person is in the team, nothing starts a turn with the owner's rights except a job the owner gave. Each path
     # asks `people_in` where it is chosen and again right before its model call and its post.
 
-    def people_in(self, team_id: str) -> bool:
-        """Is anybody in this team (a locked account counts). When it cannot be read: yes."""
+    def people_state(self, team_id: str) -> str:
+        """"in" when anybody is in this team (a locked account counts), "none", or "unknown" when it cannot be read."""
         try:
-            return bool(self.teams.has_people(team_id))
-        except Exception as ex:  # noqa: BLE001 - in doubt the team counts as one with people
+            return "in" if self.teams.has_people(team_id) else "none"
+        except Exception as ex:  # noqa: BLE001 - the callers treat it as a team with people, and say so
             log.warning("team people check failed for %s: %s: %s", team_id, type(ex).__name__, ex)
-            return True
+            return "unknown"
+
+    def people_in(self, team_id: str) -> bool:
+        """Does this team count as one with people. When it cannot be read: yes."""
+        return self.people_state(team_id) != "none"
+
+    def people_refusal(self, team_id: str, vi: str, en: str) -> str:
+        """Why something only a team without people may do is refused now, "" when it is not: the given sentence when
+        somebody is in, its own one when that cannot be read."""
+        state = self.people_state(team_id)
+        if state == "none":
+            return ""
+        if state == "unknown":
+            return localefmt.chu("Chưa kiểm tra được ai đang trong nhóm, thử lại sau ít phút.",
+                                 "Could not check who is in this group. Try again in a few minutes.")
+        return localefmt.chu(vi, en)
 
     def quiet_context(self, context_ref: str) -> bool:
         """`people_in` for a context reference; a private chat with an assistant is never quiet."""
@@ -929,14 +944,17 @@ class TeamRunner:
         return True
 
     def person_arrived(self, team_id: str) -> None:
-        """The team just got its first person. The mandate pauses; the owner's chat replies that wait or are being
-        written end as `people_joined` and never post. Jobs already given go on. Call it under `people_lock`, in the
-        same hold as adding the person."""
+        """A person was put in the team. The mandate pauses, first, so a failure further on never leaves it running; the
+        owner's chat replies that wait or are being written end as `people_joined` and never post. Jobs already given go
+        on. Call it under `people_lock`, in the same hold as adding the person, for every person: with others already
+        in there is nothing left to stop, unless an earlier call failed half way."""
         with self.people_lock(team_id):
-            self._on_loop(self._cut_chat_calls, team_id)
-            for mid in self.teams.drop_open_replies(team_id, PEOPLE_JOINED):
-                self._publish_replies(team_id, mid)
-            self.pause_mandate(team_id)
+            try:
+                self.pause_mandate(team_id)
+            finally:
+                self._on_loop(self._cut_chat_calls, team_id)
+                for mid in self.teams.drop_open_replies(team_id, PEOPLE_JOINED):
+                    self._publish_replies(team_id, mid)
 
     def _cut_chat_calls(self, team_id: str) -> None:
         for call in list(self._chat_calls.get(team_id) or ()):
@@ -1060,7 +1078,8 @@ class TeamRunner:
             # 0.191.0: the attached files (already team documents) for the bubble to show as chips.
             meta["files"] = [{"name": str(f.get("name") or ""), "path": str(f.get("path") or ""),
                               "image": bool(f.get("image"))} for f in files][:10]
-        quiet = not as_job and self.people_in(team_id)
+        people = "none" if as_job else self.people_state(team_id)
+        quiet = people != "none"
         hint = None if quiet else self._judge_hint(team, text, valid)
         if hint:
             # "Sao em không trả lời?": chỉ GỢI Ý quyết định im gần nhất (thiết kế 7.6); chủ xác nhận trong lịch sử quyết định.
@@ -1075,7 +1094,8 @@ class TeamRunner:
         if quiet:
             # With people in the team the leader, the router and the judge stay silent: only an assistant called by name
             # answers, in the group's own lane.
-            out["notes"].extend(["people_no_mention"] if not wanted else ["people_wait"] if valid else [])
+            out["notes"].extend(["people_unknown"] if people == "unknown" else
+                                ["people_no_mention"] if not wanted else ["people_wait"] if valid else [])
             return out
         if created:
             for key in valid:
@@ -1541,11 +1561,12 @@ class TeamRunner:
         team = self._team(team_id)
         if team["status"] == "archived":
             raise TeamError("nhóm đã lưu trữ")
-        if self.people_in(team_id):
-            raise TeamError(localefmt.chu(
-                "Nhóm đang có người nên không thử lại lượt này được. Bạn hãy nhắn lại và gọi @trợ lý.",
-                "There are people in this group, so this reply cannot be tried again. Send the message again and call the "
-                "assistant with @."))
+        held = self.people_refusal(
+            team_id, "Nhóm đang có người nên không thử lại lượt này được. Bạn hãy nhắn lại và gọi @trợ lý.",
+            "There are people in this group, so this reply cannot be tried again. Send the message again and call the "
+            "assistant with @.")
+        if held:
+            raise TeamError(held)
         msg = self.sessions.team_message(team["session_id"], int(message_id))
         if not msg or (msg.get("author_kind") != "owner"
                        and not (msg.get("author_kind") == "agent" and self._volunteered(team_id, int(message_id),
@@ -2510,8 +2531,10 @@ class TeamRunner:
         admin = self.admin
         try:
             if kind == "open_job":
-                if self.people_in(team_id):
-                    raise TeamError("nhóm đang có người nên chỉ chủ nhóm giao việc mới")
+                held = self.people_refusal(team_id, "nhóm đang có người nên chỉ chủ nhóm giao việc mới",
+                                           "there are people in this group, so only the owner gives new jobs")
+                if held:
+                    raise TeamError(held)
                 title = re.sub(r"\s+", " ", str(op.get("title") or "")).strip()[:120]
                 if not title:
                     raise TeamError("mở việc cần tiêu đề")

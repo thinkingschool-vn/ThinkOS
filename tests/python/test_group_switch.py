@@ -43,7 +43,7 @@ def world(label, **kw):
 
 def join(w, uid="ha", tell=True):
     """Put a person in, the way the owner's route does it; `tell=False`: only the row, as if the runner was not told."""
-    with w.runner.accept_lock:
+    with w.runner.people_lock(w.team_id):
         w.tm.add_person(w.team_id, uid)
         if tell:
             w.runner.person_arrived(w.team_id)
@@ -414,7 +414,7 @@ w.runner.engine_for = lambda *a: (_ for _ in ()).throw(RuntimeError("no engine")
 s = w.send("Minh ơi?", mentions=["minh"])
 check("control: a failed reply", row(w, s, "minh").get("status") == "error")
 w.runner.engine_for = w.eng.engine_for
-with w.runner.accept_lock:
+with w.runner.people_lock(w.team_id):
     w.tm.add_person(w.team_id, "ha")
 n = models(w)
 try:
@@ -558,6 +558,6 @@ w.tm.has_people = broken
 go(w, lambda: w.runner.run_message(s0))
 s = w.send(ALL)
 check("7. when it cannot be read, the team counts as one with people", models(w) == 0
-      and s["notes"] == ["people_no_mention"], (models(w), s))
+      and s["notes"] == ["people_unknown"], (models(w), s))
 
 finish()

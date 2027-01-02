@@ -112,7 +112,7 @@ def _engine_for(team_, key, role):
 runner.engine_for = _engine_for
 # With people in, no turn of the owner's runs at all (test_group_switch.py). What these checks ask is what such a turn
 # would read: the turns after the last person left read the same history. So here the runner sees nobody.
-runner.people_in = lambda _team_id: False
+runner.people_state = lambda _team_id: "none"
 
 GROUP = sessions.GROUP_ANSWER if hasattr(sessions, "GROUP_ANSWER") else "group_answer"
 
