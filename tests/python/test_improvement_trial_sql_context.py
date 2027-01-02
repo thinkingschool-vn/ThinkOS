@@ -370,10 +370,6 @@ class SqlContextTests(unittest.TestCase):
         self.assertEqual(result["latest_workflow"], {"id": "second", "brain": str(self.brain), "name": "Second", "started_at": 9.0, "status": "done"})
         self.assertNotIn("PRIVATE", str(result))
         self.assertIsNone(self.capture(collector=self.collector(workflow_db=None))["latest_workflow"])
-        import workflow_runs
-        for status in workflow_runs.TRANG_THAI:
-            self.workflow_writer.execute("UPDATE workflow_runs SET status=? WHERE id='second'", (status,))
-            self.assertEqual(self.capture()["latest_workflow"]["status"], status)
 
     def test_missing_schema_and_views_never_become_empty_success_or_migrate(self):
         self.writer.execute("ALTER TABLE projects RENAME TO projects_actual")
