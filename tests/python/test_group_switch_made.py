@@ -7,7 +7,8 @@ by itself made earlier (a Kanban job, a reminder, a loop).
    chat says why. A next job the team could not take keeps its place and is tried again.
 2. What a self-woken turn makes is stamped, the stamp reaches the turn it starts and what that turn makes, and a stamped
    turn gives no job to a team with people.
-3. Who is in cannot be read: its own words, never "there are people". 4. Adding people, what stops.
+3. Who is in cannot be read: its own words, never "there are people". 4. Adding people, what stops. 5. A very short
+   visit still pauses the mandate.
 """
 from _paths import ROOT, SERVER  # noqa: E402,F401
 import asyncio
@@ -323,6 +324,50 @@ except RuntimeError:
 store.drop_open_replies = real
 check("4. a failure half way never leaves the mandate on", api.mandates().get(TID)["status"] == "paused"
       and store.has_people(TID))
+
+# ---- 5. a visit so short that the tick comes after it ----
+def visit():
+    """"an" comes in while what has to stop cannot be stopped, and is out again before the next tick."""
+    real_arrived, runner.person_arrived = runner.person_arrived, broken
+    try:
+        api.add_person(TID, "an")
+    finally:
+        runner.person_arrived = real_arrived
+    store.remove_person(TID, "an")
+
+
+def mandate_now():
+    return api.mandates().get(TID)["status"]
+
+
+store.remove_person(TID, "ha")
+api.mandates().set_status(TID, "active")
+visit()
+check("5. setup: nobody is in, and the mandate was never paused", not store.has_people(TID) and mandate_now() == "active")
+dropped, real = [], store.drop_open_replies
+store.drop_open_replies = lambda *a, **k: dropped.append(a) or []
+real_mandates, runner._mandates = runner._mandates, broken
+api._late_arrivals()
+check("5. a pause that fails again is still owed", mandate_now() == "active" and TID in api._arrivals_due)
+runner._mandates = real_mandates
+api._late_arrivals()
+check("5. the next tick pauses it, with nobody in any more", mandate_now() == "paused" and TID not in api._arrivals_due)
+check("5. replies the owner asks for in the empty group are left alone", dropped == [], dropped)
+store.drop_open_replies = real
+for name, turn_on in (("the switch", lambda: web.post(f"/teams/{TID}/mandate/status", params={"brain": B}, headers=H,
+                                                      json={"status": "active"})),
+                      ("a new version", lambda: web.put(f"/teams/{TID}/mandate", params={"brain": B}, headers=H,
+                                                        json=dict(MANDATE, status="active")))):
+    api.mandates().set_status(TID, "active")
+    visit()
+    r = turn_on()
+    api._late_arrivals()
+    check(f"5. turned on by the owner after the visit, it stays on ({name})", r.status_code == 200
+          and mandate_now() == "active", r.text[:200])
+visit()
+web.put(f"/teams/{TID}/mandate", params={"brain": B}, headers=H, json=MANDATE)
+api._late_arrivals()
+check("5. editing its words is not turning it on", mandate_now() == "paused")
 
 print("\nALL OK" if not _fails else f"\n{len(_fails)} FAILED: {_fails}")
 raise SystemExit(1 if _fails else 0)

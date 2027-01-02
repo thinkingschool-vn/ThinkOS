@@ -937,11 +937,12 @@ class TeamRunner:
     def mandate_active(self, team_id: str) -> bool:
         return (self._mandates().get(team_id) or {}).get("status") == "active"
 
-    def pause_mandate(self, team_id: str) -> bool:
-        """Pause an active mandate because people are in the team. Only the owner turns it on again."""
+    def pause_mandate(self, team_id: str, came: bool = False) -> bool:
+        """Pause an active mandate because people are in the team, or, with `came`, were put in while it could not be
+        paused. Only the owner turns it on again."""
         with self.people_lock(team_id):
             # Read again, and only a real yes pauses: a store that cannot be read must not switch a mandate off for good.
-            if not self.teams.has_people(team_id) or not self.mandate_active(team_id):
+            if not (came or self.teams.has_people(team_id)) or not self.mandate_active(team_id):
                 return False
             self._mandates().set_status(team_id, "paused", by="people")
         self._state(team_id)

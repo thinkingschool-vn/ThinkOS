@@ -701,12 +701,20 @@ class TeamApi:
             self._quietly("a notice about a group", lambda who=uid: self.notify_added(self.teams().get(team_id), who, by))
 
     def _late_arrivals(self) -> None:
-        """`person_arrived` again where it failed, while somebody is still in."""
+        """`person_arrived` again where it failed. With nobody in any more the pause of the mandate is still owed, and
+        only that: what the owner asked for since then is the owner's."""
         for team_id in list(self._arrivals_due):
             runner = self.runner()
             with runner.people_lock(team_id):
-                if not runner.people_in(team_id) or self._quietly("people came into a group", runner.person_arrived, team_id):
+                owed = (runner.person_arrived if runner.people_in(team_id)
+                        else functools.partial(runner.pause_mandate, came=True))
+                if self._quietly("people came into a group", owed, team_id):
                     self._arrivals_due.discard(team_id)
+
+    def mandate_turned_on(self, team_id: str) -> None:
+        """The owner turned the mandate on, which needs a group without people: a pause owed from before is settled. Call
+        it in the same hold of `people_lock`."""
+        self._arrivals_due.discard(team_id)
 
     def people_left(self, team_id: str, gone: list) -> None:
         """The answers these people wait for in this group stop now."""
@@ -2350,6 +2358,8 @@ def register(app, deps: TeamApiDeps) -> TeamApi:
                     if held:
                         return held
                     api.mandates().put(team_id, body, by="owner", status=body.get("status") or None)
+                    if body.get("status") == "active":
+                        api.mandate_turned_on(team_id)
             except team_mandate.MandateError as ex:
                 return _err(400, f"Mục tiêu chưa hợp lệ: {ex}", f"The mandate is not valid: {ex}")
             m = api.mandates().get(team_id)
@@ -2381,6 +2391,8 @@ def register(app, deps: TeamApiDeps) -> TeamApi:
                         if held:
                             return held
                         api.mandates().set_status(team_id, status, by="owner")
+                        if status == "active":
+                            api.mandate_turned_on(team_id)
                     out = {}
             except team_mandate.MandateError as ex:
                 return _err(409, str(ex), str(ex))
