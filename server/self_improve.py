@@ -421,7 +421,7 @@ class LoopFeature:
             "origin_chat": str(fm.get("origin_chat") or "").strip(),
             # 0.429.0: the chatbot whose turn created the loop ("" = the owner or Javis Core), for the Tasks page.
             "bot_id": str(fm.get("bot_id", "") or "").strip(),
-            # an assistant that woke by itself made it (turn_context.self_woken).
+            # an assistant that woke by itself made it (self_woken_turn.self_woken).
             "self_woken": str(fm.get("self_woken", False)).strip().lower() in ("true", "1", "yes", "on"),
             # the Partners-page assistant this loop runs as ("" = Javis), set when a partner chat made it.
             "agent": "" if account else _agent_slug(fm.get("agent", "")),

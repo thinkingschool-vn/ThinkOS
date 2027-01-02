@@ -24,6 +24,7 @@ import time
 from typing import Optional
 
 import localefmt
+import self_woken_turn
 import turn_context
 
 TEXT_MAX = 8000          # mục tiêu giao cho nhóm, ký tự
@@ -103,7 +104,7 @@ def dispatch(ops, root: str, team: dict, objective: str, turn: dict, assignee: s
     runner = ops.api.runner()
     with runner.accept_lock:   # people are added under this lock
         # An assistant that woke by itself, or a job it made earlier, gives no job to a team with people in it.
-        held = turn_context.self_woken(turn) and runner.people_refusal(
+        held = self_woken_turn.self_woken(turn) and runner.people_refusal(
             team["team_id"], f"nhóm '{team['name']}' đang có người, nên chỉ chủ mới giao việc mới ở đó.",
             f"there are people in group '{team['name']}', so only the owner gives new jobs there.")
         if held:

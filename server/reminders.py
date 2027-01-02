@@ -727,7 +727,7 @@ class RemindersFeature:
             # The chat that bot was answering: only there may the bot name this reminder again (javis-schedule op=list).
             if str(bot_chat or "").strip():
                 rem["bot_chat"] = str(bot_chat).strip()[:200]
-        if self_woken:      # made by an assistant that woke by itself (turn_context.self_woken)
+        if self_woken:      # made by an assistant that woke by itself (self_woken_turn.self_woken)
             rem["self_woken"] = True
         # made in a partner chat -> it runs as that assistant and the Tasks page files it under it.
         if origin_chat:

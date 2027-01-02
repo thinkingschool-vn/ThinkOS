@@ -25,7 +25,7 @@ import re
 import sys
 import threading
 from dataclasses import dataclass
-from typing import Callable, Optional
+from typing import Callable, NamedTuple, Optional
 
 import access
 import localefmt
@@ -56,10 +56,17 @@ _LOCK = threading.Lock()
 
 
 # ---- the mark ----
+class Mark(NamedTuple):
+    """`turn["group"]`. It cannot be written to: turn_context copies a turn without copying what is in it, so every
+    hook that gets the turn holds this same object."""
+    team_id: str
+    answer_id: str
+
+
 def mark(turn: dict, team_id: str, answer_id: str) -> dict:
     """Make `turn` a group turn: the answer `answer_id` of the team chat `team_id`. Never the owner's own turn, also when
     the owner asks: who asks is on the stamp (identity.stamp_turn), and without one the turn gets no tool."""
-    turn["group"] = {"team_id": str(team_id or ""), "answer_id": str(answer_id or "")}
+    turn["group"] = Mark(str(team_id or ""), str(answer_id or ""))
     turn["hub_mode"] = MODE
     turn["la_chu"] = False
     return turn
@@ -69,8 +76,8 @@ def of(turn) -> Optional[dict]:
     """The mark of a turn, None when it is not a group turn. One that cannot be read gives empty ids."""
     if not isinstance(turn, dict) or "group" not in turn:
         return None
-    found = turn["group"] if isinstance(turn["group"], dict) else {}
-    ids = {k: found.get(k) for k in ("team_id", "answer_id")}
+    found = turn["group"]
+    ids = found._asdict() if isinstance(found, Mark) else {"team_id": "", "answer_id": ""}
     if not all(isinstance(v, str) and v for v in ids.values()):
         return {"team_id": "", "answer_id": ""}
     return ids
@@ -305,29 +312,29 @@ def verdict(*, used, present_then, present_now, history_read: bool = False, rest
 
 def reason_text(code: str) -> str:
     """Why there is no answer, for the one who asked. It never says who lacks what."""
-    chu = localefmt.chu
+    say = localefmt.chu
     if code == "limit":
-        return chu("Bạn đã hết hạn mức AI hôm nay.", "You have used up today's AI limit.")
+        return say("Bạn đã hết hạn mức AI hôm nay.", "You have used up today's AI limit.")
     if code == "stopped":
-        return chu("Câu trả lời đã được dừng.", "The answer was stopped.")
+        return say("Câu trả lời đã được dừng.", "The answer was stopped.")
     if code == "restart":
-        return chu("ThinkOS vừa khởi động lại nên câu trả lời bị ngắt. Bấm Thử lại nếu vẫn cần.",
+        return say("ThinkOS vừa khởi động lại nên câu trả lời bị ngắt. Bấm Thử lại nếu vẫn cần.",
                    "ThinkOS restarted, so the answer was cut off. Press Try again if you still need it.")
     if code == "access":
-        return chu("Câu hỏi này không còn chạy được trong nhóm vì quyền đã đổi.",
+        return say("Câu hỏi này không còn chạy được trong nhóm vì quyền đã đổi.",
                    "This question can no longer run in the group because access has changed.")
     if code == "not_shared":
-        return chu("Có người vừa vào nhóm nên câu trả lời không đăng được. Hỏi lại, hoặc hỏi ở chat riêng.",
+        return say("Có người vừa vào nhóm nên câu trả lời không đăng được. Hỏi lại, hoặc hỏi ở chat riêng.",
                    "The people in the group changed, so the answer could not be posted. Ask again, or ask in your "
                    "private chat.")
     if code == "agent_gone":
-        return chu("Trợ lý này không trả lời được trong nhóm: bạn chưa được dùng, hoặc trợ lý không còn ở đây.",
+        return say("Trợ lý này không trả lời được trong nhóm: bạn chưa được dùng, hoặc trợ lý không còn ở đây.",
                    "This assistant cannot answer in the group: you may not use it, or it is no longer here.")
     if code == "people_joined":
-        return chu("Nhóm vừa có người vào nên câu trả lời đang chờ bị bỏ. Bấm Thử lại để hỏi lại.",
+        return say("Nhóm vừa có người vào nên câu trả lời đang chờ bị bỏ. Bấm Thử lại để hỏi lại.",
                    "People joined the group, so the waiting answer was dropped. Press Try again to ask again.")
     if code == "team_paused":
-        return chu("Nhóm đang tạm dừng nên trợ lý chưa trả lời. Bấm Thử lại khi nhóm chạy lại.",
+        return say("Nhóm đang tạm dừng nên trợ lý chưa trả lời. Bấm Thử lại khi nhóm chạy lại.",
                    "The group is paused, so the assistant did not answer. Press Try again once it runs again.")
-    return chu("AI chưa trả lời được câu này. Thử lại sau ít phút, hoặc hỏi ở chat riêng.",
+    return say("AI chưa trả lời được câu này. Thử lại sau ít phút, hoặc hỏi ở chat riêng.",
                "The AI could not answer this. Try again in a few minutes, or ask in your private chat.")

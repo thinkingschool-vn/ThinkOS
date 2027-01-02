@@ -312,16 +312,21 @@ def open_(cid, tool):
 def rules():
     marked = group(OWNER)
     check("1. the mark names the team and the answer, and the lowest level",
-          marked["group"] == {"team_id": TEAM, "answer_id": "a-1"} and marked["hub_mode"] == "suggest")
+          marked["group"]._asdict() == {"team_id": TEAM, "answer_id": "a-1"} and marked["hub_mode"] == "suggest")
     check("1. a marked turn is never the owner's own", marked["la_chu"] is False
           and group_turn.mark(plain_turn(OWNER), TEAM, "a")["la_chu"] is False)
     check("1. no turn, no mark", group_turn.current() is None)
     tok = turn_context.bind(marked)
     group_turn.current()["team_id"] = "edited"
-    turn_context.current()["group"]["team_id"] = "edited"
+    try:            # the copies of a turn share the mark, so it must not be one that can be written to
+        turn_context.current()["group"].team_id = "edited"
+        check("1. the mark itself is read-only", False)
+    except AttributeError:
+        check("1. the mark itself is read-only", True)
     check("1. a reader cannot edit the mark", group_turn.current()["team_id"] == TEAM)
     turn_context.reset(tok)
-    for bad in ({}, None, "x", {"team_id": TEAM}):
+    for bad in ({}, None, "x", {"team_id": TEAM}, {"team_id": TEAM, "answer_id": "a"}, (TEAM, "a"), group_turn.Mark(TEAM, ""),
+                group_turn.Mark(7, "a")):
         tok = turn_context.bind({**plain_turn(OWNER), "group": bad})
         now = group_turn.current()
         check(f"1. a mark that cannot be read is still a group turn ({bad!r})", now == {"team_id": "", "answer_id": ""}, now)

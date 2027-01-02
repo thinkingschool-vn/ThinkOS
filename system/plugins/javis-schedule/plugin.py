@@ -527,10 +527,11 @@ def _turn_bot() -> str:
 
 
 def _self_woken() -> bool:
-    """Does an assistant that woke by itself make this job (turn_context.self_woken). Set by the host, never the model."""
+    """Does an assistant that woke by itself make this job (self_woken_turn.self_woken). Set by the host, never the model."""
     try:
+        import self_woken_turn
         import turn_context
-        return turn_context.self_woken(turn_context.current())
+        return self_woken_turn.self_woken(turn_context.current())
     except Exception:
         return False
 

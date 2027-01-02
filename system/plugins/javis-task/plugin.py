@@ -232,9 +232,10 @@ def _them(args, ctx) -> str:
     # the bot's assistant instead of Javis Core. The host sets the bot in turn_context, never the model.
     nguoi_tao, tu_thuc = "chat", False
     try:
+        import self_woken_turn
         import turn_context
         _turn = turn_context.current() or {}
-        tu_thuc = turn_context.self_woken(_turn)
+        tu_thuc = self_woken_turn.self_woken(_turn)
         _bot = str(_turn.get("bot_id") or _turn.get("by_bot") or "").strip()     # by_bot: a job made in that bot's turn
         if _bot:
             nguoi_tao = f"bot:{_bot}"

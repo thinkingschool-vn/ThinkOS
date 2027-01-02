@@ -211,9 +211,9 @@ def who() -> dict:
         channel = str(turn.get("kenh") or "").strip()[:40]
         if channel:
             out["channel"] = channel
-        group = turn.get("group")
-        if isinstance(group, dict) and group.get("team_id"):
-            out["group"] = str(group["team_id"])[:_WHO_MAX]
+        group = getattr(turn.get("group"), "team_id", "")       # group_turn.Mark
+        if group:
+            out["group"] = str(group)[:_WHO_MAX]
         import ai_accounts
         ai_key = ai_accounts.current_key()[:200]   # the AI account a person's turn runs on (2026-12-22)
         if ai_key:

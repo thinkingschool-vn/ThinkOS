@@ -724,7 +724,7 @@ class TasksFeature:
         supersedes: Optional[List[str]] = None,
         self_woken: bool = False,
     ) -> str:
-        """`self_woken`: an assistant that woke by itself made it (turn_context.self_woken).
+        """`self_woken`: an assistant that woke by itself made it (self_woken_turn.self_woken).
         `acceptance` (issue 1481): fixed done-criteria from whoever handed the job out. The specifier then keeps
         the intent word for word and the acceptance check reads exactly these lines instead of ones it invented.
         `supersedes` (issue #2676): blocked jobs this one replaces, archived with its creation (TaskStore.enqueue;

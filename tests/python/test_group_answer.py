@@ -404,7 +404,7 @@ for prov in API + ["openai-oauth", "anthropic-cli", "grok-cli", "antigravity-cli
             check("3. Antigravity answers the owner only", (res.ok, res.reason, got) == (False, "engine", None) and res.detail, res)
             continue
         check(f"3. {prov} {asker}: answers, in a marked turn of the asker that is not the owner's", res.ok
-              and got["asker"] == asker and got["turn"]["group"] == {"team_id": TID, "answer_id": "ans-1"}
+              and got["asker"] == asker and got["turn"]["group"] == group_turn.Mark(TID, "ans-1")
               and got["turn"]["la_chu"] is False and got["turn"]["hub_mode"] == "suggest", (res, got and got["turn"]))
         check(f"3. {prov} {asker}: never wider than the group's list", isinstance(got["tools"], set) and got["tools"] <= STAFF_LIST,
               got["tools"])

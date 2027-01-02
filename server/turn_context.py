@@ -32,9 +32,6 @@ team runner, never from model output; the hub uses it to let one approved outsid
 0.238.0 adds `job`: "kanban:<task id>" while a Kanban worker runs, "" elsewhere. Set by the task runner, never from
 model output; once_ledger.py keys its once-only record of outside actions on it.
 
-`group` ({"team_id", "answer_id"}) is on a turn that answers in a group chat with people, and on no other (group_turn.py).
-The hub gives such a turn reads only, and only what everybody in the group was granted.
-
 No turn at all (loops, engines that cannot carry the key yet) -> `turn` is
 None. A hook that needs an identity must read None as "nobody", never as "the owner".
 
@@ -118,13 +115,6 @@ def make(kenh, sender_id="", chat_type="", chat_id="", la_chu=False, *, session_
     }
 
 
-def self_woken(turn: Optional[dict]) -> bool:
-    """Did an assistant start this by itself: its own wake (pulse), or the turn of a job such a turn made. The host
-    stamps those jobs (`self_woken`: Kanban metadata, reminder, loop) and carries the stamp into the turn they start,
-    which stamps what it makes in turn. A job without the stamp counts as the owner's."""
-    return bool(turn) and (turn.get("kenh") == "pulse" or bool(turn.get("self_woken")))
-
-
 def _int(v) -> int:
     try:
         return max(0, int(v or 0))
@@ -147,8 +137,6 @@ def _copy(turn: dict) -> dict:
         out["agent"] = dict(out["agent"])
     if isinstance(out.get("execution"), dict):
         out["execution"] = dict(out["execution"])
-    if isinstance(out.get("group"), dict):
-        out["group"] = dict(out["group"])
     return out
 
 
