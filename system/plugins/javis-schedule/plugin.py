@@ -733,7 +733,8 @@ def _update_loop_file(vault_root: str, slug: str, fields: dict) -> str:
         fm["name"] = str(fields["name"])
     if fields.get("prompt"):
         body = str(fields["prompt"]).strip() + "\n"
-        if _self_woken():       # no longer the words of whoever made it
+        fm.pop("self_woken", None)      # the words of whoever writes them now
+        if _self_woken():
             fm["self_woken"] = True
     if fields.get("owner_chat"):
         fm["owner_chat"] = fields["owner_chat"]

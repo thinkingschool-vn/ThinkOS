@@ -240,6 +240,37 @@ for turn, text, want in ((OWNER, "new words", False), (PULSE, "", False), (PULSE
     check(f"2. an edit stamps the owner's job only when a self-woken turn rewrites it ({want}, {bool(text)})",
           got == [want, want], got)
 
+
+
+def stamps():
+    rem = next(r for r in main.reminders_feature._load(B)["reminders"] if r["id"] == rid)
+    return bool(rem.get("self_woken")), bool(main.loop_feature.get_loop(B, lid).get("self_woken"))
+
+
+def save_loop(body, every="180"):
+    """The Edit form of the Tasks page, which sends the text back whether or not it changed."""
+    return web.post("/loops", headers=H, data={"name": "N", "slug": lid, "body": body, "interval_min": every, "brain": B})
+
+
+def edit(**fields):
+    return web.post("/reminders/update", headers=H, data=dict({"id": rid, "brain": B}, **fields))
+
+
+edit(cron="0 9 * * *", text="words of its own")
+web.post("/reminders/pause", headers=H, data={"id": rid, "brain": B, "paused": "1"})
+save_loop("words of its own\r\n")
+main.loop_feature.toggle(B, lid)
+check("2. the owner changing only the time or the switch leaves the stamp", stamps() == (True, True), stamps())
+edit(text="the owner's words")
+save_loop("the owner's words")
+check("2. what the owner rewrote on the page is the owner's again", stamps() == (False, False), stamps())
+for turn, want in ((PULSE, True), (OWNER, False)):
+    tok = turn_context.bind(turn)
+    for ident in (rid, lid):
+        run(sched._do_update(B, {"id": ident, "prompt": f"rewritten {want}"}))
+    turn_context.reset(tok)
+    check(f"2. rewritten through the tool: by whose turn it was ({want})", stamps() == (want, want), stamps())
+
 # ---- 3. who is in cannot be read ----
 store.has_people = broken
 sub = runner.submit(TID, "Alo", client_msg_id="u1")

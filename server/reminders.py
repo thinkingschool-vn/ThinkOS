@@ -819,6 +819,8 @@ class RemindersFeature:
             cur["text"] = str(text)
             if _truthy(self_woken):
                 cur["self_woken"] = True
+            elif renewed:
+                cur.pop("self_woken", None)     # the owner rewrote it: the owner's words again
         if label is not None:
             cur["label"] = str(label)[:120]
         if mode not in (None, ""):

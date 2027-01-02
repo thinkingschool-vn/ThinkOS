@@ -1633,7 +1633,9 @@ class LoopFeature:
                 "quiet_hours": quiet_hours.strip(), "max_runs_per_day": mr,
                 "owner_chat": (oc or "").strip(), "notify": nf, "body": body,
                 "bot_id": old["bot_id"] if old else "",
-                "self_woken": bool(old and old.get("self_woken")),
+                # The owner rewrote the text: the owner's words again. Saving it unchanged keeps the stamp.
+                "self_woken": bool(old and old.get("self_woken")
+                                   and body.replace("\r\n", "\n").strip() == str(old.get("body") or "").strip()),
                 "agent": old["agent"] if old else "",
                 "origin_chat": old.get("origin_chat", "") if old else "",
                 # C7: an account's loop stays the account's when the owner edits it (it never becomes the owner's).
