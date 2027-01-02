@@ -15,7 +15,7 @@ import git_brain
 import sync_brake
 import sync_mirror
 import sync_step
-from sync_world import Killed, Machine, copy_world, cut_while_applying, new_world, remote_files, settle
+from sync_world import LONG_AGO, Killed, Machine, copy_world, cut_while_applying, new_world, remote_files, settle
 from test_sync_cut_off import EVERY, sync_cut_at
 
 STEP = 1 if EVERY == 1 else 19        # a cut of each kind at every 19th call
@@ -893,7 +893,8 @@ def test_an_older_version_goes_on_while_a_brain_waits(tmp_path):
     before = there.files()
     lose(here, keep=5)
     here.synced()
-    time.sleep(1.1)             # the later edit wins, and git knows only whole seconds
+    at = here.brains / note("Shop", 1)      # the later edit wins, and git knows only whole seconds
+    os.utime(at, (LONG_AGO, LONG_AGO))
     there.write(note("Shop", 1), "edited there")
     there.synced()
     here.synced()
