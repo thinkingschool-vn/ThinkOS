@@ -109,6 +109,8 @@ A manager opens **Staff** and sees only the teams they run. They can:
 
 A manager can see rights and limits but not change them, cannot make managers and cannot delete anybody.
 
+A manager can also make **group chats** for their team, where people write to each other and call assistants in one place. See [Group chats for people and assistants](40-group-chat.md).
+
 ## 9. Look at somebody's chats
 
 On the page of that person press **View chats**. You can only look, not change anything. They get a notice in their bell, at most once an hour.
@@ -141,11 +143,11 @@ Right after the server was restarted, this question may not appear.
 
 - **Giving a brain gives its notes and its memory**, even with View only. Keep your private notes in a brain you give to nobody.
 - **You can read everybody's chats and private brains.** They are told when they accept the invite.
+- **You can read every group chat too.** The info panel of each group says so.
 - **A connection with Full access** means that person's AI really sends messages, creates orders or changes data through it.
 
 ## Not there yet
 
-- AI that answers staff in a team's group chat.
 - A page that shows the activity of each person and team.
 - Sharing agents, workflows and skills with others.
 - Staff running workflows themselves.

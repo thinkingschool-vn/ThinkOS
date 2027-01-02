@@ -60,6 +60,7 @@ Menu của ThinkOS có **bảy mục**: Hôm nay · Trò chuyện · Công việ
 - [10 - Models & engine](10-models-va-engine.md) - đổi bộ não giữa Claude Code, ChatGPT/Codex, Antigravity CLI, OpenRouter, OpenAI, Gemini, Anthropic, Groq, Ollama mà không mất chức năng; mức suy nghĩ, model việc nền.
   - [37 - Muse (AI của Meta)](37-muse.md) - dùng Muse bằng API key của Meta (khuyên dùng) hoặc cookie tài khoản qua Muse Gateway (beta).
 - [39 - ThinkOS Business](39-thinkos-business.md) - mời người khác vào dùng chung: team, quyền, hạn mức chi tiêu mỗi ngày, khóa và cho nghỉ.
+  - [40 - Nhóm chat cho người và trợ lý](40-nhom-chat.md) - cả đội nhắn nhau và gọi trợ lý trong một khung chat: ai đọc được gì, trợ lý làm được gì ở đó.
 - [14 - Bảo mật & tài khoản](14-bao-mat-tai-khoan.md) - đăng nhập bắt buộc, mật khẩu, rate-limit, mã hoá khoá bí mật.
 - [15 - Thương hiệu & tên miền riêng](15-thuong-hieu-ten-mien.md) - đổi logo/avatar, trỏ tên miền và bật HTTPS.
 - [16 - Cấu hình .env](16-cau-hinh-env.md) - tham chiếu mọi biến môi trường.

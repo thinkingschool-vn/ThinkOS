@@ -109,6 +109,8 @@ Quản lý mở **Nhân viên** và chỉ thấy team mình phụ trách. Họ:
 
 Quản lý xem được quyền và hạn mức nhưng không sửa được, không tạo thêm Quản lý và không xóa ai.
 
+Quản lý cũng lập được **nhóm chat** cho team của mình, để mọi người nhắn nhau và gọi trợ lý trong cùng một chỗ. Xem [Nhóm chat cho người và trợ lý](40-nhom-chat.md).
+
 ## 9. Xem chat của một người
 
 Ở trang của người đó, bấm **Xem chat**. Bạn chỉ xem, không sửa. Người đó nhận được thông báo ở chuông, tối đa một lần mỗi giờ.
@@ -141,11 +143,11 @@ Ngay sau khi khởi động lại máy chủ, hộp hỏi này có thể không 
 
 - **Cấp một bộ não là cấp cả ghi chú và trí nhớ trong đó**, kể cả khi chỉ cho Xem. Ghi chú riêng của bạn nên để ở bộ não không cấp cho ai.
 - **Bạn xem được chat và bộ não riêng của mọi người.** Họ được cho biết điều này khi nhận lời mời.
+- **Bạn cũng đọc được mọi nhóm chat.** Bảng thông tin của từng nhóm nói rõ điều này.
 - **Kết nối để Toàn quyền** nghĩa là AI của người đó gửi tin, tạo đơn hay đổi dữ liệu thật qua kết nối đó.
 
 ## Chưa có ở bản này
 
-- AI trả lời nhân viên trong nhóm chat của team.
 - Trang theo dõi hoạt động của từng người, từng team.
 - Chia sẻ agent, workflow và skill cho người khác.
 - Nhân viên tự chạy workflow.
