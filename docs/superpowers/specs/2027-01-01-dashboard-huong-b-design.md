@@ -136,7 +136,7 @@ Chỉ đọc, chỉ chủ máy. Cần route này vì việc chờ người dùng
 | Đang tải | Khung chờ đúng bố cục. Câu đầu trang chưa nói con số nào |
 | Một nguồn lỗi | Các phần khác vẫn hiện. Phần lỗi ghi "Chưa tải được" kèm nút Thử lại. Câu đầu trang không được nói "Không có việc nào" khi nguồn của Cần bạn lỗi |
 | Chưa nối lịch | Lịch vẫn hiện việc trong ThinkOS, thêm một dòng mời nối lịch |
-| Người mới | Ba bước: Kết nối AI, Nối lịch và email, Giao việc đầu tiên. Hiện khi chưa có AI nào dùng được, hoặc chưa từng có cuộc trò chuyện và chưa có việc nào. Bước đã xong có dấu tích |
+| Người mới | Ba bước: Kết nối AI, Nối lịch và email, Giao việc đầu tiên. Chỉ hiện cho brain chưa từng dùng: chưa có cuộc trò chuyện nào (kể cả với cộng sự, quy trình, team) và chưa có việc nào. Mất kết nối AI không làm hiện ba bước ở brain đã dùng, dải cảnh báo ở đầu trang lo việc đó (đổi ngày 2027-01-02). Bước đã xong có dấu tích |
 | AI tự vận hành đang tắt mà có việc đang xếp hàng | Một dòng báo trong Cần bạn kèm nút Bật |
 
 **Làm mới:** khi mở trang, khi quay lại tab trình duyệt, khi có sự kiện thay đổi, và theo nhịp mà trang Nhiệm vụ đang dùng. Làm mới không được làm mất chữ đang gõ hay vị trí cuộn.

@@ -130,7 +130,7 @@ async function open({ routes = {}, brain = "B", hidden = false, aiDown = false, 
   p = await open({ routes: { "/attention": answer([item(goal, { source: "auto" }), asking("1", "review")]) } });
   check("a goal whose AI is not connected: one solid button, the one that fixes it; Open is a plain one", solid().length === 1 && solid()[0].dataset.go === "models"
     && p.card("goal:g1").querySelectorAll("[data-open]").length === 1 && !p.card("goal:g1").querySelector("[data-open]").classList.contains("primary"), solid().map((x) => x.outerHTML));
-  p = await open({ aiDown: true, routes: { "/attention": answer([item(goal, { source: "auto" }), asking("1", "review")]) } });
+  p = await open({ aiDown: true, routes: { "/sessions": { sessions: [] }, "/attention": answer([item(goal, { source: "auto" }), asking("1", "review")]) } });
   check("the steps are shown: theirs is the only solid button of the page", solid().length === 1 && !!solid()[0].closest(".td-step"), solid().map((x) => x.outerHTML));
 
   // ───────────── a decision on the card ─────────────
@@ -306,10 +306,15 @@ async function open({ routes = {}, brain = "B", hidden = false, aiDown = false, 
   check("... or when it could not be read", p.gets("/connect/health") === 2, p.gets("/connect/health"));
   p = await open({ routes: { "/sessions": { http: 500 } } });
   check("not known whether it was used: not called new", p.$$(".td-step").length === 0 && p.head() === t("today.h_clear"));
+  // 2027-01-02: the steps are for a brain never used. With the AI down the warning strip alone says so.
   p = await open({ aiDown: true, routes: { "/attention": answer([asking("1", "review")]) } });
-  check("no AI, but work waits: the steps and the work", p.$$(".td-step").length === 3 && !!p.card("kanban:1") && !p.$(".td-cols").hidden && p.head() === t("today.h_count", { n: 1 }) && p.$(".td-ask").hidden, p.head());
-  p.env.aiDown = false; p.box.dispatchEvent({ type: "javis:ai-health" }); await settle();
-  check("the AI is back: the steps go", p.$$(".td-step").length === 0 && !p.$(".td-ask").hidden);
+  check("no AI in a used brain: the normal page with the box to give work", p.$$(".td-step").length === 0 && !p.$(".td-ask").hidden && !!p.card("kanban:1") && p.head() === t("today.h_count", { n: 1 }), p.head());
+  p = await open({ aiDown: true, routes: { "/sessions": { sessions: [] }, "/attention": answer([asking("1", "review")]) } });
+  check("no AI in a new brain: the steps, and the work that waits", p.$$(".td-step").length === 3 && !!p.card("kanban:1") && !p.$(".td-cols").hidden && p.$(".td-ask").hidden, p.head());
+  p = await open({ routes: { "/sessions": (url) => ({ sessions: /[?&]channel=(\*|%2A)(&|$)/.test(url) ? [{ id: "a", channel: "agent:lan" }] : [] }) } });
+  check("a brain used only with partners or workflows is not new", p.$$(".td-step").length === 0 && !p.$(".td-ask").hidden);
+  p = await open({ routes: { "/sessions": { sessions: [], archived_count: 2 } } });
+  check("nor one whose chats are all archived", p.$$(".td-step").length === 0);
 
   // ───────────── text from jobs, people and errors ─────────────
   const bad = '<img src=x onerror=alert(1)>"\'';
