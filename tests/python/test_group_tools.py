@@ -15,7 +15,7 @@ Contract:
    answers one sentence that says nothing about who lacks what.
 4. Files: the group's brain only, read only, without the owner's private folders, the asker's drafts, the upload area
    or the main brain of a sub brain.
-5. A connection that answered is noted for the turn (`used`); a refused or failed call is not.
+5. A connection a call was sent to is noted for the turn (`used`), whatever came back; a refused call is not.
 6. Outside a group turn nothing changes, and the lists never share a cache entry.
 """
 from _paths import ROOT, SERVER  # noqa: E402,F401
@@ -377,7 +377,8 @@ def rules():
 
     con, conn = CATALOG["mail"], CONNS["mail"]
     for name in ("page_url", "webhook_url", "callbackUrl", "file_url", "endpoint_url", "imageURL", "URLs", "URLFilter", "url2",
-                 "callbackurl", "web-hook-link", "hostname", "sourceUris", "siteUrl"):
+                 "callbackurl", "web-hook-link", "hostname", "sourceUris", "siteUrl", "callback", "proxy", "http_proxy",
+                 "onCallback"):
         deep = {"type": "object", "properties": {"a": {"type": "array", "items": {"anyOf": [takes("q"), takes(name)]}}}}
         check(f"2. an address by any name closes a tool: {name}", not group_turn.tool_open(con, conn, "list_mail", takes(name))
               and not group_turn.tool_open(con, conn, "list_mail", deep)
@@ -616,8 +617,9 @@ async def notes():
                 await over_http("google-maps__search_places")
             await in_turn(group(asker, "ans-" + asker), work)
             got = group_turn.used("ans-" + asker)
-            check(f"5. {asker}: what answered is noted once, what failed or was refused is not", got == [
-                {"id": "c-mail", "connector_id": "mail"}, {"id": "c-google-maps", "connector_id": "google-maps"}], got)
+            check(f"5. {asker}: what was called is noted once, what was refused is not", got == [
+                {"id": "c-mail", "connector_id": "mail"}, {"id": "c-sales", "connector_id": "sales"},
+                {"id": "c-google-maps", "connector_id": "google-maps"}], got)
             check("5. another answer has its own", group_turn.used("ans-none") == [])
             group_turn.forget("ans-" + asker)
             check("5. and it can be forgotten", group_turn.used("ans-" + asker) == [])
@@ -684,6 +686,22 @@ async def ended():
             check(f"3. {name} of An's own list runs for nobody else", str(out).startswith("ERROR: the turn this") and not RAN, (turn, out))
     out = await in_turn(plain_turn(AN), lambda: route["sales__create_order"]["call"]({}))
     check("6. and for An as before", out == "ran:create_order", out)
+
+    # the turn ends while a write is on its way
+    token, real_call = [turn_context.bind(plain_turn(AN))], mcp_client.pool.call_tool
+
+    async def ends_the_turn(spec, tool, args):
+        turn_context.reset(token[0])
+        token[0] = turn_context.bind(plain_turn(OWNER))
+        return await fake_call(spec, tool, args)
+    mcp_client.pool.call_tool = ends_the_turn
+    try:
+        out = await route["sales__create_order"]["call"]({})
+    finally:
+        mcp_client.pool.call_tool = real_call
+        turn_context.reset(token[0])
+    check("3. a write whose turn ends on the way says it may be done", out.startswith("ERROR: the turn this")
+          and "may already have been done" in out and RAN, out)
 
     # the turn ends during the check of a call
     _, route = await in_turn(group(AN), lambda: mcp_hub.discover_all("full", vault_root=str(BRAIN)))

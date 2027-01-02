@@ -10,7 +10,7 @@ the tools and again at every call, which covers every engine.
   `set_present`, which main.py plugs in: a list of account ids without the owner. No answer: closed.
 - A tool of it is open when the catalog declares it a read (mcp_catalog.declared_read) and it takes no address
   (`tool_open`): with an address the asker's words could send what the turn has read anywhere.
-- Which connections gave the turn data is remembered per answer (`used`), for the check before it is posted.
+- Which connections the turn called is remembered per answer (`used`), for the check before it is posted.
 - What the turn reads of the chat is `history`: what everybody present may read, quoted as data. Who may read the
   answer is settled when it is ready (`verdict`), since people come and go while it is written.
 
@@ -119,7 +119,7 @@ def shared_ids(team_id: str, conns) -> tuple:
 # ---- which tools ----
 # One word of an argument's name: "callbackUrl", "page_url", "URLs", "web-hook".
 _WORD = re.compile(r"[A-Z]+s(?![a-z])|[A-Z]+(?![a-z])|[A-Z]?[a-z]+")
-_ADDRESS_WORDS = ADDRESS_FIELDS | {"hostname", "iri"}
+_ADDRESS_WORDS = ADDRESS_FIELDS | {"hostname", "iri", "callback", "proxy"}
 # The only address fields that stay open: (connector id, exact argument name) -> why.
 ADDRESS_EXEMPT = {
     ("google-search-console", "siteUrl"): "names a property the account already has in Search Console; the server matches "
@@ -178,7 +178,7 @@ def call_open(team_id: str, connector: Optional[dict], conn: dict, tool: str, sc
 
 # ---- what an answer used ----
 def note_used(conn: dict) -> None:
-    """A connection gave the running group turn data. Nothing outside one."""
+    """The running group turn calls a connection. Nothing outside one."""
     now = current()
     if now and now["answer_id"] and (conn or {}).get("id"):
         with _LOCK:
@@ -186,7 +186,7 @@ def note_used(conn: dict) -> None:
 
 
 def used(answer_id: str) -> list:
-    """The connections that gave this answer data: [{"id", "connector_id"}]."""
+    """The connections this answer called: [{"id", "connector_id"}]."""
     with _LOCK:
         return [{"id": i, "connector_id": c} for i, c in _USED.get(str(answer_id or ""), {}).items()]
 
@@ -238,7 +238,7 @@ class GroupResult:
     present_then: tuple = ()
     history_read: bool = False
     restricted_read: bool = False
-    used: tuple = ()                 # the connections that gave it data; `used(answer_id)` is empty once the turn ended
+    used: tuple = ()                 # the connections it called; `used(answer_id)` is empty once the turn ended
 
 
 def history(rows: list, *, question_id: int, since: float, present: list,
@@ -285,13 +285,14 @@ def prompt(quoted: str, asker_name: str, text: str) -> str:
 
 
 def verdict(*, used, present_then, present_now, history_read: bool = False, restricted_read: bool = False,
-            connections_ok: bool = True) -> tuple:
+            connections_ok: Optional[bool] = None) -> tuple:
     """May a finished answer be posted, and who may read it: ("post", audience) or ("not_shared", None). An audience
     of None is everybody, now and later; the owner reads every answer.
 
-    `connections_ok`: everybody present now holds every connection in `used` (ask `shared` for each). Somebody who came
+    `connections_ok`: everybody present now holds every connection in `used` (ask `shared` for each); not said, it is a
+    no. Somebody who came
     meanwhile does not read an answer that may retell what was said before them."""
-    if present_then is None or present_now is None or (used and not connections_ok):
+    if present_then is None or present_now is None or (used and connections_ok is not True):
         return "not_shared", None
     stayed = [p for p in present_now if p in present_then]
     if restricted_read or (history_read and len(stayed) < len(present_now)):

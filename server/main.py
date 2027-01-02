@@ -6028,10 +6028,14 @@ def _bot_turn_scope(brain, chat_id):
         _AGY_BOT_TURN.reset(token)
 
 
+def _agy_bot_cwd_path(tag) -> Path:
+    return Path(cfgmod.STATE_DIR) / "agy_bot_cwd" / hashlib.sha1(str(tag).encode("utf-8")).hexdigest()[:12]
+
+
 def _agy_bot_cwd(tag) -> str:
     """An empty folder of its own for one bot chat's Antigravity turn, emptied before each turn: no brain, no
     `.agents` config, nothing a native step could read. Stable per chat, so agy does not collect a workspace per turn."""
-    p = Path(cfgmod.STATE_DIR) / "agy_bot_cwd" / hashlib.sha1(str(tag).encode("utf-8")).hexdigest()[:12]
+    p = _agy_bot_cwd_path(tag)
     try:
         if p.exists():
             shutil.rmtree(p, ignore_errors=True)
@@ -27754,8 +27758,7 @@ def _group_sysprompt(ask, uid, root) -> str:
     else:
         lang = _member_lang(uid, ask.text)
     # No session id: the files attached to the group are not read.
-    return (group_turn.HEAD + member_chat.READ_ONLY_NOTE
-            + build_system_prompt(root, lang=lang, personal=False, session_id="") + "\n\n" + persona)
+    return (group_turn.HEAD + build_system_prompt(root, lang=lang, personal=False, session_id="") + "\n\n" + persona)
 
 
 def _group_engine_failed(uid, prov, error) -> str:
@@ -27774,7 +27777,19 @@ async def _group_answer(ask: "group_turn.GroupAsk") -> "group_turn.GroupResult":
 
     Nothing is stored and nothing is streamed: the caller posts the text after `group_turn.verdict`. A turn that fails,
     runs out of its limit or is stopped gives no half answer; what it used is still billed. Cancelled, it ends the engine
-    and raises. The turn's key and its record of used connections end with it (`GroupResult.used` keeps a copy)."""
+    and raises; nothing else is raised. The turn's key and its record of used connections end with it
+    (`GroupResult.used` keeps a copy)."""
+    try:
+        return await _group_run(ask)
+    except ai_accounts.NoAccount as e:
+        return group_turn.GroupResult(False, reason="engine", detail=str(e))
+    except Exception as e:  # noqa: BLE001 - a broken turn is a failed answer; the text of the error may quote messages
+        print(f"[group answer] {type(e).__name__}", file=sys.stderr)
+        return group_turn.GroupResult(False, reason="engine")
+
+
+async def _group_run(ask) -> "group_turn.GroupResult":
+    """The turn of `_group_answer`, which turns what it raises into a failed answer."""
     Result = group_turn.GroupResult
     uid = identity.clean_user_id(ask.asker)
     ready = await asyncio.to_thread(_group_ready, ask, uid)
@@ -27827,11 +27842,6 @@ async def _group_answer(ask: "group_turn.GroupAsk") -> "group_turn.GroupResult":
             elif et in ("error", "limit_exceeded"):
                 error = error or str(ev.get("content") or ev.get("message") or et)
         used = tuple(group_turn.used(ask.answer_id))
-    except ai_accounts.NoAccount as e:
-        return Result(False, reason="engine", detail=str(e), engine=prov)
-    except Exception as e:  # noqa: BLE001 - a broken turn is a failed answer; the text of the error may quote messages
-        print(f"[group answer] {prov}: {type(e).__name__}", file=sys.stderr)
-        return Result(False, reason="engine", engine=prov)
     finally:
         if meter is not None:
             round_meter.reset(meter)        # before anything awaits, as in `_member_answer`
@@ -27845,6 +27855,9 @@ async def _group_answer(ask: "group_turn.GroupAsk") -> "group_turn.GroupResult":
                 ai_accounts.untrack(acc_token)
             turn_context.reset(token)
             group_turn.forget(ask.answer_id)
+            if text_only:                   # the tag is this answer's own, so its empty folder is never used again
+                for tag in (ask.tag, "grok-member:" + ask.tag):
+                    shutil.rmtree(_agy_bot_cwd_path(tag), ignore_errors=True)
     made = {"engine": prov, "model": actual_model or api_model or "", "text_only": text_only}
     if limit:
         return Result(False, reason="limit", detail=limit, **made)

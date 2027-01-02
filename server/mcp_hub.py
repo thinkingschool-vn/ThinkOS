@@ -662,14 +662,18 @@ def _held(call, behind):
     """A route made for the turn `behind` (`_behind`) runs only while such a turn stands behind the call: a call left over
     from a turn that ended would otherwise pass for the owner's, and one made in another turn would act for the wrong
     people. Asked again when the call is done, since the turn may end meanwhile."""
-    closed = group_turn.REFUSAL if behind[1] is not None else (
+    in_group = behind[1] is not None      # reads only, so nothing can have been done there
+    closed = group_turn.REFUSAL if in_group else (
         "ERROR: the turn this tool was given to is over, or it is not this one. Nothing more is done for it.")
+    late = closed if in_group else (
+        "ERROR: the turn this tool was given to ended during the call. If the call changes or sends something, it may "
+        "already have been done: check before doing it again.")
 
     async def _call(args):
         if _behind() != behind:
             return closed
         result = await call(args)
-        return result if _behind() == behind else closed
+        return result if _behind() == behind else late
     return _call
 
 
@@ -774,6 +778,10 @@ def _guard(ent, fn, mode, schema=None):
                 return await zalo_sent_ledger.sending(conn["id"], tool, a, _direct)
             return await _direct(a)
 
+        if in_group:
+            # Before the call goes out and whatever comes back: an error reply carries the server's own text to the
+            # model too. Asked about once more before the answer is posted.
+            group_turn.note_used(conn)
         if cls == "read":
             result = await _send(args)
         else:
@@ -791,8 +799,6 @@ def _guard(ent, fn, mode, schema=None):
                        "ok": not str(result).startswith("ERROR:"), "ms": int((time.time() - t0) * 1000),
                        "err": str(result)[:200] if str(result).startswith("ERROR:") else "",
                        "args_keys": sorted((args or {}).keys()), **whose, **team_gate.audit_fields()})
-        if in_group and not str(result).startswith("ERROR:"):
-            group_turn.note_used(conn)       # checked once more before the answer is posted
         if cls == "read" and not str(result).startswith("ERROR:"):
             # Owner, 28/11/2026: a product photo a POS search returns to a dedicated bot's turn may be sent to that chat
             # (bot_images.py). Reads only (a send echoes what it sent), never a link that was in the arguments.
