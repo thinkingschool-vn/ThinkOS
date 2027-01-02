@@ -546,6 +546,19 @@ log("mcp_audit.jsonl.1", called("an", 20, POS))
 check("5. from when on connections are known, only when that is inside the period",
       (late, team("", kd)["connections_from"]) == ((day(3), day(3)), ""), late)
 (STATE / "mcp_audit.jsonl.1").unlink()
+audit(called("", 3, POS))
+check("5. a log that only begins inside the period says so too: an earlier one may have been deleted",
+      (team("", kd)["connections_from"], team("", kd)["connections_log"]) == (day(3), True))
+(STATE / "mcp_audit.jsonl").unlink()
+fresh()
+gone = team("", kd), team("ql", kd), team("ql", kd, person="an")
+check("5. no log at all, by hand or not yet: said, where a connection was given", [(a["connections_log"], a["connections_from"],
+      a["readable"]["connections"]) for a in gone] == [(False, "", True)] * 3, gone[0])
+store.change(lambda doc: {**doc, "teams": {**doc["teams"], kd: {**doc["teams"][kd], "grants": {"brains": {"Shop": "view"}}}}})
+check("5. ... not to a manager whose team was given none", (team("ql", kd)["connections_log"], team("", kd)["connections_log"]) == (True, False))
+store.change(lambda doc: {**doc, "teams": {**doc["teams"], kd: {**doc["teams"][kd], "grants": {
+    "brains": {"Shop": "view"}, "connections": {POS: "safe"}}}}})
+audit(called("an", 1, POS))
 readable = accounts.readable
 accounts.readable = lambda: False
 check("5. accounts that cannot be read: an error, not everybody gone", get("", "api/activity").status_code == 500)

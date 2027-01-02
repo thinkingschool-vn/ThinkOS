@@ -64,7 +64,8 @@
     });
   }
   // `calls` went through, `failed` did not: the first number is both, so "0 calls" never stands beside failed ones.
-  function callsCell(row) {
+  function callsCell(row, a) {
+    if (a.connections_log === false) return sub(w("act_no_log"));
     return known(row.calls, function (n) {
       var failed = row.failed || 0, all = n + failed;
       var said = !failed ? "" : n ? count("calls_failed", failed) : w(failed === 1 ? "act_all_failed_one" : "act_all_failed");
@@ -198,7 +199,7 @@
       return [c.label || w("act_conn_gone"), parts.join(", ")];
     });
   }
-  function connectionsFrom(a) { return a.connections_from ? w("act_conn_from", { date: date(a.connections_from) }) : ""; }
+  function connectionsFrom(a) { return a.connections_log === false ? w("act_conn_no_log") : a.connections_from ? w("act_conn_from", { date: date(a.connections_from) }) : ""; }
   function connections(a) {
     var rows = connectionRows(a), since = connectionsFrom(a);
     if (a.connections && !rows.length && !since) return null;
@@ -305,7 +306,7 @@
       head: [opener(key, row.name, function () { openPerson(row.id, key, a.id); }), sub(row.also_elsewhere && w("act_elsewhere")),
         sub(row.seen_from && row.seen_from <= a.to && w("act_from", { date: date(row.seen_from) }))],
       note: row.seen_from > a.to ? w("act_starts", { date: date(row.seen_from) }) : null,
-      cells: [asksCell(row), costCell(row), callsCell(row), jobsCell(row), lastUse(row, a)],
+      cells: [asksCell(row), costCell(row), callsCell(row, a), jobsCell(row), lastUse(row, a)],
     };
   }
   function team(id) {
@@ -355,7 +356,7 @@
     if (!row) return untold(a);
     var notes = [byTeam && w("act_by_team", { name: byTeam }), row.also_elsewhere && !P.S.owner && w("act_elsewhere"),
       row.seen_from && w(row.seen_from > a.to ? "act_starts" : "act_from", { date: date(row.seen_from) })];
-    var calls = [callsCell(row), connectionRows(a).map(function (c) { return sub(c[0] + ": " + c[1]); }), sub(connectionsFrom(a))];
+    var calls = [callsCell(row, a), connectionRows(a).map(function (c) { return sub(c[0] + ": " + c[1]); }), sub(connectionsFrom(a))];
     var facts = [["act_h_asks", asksCell(row)], ["act_h_cost", costCell(row)], ["grp_connections", calls],
       ["grp_background", jobsCell(row)], ["act_h_last", lastUse(row, a)]];
     return [notes.filter(Boolean).map(hint), row.seen_from > a.to ? null : [chart(a.days),

@@ -660,7 +660,7 @@ class PluginContext:
 
     def connection_counts(self, since, days: int = 7) -> dict:
         """How often each account of `since` ({id: from when on calls are its own}) used which connection, per day:
-        {"readable", "covers_from", "people": {id: {day: {connection: {"label", "reads", "writes", "failed"}}}}}. Shape
+        {"readable", "covers_from", "log_from", "people": {id: {day: {connection: {"label", "reads", "writes", "failed"}}}}}. Shape
         and rules: account_activity.connection_counts. Blocking: call it from a thread. Only for a bundled plugin or a
         plugin of an installed pack."""
         self._account_manager("count connection calls")

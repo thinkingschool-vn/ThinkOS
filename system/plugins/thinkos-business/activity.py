@@ -237,12 +237,19 @@ class _Page:
                   "days": [{"day": day, "asks": sum(one.sum("asks", {day}) for one in seen)
                             if self._readable("usage") else None} for day in self._days],
                   "people": [self._row(one, team_id) for one in seen],
-                  "connections": self._connections(seen, team_id), "connections_from": self._connections_from()}
+                  "connections": self._connections(seen, team_id), "connections_from": self._connections_from(),
+                  "connections_log": self._connections_log(team_id)}
         return answer if person is not None else {**answer, "groups": self._groups(seen, team_id)}
 
     def _connections_from(self) -> str:
-        since = self._reading.connections["covers_from"]
+        since = self._reading.connections["log_from"]
         return since if since > self._days[0] else ""
+
+    def _connections_log(self, team_id: str) -> bool:
+        """False: there is no log of calls although there are connections these people could call, so a 0 means little."""
+        labels = self._known.connection_labels
+        there_are = labels if self._who.owner else labels.keys() & grants.team_connections(self._view, team_id)
+        return not there_are or not self._readable("connections") or bool(self._reading.connections["log_from"])
 
     def _row(self, one: _Seen, team_id: str) -> dict:
         now, usage = set(self._days), self._readable("usage")

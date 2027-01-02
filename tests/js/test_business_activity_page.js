@@ -183,6 +183,13 @@ const acts = (p) => p.s.asked.filter((u) => /activity/.test(u));
     const p = await open(made({ team: team({ people: [member({ failed: 0 })] }) }), "#activity/kd"); assert.match(rowTexts(p, 1)[1], /24 lần gọi/); assert.ok(!/không thành/.test(rowTexts(p, 1)[1]));
     const q = await open(made({ team: team({ people: [member({ calls: 0, failed: 1 })] }) }), "#activity/kd"); assert.match(rowTexts(q, 1)[1], /1 lần gọikhông thành/);
   });
+  await check("no log of connections: no 0 calls, and it is said, for a team and a person", async () => {
+    const none = { connections: [], connections_log: false }, row = { calls: 0, failed: 0 };
+    for (const at of ["#activity/kd", "#people/an"]) {
+      const p = await open(made({ team: team({ ...none, people: [member(row)] }), person: alone(none, row) }), at);
+      assert.ok(text(p).includes(vi.act_conn_no_log), at); assert.ok(!/0 lần gọi/.test(text(p)), at);
+    }
+  });
   await check("no group chat, no connection, nobody: no empty headings", async () => {
     const p = await open(made({ team: team({ groups: [], connections: [], people: [], days: week([0, 0, 0, 0, 0, 0, 0]) }) }), "#activity/kd");
     assert.ok(!text(p).includes(vi.act_groups)); assert.ok(text(p).includes(vi.act_nobody)); assert.equal(p.host.querySelectorAll("figure").length, 0);
