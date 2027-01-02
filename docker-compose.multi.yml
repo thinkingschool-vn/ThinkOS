@@ -1,5 +1,5 @@
 # ============================================================================
-# Javis OS - override để chạy NHIỀU BẢN trên cùng một VPS, mỗi bản một tên miền riêng.
+# ThinkOS - override để chạy NHIỀU BẢN trên cùng một VPS, mỗi bản một tên miền riêng.
 #
 # Dùng KÈM docker-compose.yml, và cần proxy dùng chung đã chạy trước
 # (docker-compose.proxy.yml - làm một lần cho cả máy).

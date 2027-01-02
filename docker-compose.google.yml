@@ -1,5 +1,5 @@
 # ============================================================================
-# Javis OS - override cho kết nối Google Workspace / Google Tasks khi chạy Docker TRÊN MÁY TÍNH
+# ThinkOS - override cho kết nối Google Workspace / Google Tasks khi chạy Docker TRÊN MÁY TÍNH
 # (Docker Desktop Windows/macOS, hoặc Linux có màn hình). Issue #855.
 #
 # Vì sao cần: hai kết nối này đăng nhập Google bằng OAuth "ứng dụng máy tính". Bấm đồng ý xong,

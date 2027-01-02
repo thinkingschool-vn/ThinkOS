@@ -230,13 +230,9 @@ for doc in ["QUICKSTART.md", "QUICKSTART.en.md", "README.md", "docs/i18n/vi/READ
     check(f"{doc} offers no command-line desktop install", "get-javis" not in d)
     if "QUICKSTART" in doc:
         desk = d.split("\n## ", 2)[1]
-        if doc in ("QUICKSTART.md", "QUICKSTART.en.md"):   # ThinkOS has no installer of its own yet
-            check(f"{doc}: the personal computer section never sends people to the Javis OS installers",
-                  "javisos.com" not in desk and "install.ps1" in desk and "install.sh" in desk, desk[:200])
-        else:
-            check(f"{doc}: the personal computer section links both files and has no command to paste",
-                  REL + "JavisOS-Setup.exe" in desk and REL + "JavisOS-macOS.zip" in desk
-                  and "```" not in desk, desk[:200])
+        # ThinkOS has no installer of its own yet: every language points at the scripts in the source folder.
+        check(f"{doc}: the personal computer section never sends people to the Javis OS installers",
+              "javisos.com" not in desk and "install.ps1" in desk and "install.sh" in desk, desk[:200])
 
 # ---- the .app bundle actually assembles ----
 dist = ROOT / "dist" / "dmg-stage"
