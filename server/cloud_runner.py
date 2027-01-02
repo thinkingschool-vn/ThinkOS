@@ -9,10 +9,11 @@ import cloud_extras
 import cloud_store as cs
 
 
-def inherited_pick(store, row, partner_repos=None):
-    """Offer a single project on a fresh chat. Legacy partner clients still seed locally."""
+def inherited_pick(store, row, partner_repos=None, brain=""):
+    """Offer a single project on a fresh chat. Legacy partner clients still seed locally. `brain`: where it would be
+    kept. An older chat saved under the short name of that brain cannot keep one (cloud_store.Execution): none is offered."""
     import cloud_policy
-    if not row or row.get("msg_count"):
+    if not row or row.get("msg_count") or (brain and brain != "brain" and row.get("brain") == "brain"):
         return ""
     web = row.get("channel") == "web" and row.get("project_id")
     partner = partner_repos and (row.get("channel") or "").startswith("agent:")
@@ -25,10 +26,10 @@ def inherited_pick(store, row, partner_repos=None):
     return names[0]
 
 
-def execution_row(store, sid, requested):
+def execution_row(store, sid, requested, brain=""):
     """Read the session and its execution scope off the WebSocket event loop."""
     row = store.get_session(sid) or {}
-    if requested or cs.binding(store, sid).get("full_name") or inherited_pick(store, row):
+    if requested or cs.binding(store, sid).get("full_name") or inherited_pick(store, row, brain=brain):
         return row
     return None
 
@@ -365,7 +366,7 @@ async def intercept(store, payload, brain, route, mcfg, inherited, root, publish
         db = cs.Execution(store, sid, brain)
         await asyncio.to_thread(db.get)
         if not snapshot and not pick.get("full_name"):
-            inherited_name = await asyncio.to_thread(lambda: inherited_pick(store, store.get_session(sid))) if not pick else ""
+            inherited_name = await asyncio.to_thread(lambda: inherited_pick(store, store.get_session(sid), brain=brain)) if not pick else ""
             if inherited_name:
                 if payload.get("execution_skip") != inherited_name:
                     raise cs.Conflict("stale")

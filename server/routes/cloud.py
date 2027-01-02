@@ -109,7 +109,7 @@ def register(app, brain_key, resolve, ready, busy, codex_model, publish, partner
             row = db.store.get_session(sid)
             if not b:
                 from cloud_runner import inherited_pick
-                name = inherited_pick(db.store, row, partner_repos)
+                name = inherited_pick(db.store, row, partner_repos, brain_key(brain))
                 if name:
                     provider = resolve(config.read_settings().get("model", {}), row)[0]
                     b = dict(full_name=name, revision=0, target_preference=policy.default_preference(provider), base_ref="")

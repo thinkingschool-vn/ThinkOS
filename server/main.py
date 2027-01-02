@@ -31488,7 +31488,8 @@ async def _chat_socket(ws):
                 brain = payload.get("brain", "brain")
                 _cfg_luot = cfgmod.read_settings()
                 mcfg = _cfg_luot.get("model", {})
-                _bound_row = await asyncio.to_thread(cloud_runner.execution_row, store, _cmid_sid, bool(payload.get("execution")))
+                _bound_row = await asyncio.to_thread(lambda: cloud_runner.execution_row(
+                    store, _cmid_sid, bool(payload.get("execution")), _brain_key(brain)))
                 if _bound_row is not None:
                     _route_now = _chat_provider_for_session(mcfg, _bound_row)
                     if await cloud_runner.intercept(

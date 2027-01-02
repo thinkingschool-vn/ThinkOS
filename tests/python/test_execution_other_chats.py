@@ -4,6 +4,7 @@
     python tests/run.py execution_other_chats     (no network)
 """
 from _paths import ROOT, SERVER  # noqa: F401
+import asyncio
 import os
 import tempfile
 from pathlib import Path
@@ -14,6 +15,7 @@ os.environ["BRAINS_DIR"] = tempfile.mkdtemp(prefix="javis-exec-brains-")
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
+import cloud_runner  # noqa: E402
 import main  # noqa: E402
 
 API = TestClient(main.app, base_url="http://127.0.0.1")
@@ -42,6 +44,70 @@ def test_choosing_one_for_it_is_still_refused():
 def test_a_partner_chat_saved_under_the_short_name_of_the_brain():
     r = ask(STORE.create_session(brain="brain", channel="agent:minh"))
     assert r.status_code == 200 and r.json()["partner"] is True, r.text
+
+
+@pytest.fixture
+def one_repository(monkeypatch):
+    """Every partner has exactly one repository, and choosing is on."""
+    class GitHub:
+        def repo(self, name):
+            return {"id": 33, "full_name": name, "default_branch": "main"}
+
+        def branch_sha(self, _name, _branch):
+            return "a" * 40
+    monkeypatch.setenv("JAVIS_CLOUD_PICKER", "1")
+    monkeypatch.setattr(main.agent_assets, "repo_names", lambda _meta: ["org/app"])
+    monkeypatch.setattr(main.cloud_routes.repos, "client", GitHub)
+    monkeypatch.setattr(main.cloud_routes.repos, "user_id", lambda: 7)
+
+
+def send(sid, binding=None):
+    """What the server says to the message: None when the usual turn takes it, else its refusal."""
+    payload = {"session_id": sid, "message": "chào", "client_msg_id": "m1", "brain": "brain"}
+    if binding:
+        payload["execution"] = binding
+    row, said = cloud_runner.execution_row(STORE, sid, bool(binding), HERE), []
+    if row is None:
+        return None
+
+    async def reply(frame):
+        said.append(frame.get("execution_error"))
+    mcfg = main.cfgmod.read_settings().get("model", {})
+    took = asyncio.run(cloud_runner.intercept(STORE, payload, HERE, main._chat_provider_for_session(mcfg, row), mcfg, [],
+                                              main._brain_root("brain"), None, reply, False))
+    return said[0] if took else None
+
+
+def put(sid, binding):
+    m = main.cfgmod.read_settings().get("model", {})
+    route = main._chat_provider_for_session(m, STORE.get_session(sid))
+    return API.put(f"/github/session/{sid}/execution", json={
+        "brain": "brain", "revision": 0, "provider": route[0], "model_id": route[3] or "", "account_ref": "main",
+        "full_name": "org/app", "base_ref": "main", "target_preference": "local", "effective_target": "local", **binding})
+
+
+def test_an_older_partner_chat_is_offered_nothing_it_cannot_keep(one_repository):
+    sid = STORE.create_session(brain="brain", channel="agent:minh")
+    assert ask(sid).json()["binding"] == {}
+    assert send(sid) is None, "the message goes the usual way"
+    # Chosen by hand it is still refused, and the chat is as free as before.
+    assert put(sid, {}).status_code == 409
+    assert ask(sid).json()["binding"] == {} and send(sid) is None
+
+
+def test_a_chat_saved_under_the_full_name_is_offered_it_and_keeps_it(one_repository):
+    sid = STORE.create_session(brain=HERE, channel="agent:minh")
+    offered = ask(sid).json()["binding"]
+    assert offered["full_name"] == "org/app"
+    r = put(sid, {"target_preference": "local"})
+    assert r.status_code == 200, r.text
+
+
+def test_an_older_chat_of_a_project_can_still_send(one_repository):
+    sid, project = STORE.create_session(brain="brain"), STORE.create_project("P", brain=HERE)
+    STORE.set_project_repos(project, ["org/app"])
+    STORE.set_project(sid, project)
+    assert ask(sid).json()["binding"] == {} and send(sid) is None
 
 
 def test_what_matters_is_still_an_error():
