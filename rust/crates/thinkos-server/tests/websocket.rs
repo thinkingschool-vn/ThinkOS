@@ -97,13 +97,12 @@ async fn the_end_of_one_side_ends_the_other() {
 
 #[tokio::test]
 async fn an_open_socket_keeps_its_place() {
-    let rig = Rig::with(|app| app.with_room_for(1, 1), Duration::from_secs(30)).await;
+    let rig = Rig::limited("no-such-folder", |limits| limits.websockets = 1).await;
     let (caller, python) = open(&rig).await;
-    let other = "GET /x HTTP/1.1\r\nHost: a\r\n\r\n";
-    assert_eq!(rig.call(other).await.read_head().await.status(), 503);
+    assert_eq!(rig.status_of(HANDSHAKE).await, 503);
     drop((caller, python));
     tokio::time::sleep(Duration::from_millis(200)).await;
-    let _next = rig.call(other).await;
+    let _next = rig.call(HANDSHAKE).await;
     rig.accept().await.read_head().await;
 }
 

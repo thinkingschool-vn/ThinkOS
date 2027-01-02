@@ -13,6 +13,7 @@ import time
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 
+import standstill
 from engine_cases import TOOLS, Case, words
 from fake_provider import FakeProvider
 from tls_front import TlsFront
@@ -205,6 +206,7 @@ def _stream(case: Case, route: dict):
 
 
 async def _turn(case: Case, outcome: Outcome) -> None:
+    standstill.step(case.name)
     engine.TEAM_REQUEST_OBSERVER.set(outcome.usage_reports.append)
     token = steer_inbox.INBOX.open(CHAT)
     try:
@@ -241,6 +243,7 @@ class _Noted:
 
 
 def play(case: Case, provider: FakeProvider) -> Outcome:
+    standstill.step(case.name)
     outcome = Outcome()
     provider.clear()
     provider.play(*_Noted(case.script, outcome.wire))

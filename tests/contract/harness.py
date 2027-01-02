@@ -26,6 +26,10 @@ import psutil
 from websockets.exceptions import ConnectionClosed, InvalidStatus
 from websockets.sync.client import connect as ws_connect
 
+import loop_sockets
+
+loop_sockets.install()
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SERVER_DIR = REPO_ROOT / "server"
 READY_TIMEOUT_S = float(os.environ.get("THINKOS_CONTRACT_READY_TIMEOUT", "180"))

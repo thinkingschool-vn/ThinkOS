@@ -18,6 +18,7 @@ fn local(port: u16) -> Config {
         app_root: Default::default(),
         rust_reads: true,
         rust_engine: Default::default(),
+        forwarded_allow_ips: String::new(),
     }
 }
 
