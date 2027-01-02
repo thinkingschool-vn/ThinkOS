@@ -468,17 +468,9 @@
         // và nếu duyệt được thì cho bấm ngay tại đây.
         es.close();
         endRun();
-        const canApprove = d.code && d.task_id;
-        stepsEl.insertAdjacentHTML("beforeend",
-          `<div class="run-info wf-wait">${ic("triangle-alert", { cls: "ic-warn" })} ` +
-          `${esc(t("studio.wait1"))} "${esc(d.node || "")}"${d.prompt ? ": " + esc(d.prompt) : ""}` +
-          (canApprove
-            ? `<div class="wf-wait-act"><button type="button" class="wf-approve" ` +
-              `data-task="${esc(d.task_id)}" data-node="${esc(d.node || "")}" ` +
-              `data-code="${esc(d.code)}">${esc(t("studio.approve"))} ${esc(d.code)}</button>` +
-              `<span class="dim">${esc(t("studio.wait_warn"))}</span></div>`
-            : "") +
-          `</div>`);
+        // Approving has one place: the card on the Today page and in the workflow's chat (workflow-approval.js).
+        stepsEl.insertAdjacentHTML("beforeend", `<div class="run-info">${ic("triangle-alert", { cls: "ic-warn" })} ${esc(t("studio.wait1"))} "${esc(d.node || "")}"` +
+          `${d.prompt ? ": " + esc(d.prompt) : ""}. ${esc(t("wfa.on_today"))}</div>`);
         stepsEl.scrollTop = stepsEl.scrollHeight;
       } else if (d.type === "escalation") {
         stepsEl.insertAdjacentHTML("beforeend", `<div class="run-info">${ic("triangle-alert", { cls: "ic-warn" })} ${esc(t("studio.escalation"))} ${esc(d.reason || "")}</div>`);
@@ -495,20 +487,6 @@
       }
     };
     es.onerror = () => { es.close(); endRun(); };
-    // Nút Duyệt: mã nằm trên chính nút, nên một cú bấm gắn với ĐÚNG node đang chờ.
-    stepsEl.onclick = (ev) => {
-      const btn = ev.target.closest ? ev.target.closest(".wf-approve") : null;
-      if (!btn || btn.disabled) return;
-      btn.disabled = true;
-      btn.textContent = t("studio.running");
-      const q = new URLSearchParams({
-        task_id: btn.dataset.task, node: btn.dataset.node, code: btn.dataset.code,
-        slug: w.slug, brain: brain(),
-      });
-      const es2 = new EventSource(`/workflows/resume?${q}`);
-      es2.onmessage = es.onmessage;
-      es2.onerror = () => { es2.close(); endRun(); };
-    };
     document.getElementById("runClose").onclick = () => { es.close(); endRun(); drawer.classList.remove("open"); };
   }
 

@@ -27,7 +27,7 @@ SIGN_IN = "sign_in"          # 401 without a session (403 on the handshake for a
 PUBLIC = "public"            # the route itself answered, whatever the status
 NOT_PROBED = "not_probed"
 # GET by name only: these start or continue a workflow with full rights.
-SIDE_EFFECT_GETS = frozenset({"/workflows/run", "/workflows/resume"})
+SIDE_EFFECT_GETS = frozenset({"/workflows/run"})
 
 
 def list_routes() -> list:

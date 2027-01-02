@@ -32,8 +32,7 @@ import localefmt
 _LOCALHOST = {"localhost", "127.0.0.1", "::1", "0.0.0.0"}
 MUTATING = {"POST", "PUT", "DELETE", "PATCH"}
 
-# GET có TÁC DỤNG PHỤ THẬT: /workflows/run chạy workflow FULL QUYỀN, /workflows/resume duyệt
-# một node ghi rồi thực thi (không hoàn tác được). Cả hai là SSE nên buộc phải là GET -
+# GET có TÁC DỤNG PHỤ THẬT: /workflows/run chạy workflow FULL QUYỀN. Nó là SSE nên buộc phải là GET -
 # EventSource không POST được.
 #
 # Vì sao Origin-check ở csrf_decision KHÔNG cứu được nhóm này: điều hướng top-level bằng GET
@@ -44,7 +43,7 @@ MUTATING = {"POST", "PUT", "DELETE", "PATCH"}
 #
 # Chốt bằng Sec-Fetch-Site: mọi trình duyệt hiện đại đều gửi header này và trang web KHÔNG đặt
 # đè được; client không-trình-duyệt (curl, Claude CLI, Codex) không gửi → không khoá nhầm.
-SIDE_EFFECT_GET = frozenset({"/workflows/run", "/workflows/resume"})
+SIDE_EFFECT_GET = frozenset({"/workflows/run"})
 
 _cache = {"hosts": None, "ts": 0.0}
 _CACHE_TTL = 5.0
@@ -106,6 +105,16 @@ def _local_khac_cong(origin_header, host_header) -> bool:
     if oh not in _LOCALHOST or h not in _LOCALHOST:
         return False
     return _cong(origin_header, True) != _cong(host_header, False)
+
+
+def other_port(headers) -> bool:
+    """A request whose Origin is this very host on another port. Only when both name their port and no proxy stands in
+    between: a proxy may hand on a Host that the browser never saw."""
+    origin, host = headers.get("origin"), headers.get("host")
+    if not origin or host_only(origin) != host_only(host) or any(h in headers for h in ("x-forwarded-for", "x-forwarded-host", "x-forwarded-proto", "forwarded", "x-real-ip")):
+        return False
+    mine, theirs = _cong(host, False), _cong(origin, False)
+    return bool(mine and theirs and mine != theirs)
 
 
 def _is_ip(h: str) -> bool:

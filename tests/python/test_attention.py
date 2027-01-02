@@ -302,7 +302,7 @@ feature = main.tasks_feature
 async def gate(_brain, slug, input="", tools=None, source="other", session_id="", mode=None):
     async def steps():
         yield {"type": "start"}
-        yield {"type": "wait_user", "node": "duyet", "code": "ABC", "task_id": f"graph-{time.time_ns()}", "prompt": "Duyệt nhé"}
+        yield {"type": "wait_user", "node": "duyet", "task_id": f"graph-{time.time_ns()}", "prompt": "Duyệt nhé"}
     async for ev in main._ghi_lich_su(steps(), brain=B, slug=slug, name=slug, input=input, source=source, session_id=session_id):
         yield ev
 
@@ -388,7 +388,8 @@ def resume_with(*events):
         for ev in events:
             yield ev
     async def go():
-        async for ev in main.execute_workflow_resume(B, "tu-dang", "graph-web", "duyet", "ABC"):
+        runs.resumed(answered)      # what main._claim_approval does once it has taken the approval
+        async for ev in main._approved_events({"run": runs.lay(answered), "state": {}}):
             got = await asyncio.to_thread(ask)
             seen_while_running[ev["type"]] = (f"workflow:{answered}" in keys_of(got), runs.lay(answered)["status"])
     real, main._execute_workflow_resume_raw = main._execute_workflow_resume_raw, steps
@@ -404,8 +405,8 @@ with closing(sqlite3.connect(runs.path)) as con:      # asked yesterday, answere
                 (time.time() - 90000, time.time() - 80000, answered))
     con.commit()
 check("before the answer it is listed", f"workflow:{answered}" in keys_of(ask()))
-resume_with({"type": "wait_user", "node": "duyet", "task_id": "graph-web", "reason": "confirmation_code_mismatch"})
-check("a wrong code answers nothing: it stays listed", f"workflow:{answered}" in keys_of(ask()))
+refused = main._claim_approval(runs.lay(answered), "duyet", "ABC")
+check("a wrong code answers nothing: it stays listed", refused[0] is None and f"workflow:{answered}" in keys_of(ask()), refused)
 resume_with({"type": "resume", "reused": 1}, {"type": "step_start", "i": 1, "agent": "Lan", "agent_slug": "lan"},
             {"type": "wait_user", "node": "duyet-2", "task_id": "graph-web"})
 check("approved: it runs and is not listed, however long ago it started",

@@ -121,7 +121,7 @@ navCase({ javis_page: "not-a-page" }, "today");
     connect() {},
     openStoredSession() { reloads++; },
     // 0.64.66: socket "còn sống" vẫn hỏi server tin cuối (rẻ); chỉ tải lại khi lệch.
-    _dongBoNeuLech() { dongBo++; },
+    _dongBoNeuLech() { dongBo++; }, _isOpening: () => false,
     // 0.388.0: a live-looking socket is asked right away whether it is really alive.
     _pingNow() { pings++; },
     _unackedOverdue: () => overdue,

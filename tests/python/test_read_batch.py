@@ -51,7 +51,7 @@ ok_paths = ["/settings", "/skills?brain=brain", "/sessions/3292f379b17b41ffa5659
             "/telegram/status", "/agents/javis-core/pulse?brain=brain", "/usage/summary?period=this_month&refresh=0"]
 for p in ok_paths:
     check(f"a plain read may run: {p}", read_batch.allowed(p))
-bad_paths = ["/workflows/run?slug=x", "/workflows/resume", "/claude/status?refresh=1", "/usage/summary?refresh=true",
+bad_paths = ["/workflows/run?slug=x", "/workflows/approval?run_id=x", "/claude/status?refresh=1", "/usage/summary?refresh=true",
              "/batch", "/static/app.js", "/files/raw?path=x", "/files/read?path=x", "/sessions/../settings",
              "settings", "/sessions/search?q=x", "/hub/mcp", "/settings#x", "/" + "a" * 700, None, 5]
 for p in bad_paths:

@@ -20,7 +20,9 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import hmac
 import json
+import secrets
 import time
 from dataclasses import dataclass, field
 from typing import Any, Awaitable, Callable, Optional
@@ -31,7 +33,15 @@ import workflow_graph
 from workflow_graph import WorkflowGraph, WorkflowNode
 
 WORKFLOW_POLICY_VERSION = "workflow-graph-canary-v1"
-STATE_SCHEMA_VERSION = "workflow-state-v1"
+# A state saved with another version is not read, so such a run is not taken up.
+STATE_SCHEMA_VERSION = "workflow-state-v2"
+CODE_BYTES = 24
+
+# Why an approval or a stop was not taken. Nothing ran and nothing changed.
+NOT_WAITING = "not_waiting"                       # the run is over, its saved state is gone, or there is no such run
+ALREADY_DECIDED = "already_decided"               # this step was decided already; an approved one runs or has run
+CODE_MISMATCH = "confirmation_code_mismatch"      # the code or the step is not the one the run waits at
+REVISION_MISMATCH = "workflow_revision_mismatch"  # the workflow was edited while the run waited
 
 # Executor của một node: nhận (node, prompt đã nội suy) -> (text, events).
 NodeExecutor = Callable[[WorkflowNode, str], Awaitable[dict]]
@@ -47,18 +57,14 @@ def _int(value: Any, default: int) -> int:
         return int(default)
 
 
-def _pending_code(task_id: str, node: WorkflowNode) -> str:
-    """Mã duyệt suy ra từ task + node + arguments, không phải số ngẫu nhiên."""
-    digest = _sha({"task": str(task_id or ""), "node": node.id,
-                   "capability": node.capability_name or node.capability_id,
-                   "arguments": node.arguments})
-    alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-    value = int(digest[:16], 16)
-    out = []
-    for _ in range(6):
-        value, index = divmod(value, len(alphabet))
-        out.append(alphabet[index])
-    return "".join(out)
+def new_code() -> str:
+    """The code of one wait, random. It lives in the encrypted checkpoint only: never in an event, a log, a job or a
+    message. Whoever shows it to the owner reads it from the checkpoint (workflow_approval.py)."""
+    return secrets.token_urlsafe(CODE_BYTES)
+
+
+def _same(given: Any, expected: Any) -> bool:
+    return bool(expected) and hmac.compare_digest(str(given or "").strip().encode("utf-8"), str(expected).encode("utf-8"))
 
 
 def _sha(value: Any) -> str:
@@ -150,6 +156,9 @@ class WorkflowCanary:
         self.graph_loader = graph_loader
         self.state_encryptor = state_encryptor or secrets_store.encrypt_required
         self.state_decryptor = state_decryptor or secrets_store.decrypt
+        # {"mode", "tools"} of the run this runner starts. Saved with the run, so what is approved later goes on with
+        # the same permissions.
+        self.access: dict = {}
 
     def policy(self) -> WorkflowPolicy:
         try:
@@ -199,6 +208,7 @@ class WorkflowCanary:
             "pending_node_id": "",
             "pending_code": "",
             "approved_nodes": [],
+            "access": dict(self.access),
             "output": "",
             "stop_reason": "",
             "created_at": 0.0,
@@ -279,8 +289,10 @@ class WorkflowCanary:
 
     async def run(self, trace, graph: WorkflowGraph, input_text: str, session_id: str,
                   executor: NodeExecutor, emit: Callable[[dict], Awaitable[None]] | None = None,
-                  resume_state: dict | None = None, depth: int = 0,
+                  resume_state: dict | None = None, depth: int = 0, keep_failed: bool = False,
                   capability_runner: CapabilityRunner | None = None) -> WorkflowRunResult:
+        """`keep_failed` (a run taken up by an approval): a step that failed before the wait stays failed. An approved
+        step is tried once, and approving another one later does not repeat it."""
         policy = self.policy()
         events: list[dict] = []
 
@@ -295,11 +307,11 @@ class WorkflowCanary:
             # Ghim lại: revision đổi giữa chừng thì KHÔNG resume, vì node đã xong
             # không còn tương ứng với đồ thị hiện tại.
             if state.get("workflow_revision") != graph.revision:
-                return WorkflowRunResult("FAILED", stop_reason="workflow_revision_mismatch",
+                return WorkflowRunResult("FAILED", stop_reason=REVISION_MISMATCH,
                                          task_id=getattr(trace, "task_id", ""))
             reused = [nid for nid, item in state["nodes"].items()
                       if item.get("status") == "COMPLETED"]
-            await _emit({"type": "resume", "reused": len(reused),
+            await _emit({"type": "resume", "reused": len(reused), "steps": len(graph.nodes),
                          "workflow": graph.name})
         else:
             state["created_at"] = time.time()
@@ -316,6 +328,8 @@ class WorkflowCanary:
                 entry = state["nodes"].get(node_id) or {}
                 if entry.get("status") == "COMPLETED":
                     continue  # BẤT BIẾN 1: node đã xong không bao giờ chạy lại.
+                if keep_failed and entry.get("status") == "FAILED":
+                    continue
                 if any((state["nodes"].get(dep) or {}).get("status") != "COMPLETED"
                        for dep in node.depends_on):
                     state["nodes"][node_id] = {**entry, "status": "SKIPPED",
@@ -333,15 +347,15 @@ class WorkflowCanary:
                     state["status"] = "WAITING_USER"
                     state["stop_reason"] = ("write_node_needs_confirmation"
                                             if node.is_write else "wait_user_node")
-                    # Mã suy ra từ task + node + arguments, KHÔNG phải số ngẫu nhiên:
-                    # sau restart vẫn tính lại được đúng mã cho đúng ý định, và một
-                    # cú duyệt không dùng lại được cho node khác.
-                    state["pending_code"] = _pending_code(
-                        getattr(trace, "task_id", ""), node)
-                    self._checkpoint(trace, state)
+                    state["pending_code"] = new_code()
+                    if not self._checkpoint(trace, state):
+                        # Not saved, so nobody could ever approve it: the run ends here instead of waiting for good.
+                        await _emit({"type": "error", "content": "checkpoint_failed"})
+                        return WorkflowRunResult(
+                            "FAILED", state.get("output") or "", "checkpoint_failed",
+                            getattr(trace, "task_id", ""), tuple(completed), tuple(reused), "", events)
                     await _emit({"type": "wait_user", "node": node.id,
                                  "reason": state["stop_reason"],
-                                 "code": state["pending_code"],
                                  "task_id": getattr(trace, "task_id", ""),
                                  "prompt": node.prompt or node.task})
                     return WorkflowRunResult(
@@ -417,44 +431,87 @@ class WorkflowCanary:
             state["status"], state["output"], state["stop_reason"],
             getattr(trace, "task_id", ""), tuple(completed), tuple(reused), "", events)
 
-    async def resume(self, trace, task_id: str, graph: WorkflowGraph, executor: NodeExecutor,
+    # ------------------------------------------------------------------ the owner's decision
+
+    def _waiting(self, task_id: str, node_id: str, code: str) -> tuple:
+        """(trace, state, "") of a run that waits at this step with this code, else (None, state or None, why)."""
+        # The trace carries the version the write below is checked against, so it is read before the state.
+        trace = self.runtime.resume_trace(task_id)
+        state = self.load_state(task_id)
+        if trace is None or state is None:
+            return None, state, NOT_WAITING
+        pending = str(state.get("pending_node_id") or "")
+        if state.get("status") != "WAITING_USER" or not pending:
+            return None, state, ALREADY_DECIDED
+        if not _same(code, state.get("pending_code")) or str(node_id or "") != pending:
+            # The code of a step that was approved before this one is late, not wrong, but it is not told apart.
+            return None, state, CODE_MISMATCH
+        return trace, state, ""
+
+    def accept(self, task_id: str, graph: WorkflowGraph, node_id: str, code: str) -> tuple:
+        """Take the owner's approval of the step a run waits at: (trace, state, "") to hand to `run` once, or
+        (None, None, why).
+
+        The saved state goes from waiting to accepted in one write that checks its version, before anything runs. Of
+        any number of calls with the same code, from this process or another, one gets the state. If the process dies
+        after this, the run waits for nothing any more and the code is dead."""
+        trace, state, why = self._waiting(task_id, node_id, code)
+        if why:
+            return None, None, why
+        if state.get("workflow_revision") != graph.revision:
+            return None, None, REVISION_MISMATCH
+        pending = state["pending_node_id"]
+        nodes, node = dict(state["nodes"]), graph.node(pending)
+        if node is not None and node.kind == "wait_user":
+            nodes[pending] = {"status": "COMPLETED", "output": state.get("input") or "", "attempts": 1,
+                              "verified": True, "error": ""}
+        accepted = {**state, "nodes": nodes, "pending_node_id": "", "pending_code": "", "status": "RUNNING",
+                    "stop_reason": "", "approved_nodes": [*(state.get("approved_nodes") or []), pending]}
+        if not self._checkpoint(trace, accepted):
+            return None, None, ALREADY_DECIDED
+        return trace, accepted, ""
+
+    def cancel(self, task_id: str, node_id: str, code: str) -> str:
+        """The owner stops a run instead of approving its step. "" when this call ended it, else why not."""
+        trace, state, why = self._waiting(task_id, node_id, code)
+        if why:
+            return why
+        if not self._checkpoint(trace, {**state, "pending_node_id": "", "pending_code": "", "status": "CANCELLED",
+                                        "stop_reason": "stopped_by_owner"}):
+            return ALREADY_DECIDED
+        self.runtime.finish(trace, "CANCELLED", "stopped_by_owner")
+        return ""
+
+    def wait_state(self, task_id: str) -> str:
+        """Where a run listed as waiting stands: "waiting", "taken" (approved, and it has not stopped again), "gone" (over,
+        saved by an earlier version, or nothing saved) or "unreadable" (the store cannot be read now, or the saved state
+        cannot be decrypted): only "gone" says that it can never go on."""
+        try:
+            snapshot = self.runtime.read_orchestrator_checkpoint(task_id)
+            if snapshot is None or not self.runtime.can_go_on(snapshot):
+                return "gone"
+            state = json.loads(self.state_decryptor(snapshot["checkpoint"]["state_encrypted"]))
+        except Exception:  # noqa: BLE001 - a busy store or a missing key may be back at the next start
+            return "unreadable"
+        if state.get("schema_version") != STATE_SCHEMA_VERSION:
+            return "gone"
+        return "waiting" if state.get("status") == "WAITING_USER" else "taken"
+
+    async def resume(self, task_id: str, graph: WorkflowGraph, executor: NodeExecutor,
                      emit: Callable[[dict], Awaitable[None]] | None = None,
                      confirmed_node_id: str = "", confirmation_code: str = "",
                      capability_runner: CapabilityRunner | None = None) -> WorkflowRunResult:
-        """Chạy tiếp từ checkpoint. Node đã COMPLETED giữ nguyên, không gọi lại executor."""
-        state = self.load_state(task_id)
-        if state is None:
-            return WorkflowRunResult("FAILED", stop_reason="workflow_state_unavailable",
-                                     task_id=task_id)
-        pending = state.get("pending_node_id") or ""
-        if pending:
-            expected = str(state.get("pending_code") or "")
-            # Mã sai thì đứng yên y như node sai. Duyệt phải gắn với ĐÚNG ý định này.
-            if expected and str(confirmation_code or "").strip().upper() != expected:
-                return WorkflowRunResult("WAITING_USER", state.get("output") or "",
-                                         "confirmation_code_mismatch", task_id,
-                                         pending_node_id=pending)
-            if confirmed_node_id != pending:
-                # Không có xác nhận đúng node thì vẫn đứng yên, không tự đi tiếp.
-                return WorkflowRunResult("WAITING_USER", state.get("output") or "",
-                                         state.get("stop_reason") or "wait_user_node",
-                                         task_id, pending_node_id=pending)
-            node = graph.node(pending)
-            if node is not None and node.kind == "wait_user":
-                state["nodes"][pending] = {
-                    "status": "COMPLETED", "output": state.get("input") or "",
-                    "attempts": 1, "verified": True, "error": "",
-                }
-            state["pending_node_id"] = ""
-            state["pending_code"] = ""
-            state["status"] = "RUNNING"
-            # Node ghi ĐÃ được duyệt: ghi vào state để vòng chạy tới không dừng lại lần
-            # nữa. Danh sách này là bằng chứng duyệt, nên nó đi cùng checkpoint.
-            approved = list(state.get("approved_nodes") or [])
-            if pending not in approved:
-                approved.append(pending)
-            state["approved_nodes"] = approved
-        return await self.run(trace, graph, state.get("input") or "",
-                              state.get("session_id") or "", executor, emit,
-                              resume_state=state, depth=_int(state.get("depth"), 0),
+        """`accept`, then the rest of the run. A refusal runs nothing and has the reason in `stop_reason`."""
+        trace, state, why = self.accept(task_id, graph, confirmed_node_id, confirmation_code)
+        if why:
+            return WorkflowRunResult("REFUSED", stop_reason=why, task_id=task_id)
+        return await self.run_accepted(trace, state, graph, executor, emit, capability_runner)
+
+    async def run_accepted(self, trace, state: dict, graph: WorkflowGraph, executor: NodeExecutor,
+                           emit: Callable[[dict], Awaitable[None]] | None = None,
+                           capability_runner: CapabilityRunner | None = None) -> WorkflowRunResult:
+        """The rest of a run `accept` gave. Steps that finished keep their output and are not called again."""
+        self.access = dict(state.get("access") or {})
+        return await self.run(trace, graph, state.get("input") or "", state.get("session_id") or "", executor, emit,
+                              resume_state=state, depth=_int(state.get("depth"), 0), keep_failed=True,
                               capability_runner=capability_runner)

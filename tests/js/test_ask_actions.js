@@ -108,7 +108,7 @@ function rig(over) {
 
   // ───────────── every decision, its route and fields ─────────────
   const cases = [
-    ["question", { via: "answer" }, "send", "answer", "/kanban/task/answer", { id: "7", answer: "chữ", brain: "b" }],
+    ["question", { via: "answer" }, "send", "answer", "/kanban/task/answer", { id: "7", answer: "chữ", brain: "b", wait: "" }],
     ["question", { via: "followup" }, "send", "answer", "/kanban/task/followup", { id: "7", text: "chữ", brain: "b" }],
     ["review", {}, "send", "change", "/kanban/task/followup", { id: "7", text: "chữ", brain: "b" }],
     ["check", {}, "send", "fix", "/kanban/task/acceptance", { id: "7", decision: "fix", note: "chữ", brain: "b" }],

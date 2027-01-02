@@ -137,10 +137,11 @@ check("the twelfth write sits INSIDE _member_channel_turn",
   /async def _member_channel_turn[\s\S]{0,4000}append_message, conv_sid, "user", text\)/.test(server));
 check("chỗ thứ sáu nằm TRONG _start_followup_turn",
   /async def _start_followup_turn[\s\S]{0,1600}store\.append_message\(conv_sid, "user", text\)/.test(server));
-const approvalBody = server.slice(server.indexOf('if action == "wf_resume":'), server.indexOf('if action == "resume_now":'));
+// 2027-01-02: the approval starts its turn in main._start_approved, whatever page the owner pressed it on.
+const approvalBody = server.slice(server.indexOf('def _start_approved('), server.indexOf('async def _approved_chat_turn('));
 check("đường ghi thứ năm chỉ thuộc thao tác duyệt quy trình",
   (approvalBody.match(GHI_USER) || []).length === 1
-  && approvalBody.includes('store.append_message(_sid, "user", _msg)'));
+  && approvalBody.includes('append_message(sid, "user", said)'));
 const liveBody = (server.match(/async def voice_live_ws\([\s\S]*?\n@app\./) || [""])[0];
 check("ba chỗ nằm TRONG voice_live_ws (gõ chữ, câu đã nói, tin có file)", (liveBody.match(GHI_USER) || []).length === 3);
 

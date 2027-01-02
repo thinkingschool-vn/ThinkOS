@@ -63,7 +63,7 @@ async function open({ attention = list([]), active = "chat", member = false, use
   const stores = {};
   box.Alpine = { store: (n, v) => (v === undefined ? stores[n] : (stores[n] = v)), effect: (f) => effects.push(f), nextTick: (f) => f() };
   vm.createContext(box);
-  ["rail-layout.js", "nav-map.js", "ui-kit.js", "app-shell.js", "task-model.js", "ask-actions.js", "agent-jobs.js", "today-model.js", "today.js"].forEach((f) => vm.runInContext(read("dashboard/" + f), box, { filename: f }));
+  ["rail-layout.js", "nav-map.js", "ui-kit.js", "app-shell.js", "task-model.js", "ask-actions.js", "agent-jobs.js", "workflow-approval.js", "today-model.js", "today.js"].forEach((f) => vm.runInContext(read("dashboard/" + f), box, { filename: f }));
   box.__env = () => ({ member: env.member, canOpen: (id) => !env.member || id === "chat" || id === "account", plugins: [], locked: [], order: null });
   box.__go = (id) => {
     const nav = stores.nav;
