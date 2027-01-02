@@ -436,7 +436,8 @@ class TeamApi:
         else:
             slug = self.slug_of(team, agent_key)
             if not slug or self.deps.member_agent is None or not self.deps.member_agent(asker, team["brain_id"], slug):
-                why = "agent_gone"
+                # That answer also says no for an account locked since the question above.
+                why = "agent_gone" if self.may_enter(asker, team) else "access"
         if why and (access.doubts() != doubts or not accounts.readable()):
             raise RuntimeError("cannot tell who may ask")
         return why
@@ -1717,6 +1718,8 @@ def register(app, deps: TeamApiDeps) -> TeamApi:
             team, err = _team(team_id, brain)
             if err:
                 return err
+            if not group_routes.is_message_id(message_id):
+                return group_routes.no_answer()
             runner = api.runner()
             try:
                 done = group_routes.owner_retry(api, team, message_id, agent_key)

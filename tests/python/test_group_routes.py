@@ -12,9 +12,11 @@ from _paths import ROOT, SERVER  # noqa: E402,F401
 import asyncio
 import json
 import os
+import sys
 import tempfile
 import threading
 import time
+import traceback
 from pathlib import Path
 
 _TMP = Path(tempfile.mkdtemp(prefix="javis-group-routes-")).resolve()
@@ -122,6 +124,16 @@ def until(what, limit=8.0):
 
 portal_cm = start_blocking_portal()
 portal = portal_cm.__enter__()
+
+
+def _stop(kind, error, where):
+    """An error must end the test: the thread of the portal would keep the process waiting."""
+    traceback.print_exception(kind, error, where)
+    sys.stdout.flush()
+    os._exit(1)
+
+
+sys.excepthook = _stop
 H = {"host": "localhost", "origin": "http://localhost"}
 
 
@@ -404,7 +416,7 @@ check("8. taken out while it runs: it stops at once", own("DELETE", f"/teams/{TI
 own("POST", f"/teams/{TID}/people", {"user_id": HA})
 check("8. put back in: what was before is not theirs to try again", act(HA, mid, 0, "retry").status_code == 404)
 mid = say(HA, "bị khóa", ["viet-bai"]).json()["message_id"]
-until(lambda: state(mid)[0] == "running")
+until(lambda: CALLS[-1].text == "bị khóa")      # not only its row: the rules of its start are asked by then
 accounts.set_status(HA, accounts.LOCKED)
 check("8. locked while it runs", until(lambda: state(mid) == ("error", "access") and not main._MEMBER_RUNNING), state(mid))
 accounts.set_status(HA, accounts.ACTIVE)
@@ -435,8 +447,37 @@ check("9. the rules by themselves", [api.may_ask(OWNER, tm, KEY["viet-bai"]), ap
 portal.call(api.tick)
 check("9. a brain taken back stops it within one tick", until(lambda: state(mid) == ("error", "access")), state(mid))
 BRAIN_OK.add(AN)
+real = api.deps.member_agent
+api.deps.member_agent = lambda *a: (accounts.set_status(AN, accounts.LOCKED), real(*a))[1]
+check("9. locked between the two questions: it is their access that went, not the assistant",
+      api.may_ask(AN, tm, KEY["viet-bai"]) == "access")
+api.deps.member_agent = real
+accounts.set_status(AN, accounts.ACTIVE)
 check("9. an assistant they may not use", (api.may_ask(AN, tm, KEY["kiem-tra"]), api.may_ask(AN, tm, "ag_nobody"))
       == ("agent_gone", "agent_gone"))
+
+
+# ═════ 10. odd ids, and a group that is closed ═════
+huge = 2 ** 63
+WEB[AN] = sign_in(AN, f"matkhau-{AN}-1")        # the lock above ended the session
+k = KEY["viet-bai"]
+for what in ("stop", "retry"):
+    for odd in (huge, 0, -1):
+        r = own("POST", f"/teams/{TID}/messages/{odd}/replies/{k}/{what}", {})
+        check(f"10. the owner: no such message ({what}, {odd})", r.status_code == 404 and r.json()["error"], r.text[:200])
+closed = say(AN, "trước khi đóng", ["viet-bai"]).json()["message_id"]
+until(lambda: CALLS[-1].text == "trước khi đóng")
+act(AN, closed, 0, "stop")
+mine = boss_says("trước khi đóng, chủ", mentions=[k]).json()["message_id"]
+until(lambda: CALLS[-1].text == "trước khi đóng, chủ")
+own("POST", f"/teams/{TID}/messages/{mine}/replies/{k}/stop", {})
+until(lambda: not main._MEMBER_RUNNING)
+own("PATCH", f"/teams/{TID}", {"status": "archived"})
+for who, r in (("the asker", act(AN, closed, 0, "retry")),
+               ("the owner", own("POST", f"/teams/{TID}/messages/{mine}/replies/{k}/retry", {}))):
+    check(f"10. an archived group: {who} reads that it is closed, nothing is queued", r.status_code == 409
+          and ("lưu trữ" in r.json()["error"] or "archived" in r.json()["error"]), r.text[:200])
+check("10. and the rows stay as they were", [state(closed), state(mine)] == [("error", "stopped")] * 2)
 
 until(lambda: not main._MEMBER_RUNNING)
 portal_cm.__exit__(None, None, None)

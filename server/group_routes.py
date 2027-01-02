@@ -18,6 +18,7 @@ import localefmt
 import team_people
 from group_queue import GroupFull, full_text
 from team_runner import LEADER_SLOT
+from team_store import TeamError
 
 _STATUS = {"queued": "waiting", "running": "running", "done": "done", "error": "failed"}
 
@@ -52,10 +53,11 @@ def owner_rows(rows: list, owner_name: str = "") -> list:
 def owner_retry(api, team: dict, message_id: int, agent_key: str) -> Optional[bool]:
     """The owner's Try again on a reply that belongs to the group's lane: one of their own questions, or a reply of
     theirs that was dropped when people joined. None: the reply is the owner's own lane's. Raises PermissionError for
-    somebody else's question (it would cost them), GroupFull with no room."""
+    somebody else's question (it would cost them), GroupFull with no room, TeamError in an archived group."""
     row, lane = api.teams().reply(team["team_id"], message_id, agent_key), api.group_queue()
     if not row:
         return None
+    _must_be_open(team)
     if row["asker"] not in ("", identity.OWNER_ID):
         raise PermissionError("only who asked tries again")
     if not row["asker"]:
@@ -64,6 +66,12 @@ def owner_retry(api, team: dict, message_id: int, agent_key: str) -> Optional[bo
                 or not api.runner().people_in(team["team_id"])):
             return None
     return _retry(lane, row, identity.OWNER_ID)
+
+
+def _must_be_open(team: dict) -> None:
+    if team["status"] == "archived":
+        raise TeamError(localefmt.chu("Nhóm đã lưu trữ nên không hỏi lại được.",
+                                      "The group is archived, so this cannot be asked again."))
 
 
 def _retry(lane, row: dict, by: str) -> bool:
@@ -79,6 +87,15 @@ def _refuse(code: int, vi: str, en: str) -> JSONResponse:
     return JSONResponse({"ok": False, "error": localefmt.chu(vi, en)}, status_code=code)
 
 
+def is_message_id(value: int) -> bool:
+    """Can this be the id of a message: a SQLite row id. A larger one makes the store raise."""
+    return 0 < value < 2 ** 63
+
+
+def no_answer() -> JSONResponse:
+    return _refuse(404, "Không có câu trả lời này", "No such answer")
+
+
 def _not_yours() -> JSONResponse:
     return _refuse(403, "Chỉ người hỏi mới làm được việc này.", "Only the person who asked can do this.")
 
@@ -88,18 +105,19 @@ def register(app, api) -> None:
     POST /teams/{id}/messages/{message_id}/replies/{agent_key}/stop."""
 
     def _answer(uid: str, team_id: str, message_id: int, slot: int) -> tuple:
-        """(the row, None) of an answer this person asked for and may still read, else (None, the refusal)."""
+        """(the row, its team, None) of an answer this person asked for and may still read, else (None, None, the
+        refusal)."""
         team, person, err = api.person_team(uid, team_id)
         if err:
-            return None, err
+            return None, None, err
         msg = (api.deps.session_store().team_message(team["session_id"], message_id)
-               if 0 < message_id < 2 ** 63 else None)
+               if is_message_id(message_id) else None)
         row = None
         if msg and float(msg.get("ts") or 0) >= float(person["joined_at"] or 0):
             row = next((r for r in api.teams().replies_of(team_id, message_id) if r["asker"] and r["seq"] == slot), None)
         if row is None:
-            return None, _refuse(404, "Không có câu trả lời này", "No such answer")
-        return (row, None) if row["asker"] == uid else (None, _not_yours())
+            return None, None, no_answer()
+        return (row, team, None) if row["asker"] == uid else (None, None, _not_yours())
 
     @app.post("/me/teams/{team_id}/messages/{message_id}/answers/{slot}/stop")
     async def me_answer_stop(team_id: str, message_id: int, slot: int, request: Request):
@@ -108,7 +126,7 @@ def register(app, api) -> None:
             return api.not_person()
 
         def _do():
-            row, err = _answer(uid, team_id, message_id, slot)
+            row, _team, err = _answer(uid, team_id, message_id, slot)
             if err:
                 return err
             lane = api.group_queue()
@@ -125,13 +143,14 @@ def register(app, api) -> None:
             return api.not_person()
 
         def _do():
-            row, err = _answer(uid, team_id, message_id, slot)
+            row, team, err = _answer(uid, team_id, message_id, slot)
             if err:
                 return err
             try:
+                _must_be_open(team)
                 return {"ok": True, "retried": _retry(api.group_queue(), row, uid)}
-            except GroupFull as ex:
-                return JSONResponse({"ok": False, "error": str(ex)}, status_code=429)
+            except TeamError as ex:
+                return JSONResponse({"ok": False, "error": str(ex)}, status_code=429 if isinstance(ex, GroupFull) else 409)
         return await api.io(_do)
 
     @app.post("/teams/{team_id}/messages/{message_id}/replies/{agent_key}/stop")
@@ -141,6 +160,8 @@ def register(app, api) -> None:
             _team, err = api.owner_team(team_id, brain)
             if err:
                 return err
+            if not is_message_id(message_id):
+                return no_answer()
             lane = api.group_queue()
             return {"ok": True, "stopped": bool(lane and lane.stop(team_id, message_id, agent_key, identity.OWNER_ID))}
         return await api.io(_do)

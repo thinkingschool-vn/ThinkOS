@@ -15,6 +15,7 @@ import sys
 import tempfile
 import threading
 import time
+import traceback
 from pathlib import Path
 
 _TMP = Path(tempfile.mkdtemp(prefix="javis-group-app-")).resolve()
@@ -60,6 +61,16 @@ api, ss, B = main._TEAM_API, main.get_store(), str(SHARED)
 access.set_loader(None) if hasattr(access, "set_loader") else None
 portal_cm = start_blocking_portal()
 portal = portal_cm.__enter__()
+
+
+def _stop(kind, error, where):
+    """An error must end the test: the thread of the portal would keep the process waiting."""
+    traceback.print_exception(kind, error, where)
+    sys.stdout.flush()
+    os._exit(1)
+
+
+sys.excepthook = _stop
 H = {"host": "localhost", "origin": "http://localhost"}
 
 
