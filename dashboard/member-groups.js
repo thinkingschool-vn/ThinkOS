@@ -17,7 +17,7 @@
   "use strict";
 
   var M = root.JavisMemberGroupsModel;
-  var PAGE = 30, LONG_PAGE = 100, SEND_MS = 30000, NEWS_MS = 600, NEAR_END = 80, READ_AGAIN_MS = 5000;
+  var PAGE = 30, LONG_PAGE = 100, SEND_MS = 30000, NEWS_MS = 600, NEAR_END = 80, RELOAD_MS = 60000, RELOAD_KEY = "javis.groups.reloaded";
 
   function t(k, o) { return root.t ? root.t(k, o) : k; }
   function ic(name) { return root.ic ? root.ic(name) : ""; }
@@ -70,12 +70,27 @@
   // Somebody else is signed in here now (from another tab): nothing of the one before stays, and the page starts again.
   function isMine(r) {
     if (r.status !== 400 && (!r.data.you || !me() || r.data.you === me())) return true;      // 400: the owner asks
-    S.host.innerHTML = "";
+    var host = S.host;
+    host.innerHTML = "";
     leave();
     write.forget();
     want = "";
-    root.location.reload();
+    if (!reloadOnce()) startAgain(host);
     return false;
+  }
+  // At most once a minute, as in account-mode.js: when loading again does not help, it must not go on for ever.
+  function reloadOnce() {
+    try {
+      var at = Number(root.sessionStorage.getItem(RELOAD_KEY) || 0);
+      if (Date.now() - at < RELOAD_MS) return false;
+      root.sessionStorage.setItem(RELOAD_KEY, String(Date.now()));
+    } catch (e) { return false; }
+    root.location.reload();
+    return true;
+  }
+  function startAgain(host) {
+    host.innerHTML = root.JavisUiKit.error({ text: t("mg.err_load"), retryAttr: "data-start-again" });
+    host.querySelector("[data-start-again]").addEventListener("click", function () { root.location.reload(); });
   }
 
   // ---- the list ----
@@ -101,6 +116,9 @@
         if (s.chat.detailDue) loadDetail(s.chat);
       }
       if (want) return openGroup(want);
+    } else if (want) {           // not opened by surprise by a later read
+      want = "";
+      S.said = t("mg.not_found");
     }
     drawList();
   }
@@ -250,17 +268,34 @@
   // What they have seen: the newest message, once it is on a screen somebody looks at and none before it is missing.
   async function markRead(chat) {
     var last = chat.inside ? chat.log.last() : 0;
-    if (!last || last <= chat.readId || chat.reading || document.hidden || !chat.log.whole() || !atEnd()) return;
+    if (!last || last <= chat.readId || chat.reading || chat.readWait || document.hidden || !chat.log.whole() || !atEnd()) return;
+    if (await readUpTo(chat, last)) { if (here(chat)) markRead(chat); return; }       // what came while it was on its way
+    var steps = root.JavisMemberGroupsLog.AGAIN_MS, n = chat.readFails = (chat.readFails || 0) + 1;
+    chat.readWait = true;
+    setTimeout(function () { chat.readWait = false; if (here(chat)) markRead(chat); }, steps[Math.min(n, steps.length) - 1]);
+  }
+  // Tells the server; false when it did not take it.
+  async function readUpTo(chat, id) {
     chat.reading = true;
-    var r = await call(teamUrl(chat.id, "/read"), { message_id: last });
+    var r = await call(teamUrl(chat.id, "/read"), { message_id: id });
     chat.reading = false;
-    if (!r.ok) { setTimeout(function () { if (here(chat)) markRead(chat); }, READ_AGAIN_MS); return; }
-    chat.readId = last;
-    if (!alive()) return;
+    if (!r.ok) return false;
+    chat.readFails = 0;
+    chat.readId = Math.max(chat.readId, id);
+    if (!alive()) return true;
     S.list = (S.list || []).map(function (g) { return g.team_id === chat.id ? Object.assign({}, g, { unread: { n: 0, at: 0 } }) : g; });
     tellMenu();
     drawList();
-    if (here(chat)) markRead(chat);       // what came while it was on its way
+    return true;
+  }
+  // More unread ones than are loaded: one press calls all of them read.
+  async function markAll(chat) {
+    if (chat.reading) return;
+    var last = chat.log.last(), ok = await readUpTo(chat, last);
+    if (ok) chat.log.seen(last);
+    if (!here(chat)) return;
+    write.note(chat, ok ? "" : t("mg.err_do"), true);
+    drawLog("");
   }
 
   // ---- drawing the open group ----
@@ -348,7 +383,8 @@
   }
   function logRows(chat) {
     var out = [], prev = null, log = chat.log, brain = chat.row.brain || "";
-    if (log.more) out.push({ key: "more", html: '<button type="button" class="uk-btn gchat-more" data-older>' + esc(t(log.olderUnread ? "mg.older_unread" : "mg.older")) + "</button>" });
+    if (log.more) out.push({ key: "more", html: '<div class="gchat-more"><button type="button" class="uk-btn" data-older>' + esc(t(log.olderUnread ? "mg.older_unread" : "mg.older")) + "</button>" +
+      (log.olderUnread ? '<button type="button" class="gchat-do" data-allread>' + esc(t("mg.mark_read")) + "</button>" : "") + "</div>" });
     log.msgs.forEach(function (m) {
       var day = !prev || M.dayOf(prev.ts) !== M.dayOf(m.ts), mark = m.id === log.newFrom;
       if (day) out.push({ key: "day" + M.dayOf(m.ts), html: '<div class="gchat-day"><span>' + esc(dayText(m.ts)) + "</span></div>" });
@@ -434,6 +470,7 @@
     else if (near("[data-detail]")) { chat.detail = ""; drawHead(); at(".gchat-main h2").focus({ preventScroll: true }); loadDetail(chat); }
     else if (near("[data-info]")) info().openInfo(chat.id, function () { if (alive()) loadList(); if (here(chat)) loadDetail(chat); });
     else if (near("[data-older]")) older(chat);
+    else if (near("[data-allread]")) markAll(chat);
     else if (near("[data-down]")) { chat.below = false; drawLog("own"); write.drawNote(); }
     else if (near("[data-send]")) write.send();
     else if (near("[data-at]")) write.typeAt();

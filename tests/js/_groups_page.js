@@ -68,6 +68,8 @@ async function open(server, { phone = false, plug = null } = {}) {
     clearTimeout: (job) => { if (waiting.includes(job)) waiting = waiting.filter((x) => x !== job); else if (!(job && job.f)) clearTimeout(job); } };
   const resized = [];
   win.ResizeObserver = class { constructor(f) { this.f = f; } observe(el) { resized.push({ f: this.f, el }); } disconnect() {} };
+  const kept = {};
+  win.sessionStorage = { getItem: (k) => (k in kept ? kept[k] : null), setItem: (k, v) => { kept[k] = String(v); } };
   win.location = { reload: () => { p.reloaded = (p.reloaded || 0) + 1; } };
   win.document = doc;
   vm.createContext(ctx);
@@ -76,7 +78,7 @@ async function open(server, { phone = false, plug = null } = {}) {
   const host = doc.createElement("div");
   doc.body.appendChild(host);
   const page = win.JavisMemberGroups, first = page.mount(host);
-  const p = { later: async () => { const now = waiting.filter((x) => x.ms < 30000); waiting = waiting.filter((x) => x.ms >= 30000); now.forEach((x) => x.f()); await settle(); },
+  const p = { waits: () => waiting.filter((x) => x.ms <= 30000).map((x) => x.ms), later: async () => { const now = waiting.filter((x) => x.ms < 30000); waiting = waiting.filter((x) => x.ms >= 30000); now.forEach((x) => x.f()); await settle(); },
     arrive: async () => { sv.hold = null; sv.held.splice(0).forEach((r) => r()); await settle(); },
     // The box of messages as a screen would have it: how high it is, how much of it shows, how far it is scrolled.
     box: (height, shows, top) => { const e = p.$(".gchat-log"); Object.defineProperty(e, "scrollHeight", { value: height, writable: true, configurable: true });

@@ -24,13 +24,14 @@
   // `page` is the newest page. Reads older ones until one reaches back to `known`, the last message `list` has without a
   // hole before it, so nothing is missing in between. `read(before)` gives {messages, has_more}, or null when it failed
   // (then so does this). After `most` pages the newest stand alone, with the older ones to be asked for. `more`: is there
-  // anything older than `list`.
-  async function fillGap(list, known, page, read, most, more) {
+  // anything older than `list`. `waits`: a message of `list` whose answer is not done as far as is known here (0: none);
+  // its end may have been missed, so the pages go on to it, as far as `most` lets them.
+  async function fillGap(list, known, page, read, most, more, waits) {
     var got = page.messages;
     for (var n = 1; ; n++) {
       var oldest = page.messages[0], reached = !page.has_more || !oldest || oldest.id <= known;
-      if (reached && list.length) return { messages: mergeMessages(list, got), more: more };
-      if (reached || n >= most) return { messages: got, more: !!page.has_more };
+      if (reached && list.length && (n >= most || !page.has_more || !oldest || !waits || oldest.id <= waits)) return { messages: mergeMessages(list, got), more: more };
+      if ((reached && !list.length) || n >= most) return { messages: got, more: !!page.has_more };
       page = await read(oldest);
       if (!page) return null;
       got = mergeMessages(got, page.messages);

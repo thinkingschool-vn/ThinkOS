@@ -9661,6 +9661,7 @@
   "mg.new_below": "Có tin mới",
   "mg.older": "Xem tin cũ hơn",
   "mg.older_unread": "Còn tin chưa đọc cũ hơn",
+  "mg.mark_read": "Đánh dấu đã đọc",
   "mg.not_found": "Không mở được nhóm này.",
   "mg.err_detail": "Chưa tải được danh sách người và trợ lý.",
   "mg.answer_to": "trả lời {name}",

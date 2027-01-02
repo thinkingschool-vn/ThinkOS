@@ -42,12 +42,19 @@
       if (first && first.id <= log.newUpTo) log.newFrom = first.id;
     }
 
+    // The oldest question here whose answer is waiting or being written, as far as this page knows.
+    function unanswered() {
+      var m = (log.msgs || []).filter(function (x) {
+        return (x.answers || []).some(function (a) { return a.status === "waiting" || a.status === "running"; });
+      })[0];
+      return m ? m.id : 0;
+    }
     var rounds = 0;
     async function once() {
       var since = tick, first = !log.msgs, page = await read(null);
       if (!here()) return false;
       if (page && first) unreadAfter = page.read_msg_id || 0;
-      var got = page && await M.fillGap(log.msgs || [], first ? unreadAfter : known, page, read, first ? FIRST_PAGES : GAP_PAGES, log.more);
+      var got = page && await M.fillGap(log.msgs || [], first ? unreadAfter : known, page, read, first ? FIRST_PAGES : GAP_PAGES, log.more, unanswered());
       if (!here()) return false;
       if (!got) { log.failed = true; changed(""); return false; }
       var top = lastId(page.messages) || known;
@@ -67,6 +74,8 @@
       return true;
     }
 
+    // They called everything up to `id` read, also what was never loaded.
+    log.seen = function (id) { unreadAfter = Math.max(unreadAfter, id); log.olderUnread = false; };
     // Something may be missing from now on. Said at once, before anything is asked.
     log.owe = function () { log.owed = true; };
     log.sync = function () {
@@ -107,5 +116,5 @@
     return log;
   }
 
-  root.JavisMemberGroupsLog = { create: create };
+  root.JavisMemberGroupsLog = { create: create, AGAIN_MS: AGAIN_MS };
 })(window);

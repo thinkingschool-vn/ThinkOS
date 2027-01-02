@@ -48,7 +48,7 @@
 .gchat-ic svg { width: 20px; height: 20px; }
 
 .gchat-log { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 8px 24px 20px; }
-.gchat-more { display: flex; margin: 8px auto; }
+.gchat-more { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 12px; margin: 8px 0; }
 .gchat-day { display: flex; align-items: center; gap: 12px; margin: 20px 0 4px; font-size: 13px; color: var(--text3); }
 .gchat-day::before, .gchat-day::after { content: ""; flex: 1; height: 1px; background: var(--border); }
 .gchat-day.new { color: var(--accent-ink); font-weight: 600; }

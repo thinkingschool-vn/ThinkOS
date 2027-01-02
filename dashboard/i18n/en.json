@@ -9661,6 +9661,7 @@
   "mg.new_below": "New messages",
   "mg.older": "Show older messages",
   "mg.older_unread": "Show older unread messages",
+  "mg.mark_read": "Mark as read",
   "mg.not_found": "This group cannot be opened.",
   "mg.err_detail": "Could not load the people and assistants.",
   "mg.answer_to": "answers {name}",

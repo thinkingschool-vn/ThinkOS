@@ -79,6 +79,24 @@ check("an answer that is done does not go back to being written when something n
   await live(p, said(2));
   assert.equal(p.$(".gchat-ans"), null);
 });
+check("the end of an answer was missed and its question is no longer on the newest page: it is read back to", async () => {
+  const p = await inGroup({ msgs: [running(1)].concat(many(2, 70)) });
+  for (let i = 0; i < 3; i++) await p.tap("[data-older]").catch(() => {});
+  assert.ok(p.$(".gchat-ans [data-stop]"));
+  p.sv.msgs = [own(1, { answers: state(1, "done").answers })].concat(many(2, 71));
+  await p.emit({ type: "team_resync" });
+  assert.equal(p.$(".gchat-ans"), null);
+  assert.deepEqual(shown(p), range(1, 71));
+});
+check("... no further than the cap, and what is here stays here", async () => {
+  const P = require("../../dashboard/member-groups-model.js"), list = many(1, 2000), asked = [];
+  const read = async (before) => { const end = before ? before.id - 1 : 2001; asked.push(end); return { messages: many(Math.max(1, end - 29), end), has_more: end > 30 }; };
+  const got = await P.fillGap(list, 2000, await read(null), read, 10, false, 3);
+  assert.deepEqual([asked.length, got.messages.length, got.messages[0].id, got.more], [10, 2001, 1, false]);
+  asked.length = 0;
+  await P.fillGap(list, 2000, await read(null), read, 10, false, 0);
+  assert.equal(asked.length, 1, "nothing is waited for: no page more than the gap");
+});
 check("a frame that came after the page was asked for wins over that page", async () => {
   const p = await inGroup({ msgs: [running(1)] });
   p.sv.hold = /messages/;
@@ -207,6 +225,28 @@ check("far too many: it says there are older unread ones, and claims none of the
   await p.tap("[data-older]"); await p.tap("[data-older]").catch(() => {});
   assert.deepEqual(marks(p), [2000], "once everything unread is there");
 });
+check("... and one press calls all of them read", async () => {
+  const p = await inGroup({ msgs: many(1, 2000), read: 10 });
+  assert.equal(p.text("[data-allread]"), vi["mg.mark_read"]);
+  p.sv.bad = /\/read/;
+  await p.tap("[data-allread]");
+  assert.ok(p.$("[data-allread]") && p.text(".gchat-note").includes(vi["mg.err_do"]), "not done: it stays");
+  p.sv.bad = null;
+  await p.tap("[data-allread]");
+  assert.deepEqual(marks(p), [2000, 2000]);
+  assert.ok(!p.$("[data-allread]") && p.text("[data-older]") === vi["mg.older"] && !p.$(".gchat-n"));
+  await live(p, said(2001));
+  assert.equal(marks(p).at(-1), 2001, "and from then on as always");
+});
+check("a read mark the server keeps refusing is tried less and less often", async () => {
+  const p = await open({ msgs: many(1, 3), bad: /\/read/ }), steps = [];
+  await p.tap('[data-open="t1"]');
+  for (let i = 0; i < 3; i++) { steps.push(Math.max(...p.waits().filter((ms) => ms < 30000))); await p.later(); }
+  assert.deepEqual(steps, [2000, 5000, 15000]);
+  const before = marks(p).length;
+  await live(p, said(4)); await live(p, said(5));
+  assert.equal(marks(p).length, before, "what comes meanwhile does not hurry it");
+});
 check("a read mark that did not arrive is sent again", async () => {
   const p = await open({ msgs: many(1, 3), bad: /\/read/ });
   await p.tap('[data-open="t1"]');
@@ -235,6 +275,15 @@ check("... also before the page is there; one that is not theirs is said in one 
   p.page.openGroup("t2");
   p.page.mount(p.host); await settle();
   assert.equal(p.view(), "chat");
+});
+check("... and when the list cannot be read it is not opened by surprise later", async () => {
+  const p = await open({ teams: [group("t2")] });
+  p.sv.bad = /teams$/;
+  p.page.openGroup("t1"); await settle();
+  assert.equal(p.text(".gchat-said"), vi["mg.not_found"]);
+  p.sv.bad = null; p.sv.teams = TWO();
+  await p.page.refresh(); await settle();
+  assert.equal(p.view(), "list");
 });
 check("twenty changes at once are one read of the list and one of the group", async () => {
   const p = await inGroup();
@@ -378,6 +427,16 @@ check("the answer is for another account: everything of this one is dropped and 
   p.sv.you = "an"; p.page.mount(p.host); await settle();
   await p.tap('[data-open="t1"]');
   assert.equal(p.$(".gchat-in").value, "");
+});
+check("... but not over and over: the second time within a minute it is said, with a button", async () => {
+  const p = await inGroup({ you: "an" });
+  p.sv.you = "ha";
+  await p.emit({ type: "team_resync" });
+  p.page.mount(p.host); await settle();
+  assert.equal(p.reloaded, 1);
+  assert.ok(p.html().includes(vi["mg.err_load"]) && !p.$(".gchat-row"));
+  p.$("[data-start-again]").click();
+  assert.equal(p.reloaded, 2);
 });
 
 run();
