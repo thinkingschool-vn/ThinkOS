@@ -2045,6 +2045,20 @@ def _page_avatar(request) -> str:
         return ""
 
 
+def _page_language(request) -> str:
+    """The language a signed-in account that is not the owner picked for itself (else the one its sign-in was made in),
+    "" when it has none or the app no longer offers it. The page starts in it (dashboard/i18n/index.js)."""
+    if not _page_member(request):
+        return ""
+    uid = identity.of(request).user_id
+    try:
+        mine = user_prefs.get(uid).get("ui_lang") or accounts.default_language(uid)
+        return mine if mine in {x["ma"] for x in _ui_lang_choices()} else ""
+    except Exception as e:  # noqa: BLE001 - the page then guesses from the browser, as for somebody new
+        print(f"[page] language of {uid}: {type(e).__name__}: {e}", file=sys.stderr)
+        return ""
+
+
 def _night_logo(html: str, look) -> str:
     """Marks the logo of the dark blue screens when it is not the default white one, so it gets a white plate
     (.night-logo.is-own, style.css)."""
@@ -2127,6 +2141,7 @@ async def root(request: Request = None):
     html = _inject_brand_theme(html)
     member = _page_member(request)
     me_avatar = await asyncio.to_thread(_page_avatar, request)
+    me_lang = await asyncio.to_thread(_page_language, request)
     moc = ('<script id="javis-fresh" type="application/json">'
            # `up` (2026-11-09): seconds since this server process started; the start-up screen says a fresh restart
            # can take a little longer (boot-splash.js).
@@ -2135,6 +2150,7 @@ async def root(request: Request = None):
            # what to draw: every route still checks on the server.
            + json.dumps({"version": ver, "assets": fps, "up": int(time.time() - _PROCESS_STARTED),
                          **({"member": True} if member else {}),
+                         **({"me_lang": me_lang} if me_lang else {}),
                          # `me_avatar` (2026-12-20): where the signed-in person's own profile picture loads from, for
                          # the Account item of the menu (account-mode.js). Absent when they have none.
                          **({"me_avatar": me_avatar} if me_avatar else {})}, ensure_ascii=False)
