@@ -89,7 +89,7 @@ You can still **Edit** a system skill. When you do, the copy in the brain become
 
 ## How a Skill differs from a Plugin
 
-These two are easy to confuse because both sit in the **Capabilities** group in the navigation.
+These two are easy to confuse because both sit under **AI team** in the menu, in the **Skills** and **Plugins** tabs.
 
 | | Skill | Plugin |
 |---|---|---|
@@ -102,7 +102,7 @@ How to choose: if you need **instructions** for working with existing tools, wri
 
 ## Where to find it in Javis
 
-Open the dashboard (port 7787 by default), look at the left navigation, open the **Capabilities** group and click **Skills**. That group has 4 items: Agents, Skills, Workflows, Plugins.
+Open the dashboard (port 7787 by default), open **AI team** in the menu and choose the **Skills** tab.
 
 The top of the page has a status line such as "7 skills · 7 on": the total and how many are switched on. Skills come from the current brain's `skills/` folder.
 
@@ -143,7 +143,7 @@ Type into the **Find a skill…** box at the top of the list. Javis filters as y
 
 ## Enabling and disabling one skill
 
-1. Open the **Skills** page.
+1. Open **AI team > Skills**.
 2. Find the skill you want to change.
 3. Click the checkbox at the start of its card. Ticked is on, unticked is off.
 
@@ -155,7 +155,7 @@ If something goes wrong, Javis reports that the state could not be changed, alon
 
 ## Adding a skill (step by step)
 
-1. On the **Skills** page, click **+ Skill**.
+1. In **AI team > Skills**, click **+ Skill**.
 2. Fill in the form:
    - **Skill name**: something memorable, for example "Write sales emails".
    - **Group**: type a group name, for example "Marketing". This field suggests groups you already use, so you can click one and stay consistent. Do not leave it empty (it would land in "Chung").
@@ -212,7 +212,7 @@ When creating a new skill, Javis is instructed to file it in the right group: it
 
 ## Skills and Agents
 
-On the **Agents** page, creating or editing an agent shows a **Skills** section listing available skills to tick and assign to that agent. Agents can only list skills once the brain has skills in `skills/`; if it has none, the section reads that the vault has no skills yet and that you can create the agent now and assign skills later. Details in [Agents & Workflows](07-agents-and-workflows.md).
+In **AI team > Partners**, creating or editing an agent shows a **Skills** section listing available skills to tick and assign to that agent. Agents can only list skills once the brain has skills in `skills/`; if it has none, the section reads that the vault has no skills yet and that you can create the agent now and assign skills later. Details in [Agents & Workflows](07-agents-and-workflows.md).
 
 ## Quick reference: buttons and states
 

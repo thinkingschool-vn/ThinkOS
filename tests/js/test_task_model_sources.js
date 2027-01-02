@@ -56,6 +56,14 @@ async function main() {
   const now = Date.parse("2027-01-01T12:00:00") / 1000;
   const m = M.model({ loopLog: { entries: ["## [2027-01-01 08:05] Dọn wiki · xong\nok"] } }, now);
   check("loop log has a time", m.log[0].at === Date.parse("2027-01-01T08:05:00") / 1000, m.log[0].at);
+  const utc = (...a) => Date.UTC(...a) / 1000, logAt = (text, tz) => M.model({ loopLog: { entries: ["## [" + text + "] x\n"] }, tz }, now).log[0].at;
+  check("log time in the owner's own time zone, wherever the browser is", logAt("2027-01-01 08:05", "Asia/Ho_Chi_Minh") === utc(2027, 0, 1, 1, 5)
+    && logAt("2027-01-01 00:10", "America/New_York") === utc(2027, 0, 1, 5, 10), logAt("2027-01-01 08:05", "Asia/Ho_Chi_Minh"));
+  check("...on both sides of a clock change", logAt("2027-03-14 01:30", "America/New_York") === utc(2027, 2, 14, 6, 30)
+    && logAt("2027-03-14 03:30", "America/New_York") === utc(2027, 2, 14, 7, 30));
+  check("an unknown zone reads the time as the browser's", logAt("2027-01-01 08:05", "Nowhere/x") === logAt("2027-01-01 08:05"));
+  const given = M.model({ kanban: { operations: { history: [{ id: "1", status: "done", idempotency_key: "agent:ag_12:lan:n1" }, { id: "2", status: "done", idempotency_key: "agent:ag_12:lan:v:n1" }] } } }, now);
+  check("a job given to an assistant belongs to its slug, not to its code", given.items.map((i) => i.who).join() === "lan,lan", given.items.map((i) => i.who));
   check("unreadable log time stays 0", M.model({ loopLog: { entries: ["## [hôm qua] x\n"] } }, now).log[0].at === 0);
   const mix = M.model({
     rems: { history: [{ id: "h1", text: "older", status: "done", fired_at: Date.parse("2027-01-01T07:00:00") / 1000 }] },

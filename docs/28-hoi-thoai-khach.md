@@ -4,11 +4,11 @@
 
 Mọi tin khách nhắn cho **bot chuyên trách** (Telegram hoặc Zalo Bot) và cho **tài khoản Zalo cá nhân** đã nối đều được gom về một hộp thư trong Javis. Bạn đọc lại cuộc trò chuyện giữa khách và bot, thấy cuộc nào bot đang bí, và **tiếp quản** một cuộc chat khi cần người thật.
 
-Từ bản 0.61.0 trang này gộp luôn phần Chatbot: **một mục trên thanh bên, bốn tab** (Hội thoại, Bot, Kênh, Thống kê; tab Hội thoại tên cũ là Hòm thư bot, đổi tên và làm lại giao diện ở 0.372.0), và bạn **trả lời khách ngay trong tab Hội thoại**.
+Từ bản 0.61.0 trang này gộp luôn phần Chatbot: **một mục trên menu, bốn tab** (Hội thoại, Bot, Kênh, Thống kê; tab Hội thoại tên cũ là Hòm thư bot, đổi tên và làm lại giao diện ở 0.372.0), và bạn **trả lời khách ngay trong tab Hội thoại**.
 
 ## Mở ở đâu trong Javis
 
-Thanh điều hướng bên trái, nhóm **Năng lực**, mục **Chatbot**. Trong trang có bốn tab:
+Trên menu, bấm **Khách hàng**. Trong trang có bốn tab:
 
 - **Hội thoại**: mọi tin khách, ai đang lo cuộc chat nào, trả lời, nhờ Javis soạn.
 - **Bot**: nhân viên A.I. đứng trực các kênh. Kênh đã có bot hiện thành chip trên thẻ bot; bấm chip để sửa hoặc xoá kênh đó. Xem [Chatbot](25-chatbot.md).
@@ -118,7 +118,7 @@ Hai điều nên biết:
 - **Tin gửi khách**: Agent soạn thì tin hiện thành một thẻ. Sửa chữ ngay trong thẻ nếu cần, rồi bấm **Gửi khách** là tin đi thẳng tới khách, như khi bạn tự gõ ở ô trả lời (bot tạm nghỉ ở cuộc chat đó). Ô **Bot học câu này** dưới thẻ (tick sẵn, như ở bản nháp của ô trả lời) đưa câu vừa gửi vào tài liệu của Agent, kèm câu khách hỏi và lời bạn vừa dặn Agent, để lần sau bot trả lời giống vậy; bỏ tick nếu đó là chuyện riêng của khách này. Gửi xong thẻ mờ đi, kèm dấu **Đã gửi khách** và giờ gửi, mở lại vẫn thấy. Nút **Chép** chép đúng chữ đang có trong thẻ. Agent không tự gửi gì cho khách.
 - **Bài học cho bot**: bạn dặn kiểu "từ giờ khách hỏi X thì báo Y", Agent viết lại thành một bài học để bạn xem. Chọn **Mọi khách** (lưu vào trí nhớ của Agent: bot làm theo với mọi khách từ tin sau, bài học hiện ở mục **Đã học** của Agent với nhãn "Khi trả lời khách", sửa hay xoá ở đó) hoặc **Chỉ khách này** (bot chỉ dùng ở cuộc chat này, kể cả nhóm hay luồng bình luận; quy tắc hiện ở mục **Bot nhớ riêng cho khách này** trong bảng Thông tin, có nút X để bỏ). Lưu xong vẫn **Hoàn tác** được. Quy tắc dài quá 300 ký tự thì nhờ Agent viết gọn lại trước khi lưu.
 - **Thẻ việc cần làm** (từ 13/12/2026): bạn nhờ làm gì đó hoặc đồng ý với đề xuất của Agent, Agent viết thành thẻ, và thẻ chỉ chạy khi bạn bấm. Có ba loại:
-  - **Việc cho Agent**: một việc chạy nền giao cho chính Agent này, như giao ở trang Cộng sự. Bạn chọn **Quyền khi chạy**: *Chỉ đọc rồi báo* (đọc tài liệu và file trong brain, không đổi gì), *Được ghi nháp* (đọc thêm dữ liệu từ các kết nối như bán hàng, quảng cáo, và ghi file nháp trong brain) hoặc *Đủ quyền* (tự làm thật ra ngoài như tạo đơn, nhắn tin, đăng bài, không hoàn tác được). Agent đề xuất mức nhẹ nhất đủ làm việc, bạn đổi được; **Đủ quyền** không bao giờ được chọn sẵn, Agent có đề xuất thì thẻ ghi rõ và bạn tự chọn. Để trống ô giờ là làm ngay, chọn giờ là hẹn chạy lúc đó. Kết quả về lại khung này (khung tự đọc lại trong lúc việc còn chạy) và chuông thông báo. Nếu **AI tự vận hành** ở trang Việc đang tắt, thẻ nói rõ việc chỉ nằm chờ.
+  - **Việc cho Agent**: một việc chạy nền giao cho chính Agent này, như giao ở trang Cộng sự. Bạn chọn **Quyền khi chạy**: *Chỉ đọc rồi báo* (đọc tài liệu và file trong brain, không đổi gì), *Được ghi nháp* (đọc thêm dữ liệu từ các kết nối như bán hàng, quảng cáo, và ghi file nháp trong brain) hoặc *Đủ quyền* (tự làm thật ra ngoài như tạo đơn, nhắn tin, đăng bài, không hoàn tác được). Agent đề xuất mức nhẹ nhất đủ làm việc, bạn đổi được; **Đủ quyền** không bao giờ được chọn sẵn, Agent có đề xuất thì thẻ ghi rõ và bạn tự chọn. Để trống ô giờ là làm ngay, chọn giờ là hẹn chạy lúc đó. Kết quả về lại khung này (khung tự đọc lại trong lúc việc còn chạy) và chuông thông báo. Nếu **AI tự vận hành** ở trang **Công việc** đang tắt, thẻ nói rõ việc chỉ nằm chờ.
   - **Lời nhắc**: Javis nhắc bạn đúng giờ đã chọn qua chuông thông báo (và Telegram, Zalo nếu đã nối), như mọi lời nhắc thường. Không chạy gì.
   - **Ghi vào hồ sơ khách**: thêm một dòng có ngày vào hồ sơ khách ở bảng Thông tin.
 

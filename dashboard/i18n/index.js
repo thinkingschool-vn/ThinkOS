@@ -298,6 +298,8 @@
     applyDom: applyDom,
     lang: function () { return _lang; },
     ready: function () { return _san_sang; },
+    // False until the full dictionary is in; still false after ready() when it could not be read (see _choMayChu).
+    hasWords: function () { return Object.keys(_goc).length > 0; },
     /* true = máy này đã CHỌN ngôn ngữ (lưu trong localStorage), false = đang đoán theo trình
      * duyệt. console.js dựa vào đây để quyết định có áp `ui_lang` của server hay không. */
     daChon: function () { return _da_chon; },

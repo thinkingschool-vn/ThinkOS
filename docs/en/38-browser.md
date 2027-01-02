@@ -2,7 +2,7 @@
 
 *[Tiếng Việt](../38-trinh-duyet.md) · **English***
 
-The **Browser** page (Capabilities group, right after Coding) runs a real Chromium on the machine where Javis is installed and shows it inside the dashboard. You type addresses, click, type and open several tabs as in any browser, from a computer or a phone.
+The **Browser** page (Settings > Advanced) runs a real Chromium on the machine where Javis is installed and shows it inside the dashboard. You type addresses, click, type and open several tabs as in any browser, from a computer or a phone.
 
 The main job of this page is **signing in to an account and saving the session for Javis to use**. When Javis runs on a VPS you sign in from that very machine, so the site sees the same IP that Javis will use later and asks for verification less often. No Cookie-Editor extension, no exporting cookies by hand.
 
@@ -25,7 +25,7 @@ The browser runs on the Javis machine. The dashboard only receives a continuous 
 - **Three dots:** switch the page layout between Computer and Phone, copy the selected text, open the Cookies page, see the RAM in use, and Turn off the browser.
 - **Tab strip** under the toolbar, at most 6 tabs. A page that opens a new window (a `target=_blank` link, a "Sign in with Google" button) gets a new tab.
 
-The page has no page header (since 2026-12-14 no page has one): the rail already says Browser, so that height goes to the web page.
+At the top there is a button back to the **Advanced** list. The rest of the height goes to the web page.
 
 **Start page.** A blank tab (right after the browser starts, or after New tab) shows a large address box in the middle; type and press the arrow or the Go key on a phone keyboard. On a computer the box takes the keyboard at once; on a phone the keyboard comes up when you tap the box, or right after New tab. When an address is refused, the start page comes back with what you typed. Each tab keeps its own text, so a new tab always starts with an empty box. A blank window a web page opens itself (a receipt, a print preview) gets no start page over it, since the page may have written into it.
 

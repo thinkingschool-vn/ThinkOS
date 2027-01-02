@@ -19,25 +19,25 @@ To see where this data comes from, read [Second Brain: memory, Wiki, INGEST](13-
 ## Opening the graph
 
 1. Open the dashboard, by default at `http://<machine-address>:7787`.
-2. In the left navigation rail, open the **Assistant** group and select **Javis**.
+2. In the menu, open **Knowledge** and choose the **Neurons** tab.
 3. The graph occupies the middle of the screen.
 
-When you move to another page or open the note editor, the graph pauses itself. Returning to the **Javis** page or closing the editor resumes it.
+When you move to another page or open the note editor, the graph pauses itself. Returning to the **Neurons** page or closing the editor resumes it.
 
-On screens narrower than 860px, Javis prefers the light interface and opens the **Chat** page directly.
+On screens narrower than 860px, this page uses the light interface and does not draw the graph.
 
 ## Turning the graph on or off
 
-1. Open **System → Settings**.
+1. Open **Settings > General**.
 2. Open the **Interface & Brain** group.
 3. Find the **Brain graph** card.
 4. Click **Disable graph** or **Enable graph**.
 
-While disabled, Javis does not build the graph and opens the **Chat** page directly. The choice is stored in the server settings.
+While disabled, Javis does not build the graph. The choice is stored in the server settings.
 
 ## Choosing a brain
 
-The brain picker sits in the top bar next to the JAVIS OS wordmark. Switching brains updates the graph, the memory, the agent/skill/workflow counts, the file tree and the conversation panel together.
+The brain picker is at the top of the left menu. On a phone it is at the top of the screen. Switching brains updates the graph, the memory, the agent/skill/workflow counts, the file tree and the conversation panel together.
 
 Three small buttons sit next to the picker:
 
@@ -107,7 +107,7 @@ The node colour is also used for the "% of Vault" part of the category label. Sw
 
 ## The statistics line
 
-The top bar carries a line like:
+The Neurons page has a line like:
 
 ```text
 42 notes · 87 connections

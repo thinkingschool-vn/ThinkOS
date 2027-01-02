@@ -19,25 +19,25 @@ Xem thêm nơi dữ liệu này được tạo ra: [Second Brain: bộ nhớ, Wi
 ## Mở đồ thị
 
 1. Mở dashboard, mặc định tại `http://<địa-chỉ-máy>:7787`.
-2. Trên thanh điều hướng bên trái, mở nhóm **Trợ lý** rồi chọn **Javis**.
+2. Trên menu, mở **Tri thức**, chọn tab **Nơ-ron**.
 3. Đồ thị nằm ở vùng giữa màn hình.
 
-Khi bạn chuyển sang trang khác hoặc mở trình soạn ghi chú, đồ thị tự tạm dừng. Quay lại trang **Javis** hoặc đóng trình soạn thì nó chạy tiếp.
+Khi bạn chuyển sang trang khác hoặc mở trình soạn ghi chú, đồ thị tự tạm dừng. Quay lại trang **Nơ-ron** hoặc đóng trình soạn thì nó chạy tiếp.
 
-Trên màn hình hẹp dưới 860px, Javis ưu tiên giao diện nhẹ và mở thẳng trang **Trò chuyện**.
+Trên màn hình hẹp dưới 860px, trang này dùng giao diện nhẹ và không vẽ đồ thị.
 
 ## Bật hoặc tắt đồ thị
 
-1. Mở **Hệ thống → Cài đặt**.
+1. Mở **Cài đặt > Chung**.
 2. Mở nhóm **Giao diện & Brain**.
 3. Tìm thẻ **Đồ thị não**.
 4. Bấm **Tắt đồ thị** hoặc **Bật đồ thị**.
 
-Khi tắt, Javis không dựng đồ thị và mở thẳng trang **Trò chuyện**. Lựa chọn được lưu trong cài đặt server.
+Khi tắt, Javis không dựng đồ thị. Lựa chọn được lưu trong cài đặt server.
 
 ## Chọn brain
 
-Ô chọn brain nằm trên thanh trên cùng, cạnh chữ JAVIS OS. Khi đổi brain, Javis đồng thời cập nhật đồ thị, bộ nhớ, số agent/skill/workflow, cây tệp tin và khung hội thoại.
+Ô chọn brain nằm ở đầu menu bên trái. Trên điện thoại, nó ở đầu màn hình. Khi đổi brain, Javis đồng thời cập nhật đồ thị, bộ nhớ, số agent/skill/workflow, cây tệp tin và khung hội thoại.
 
 Ba nút nhỏ cạnh ô chọn:
 
@@ -107,7 +107,7 @@ Màu trên node cũng được dùng cho phần “% Vault” của nhãn danh m
 
 ## Dòng thống kê
 
-Trên thanh trên cùng có dòng dạng:
+Trang Nơ-ron có một dòng dạng:
 
 ```text
 42 note · 87 kết nối

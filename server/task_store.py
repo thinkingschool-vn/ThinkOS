@@ -932,6 +932,12 @@ class TaskStore:
                 if t.get("status") not in ("done", "cancelled", "archived") or marker in str(t.get("result") or "")
                 or (t.get("status") == "done" and float(t.get("updated_at") or 0) >= done_since)]
 
+    def board_size(self, brain_root: str) -> int:
+        """How many jobs of the brain are not archived: what `list_tasks` and `live_tasks` read up to their limit."""
+        with self._lock:
+            return int(self._db.execute("SELECT COALESCE(SUM(n), 0) FROM board_counts WHERE brain_root=? AND "
+                                        "status<>'archived'", (str(brain_root),)).fetchone()[0])
+
     def mirror_tasks(self, brain_root: str, limit: int = 5000) -> list[dict]:
         """The jobs the JSON mirror of a board holds, by priority then age, at most `limit`: every job while the board
         has no more than that, as `list_tasks(brain_root, True, limit)` gives them.

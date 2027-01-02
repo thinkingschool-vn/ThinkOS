@@ -82,8 +82,11 @@ const goiGui = (app.match(/(?<!function )\bsendMessage\(/g) || []).length;
 // được gửi qua đường Cơ bản (chuyenSangCoBan), thay vì mất. Chỉ chạy khi máy chủ báo hết lượt (code quota/use_basic).
 // 19/11/2026: thêm một chỗ HOÃN nữa, không phải đường mới: tin có "/ten" giữa câu mà trang chưa biết (skill, agent,
 // workflow vừa cài) thì nạp lại danh sách một lần rồi mới gửi chính tin đó.
-check("có 12 chỗ gọi sendMessage (giọng nói, Enter, nút gửi, sau khi tải file xong, sau khi dừng lượt cũ, sau khi nối lại mạng, sau khi mở agent/workflow, adaptive commit, câu chờ lượt trong cuộc gọi, bấm Nghe cuộc gọi hẹn giờ, câu dở khi Live hết lượt, sau khi nạp lại danh sách lệnh /)",
-  goiGui === 12, goiGui);
+check("có 13 chỗ gọi sendMessage (giọng nói, Enter, nút gửi, sau khi tải file xong, sau khi dừng lượt cũ, sau khi nối lại mạng, sau khi mở agent/workflow, adaptive commit, câu chờ lượt trong cuộc gọi, bấm Nghe cuộc gọi hẹn giờ, câu dở khi Live hết lượt, sau khi nạp lại danh sách lệnh /)",
+  goiGui === 13, goiGui);
+// 2027-01-02: the thirteenth is sendNew, for work typed and sent on the Today page; nothing else calls it.
+check("chỗ thứ 13 nằm trong sendNew, và chỉ trang Hôm nay gọi nó", /function sendNew\(text\) \{[\s\S]{0,500}?sendMessage\(text, \{ plain: true/.test(app)
+  && require("fs").readdirSync(require("path").join(__dirname, "../../dashboard")).filter(f => f.endsWith(".js") && /\bsendNew\(/.test(require("fs").readFileSync(require("path").join(__dirname, "../../dashboard", f), "utf8"))).join() === "app.js,today.js");
 check("chỗ thứ 12 nằm TRONG sendMessage, chỉ chạy sau khi nạp lại danh sách lệnh, và chỉ một lần",
   /window\.JavisSlash\.coLenhLa\(msg\)[\s\S]{0,250}_lenhMoi: true[\s\S]{0,100}sendMessage\(msg, o\);/.test(app));
 check("chỗ thứ 11 chỉ gửi câu đã nói dở, khi chuyển đường Cơ bản",

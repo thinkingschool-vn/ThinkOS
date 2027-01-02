@@ -21,7 +21,7 @@ Cuối cùng, Javis chỉ cho phép ghi vào đúng các thư mục `memory/`, `
 
 ## Mở ở đâu trong Javis
 
-Ở thanh điều hướng bên trái, mở nhóm **Bộ não**, rồi bấm **Tự học** (biểu tượng 🧠). Trang mở thẳng vào công tắc **Bật tự học**.
+Trên menu, mở **Tri thức**, chọn tab **Tự học**. Trang mở thẳng vào công tắc **Bật tự học**.
 
 Trang làm việc trên **brain đang chọn**. Đổi brain ở đầu màn hình rồi quay lại đây thì mọi chỉ số, commit và nhật ký đều đổi theo brain mới.
 
@@ -65,7 +65,7 @@ Bấm nút một lần nữa để tắt. Lúc tắt, Javis lưu ngay trạng th
 | **Kỹ năng (Skill)** | **Tắt** | Quy trình nhiều bước Javis vừa tự làm và thấy lặp lại được, ghi thành `skills/<slug>/SKILL.md`. Skill đã có mà vừa lộ ra chỗ sai thì **sửa tại chỗ** (từ 0.55.65), không đẻ bản sao. Mặc định tắt từ 11/2026 vì học skill mở thêm một lượt phản biện mỗi mẻ và kéo theo cả phần chấm điểm skill chạy ngầm, là chỗ tốn hạn mức nhất; máy đã cài cũng được tắt một lần, bật lại ở đây nếu bạn cần |
 | **Vai (Agent)** | **Tắt** | Vai chuyên môn bạn nhờ đi nhờ lại trong hội thoại, ghi thành `agents/<slug>.md`. Vai đã có mà cần cải tiến thì **sửa tại chỗ**, không đẻ bản sao |
 | **Chuỗi bước (Workflow)** | **Tắt** | Chuỗi từ 2 bước nhiều vai bạn đã làm lặp lại, ghi thành `workflows/<slug>.md` ở trạng thái tắt để bạn xem trước rồi tự bật. Chuỗi đã có mà thiếu bước, thừa bước hay sai thứ tự thì **sửa tại chỗ** |
-| **Việc (Kanban)** | **Tắt** | Đề xuất việc nền, đẩy vào bảng ở trang **Việc** |
+| **Việc (Kanban)** | **Tắt** | Đề xuất việc nền, đẩy vào bảng ở trang **Công việc** |
 
 Dòng gợi ý dưới các nút ghi: "Wiki/Skill nên bật sau khi đã quen với Ký ức (lộ trình Phase 2/3). Việc = học xong đề xuất task nền vào bảng Việc (Kanban) - chỉ tạo thật ở chế độ Tự ghi, và task luôn chờ bạn duyệt."
 
@@ -90,7 +90,7 @@ Ngoài ra vòng học chỉ được đổi phần chuyên môn: tên hiển th�
 
 Mỗi lần sửa, Javis nối một dòng ngày tháng kèm lý do vào mục `## Lịch sử (tự học)` ở cuối thân file, giữ 10 dòng gần nhất. Phần bạn viết tay nằm ngoài mục đó không bao giờ bị chạm. Và vì mỗi mẻ học vẫn được git-commit, sửa nhầm thì bấm **Hoàn tác lần học gần nhất** là xong.
 
-**Lộ trình bật dần được khuyên dùng:** bật riêng Ký ức trước, chạy vài ngày rồi mở `MEMORY.md` xem Javis nhớ đúng chưa. Ổn thì bật thêm Tri thức Wiki. Quen tay nữa mới bật Kỹ năng, vì skill sai làm lệch cả cách Javis xử lý về sau. Hai công tắc Vai (Agent) và Chuỗi bước (Workflow) cũng mặc định tắt vì chúng tạo thứ hiện thẳng trong Studio: chỉ bật khi bạn muốn Javis tự đóng vai/chuỗi từ những việc bạn nhờ lặp lại, và cũng như skill, chúng đi qua một lượt kiểm tra thứ hai độc lập trước khi ghi (với một mục sửa thì lượt đó soi kỹ hơn: lý do sửa có căn cứ thật không, bản mới có giữ được phần đang đúng không), workflow luôn tạo ở trạng thái tắt. Công tắc Việc để cuối cùng, và chỉ khi bạn thật sự muốn Javis tự đẻ việc nền.
+**Lộ trình bật dần được khuyên dùng:** bật riêng Ký ức trước, chạy vài ngày rồi mở `MEMORY.md` xem Javis nhớ đúng chưa. Ổn thì bật thêm Tri thức Wiki. Quen tay nữa mới bật Kỹ năng, vì skill sai làm lệch cả cách Javis xử lý về sau. Hai công tắc Vai (Agent) và Chuỗi bước (Workflow) cũng mặc định tắt vì chúng tạo thứ hiện thẳng trong **Đội AI**: chỉ bật khi bạn muốn Javis tự đóng vai/chuỗi từ những việc bạn nhờ lặp lại, và cũng như skill, chúng đi qua một lượt kiểm tra thứ hai độc lập trước khi ghi (với một mục sửa thì lượt đó soi kỹ hơn: lý do sửa có căn cứ thật không, bản mới có giữ được phần đang đúng không), workflow luôn tạo ở trạng thái tắt. Công tắc Việc để cuối cùng, và chỉ khi bạn thật sự muốn Javis tự đẻ việc nền.
 
 ### Bước 4: Bật Curator nếu muốn dọn dẹp định kỳ
 
@@ -131,7 +131,7 @@ Mỗi mẻ đọc đúng **các lượt mới kể từ mẻ trước** của t�
 
 ### Javis học cả từ việc nó tự làm (từ 0.55.64)
 
-Hàng chờ trên không chỉ nghe luồng chat. Mỗi **việc nền ở trang Việc** chạy đến nơi cũng được xếp vào cùng hàng chờ đó, kèm tên việc, yêu cầu và kết quả:
+Hàng chờ trên không chỉ nghe luồng chat. Mỗi **việc nền** ở trang **Công việc** chạy đến nơi cũng được xếp vào cùng hàng chờ đó, kèm tên việc, yêu cầu và kết quả:
 
 - Việc **bị chặn** được xếp vào nhóm ưu tiên, học sau khoảng 3 phút im, vì lý do bị chặn thường chỉ đúng chỗ hệ thống còn thiếu (chưa nối MCP nào, thiếu quyền, quy trình sai bước).
 - Việc chạy xong bình thường nằm chờ như một lượt chat, học chung mẻ.
@@ -171,7 +171,7 @@ Mọi thứ bị chặn đều xuất hiện trong Nhật ký học ở phần *
 
 ## Trần chống tốn hạn mức
 
-Tự học chạy bằng **model việc nền** chứ không phải model chính. Bạn chọn model đó ở trang **Models** (nhóm **Kết nối**), khối "◆ Model việc nền" có ghi rõ nó phục vụ "loop · việc Kanban · nhắc hẹn · tự học · tiêu hoá nguồn". Chọn model rẻ ở đó là tự học rẻ theo.
+Tự học chạy bằng **model việc nền** chứ không phải model chính. Bạn chọn model đó ở **Cài đặt > AI**, khối "◆ Model việc nền" có ghi rõ nó phục vụ "loop · việc Kanban · nhắc hẹn · tự học · tiêu hoá nguồn". Chọn model rẻ ở đó là tự học rẻ theo.
 
 Javis **không đặt trần theo ngày** (từ 11/2026): người dùng nhiều, người dùng ít, một con số chung không hợp với ai. Thứ giữ cho tự học không tốn là nhịp ở trên (một mẻ cho mỗi cuộc trò chuyện, khi bạn nhắn lại sau một lúc nghỉ) cùng hai điều sau:
 
@@ -268,7 +268,7 @@ Mỗi mục có mốc giờ, loại (`learn` hoặc `curator`), lý do chạy (`
 
 Chưa có gì thì khối hiện "Chưa có nhật ký học.".
 
-Nhật ký này là file markdown thường, mở được ở trang **Tệp tin** (nhóm **Bộ não**) nếu bạn muốn đọc đầy đủ thay vì 10 mục cuối.
+Nhật ký này là file markdown thường, mở được ở **Tri thức > Tệp tin** nếu bạn muốn đọc đầy đủ thay vì 10 mục cuối.
 
 ## Đồng bộ brain với GitHub
 
@@ -295,7 +295,7 @@ Cài git rồi thì tắt tự học và bật lại một lần để Javis git
 - **Giữ `MEMORY.md` gọn.** File này nạp vào mọi lượt chat. Chỉ số vượt khoảng 150 dòng là lúc nên gộp các ký ức vụn thành một ký ức lớn hơn.
 - **Muốn tri thức Wiki chất lượng, hãy nói ra nguồn.** Điều gì chỉ do Javis tự suy ra sẽ không được vào Wiki. Bạn khẳng định hoặc dẫn nguồn có tên thì nó mới được ghi.
 - **Chạy thử vài ngày trước khi mở Tự ghi** nếu brain của bạn đã có nhiều ghi chú viết tay và bạn muốn chắc chắn Javis không làm loạn cách đặt tên.
-- **Đổi model việc nền sang model rẻ** ở trang **Models** nếu thấy tự học ăn nhiều hạn mức. Tự học không cần model mạnh nhất.
+- **Đổi model việc nền sang model rẻ** ở **Cài đặt > AI** nếu thấy tự học ăn nhiều hạn mức. Tự học không cần model mạnh nhất.
 
 ## Sự cố thường gặp
 

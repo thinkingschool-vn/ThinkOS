@@ -16,7 +16,7 @@ Dùng khi việc cần làm chỉ là canh một trang: giá bên đối thủ, 
 
 Nói với Javis như: "canh giúp anh trang này, giá áo xuống dưới 900k thì báo" kèm đường link. Javis dùng tool `javis_watch` và báo lại mã mục theo dõi. Mọi engine đều dùng được.
 
-Trong câu nhờ, bạn nói luôn điều kiện báo (có thay đổi, xuất hiện một cụm chữ, giá xuống dưới một ngưỡng) và nhịp canh (từ 5 phút tới 7 ngày, mặc định 60 phút). Lượt canh đầu chạy trong vòng 30 giây. Form tự tạo bằng tay ở trang Việc định kỳ cũ đã bỏ từ 0.723.0: mục theo dõi giờ chỉ tạo bằng lời trong chat.
+Trong câu nhờ, bạn nói luôn điều kiện báo (có thay đổi, xuất hiện một cụm chữ, giá xuống dưới một ngưỡng) và nhịp canh (từ 5 phút tới 7 ngày, mặc định 60 phút). Lượt canh đầu chạy trong vòng 30 giây. Form tự tạo bằng tay đã bỏ từ 0.723.0: mục theo dõi giờ chỉ tạo bằng lời trong chat.
 
 ## Xem và quản lý ở trang Nhiệm vụ
 

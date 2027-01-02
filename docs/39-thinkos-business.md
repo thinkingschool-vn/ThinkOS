@@ -19,9 +19,9 @@ ThinkOS Business cho bạn mời người khác vào dùng chung ThinkOS của m
 
 ## 1. Bật lên
 
-1. Mở **Năng lực > Công cụ**, chọn **Đang tắt**, bấm vào **ThinkOS Business**.
+1. Mở **Đội AI > Công cụ**, chọn **Đang tắt**, bấm vào **ThinkOS Business**.
 2. Gạt công tắc sang bật.
-3. Menu **Hệ thống** có thêm mục **Nhân viên**. Chỉ Chủ máy và Quản lý thấy mục này.
+3. **Cài đặt** có thêm tab **Nhân viên**, ngay sau tab Chung. Chỉ Chủ máy và Quản lý thấy tab này.
 
 ## 2. Chọn bộ não công ty
 
@@ -33,7 +33,7 @@ Chưa chọn bộ não công ty thì chưa mời được ai. Muốn đổi về
 
 Người bạn mời chưa dùng được AI nào cho tới khi bạn cấp. Cách nên dùng là một khóa API:
 
-1. Ở trang **Models**, chọn một nhà cung cấp, đặt tên cho khóa và dán khóa vào. Người khác chỉ thấy cái tên, không thấy khóa.
+1. Ở **Cài đặt > AI**, chọn một nhà cung cấp, đặt tên cho khóa và dán khóa vào. Người khác chỉ thấy cái tên, không thấy khóa.
 2. Mở thẻ của nhà cung cấp đó và **bấm vào ô model một lần** để ThinkOS tải danh sách model. Nếu không, lúc cấp quyền bạn chỉ thấy vài model có sẵn.
 
 ## 4. Tạo team và cấp quyền
@@ -87,7 +87,7 @@ Những điều cần biết về con số này:
 
 ## 7. Gói cá nhân (Claude, ChatGPT, Grok)
 
-**Nên dùng:** mỗi người đăng nhập gói của chính mình. Họ mở trang **Models**, chọn thẻ, bấm **Thêm tài khoản** rồi **Lấy link đăng nhập**. Gói đó chỉ họ dùng. Máy chạy ThinkOS phải cài sẵn chương trình của nhà cung cấp đó. Nếu đúng lúc đó bạn cũng bắt đầu đăng nhập trên cùng thẻ, lượt đăng nhập của họ bị hủy và họ làm lại sau.
+**Nên dùng:** mỗi người đăng nhập gói của chính mình. Họ mở **Cài đặt > AI**, chọn thẻ, bấm **Thêm tài khoản** rồi **Lấy link đăng nhập**. Gói đó chỉ họ dùng. Máy chạy ThinkOS phải cài sẵn chương trình của nhà cung cấp đó. Nếu đúng lúc đó bạn cũng bắt đầu đăng nhập trên cùng thẻ, lượt đăng nhập của họ bị hủy và họ làm lại sau.
 
 **Chia sẻ gói của bạn cho người khác:** làm được ở phần quyền, nhưng phải tích ô "Tôi hiểu và vẫn chia sẻ". Nhiều người dùng chung một gói cá nhân nằm ngoài cách dùng thông thường của nhà cung cấp, và **tài khoản có thể bị khóa**.
 
@@ -95,7 +95,7 @@ Những điều cần biết về con số này:
 
 Cấp model bằng tên dòng của Claude, ví dụ `opus`, là cấp bản mới nhất của dòng đó. Bản mới ra có thể đắt hơn.
 
-Trên trang Models của bạn, mỗi tài khoản có một nhãn cho biết ai dùng được: **Chỉ bạn dùng**, **3 người dùng được**, hay **Của** ai.
+Trên **Cài đặt > AI** của bạn, mỗi tài khoản có một nhãn cho biết ai dùng được: **Chỉ bạn dùng**, **3 người dùng được**, hay **Của** ai.
 
 ## 8. Việc của Quản lý
 
@@ -131,7 +131,7 @@ Nhắc hẹn và vòng lặp chuyển về bạn ở trạng thái tắt, vẫn 
 
 ## 12. Tắt ThinkOS Business
 
-Ở **Năng lực > Công cụ**, gạt công tắc sang tắt. ThinkOS hỏi lại và nói rõ bao nhiêu tài khoản sẽ không đăng nhập được. Tắt thì mọi người ngoài bạn dừng. Tài khoản, quyền, chat và bộ não của họ vẫn còn: bật lại là họ đăng nhập và chat tiếp được.
+Ở **Đội AI > Công cụ**, gạt công tắc sang tắt. ThinkOS hỏi lại và nói rõ bao nhiêu tài khoản sẽ không đăng nhập được. Tắt thì mọi người ngoài bạn dừng. Tài khoản, quyền, chat và bộ não của họ vẫn còn: bật lại là họ đăng nhập và chat tiếp được.
 
 **Nhắc hẹn và vòng lặp thì khác:** cái nào tới giờ trong lúc đang tắt sẽ bị tạm dừng. Bật lại rồi, từng người phải tự mở trang Nhiệm vụ và gạt công tắc cho chúng chạy lại.
 
@@ -156,7 +156,7 @@ Ngay sau khi khởi động lại máy chủ, hộp hỏi này có thể không 
 |---|---|
 | Nhân viên thấy "Bạn chưa được cấp model AI này" | Cấp cho họ hoặc team của họ một tài khoản AI và ít nhất một model |
 | Nhân viên thấy "Bạn đã dùng hết hạn mức hôm nay" | Nâng hạn mức của họ, hoặc đợi tới 0 giờ |
-| Thiếu model cần cấp | Ở trang Models, mở thẻ đó và bấm vào ô model, rồi quay lại trang quyền |
+| Thiếu model cần cấp | Ở **Cài đặt > AI**, mở thẻ đó và bấm vào ô model, rồi quay lại trang quyền |
 | Người ở máy khác không mở được link mời | Mở ThinkOS bằng tên miền rồi tạo link mới |
-| Nhân viên thấy "ThinkOS đang tạm dừng cho tài khoản của bạn", "Tài khoản này đang tạm dừng" hoặc "Tài khoản này hiện không chat được" | ThinkOS Business đang tắt, hoặc tài khoản của họ bị khóa. Nếu đang tắt, bật lại ở Năng lực > Công cụ. Trang đang mở của họ tự chạy tiếp sau tối đa một phút |
+| Nhân viên thấy "ThinkOS đang tạm dừng cho tài khoản của bạn", "Tài khoản này đang tạm dừng" hoặc "Tài khoản này hiện không chat được" | ThinkOS Business đang tắt, hoặc tài khoản của họ bị khóa. Nếu đang tắt, bật lại ở Đội AI > Công cụ. Trang đang mở của họ tự chạy tiếp sau tối đa một phút |
 | Trang Nhân viên báo tệp nhân viên và quyền bị hỏng | Không ai ngoài bạn vào được cho tới khi sửa xong. Khôi phục tệp `.business_people.json` từ một bản lưu nằm cạnh nó, rồi bấm **Thử lại** |

@@ -25,18 +25,20 @@ function storage(seed = {}) {
   };
 }
 
-// First launch opens the graph. Only chat/workspace can become the next launch target.
+// 2027-01-02 (design of 2027-01-01, section 5): a new visit opens on Today and a reload stays on its page, whichever page
+// that is. Before, only Chat and Partners were remembered (javis_last_page) and every reload elsewhere went there.
+// The full behaviour, links and plugins included, is tests/js/test_start_page.js.
 function navCase(seed, expected) {
-  const localStorage = storage(seed);
+  const sessionStorage = storage(seed);
   const route = { active: "home" };
   const rendered = [];
   const classes = new Set();
   const ctx = {
-    localStorage,
+    sessionStorage, localStorage: storage({ javis_last_page: "workspace" }), location: { hash: "" },
     Alpine: { store: () => route },
-    RAIL_BY_ID: { home: {}, chat: {}, workspace: {}, settings: {} },
+    RAIL_BY_ID: { today: {}, home: {}, chat: {}, workspace: {}, settings: {} }, MEMBER_VIEWS: {},
     TRANG_GOP: { agents: "workspace" },
-    TRANG_CUOI_KEY: "javis_last_page",
+    deepLinkPage: () => "", deepLinkTask: () => "", deepLinkConv: () => 0,
     // The owner (member dashboard, 2026-12-17): every page is open. tests/js/test_member_dashboard.js covers members.
     isMember: () => false, pageOpen: () => true, OWNER_ONLY_PAGE: "owner-only",
     document: { body: { classList: {
@@ -48,31 +50,28 @@ function navCase(seed, expected) {
     _pageLeave: null,
   };
   vm.createContext(ctx);
-  vm.runInContext(fn(consoleJs, "navigateTo") + "\n" + fn(consoleJs, "khoiPhucTrang"), ctx);
+  const from = consoleJs.indexOf("  const PAGE_KEY = "), to = consoleJs.indexOf("  // Local diagnostic ring");
+  assert.ok(from > 0 && to > from, "missing the start page block");
+  vm.runInContext(fn(consoleJs, "navigateTo") + "\n" + consoleJs.slice(from, to), ctx);
   ctx.khoiPhucTrang();
   assert.equal(route.active, expected);
   assert.equal(rendered.at(-1), expected === "home" ? undefined : expected);
   assert.equal(classes.has("in-console"), expected !== "home");
-  ctx.navigateTo("chat");
-  assert.equal(localStorage.data.javis_last_page, "chat");
-  ctx.navigateTo("settings");
-  assert.equal(localStorage.data.javis_last_page, "chat", "settings must not replace last conversation");
-  ctx.khoiPhucTrang();
-  assert.equal(route.active, "chat");
-  ctx.navigateTo("workspace");
-  ctx.navigateTo("settings");
-  ctx.navigateTo("home");
-  assert.equal(localStorage.data.javis_last_page, "workspace");
-  ctx.khoiPhucTrang();
-  assert.equal(route.active, "workspace", "graph/settings must not replace last assistant");
+  for (const id of ["chat", "settings", "workspace", "home"]) {
+    ctx.navigateTo(id);
+    assert.equal(sessionStorage.data.javis_page, id);
+    if (id === "home") continue;
+    route.active = "home";      // a reload starts from here
+    ctx.khoiPhucTrang();
+    assert.equal(route.active, id, "a reload must stay on " + id);
+  }
 }
-navCase({}, "home");
-navCase({ javis_last_page: "chat" }, "chat");
-navCase({ javis_last_page: "workspace" }, "workspace");
-navCase({ javis_last_page: "agents" }, "workspace");
-navCase({ javis_last_page: "settings" }, "home");
-navCase({ javis_last_page: "home" }, "home");
-navCase({ javis_last_page: "not-a-page" }, "home");
+navCase({}, "today");
+navCase({ javis_page: "chat" }, "chat");
+navCase({ javis_page: "workspace" }, "workspace");
+navCase({ javis_page: "settings" }, "settings");
+navCase({ javis_page: "home" }, "home");
+navCase({ javis_page: "not-a-page" }, "today");
 
 // An assistant's selected conversation can be older than the latest one. Reopening the
 // workspace must use its exact id, while keeping the main chat id for the return path.

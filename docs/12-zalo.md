@@ -51,7 +51,7 @@ Nút **Hướng dẫn trên GitHub** trong thẻ Zalo luôn mở trang tài li�
 
 ## Nhập tin cũ vào Hộp thư (từ 0.174.0)
 
-Mới đăng nhập Zalo vào Javis thì Hộp thư chỉ có tin từ lúc bật **Ghi hội thoại** trở đi. Muốn có cả tin cũ, bấm **Nhập tin cũ** trên thẻ tài khoản Zalo ở trang Chatbot, thẻ Bot, mục Kênh chưa có bot. Zalo đã gắn bot thì bấm vào ô Zalo trên thẻ bot đó.
+Mới đăng nhập Zalo vào Javis thì Hộp thư chỉ có tin từ lúc bật **Ghi hội thoại** trở đi. Muốn có cả tin cũ, bấm **Nhập tin cũ** trên thẻ tài khoản Zalo ở **Khách hàng**, tab **Bot**, mục Kênh chưa có bot. Zalo đã gắn bot thì bấm vào ô Zalo trên thẻ bot đó.
 
 - Javis lấy các tin javis-zalo tự kéo về mỗi lần kết nối: khoảng **2 tuần** gần nhất, vì Zalo không cho lấy xa hơn. Tối đa 5.000 tin mỗi lần.
 - Cuộc chat **chưa có tin** thì nhập hết. Cuộc chat **đã có tin** thì chỉ thêm các tin **cũ hơn tin đầu tiên** của nó, xếp lên trên cùng đúng thứ tự thời gian (trước bản này cuộc chat đã có tin bị bỏ qua hẳn).
@@ -238,7 +238,7 @@ Với mỗi tài khoản Zalo cá nhân mà Hộp thư đang theo dõi, tag củ
 hai chiều. Tạo, đổi tên, đổi màu, xoá, gắn hay gỡ ở bên nào thì bên kia đổi theo. Không cần bật gì.
 
 - **Từ Javis sang Zalo:** vài giây sau khi sửa.
-- **Từ Zalo sang Javis:** khoảng một phút khi trang Chatbot đang mở, năm phút khi không ai mở.
+- **Từ Zalo sang Javis:** khoảng một phút khi trang **Khách hàng** đang mở, năm phút khi không ai mở.
 - **Mỗi cuộc chat một nhãn.** Zalo chỉ cho một nhãn trên một cuộc chat, nên với chat Zalo, chọn tag mới là thay tag cũ.
   Messenger, Telegram và các kênh khác vẫn gắn được nhiều tag.
 - **Lần đồng bộ đầu không mất gì:** chat có nhãn trên Zalo được gắn thêm tag đó, chat có tag trong Javis mà chưa có nhãn

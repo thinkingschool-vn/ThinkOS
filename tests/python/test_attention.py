@@ -377,13 +377,68 @@ web_run = waiting_run("Tu-chay", [])
 check("a waiting run no Kanban job started is listed", f"workflow:{web_run}" in keys_of(ask()))
 
 
+# ───────────── a run the owner started in the workflow's chat, and answered ─────────────
+# The real resume path and the real run history; only the steps are a stand-in.
+seen_while_running = {}
+
+
+def resume_with(*events):
+    """main's resume of this waiting run, with `events` from its steps. What /attention says is read after each one."""
+    async def steps(*_a, **_k):
+        for ev in events:
+            yield ev
+    async def go():
+        async for ev in main.execute_workflow_resume(B, "tu-dang", "graph-web", "duyet", "ABC"):
+            got = await asyncio.to_thread(ask)
+            seen_while_running[ev["type"]] = (f"workflow:{answered}" in keys_of(got), runs.lay(answered)["status"])
+    real, main._execute_workflow_resume_raw = main._execute_workflow_resume_raw, steps
+    try:
+        asyncio.run(go())
+    finally:
+        main._execute_workflow_resume_raw = real
+
+
+answered = waiting_run("Tu-dang", ["lan"], task_id="graph-web")
+with closing(sqlite3.connect(runs.path)) as con:      # asked yesterday, answered now
+    con.execute("UPDATE workflow_runs SET started_at=?, finished_at=? WHERE id=?",
+                (time.time() - 90000, time.time() - 80000, answered))
+    con.commit()
+check("before the answer it is listed", f"workflow:{answered}" in keys_of(ask()))
+resume_with({"type": "wait_user", "node": "duyet", "task_id": "graph-web", "reason": "confirmation_code_mismatch"})
+check("a wrong code answers nothing: it stays listed", f"workflow:{answered}" in keys_of(ask()))
+resume_with({"type": "resume", "reused": 1}, {"type": "step_start", "i": 1, "agent": "Lan", "agent_slug": "lan"},
+            {"type": "wait_user", "node": "duyet-2", "task_id": "graph-web"})
+check("approved: it runs and is not listed, however long ago it started",
+      seen_while_running["resume"] == (False, "running") and seen_while_running["step_start"] == (False, "running"), seen_while_running)
+check("it asks again: listed again", f"workflow:{answered}" in keys_of(ask()))
+resume_with({"type": "resume", "reused": 2}, {"type": "done", "result": "Xong"})
+check("done: not listed", f"workflow:{answered}" not in keys_of(ask()) and runs.lay(answered)["status"] == "done")
+
+cut_off = waiting_run("Dut-doan", ["lan"])
+check("only a waiting run is taken up again", runs.resumed(cut_off) is True and runs.resumed(cut_off) is False
+      and runs.resumed(answered) is False and runs.lay(answered)["status"] == "done")
+stale_rows = lambda after: [r["id"] for _, r in agent_jobs.waiting_runs(runs.open_runs_to_ask_about(B).rows, None, time.time() + after)]  # noqa: E731
+check("a resumed run still running many hours after the approval is the owner's again",
+      f"workflow:{cut_off}" not in stale_rows(0) and f"workflow:{cut_off}" in stale_rows(agent_jobs.STALE_RUN + 60))
+check("a crash during a resumed run closes it at the next start, as any run", cut_off in
+      [r["id"] for r in runs.close_cut(time.time() + 1, "restart")] and runs.lay(cut_off)["status"] == "error")
+
+
 # ───────────── a team job that runs again by itself ─────────────
 retrying = team_block("Gặp lỗi mạng", team_retry.BLOCK_KIND, assignee_key=key2["nga"])
 retrying_lan = "team:" + store.enqueue_team(B, team["team_id"], "Lỗi mạng", "Lỗi mạng", "m2", assignee_key=akey["minh"],
                                             blocked_kind=team_retry.BLOCK_KIND, blocked_reason="529")[0]
 check("a team job waiting for its own retry is not the owner's", not {retrying, retrying_lan} & set(keys_of(ask())))
+checking = team_block("Đang nghiệm thu", "acceptance_checking", assignee_key=key2["nga"])
+checking_lan = "team:" + store.enqueue_team(B, team["team_id"], "Đang kiểm", "Đang kiểm", "m3", assignee_key=akey["minh"],
+                                            blocked_kind="acceptance_checking", blocked_reason="Đang kiểm")[0]
+failed_check = team_block("Kiểm không đạt", "acceptance_failed", assignee_key=key2["nga"])
+got = keys_of(ask())
+check("nor is one whose result is being checked, until the check fails",
+      not {checking, checking_lan} & set(got) and failed_check in got, got)
 tab = client.get("/agents/minh/jobs", params={"brain": B, "source": "team"}).json()["jobs"]
-check("the Jobs tab still shows it as before", [x["bucket"] for x in tab if x["id"] == retrying_lan] == ["needs_you"], tab)
+check("the Jobs tab still shows both as before",
+      [x["bucket"] for x in tab if x["id"] in (retrying_lan, checking_lan)] == ["needs_you"] * 2, tab)
 j = ask()
 keys = keys_of(j)
 
@@ -444,6 +499,20 @@ check("a paused loop whose file cannot be read is an error, the other loops stay
       [e["source"] for e in out["errors"]] == ["loops"] and "loop:sitemap" in keys_of(out), out["errors"])
 lp.write_text(good, encoding="utf-8")
 check("all sources back: the same list again", keys_of(ask()) == keys)
+
+
+# ───────────── a limit cuts the board ─────────────
+real_limit = agent_jobs.KANBAN_LIMIT
+size = store.board_size(B)
+try:
+    agent_jobs.KANBAN_LIMIT = size
+    check("a board of exactly the limit is read whole", ask()["errors"] == [])
+    agent_jobs.KANBAN_LIMIT = size - 1
+    out = ask()
+finally:
+    agent_jobs.KANBAN_LIMIT = real_limit
+check("a board larger than the limit is named, so the page does not say that nothing waits",
+      [e["source"] for e in out["errors"]] == ["kanban"] and str(size) in out["errors"][0]["error"] and out["count"] > 0, out["errors"])
 
 
 # ───────────── the gathering itself, with fakes ─────────────

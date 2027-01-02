@@ -91,7 +91,8 @@ check("CANARY: thả Space KHÔNG tắt loa", !/JavisTts/.test(keyup));
 // 10 từ 0.349.0: nút "Gửi lại câu này" thành nút Tua lại, chỉ đưa câu hỏi về ô nhập chứ không tự gửi.
 // 11 từ 06/11/2026: chỗ thứ 11 cũng HOÃN - câu đang nói dở lúc ChatGPT Live hết lượt, gửi qua đường Cơ bản (chuyenSangCoBan).
 // 12 từ 19/11/2026: chỗ thứ 12 cũng HOÃN - tin có "/ten" lạ giữa câu, nạp lại danh sách skill/cộng sự rồi gửi.
-check("có 12 chỗ (thêm tin chờ nạp lại danh sách lệnh /) gọi sendMessage", (app.match(/(?<!function )\bsendMessage\(/g) || []).length === 12,
+// 13 since 2027-01-02: sendNew, work the person typed and sent on the Today page. Never from the microphone.
+check("có 13 chỗ (thêm tin chờ nạp lại danh sách lệnh /) gọi sendMessage", (app.match(/(?<!function )\bsendMessage\(/g) || []).length === 13,
   (app.match(/(?<!function )\bsendMessage\(/g) || []).length);
 
 // ---- 5. Mic là công tắc DUY NHẤT (chủ repo chốt 02/09: "không cần nút bật tắt loa nữa") ----

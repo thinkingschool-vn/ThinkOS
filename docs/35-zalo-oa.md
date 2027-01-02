@@ -29,7 +29,7 @@ Kênh này khác hai kênh Zalo có sẵn:
 
 Zalo chỉ gửi tin vào một địa chỉ HTTPS trên tên miền đã xác thực, và máy chủ Zalo phải gọi tới được địa chỉ đó từ Internet. Địa chỉ `.ts.net` của chế độ Tailscale trong Javis chỉ máy trong tailnet của bạn mở được, nên Zalo không gọi tới (form Javis có cảnh báo). Dùng tên miền riêng (Cài đặt, Tên miền) hoặc Cloudflare Tunnel.
 
-1. Mở Javis **bằng tên miền HTTPS**, vào **Chatbot**, tab **Bot**, bấm **Thêm kênh**, chọn **Zalo OA**. Form hiện **Địa chỉ webhook** và ô **Mã xác thực tên miền Zalo**.
+1. Mở Javis **bằng tên miền HTTPS**, vào **Khách hàng**, tab **Bot**, bấm **Thêm kênh**, chọn **Zalo OA**. Form hiện **Địa chỉ webhook** và ô **Mã xác thực tên miền Zalo**.
 2. Trên Zalo, mục **Xác thực tên miền**, nhập tên miền của Javis, chọn cách xác thực bằng **file HTML**. Zalo cho tên file dạng `zalo_verifier<mã>.html`.
 3. Dán tên file đó (hoặc thẻ meta Zalo đưa) vào ô của Javis, bấm **Lưu mã**. Javis bắt đầu phục vụ đúng file đó. Quay lại Zalo bấm **Xác thực**.
 4. Vào mục **Webhook** của app, dán **Địa chỉ webhook** Javis hiện (dạng `https://<tên miền>/zalo-oa/webhook`), bật các sự kiện **user_send_text**, **user_send_image**, **user_send_file**, **user_send_audio**, **user_send_sticker**, **user_send_location**. Bật thêm **oa_send_text**, **oa_send_image**, **oa_send_file** để bot thấy tin và file nhân viên gửi cho khách từ app OA (xem mục dưới).
@@ -56,7 +56,7 @@ Zalo đã chuyển việc cấp quyền OA sang **OAuth v4** (mã cấp quyền 
    Muốn chắc thứ tự hai khoá ngắn thì ghi tên: `app_secret=...` và `oa_secret=...`.
 2. Bấm **Cấp quyền bằng Zalo**. Một tab Zalo mở ra: chọn đúng OA, bấm **Cho phép**. Tab tự đóng.
 3. Javis đổi mã cấp quyền lấy cặp access token và refresh token, đọc tên OA rồi tự lưu kênh. Không cần bấm Kiểm tra hay Lưu.
-4. Vào **Chatbot**, **Bot** để tạo bot hoặc gắn bot có sẵn cho kênh này. Bot bật lên là bắt đầu trả lời khách nhắn OA.
+4. Vào **Khách hàng**, tab **Bot** để tạo bot hoặc gắn bot có sẵn cho kênh này. Bot bật lên là bắt đầu trả lời khách nhắn OA.
 
 Access token chỉ sống khoảng 25 giờ, refresh token khoảng 3 tháng và mỗi cái chỉ dùng **một lần**. Javis tự làm mới và lưu ngay cặp mới vào kho tài khoản đã mã hoá, nên bot chạy đều thì không bao giờ phải cấp quyền lại.
 

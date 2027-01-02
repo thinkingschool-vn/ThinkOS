@@ -20,7 +20,7 @@ Xem thêm engine và model ở [Models & engine](10-models-va-engine.md), công 
 ## Mở ở đâu trong Javis
 
 1. Mở dashboard Javis (mặc định `http://localhost:7787`).
-2. Nhìn thanh điều hướng bên trái, mở nhóm **Kết nối** rồi bấm mục **Kênh**.
+2. Trên menu, mở **Cài đặt**, chọn tab **Kênh Admin**.
 3. Bạn sẽ thấy thẻ **Telegram** với các ô: bật/tắt bot, Bot token, Chat ID được phép dùng, và 2 nút **Lưu & bật** / **Gửi test**.
 
 ## Chuẩn bị: lấy Bot token và Chat ID
@@ -47,7 +47,7 @@ Muốn cho người khác (vợ/chồng, nhân viên...) dùng chung bot: nhờ 
 
 ### Bước 1: Cấu hình và bật bot
 
-1. Vào **Kênh Admin** (nhóm **Kết nối**) trên dashboard, chọn tab **Telegram**.
+1. Vào **Cài đặt > Kênh Admin** trên dashboard, chọn tab **Telegram**.
 2. Ở bước **1. Kết nối bot**, dán chuỗi token vào ô **Bot token**. (Token đã lưu thì cạnh nhãn hiện "✓ đã lưu"; để trống ô này nếu không muốn đổi.)
 3. Ở bước **2. Ai được dùng**, dán Chat ID vào ô **Chat ID được phép**. Nhiều người dùng chung thì dán nhiều ID cách nhau dấu phẩy, ví dụ `123456789, 987654321`. Không muốn tra Chat ID thì để trống ô này, bật bot, nhắn cho bot một câu: bot đưa lại mã ghép nối, còn trên tab Telegram hiện một dòng có tên bạn và mã đó, bấm **Cho phép** là xong.
 4. Bấm **Lưu và bật kênh** ở cuối tab.
@@ -129,8 +129,8 @@ Bấm giữ nút micro trong Telegram, nói, rồi thả tay. Javis nghe câu đ
 
 **Cần một bộ nghe** (thứ chuyển giọng nói thành chữ). Có một trong các cách dưới là đủ:
 
-- **Gói ChatGPT** đã nối ở trang **Models**: đăng nhập là xong, không cần key.
-- **API key** của Groq (lấy ở [console.groq.com](https://console.groq.com), có gói miễn phí), OpenAI hoặc Google Gemini, dán ở trang **Models**.
+- **Gói ChatGPT** đã nối ở **Cài đặt > AI**: đăng nhập là xong, không cần key.
+- **API key** của Groq (lấy ở [console.groq.com](https://console.groq.com), có gói miễn phí), OpenAI hoặc Google Gemini, dán ở **Cài đặt > AI**.
 - **Bộ nghe offline**: vào trang **Công cụ** bấm cài, nghe ngay trên máy, không cần key.
 
 Chưa có bộ nào thì gửi tin thoại Javis sẽ trả lời là cần một bộ nghe, kèm chỉ dẫn, chứ không im lặng. Có rồi thì tin thoại tiếp theo nghe được ngay, **không cần tắt bật lại bot**.
@@ -215,7 +215,7 @@ Chi tiết cách gõ `/model`:
 
 - Bảng nút bấm khi gõ `/model`: chọn nhà cung cấp ĐÃ KẾT NỐI (provider đang dùng có dấu ✓ kèm số model), rồi tới lưới model 2 cột, 8 model một trang, nút ◀ ▶ lật trang. Danh sách model lấy TRỰC TIẾP từ nhà cung cấp (OpenRouter hiện đầy đủ vài trăm model, Antigravity hiện đúng dàn model của Antigravity IDE), không phải danh sách cứng.
 - Gõ thẳng tên cũng được: tên có dấu `/` (vd `openai/gpt-4o`) là model OpenRouter; `gpt-...` hoặc `...-codex` là model ChatGPT (cần đã kết nối OAuth); còn lại (vd `opus`, `sonnet`, `fable`) là model Claude.
-- Từ 0.33.7, bảng nút hiện **đủ 10 nhà cung cấp** như trang Models trên dashboard, gồm cả **Antigravity CLI** - trước đó nó là một danh sách chép tay 5 dòng nên mấy nhà thêm sau không đổi được từ điện thoại. Nhà nào chưa liệt kê được model nào (hay gặp: CLI đã cài nhưng chưa đăng nhập) thì ẩn đi cho gọn, trừ nhà đang dùng.
+- Từ 0.33.7, bảng nút hiện **đủ 10 nhà cung cấp** như **Cài đặt > AI** trên dashboard, gồm cả **Antigravity CLI** - trước đó nó là một danh sách chép tay 5 dòng nên mấy nhà thêm sau không đổi được từ điện thoại. Nhà nào chưa liệt kê được model nào (hay gặp: CLI đã cài nhưng chưa đăng nhập) thì ẩn đi cho gọn, trừ nhà đang dùng.
 - Gõ thẳng `/model <tên model>` thì Javis dò tên đó trong danh sách thật của các nhà đã kết nối rồi chuyển đúng nhà. Tên có ở nhiều nhà mà không nhà nào đang dùng thì nó hỏi lại thay vì đoán, vì đoán trượt là âm thầm đổi cả đường tiền (gói thuê bao so với API tính theo lượt gọi).
 - **Từ 0.350.0, đổi model trên Telegram chỉ ghim cho ĐÚNG cuộc trò chuyện đó.** Nó không còn đổi model chính trên web, và các cuộc trò chuyện Telegram khác vẫn đi theo model chính. Cuộc trò chuyện chưa ghim thì đổi theo mỗi khi bạn đổi model trên web. `/model theo` gỡ ghim, `/model ghim` ghim vào model đang chạy; `/status` cho biết cuộc trò chuyện đang ghim hay đang theo model chính.
 
@@ -270,7 +270,7 @@ Các khúc Telegram cũ hơn **30 ngày** được tự cất vào kho lưu đ�
 
 Có 2 cách:
 
-1. Trên dashboard: vào **Kênh** (nhóm **Kết nối**), đọc dòng trạng thái dưới thẻ Telegram (mô tả ở Bước 2). Đây là cách nhanh nhất và dễ đọc nhất.
+1. Trên dashboard: vào **Cài đặt > Kênh Admin**, đọc dòng trạng thái dưới thẻ Telegram (mô tả ở Bước 2). Đây là cách nhanh nhất và dễ đọc nhất.
 2. Trong Telegram: gõ `/status`. Bot trả về provider, model, brain đang dùng, phiên của bạn, và cho biết đang xử lý hay đang rảnh.
 
 Nhóm **Hệ thống** ở đầu trang **Cài đặt** cũng hiện nhanh Telegram "Đang bật" hay "Đang tắt", kèm nút tắt sang thẳng trang **Kênh Admin**; cấu hình chi tiết vẫn nằm ở **Kênh Admin**.
@@ -312,7 +312,7 @@ Nhóm **Hệ thống** ở đầu trang **Cài đặt** cũng hiện nhanh Teleg
 
 **Gửi file lên bot mà Javis nói không đọc được.** Kiểm tra 2 thứ: file có quá 20MB không (trần tải về của Telegram bot API), và có phải video/video note không (Javis chưa xem được hai loại này, hãy gửi dạng file tài liệu hoặc gõ chữ).
 
-**Gửi tin thoại mà Javis nói cần một bộ nghe.** Máy chưa có bộ nào chuyển giọng nói thành chữ. Nối gói ChatGPT ở trang **Models**, hoặc dán key Groq (console.groq.com, có gói miễn phí), OpenAI hay Gemini, hoặc cài **Bộ nghe offline** ở trang **Công cụ**. Không cần tắt bật lại bot.
+**Gửi tin thoại mà Javis nói cần một bộ nghe.** Máy chưa có bộ nào chuyển giọng nói thành chữ. Nối gói ChatGPT ở **Cài đặt > AI**, hoặc dán key Groq (console.groq.com, có gói miễn phí), OpenAI hay Gemini, hoặc cài **Bộ nghe offline** ở trang **Công cụ**. Không cần tắt bật lại bot.
 
 **Javis nghe sai chữ.** Thu lại gần micro hơn, nói chậm và tránh chỗ ồn. Câu quá ngắn (một hai từ) cũng dễ nghe nhầm - nói trọn một câu thì chuẩn hơn hẳn. Với việc có tác động ra ngoài, Javis đọc lại câu nghe được rồi mới làm, nên bạn có cơ hội bắt lỗi trước.
 

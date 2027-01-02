@@ -6,7 +6,7 @@ Muse is Meta's AI (the app at muse.ai). Javis can use Muse in two ways; pick one
 
 | | Way 1: a Meta API key | Way 2: a Muse account cookie |
 |---|---|---|
-| Card on the Models page | **OpenAI Compatible** | **Muse** |
+| Card in **Settings > AI** | **OpenAI Compatible** | **Muse** |
 | What you need | An API key made at dev.meta.ai | A Muse account and the separate **Muse Gateway** program |
 | Cost | Meta bills by usage, a payment method is required | Uses the account's own allowance |
 | Official | Yes | No, the account may be locked by Muse |
@@ -19,7 +19,7 @@ For the usage order, fallback models and the background work model, see [Models 
 ## Way 1: a Meta API key (recommended)
 
 1. Go to dev.meta.ai, sign in and create an API key. Meta asks for a payment method and bills by usage.
-2. In Javis open the **Models** page, card **OpenAI Compatible**.
+2. In Javis open **Settings > AI**, card **OpenAI Compatible**.
 3. Enter the Base URL `https://api.meta.ai/v1` and the new API key, then press **Connect**.
 4. Javis reads Meta's model list. Pick a Muse model, for example `muse-spark-1.3`. Model names change over time, so check the current list at dev.meta.ai.
 
@@ -81,7 +81,7 @@ This service opens no port to the internet; only Javis in the same compose can r
 1. Open muse.ai on a computer and sign in.
 2. Press F12, choose the **Network** tab, reload the page.
 3. Click the first row and copy the whole **Cookie** line under Request Headers (the line with `hatch_sess=`).
-4. In Javis: **Models** page, **Muse** card, give it a name, paste the cookie, press **Connect Muse**. Javis tests the account, which can take up to a minute.
+4. In Javis: **Settings > AI**, **Muse** card, give it a name, paste the cookie, press **Connect Muse**. Javis tests the account, which can take up to a minute.
 
 To add more accounts press **Add an account**: the gateway gives each request to the least busy account. An account that says **Needs a new cookie** has an expired session: open that row and choose **Paste a new cookie**.
 

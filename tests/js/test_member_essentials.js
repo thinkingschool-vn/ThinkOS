@@ -311,7 +311,8 @@ check("New chat: always drawn for a member, before and whatever the list answers
 // ---- 5. console.js ----
 check("console.js: saved page, task and Inbox links, and the member's language", () => {
   const c = read("console.js");
-  assert.ok(c.includes('if ((resolved === "chat" || resolved === "workspace") && pageOpen(resolved)) id = resolved;'),
+  // 2027-01-02: run for real in tests/js/test_start_page.js.
+  assert.ok(c.includes("return pageOpen(id) || _waitPage ? [id, tab] : [];") && c.includes('const firstPage = () => (isMember() ? "chat" : "today");'),
     "a saved page a member cannot open lands on Chat");
   assert.ok(/Alpine\.store\("nav"\)\.go\("tasks"\);\s+if \(isMember\(\)\) return false;/.test(c), "task link");
   assert.ok(/Alpine\.store\("nav"\)\.go\("conversations"\);\s+if \(isMember\(\)\) return false;/.test(c), "Inbox link");

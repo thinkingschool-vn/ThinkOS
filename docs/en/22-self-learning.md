@@ -21,7 +21,7 @@ Finally, Javis only allows writes into the brain's `memory/`, `Memory/`, `Wiki/`
 
 ## Where to open it in Javis
 
-On the left navigation rail, open the **Brain** group then click **Self-learning** (the 🧠 icon). The page opens straight on the **Enable self-learning** switch.
+In the menu, open **Knowledge** and choose the **Self-learning** tab. The page opens straight on the **Enable self-learning** switch.
 
 The page works on the **selected brain**. Switch brains at the top of the screen and come back, and every metric, commit and log follows the new brain.
 
@@ -169,7 +169,7 @@ Everything blocked appears in the Learning log under **Blocked**, with a specifi
 
 ## Ceilings against burning quota
 
-Self-learning runs on the **background work model**, not the main model. You choose that on the **Models** page (the **Connections** group), where the "◆ Background work model" block states plainly that it serves "loops · Kanban work · reminders · self-learning · digesting sources". Choosing a cheap model there makes self-learning cheap.
+Self-learning runs on the **background work model**, not the main model. You choose that in **Settings > AI**, where the "◆ Background work model" block states plainly that it serves "loops · Kanban work · reminders · self-learning · digesting sources". Choosing a cheap model there makes self-learning cheap.
 
 Javis sets **no daily ceiling** (since 11/2026): some people use a lot, some a little, and one number fits neither. What keeps self-learning cheap is the rhythm above (one batch per conversation, when you write again after a pause) plus these two:
 
@@ -264,7 +264,7 @@ Each entry has a timestamp, a kind (`learn` or `curator`), the run reason (`auto
 
 With nothing yet, the block reads "No learning log yet."
 
-The log is an ordinary markdown file, openable on the **Files** page (**Brain** group) if you want to read it in full rather than the last 10 entries.
+The log is an ordinary markdown file, openable in **Knowledge > Files** if you want to read it in full rather than the last 10 entries.
 
 ## Syncing the brain with GitHub
 
@@ -291,7 +291,7 @@ Once git is installed, turn self-learning off and back on once so Javis git-init
 - **Keep `MEMORY.md` compact.** This file is loaded into every chat turn. Once the metric passes about 150 lines, it is time to merge small memories into a larger one.
 - **For quality Wiki knowledge, state the source.** Anything Javis merely inferred does not enter the Wiki. It is written only when you assert it or cite a named source.
 - **Run Dry run for a few days before opening Write automatically** if your brain already holds many handwritten notes and you want to be sure Javis does not disturb your naming.
-- **Switch the background work model to a cheap one** on the **Models** page if self-learning eats too much quota. Self-learning does not need the strongest model.
+- **Switch the background work model to a cheap one** in **Settings > AI** if self-learning eats too much quota. Self-learning does not need the strongest model.
 
 ## Common problems
 

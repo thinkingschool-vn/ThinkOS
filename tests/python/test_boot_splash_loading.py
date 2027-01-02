@@ -116,9 +116,11 @@ def test_waiting_screens_share_the_loading_look():
     # 2026-12-14: so did the Models page (console-models.js) and the Apps page (console-apps.js).
     both = "\n".join([con, _read("console-settings.js"), _read("console-models.js"), _read("console-apps.js")])
     assert 'ic("loader", { cls: "ic-xl ic-spin" })}</div><div>${esc(t("common.loading"))}' not in both
-    assert both.count('<div class="pg-loading pg-page">') >= 9
-    lazy = con.split("const nhomCan = NHOM_TRANG[id];", 1)[1].split("await window.JavisNapCham.cho(nhomCan);", 1)[0]
-    assert "placeholder(" not in lazy and "pg-loading pg-page" in lazy          # not "<page> - in development"
+    # 2027-01-02: three of them share waitHtml(), which says no bare key while the words are on their way.
+    assert both.count('<div class="pg-loading pg-page"') + both.count("el.innerHTML = waitHtml();") >= 10
+    lazy = con.split("nhomCan = N && NHOM_TRANG[id];", 1)[1].split("await Promise.all([nhomCan && N.cho(nhomCan), wordsHere()]);", 1)[0]
+    assert "placeholder(" not in lazy and "el.innerHTML = waitHtml();" in lazy          # not "<page> - in development"
+    assert '`<div class="pg-loading pg-page" data-i18n="common.loading">' in con
     # A container that keeps living after its data arrives holds the loading line INSIDE it, so no spinner stays.
     for k in ("lnChat", "lnReview", "lnLog"):
         assert '<div id="%s"><div class="pg-loading">' % k in con

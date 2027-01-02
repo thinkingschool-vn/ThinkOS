@@ -89,7 +89,7 @@ Bạn vẫn **Sửa** được skill hệ thống. Khi đó bản trong brain tr
 
 ## Skill khác Plugin chỗ nào
 
-Hai thứ này dễ lẫn vì cùng nằm trong nhóm **Năng lực** trên thanh điều hướng.
+Hai thứ này dễ lẫn vì cùng nằm trong mục **Đội AI** trên menu: Skill ở tab **Kỹ năng**, Plugin ở tab **Công cụ**.
 
 | | Skill | Plugin |
 |---|---|---|
@@ -102,7 +102,7 @@ Chọn thế nào: cần **hướng dẫn** làm việc bằng công cụ sẵn 
 
 ## Mở ở đâu trong Javis
 
-Mở dashboard (mặc định tại cổng 7787), nhìn thanh điều hướng bên trái, mở nhóm **Năng lực** rồi bấm mục **Skills**. Nhóm này có 4 mục: Agents, Skills, Workflows, Plugins.
+Mở dashboard (mặc định tại cổng 7787), mở **Đội AI**, chọn tab **Kỹ năng**.
 
 Đầu trang có dòng trạng thái, ví dụ "7 kỹ năng · 7 đang bật": tổng số skill và bao nhiêu cái đang bật. Skill lấy từ thư mục `skills/` của brain hiện tại.
 
@@ -143,7 +143,7 @@ Gõ vào ô **Tìm skill…** ở đầu danh sách. Javis lọc ngay khi bạn 
 
 ## Bật và tắt skill (từng cái)
 
-1. Vào trang **Skills**.
+1. Mở **Đội AI > Kỹ năng**.
 2. Tìm skill cần đổi trạng thái.
 3. Bấm vào ô đánh dấu (checkbox) ở đầu thẻ skill. Có dấu tích là bật, bỏ tích là tắt.
 
@@ -155,7 +155,7 @@ Nếu có lỗi khi đổi trạng thái, Javis báo "Không đổi được tr�
 
 ## Thêm skill mới (từng bước)
 
-1. Ở trang **Skills**, bấm **+ Skill**.
+1. Ở **Đội AI > Kỹ năng**, bấm **+ Skill**.
 2. Điền các ô trong biểu mẫu:
    - **Tên skill**: tên dễ nhớ, ví dụ "Viết email bán hàng".
    - **Nhóm**: gõ tên nhóm, ví dụ "Marketing". Ô này có gợi ý sẵn các nhóm bạn đã dùng để bấm chọn cho nhất quán. Không nên để trống (sẽ vào "Chung").
@@ -212,7 +212,7 @@ Khi tạo skill mới, Javis được hướng dẫn tự xếp vào đúng nhó
 
 ## Skill và Agent
 
-Trong trang **Agents**, khi tạo hoặc sửa một agent, bạn thấy phần **Skills** liệt kê các skill có sẵn để tích chọn gán cho agent đó. Agent chỉ liệt kê được skill khi brain đã có skill trong `skills/`; nếu chưa có, phần này hiện ghi chú "Vault chưa có skill trong skills/ - vẫn tạo agent được, gán skill sau". Chi tiết ở [Agents & Workflows](07-agents-va-workflows.md).
+Ở **Đội AI > Cộng sự**, khi tạo hoặc sửa một agent, bạn thấy phần **Skills** liệt kê các skill có sẵn để tích chọn gán cho agent đó. Agent chỉ liệt kê được skill khi brain đã có skill trong `skills/`; nếu chưa có, phần này hiện ghi chú "Vault chưa có skill trong skills/ - vẫn tạo agent được, gán skill sau". Chi tiết ở [Agents & Workflows](07-agents-va-workflows.md).
 
 ## Bảng tra nhanh nút và trạng thái
 

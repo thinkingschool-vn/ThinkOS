@@ -1074,6 +1074,7 @@ window.addEventListener("javis:i18n", () => {
   if (ws && ws.readyState === WebSocket.OPEN) {
     ws.send(JSON.stringify({ action: "ping", ui_lang: window.JavisI18n.lang() }));
   }
+  if (_dangBaoDutMang) _sayOffline();
 });
 
 function connect() {
@@ -1875,13 +1876,17 @@ let _luotDaDung = {}, _luotSeq = 0;
 // Chờ 2,5 giây mới báo: iOS đóng socket mỗi lần trang bị ẩn rồi nối lại sau một nhịp, báo
 // ngay là nhấp nháy suốt ngày vì một chuyện tự khỏi.
 let _dutMangTimer = null, _dangBaoDutMang = false;
+// Without its words yet: said when they come.
+function _sayOffline() {
+  if (window.JavisI18n.ready()) showActivity(Icons.warn(window.t("app.ws_mat_ket_noi")), true);
+}
 function baoDutMang(dut) {
   if (dut) {
     if (_accountPaused) return;
     if (_dutMangTimer || _dangBaoDutMang) return;
     _dutMangTimer = setTimeout(() => {
       _dutMangTimer = null;
-      if (!ws || ws.readyState !== WebSocket.OPEN) { _dangBaoDutMang = true; showActivity(Icons.warn(window.t("app.ws_mat_ket_noi")), true); }
+      if (!ws || ws.readyState !== WebSocket.OPEN) { _dangBaoDutMang = true; _sayOffline(); }
     }, 2500);
     return;
   }
@@ -2103,7 +2108,7 @@ function sendMessage(text, opts) {
   // `opts.prefix` = tin do lệnh /plan, /goal (hoặc vòng tự động của /goal) gửi: khối chỉ dẫn đã
   // dựng sẵn, và nội dung `msg` là câu người dùng nên KHÔNG được route lại (câu có thể tình cờ
   // bắt đầu bằng "/").
-  const _slash = (opts && opts.prefix) ? { type: "prefix", prefix: opts.prefix, message: msg }
+  const _slash = (opts && opts.plain) ? { type: "passthrough" } : (opts && opts.prefix) ? { type: "prefix", prefix: opts.prefix, message: msg }
     : (window.JavisSlash && msg) ? window.JavisSlash.route(msg) : { type: "passthrough" };
   // Tin có "/ten" giữa câu mà danh sách skill/agent/workflow trang đang nhớ chưa có (vừa cài giữa cuộc trò
   // chuyện): nạp lại danh sách MỘT lần rồi định tuyến lại, thay vì lặng lẽ gửi như chat thường. Chủ repo báo
@@ -2487,6 +2492,18 @@ function nguCanhChon() {
 }
 // Chip lựa chọn (chat-ask.js) gửi đáp án qua đây: bấm chip = y như người dùng gõ tay nhãn đó.
 window.JavisSend = sendMessage;
+// Work given from the Today page: a new chat with exactly these words. What is being written here (words, files, quote)
+// is another message: set aside for this one, then put back. False: the chat did not take it.
+function sendNew(text) {
+  if (_accountPaused || !ws || ws.readyState !== WebSocket.OPEN) return false;
+  const kept = [chatInput.value, pendingAttachments, _quote, attachNote];
+  newChat();
+  pendingAttachments = []; _quote = null;
+  sendMessage(text, { plain: true, _lenhMoi: true });
+  [chatInput.value, pendingAttachments, _quote, attachNote] = kept;
+  renderChips();
+  return convo.length > 0;
+}
 // Cầu nối cho chat-lenh.js (lệnh "/" hệ thống). Chỉ lộ đúng những gì lệnh cần, không lộ trạng
 // thái nội bộ: ghi chú lên khung chat, đọc phiên/brain đang mở, gửi một tin, đọc câu người dùng
 // gõ gần nhất, và làm sạch khối ngữ cảnh khỏi tin người dùng khi xuất hội thoại.
@@ -2495,6 +2512,7 @@ window.JavisChatApi = {
   sid: () => savedSessionId,
   brain: () => currentBrainPath(),
   send: sendMessage,
+  sendNew: sendNew,
   lastUserText: lastUserText,
   dangChay: (sid) => !!(sid && turns[sid] && turns[sid].running),
   sach: chuNguoiGo,

@@ -2,9 +2,9 @@
 
 ***Tiếng Việt** · [English](en/08-recurring-jobs.md)*
 
-Trang **Việc định kỳ** là nơi bạn giao cho Javis những việc tự chạy khi bạn không ngồi trước máy: việc lặp theo chu kỳ (gọi là **loop**) và nhắc hẹn theo mốc giờ. Mỗi việc lặp tự thức dậy đúng chu kỳ, làm đúng một nhiệm vụ bạn mô tả, tự kiểm chứng rồi ghi nhật ký và nhắn kết quả về Telegram cho bạn.
+Danh sách **Lặp lại** trong **Công việc** là nơi bạn giao cho Javis những việc tự chạy khi bạn không ngồi trước máy: việc lặp theo chu kỳ (gọi là **loop**) và nhắc hẹn theo mốc giờ. Mỗi việc lặp tự thức dậy đúng chu kỳ, làm đúng một nhiệm vụ bạn mô tả, tự kiểm chứng rồi ghi nhật ký và nhắn kết quả về Telegram cho bạn.
 
-Trang này gộp việc của **mọi brain**, không chỉ brain đang chọn ở thanh bên.
+Trang này gộp việc của **mọi brain**, không chỉ brain đang chọn ở đầu menu.
 
 ## Tính năng này là gì
 
@@ -26,8 +26,8 @@ Việc lặp được sửa trực tiếp bằng cách mở file `.md` trong Obs
 ## Mở ở đâu trong Javis
 
 1. Mở dashboard Javis (mặc định `http://localhost:7787`).
-2. Nhìn thanh điều hướng bên trái, bấm nhóm **Làm việc** để mở ra.
-3. Bấm mục **Việc định kỳ**.
+2. Trên menu, bấm **Công việc**.
+3. Chọn **Việc của ThinkOS**, rồi chọn **Lặp lại**.
 
 Trang mở ra với phụ đề "Việc định kỳ + nhắc hẹn đang chờ". Từ trên xuống dưới bạn thấy: một đoạn giới thiệu ngắn, hàng nút **+ Thêm việc** và **■ Dừng vòng đang chạy**, ô tìm kiếm, danh sách thẻ việc gom theo brain, cuối cùng là khối **Nhật ký gần đây**.
 
@@ -80,7 +80,7 @@ Dưới biểu mẫu có dòng nhắc: "Toàn quyền (mặc định) = tự tha
 
 ### Bước 5: Chọn brain
 
-Ô **Brain (nơi lưu việc)** cho chọn brain sẽ chứa việc này, mặc định là brain bạn đang xem ở thanh bên. Khi **Sửa** một việc lặp có sẵn, ô này bị khoá về đúng brain của nó. Muốn dời việc sang brain khác thì dùng ô **Chuyển brain…** trên thẻ, chứ đừng đổi lúc sửa.
+Ô **Brain (nơi lưu việc)** cho chọn brain sẽ chứa việc này, mặc định là brain bạn đang xem ở đầu menu. Khi **Sửa** một việc lặp có sẵn, ô này bị khoá về đúng brain của nó. Muốn dời việc sang brain khác thì dùng ô **Chuyển brain…** trên thẻ, chứ đừng đổi lúc sửa.
 
 ### Bước 6: Lưu
 
@@ -123,7 +123,7 @@ Từ 0.204.0 trang chia thành ba tab ngay dưới nút **+ Thêm việc**. Tab 
 
 ### Chọn bộ não
 
-Ô chọn đầu tab Việc chỉ hiện việc của **một bộ não**, mặc định là bộ não bạn đang chọn ở thanh bên (ghi **đang xem**). Mỗi bộ não ghi kèm số việc, ví dụ `Brain Default (14)`. Chọn **Tất cả bộ não** thì thấy hết, mỗi thẻ có dòng nhỏ ghi thẻ đó thuộc bộ não nào. Trang nhớ lựa chọn này.
+Ô chọn đầu tab Việc chỉ hiện việc của **một bộ não**, mặc định là bộ não bạn đang chọn ở đầu menu (ghi **đang xem**). Mỗi bộ não ghi kèm số việc, ví dụ `Brain Default (14)`. Chọn **Tất cả bộ não** thì thấy hết, mỗi thẻ có dòng nhỏ ghi thẻ đó thuộc bộ não nào. Trang nhớ lựa chọn này.
 
 Cạnh đó là ba nút lọc **Tất cả**, **Việc lặp** và **Nhắc hẹn**.
 
@@ -168,7 +168,7 @@ Nếu lần chạy trước bị lỗi (ví dụ không gửi được tin), th�
 
 ### Các nút trên thẻ
 
-Mọi nút đều nhắm đúng brain của chính thẻ đó, không phải brain đang chọn ở thanh bên.
+Mọi nút đều nhắm đúng brain của chính thẻ đó, không phải brain đang chọn ở đầu menu.
 
 Trên thẻ việc lặp:
 
@@ -193,7 +193,7 @@ Nhắc hẹn và việc "tự làm rồi báo" chỉ có giá trị khi tới gi
 
 Nếu bạn vẫn muốn tạo (ví dụ định đấu Telegram sau), bấm **Vẫn tạo** ngay cạnh lời cảnh báo. Việc sẽ chạy đúng giờ, kết quả lưu trong Javis, chỉ là chưa gửi đi đâu.
 
-Khi trang Việc định kỳ phát hiện chưa có kênh báo, nó hiện một dải cảnh báo ở đầu trang, vì các việc đã tạo từ trước vẫn đang chạy mà không tới tay bạn.
+Khi danh sách **Lặp lại** phát hiện chưa có kênh báo, nó hiện một dải cảnh báo ở trên cùng, vì các việc đã tạo từ trước vẫn đang chạy mà không tới tay bạn.
 
 Đặt lịch bằng lời qua chat cũng theo luật này: Javis phải soát trước xem nguồn dữ liệu đã đấu chưa và có chỗ báo kết quả chưa, thiếu thì nói thẳng rồi hỏi bạn, không tạo cho xong.
 
@@ -247,7 +247,7 @@ Cả hai đều cần bot đã bật, xem [Kênh Telegram](11-telegram.md). Chư
 
 Ở tab **Nhật ký**. Cạnh tiêu đề có một ô chọn để lọc:
 
-- **Nhật ký brain đang xem**: gộp mọi việc lặp của brain đang chọn ở thanh bên.
+- **Nhật ký brain đang xem**: gộp mọi việc lặp của brain đang chọn ở đầu menu.
 - Hoặc chọn đúng một việc, hiển thị dạng `<tên việc> · <tên brain>`.
 
 Javis tải 200 mục gần nhất rồi chia trang **10 mục** một trang, có nút **← Trước** và **Sau →**, kèm dòng đếm "Trang 1/5 · 47 mục". Chưa có gì thì hiện "Chưa có nhật ký."
@@ -270,14 +270,14 @@ Javis dùng công cụ `javis_schedule` (một plugin đi kèm app) để tự c
 
 Hai rào an toàn cứng của đường này, không tham số nào đổi được:
 
-- Việc lặp tạo qua chat **luôn** ở `enabled: false`, và mặc định `mode: full` (nói "chỉ đọc" hoặc "chỉ ghi nháp" nếu muốn nhẹ hơn). Bạn phải vào trang Việc định kỳ bấm **Bật** thì nó mới chạy thật.
+- Việc lặp tạo qua chat **luôn** ở `enabled: false`, và mặc định `mode: full` (nói "chỉ đọc" hoặc "chỉ ghi nháp" nếu muốn nhẹ hơn). Bạn phải vào **Công việc**, danh sách **Lặp lại**, bấm **Bật** thì nó mới chạy thật.
 - Không rõ chu kỳ (ví dụ bạn chỉ nói "mỗi sáng" mà không kèm giờ) thì công cụ báo lỗi và hỏi lại, tuyệt đối không tự đoán.
 
 ## Webhook: hệ thống bên ngoài gọi Javis làm việc
 
 Nhắc hẹn chạy theo giờ. Webhook chạy theo **sự kiện**: khách vừa điền form trên landing page, vừa thanh toán, hay một app khác vừa có dữ liệu mới thì Javis vào việc ngay, không phải chờ tới lượt lịch kế tiếp.
 
-**Tạo một webhook:** từ 0.204.0 webhook có trang riêng: mở nhóm **Kết nối** trên thanh bên, chọn **Webhook & API**, bấm **+ Thêm webhook**. Đặt tên, chọn brain, rồi chọn chạy gì:
+**Tạo một webhook:** từ 0.204.0 webhook có trang riêng: mở **Cài đặt > Nâng cao**, chọn **Webhook & API**, bấm **+ Thêm webhook**. Đặt tên, chọn brain, rồi chọn chạy gì:
 
 - **Một quy trình**: chọn quy trình có sẵn trong brain. Dữ liệu sự kiện thành đầu vào của quy trình.
 - **Một việc viết tay**: viết việc cần làm, ví dụ "Gọi lại cho khách trong 5 phút, ghi vào sổ khách hàng".
