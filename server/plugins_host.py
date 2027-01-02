@@ -644,15 +644,46 @@ class PluginContext:
         import account_activity
         return account_activity.connection_audit(user_ids, since, limit)
 
-    def usage_for(self, user_ids=None, days: int = 7) -> dict:
+    def usage_for(self, user_ids=None, days: int = 7, since=None, last_used: bool = True) -> dict:
         """Per account per day model calls, tokens and cost over the last `days` days (1 to 90), with `last_used`:
         {"from", "to", "accounts": {id: {"days": {day: {...}}, "total": {...}, "last_used"}}}. `cost_usd` is Javis's
         estimate from its price table (`estimated`) for API models and 0 for subscription plans (`plan_turns`).
+        2027-01-02: each day and the total also count `asks` (runs of the AI, however many calls each made), and the
+        answer says `log_from` (first day of the log) and `readable`. `since` {id: time}: only lines from that time on
+        are the account's; the others, and those of ids it does not name, are summed in `gone`. `last_used=False` leaves
+        the chats unasked. account_activity.usage_for has the whole shape. Blocking: call it from a thread.
         Only for a bundled plugin or a plugin of an installed pack."""
         if self.source not in ("bundled", "pack"):
             raise PermissionError("only a bundled plugin or a plugin of an installed pack may read usage")
         import account_activity
-        return account_activity.usage_for(user_ids, days)
+        return account_activity.usage_for(user_ids, days, last_used=last_used, since=since)
+
+    def connection_counts(self, since, days: int = 7) -> dict:
+        """How often each account of `since` ({id: from when on calls are its own}) used which connection, per day:
+        {"readable", "covers_from", "people": {id: {day: {connection: {"label", "reads", "writes", "failed"}}}}}. Shape
+        and rules: account_activity.connection_counts. Blocking: call it from a thread. Only for a bundled plugin or a
+        plugin of an installed pack."""
+        self._account_manager("count connection calls")
+        import account_activity
+        return account_activity.connection_counts(since, days)
+
+    def group_activity(self, business_teams, days: int = 7, owner_groups: bool = False) -> dict:
+        """How many messages staff wrote in the group chats of these teams of people, per day and person ("" for an
+        account that is gone): {"readable", "groups": [{"team_id", "name", "business_team", "brain", "status", "people",
+        "days", "last"}]}. `owner_groups` adds the groups of no team that somebody is in. It asks no permission: the
+        plugin decides who sees which group. Shape and rules: account_activity.group_activity. Blocking: call it from a
+        thread. Only for a bundled plugin or a plugin of an installed pack."""
+        self._account_manager("count group messages")
+        import account_activity
+        return account_activity.group_activity(business_teams, days, owner_groups)
+
+    def background_counts(self, user_ids) -> dict:
+        """How much background work each account has, by what it waits for: {"readable", "people": {id: {"running",
+        "waiting", "failed", "asks", "stopped_loops"}}}. Rules: work_counts.background_counts. Blocking: call it from a
+        thread. Only for a bundled plugin or a plugin of an installed pack."""
+        self._account_manager("count background work")
+        import work_counts
+        return work_counts.background_counts(user_ids)
 
     def cloud_code(self) -> str:
         """The activation code the owner saved on the Javis Store for paid packs (the token of packs_fetch.CLOUD_HOST), or "".
@@ -974,6 +1005,20 @@ class PluginContext:
         self._account_manager("read invite links")
         import invites
         return invites.pending(account_id)
+
+    def set_invite_note(self, vi: str, en: str) -> None:
+        """One more sentence on the page where an invited person sets their password (2027-01-03), such as what is seen
+        about them: plain text in Vietnamese and in English, one line of at most 400 characters each, else ValueError.
+
+        The page shows it only while this plugin answers the permission questions (`register_permission_provider`), and
+        is open to anybody who knows the address, so nothing private belongs in it. `ctx.accounts().get(id)` then has
+        this plugin's slug in `invite_note` for whoever set their password on a page that showed it. A later call
+        replaces the note. Removed when the plugin is turned off or uninstalled. Only for a bundled plugin or a plugin
+        of an installed pack."""
+        self._account_manager("add to the invite page")
+        import invites
+        invites.set_note(self.slug, vi, en)
+        self.on_unload(lambda: invites.forget_note(self.slug))
 
     def set_temporary_password(self, account_id: str, password: str) -> dict:
         """Give an account a one-time password (at least 8 characters). Its sessions end; at its next sign-in it can do

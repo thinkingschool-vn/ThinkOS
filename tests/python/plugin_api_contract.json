@@ -3,6 +3,9 @@
  "context_methods": {
   "accounts": [],
   "ai_accounts": [],
+  "background_counts": [
+   "user_ids"
+  ],
   "call_tool": [
    "name",
    "args="
@@ -19,10 +22,19 @@
    "since=",
    "limit="
   ],
+  "connection_counts": [
+   "since",
+   "days="
+  ],
   "create_invite": [
    "account_id",
    "reset=",
    "deliver="
+  ],
+  "group_activity": [
+   "business_teams",
+   "days=",
+   "owner_groups="
   ],
   "hand_over": [
    "account_id",
@@ -136,13 +148,19 @@
   "revoke_invites": [
    "account_id"
   ],
+  "set_invite_note": [
+   "vi",
+   "en"
+  ],
   "set_temporary_password": [
    "account_id",
    "password"
   ],
   "usage_for": [
    "user_ids=",
-   "days="
+   "days=",
+   "since=",
+   "last_used="
   ]
  },
  "context_attributes": [
@@ -336,7 +354,8 @@
   "set_password": [
    "user_id",
    "password",
-   "must_change="
+   "must_change=",
+   "invite_note="
   ],
   "set_status": [
    "user_id",
@@ -403,12 +422,50 @@
    "cost_usd",
    "estimated",
    "plan_turns",
-   "unpriced_turns"
+   "unpriced_turns",
+   "asks",
+   "plan_asks",
+   "unpriced_asks"
   ],
   "usage_account_keys": [
    "days",
    "total",
    "last_used"
+  ],
+  "usage_day_keys": [
+   "ai_accounts",
+   "groups"
+  ],
+  "usage_answer_keys": [
+   "from",
+   "to",
+   "accounts",
+   "log_from",
+   "readable",
+   "gone"
+  ],
+  "connection_count_keys": [
+   "label",
+   "reads",
+   "writes",
+   "failed"
+  ],
+  "group_keys": [
+   "team_id",
+   "name",
+   "business_team",
+   "brain",
+   "status",
+   "people",
+   "days",
+   "last"
+  ],
+  "background_keys": [
+   "running",
+   "waiting",
+   "failed",
+   "asks",
+   "stopped_loops"
   ]
  }
 }

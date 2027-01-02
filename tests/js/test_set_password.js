@@ -42,7 +42,7 @@ check("the token comes from the fragment only, in its exact shape", () => {
   assert.equal(S.tokenOf(""), "");
 });
 // The page itself, on a small stand-in for the document (no browser).
-function openPage(hash, answers, words) {
+function openPage(hash, answers, words, note) {
   const W = { on: {}, posts: [], url: "/invite" + hash, replaced: "", reloads: 0 };
   function el(tag) {
     const n = { tag, attrs: {}, kids: [], on: {}, value: "", disabled: false, textContent: "", parentNode: null,
@@ -61,10 +61,13 @@ function openPage(hash, answers, words) {
     return n;
   }
   const host = el("main");
+  if (note) host.dataset = { noteVi: note[0], noteEn: note[1] };
   const loc = { pathname: "/invite", search: "", host: "javis.example", get hash() { const i = W.url.indexOf("#"); return i < 0 ? "" : W.url.slice(i); },
                 replace(u) { W.replaced = u; }, reload() { W.reloads++; } };
   const root = { location: loc, history: { replaceState(a, b, u) { W.url = u; } }, setTimeout() {},
-                 addEventListener(tp, f) { W.on[tp] = f; }, t: (k) => (W.words && W.words[k]) || k };
+                 addEventListener(tp, f) { W.on[tp] = f; }, t: (k) => (W.words && W.words[k]) || k,
+                 JavisI18n: { lang: () => W.lang } };
+  W.lang = "en";
   W.words = words;
   const document = { createElement: el, getElementById: (id) => (id === "spHost" ? host : null), currentScript: null };
   const fetch = (url, o) => { W.posts.push(JSON.parse(o.body)); const a = answers.shift();
@@ -144,6 +147,31 @@ acheck("an invited person is told that the owner can look, before the button", a
   assert.ok(/once an hour/.test(JSON.parse(read("i18n/en.json"))["pw1.owner_sees"]));
   const src = read("set-password.js");
   assert.ok(/mode === "invite" \? el\("p", \{ class: "sp-lead sp-owner"/.test(src), "only an invite: not a change, not a first sign-in");
+});
+acheck("the sentence of the plugin that manages people: plain text above the button, in the language of the page", async () => {
+  const NOTE = ["Câu <b>vi</b>", "Line <b>en</b>"];
+  const W = openPage("#" + TOKEN, [USED], undefined, NOTE), kids = W.host.querySelector(".sp-card").kids;
+  const at = kids.findIndex((k) => (k.attrs.class || "").includes("sp-note"));
+  assert.ok(at > 0 && at < kids.findIndex((k) => (k.attrs.class || "") === "sp-btn"), "above the button");
+  assert.equal(kids[at].textContent, NOTE[1]);
+  assert.equal(kids[at].innerHTML, undefined, "never as markup");
+  assert.ok(!kids[at].hidden);
+  W.lang = "vi";
+  W.on["javis:i18n"]();
+  assert.equal(kids[at].textContent, NOTE[0], "follows the language");
+  await W.send("longenough");
+  assert.deepEqual(W.posts[0], { token: TOKEN, password: "longenough", noted: true });
+  const cut = openPage("#" + TOKEN.slice(0, 30), [], undefined, NOTE);
+  assert.ok(cut.host.querySelector(".sp-note").hidden, "a link that does not work shows what it always did");
+  cut.open("#" + TOKEN);
+  assert.ok(!cut.host.querySelector(".sp-note").hidden);
+});
+acheck("without that sentence the invite page is as before", async () => {
+  const W = openPage("#" + TOKEN, [USED]);
+  assert.equal(W.host.querySelector(".sp-note"), null);
+  assert.equal(W.on["javis:i18n"], undefined);
+  await W.send("longenough");
+  assert.deepEqual(W.posts[0], { token: TOKEN, password: "longenough" });
 });
 acheck("a link cut short: the fields are off, nothing is sent, the words follow a late dictionary", async () => {
   const W = openPage("#" + TOKEN.slice(0, 30), []);

@@ -30,3 +30,10 @@ condition = "AND"
 regexTarget = "line"
 paths = ['''^tests/contract/bridge_forgery\.py$''']
 regexes = ['''MADE_UP_KEY = "0123456789abcdef"''']
+
+[[allowlists]]
+description = "Made-up password of an invited account in the test that staff are told what is seen; it opens nothing"
+condition = "AND"
+regexTarget = "line"
+paths = ['''^tests/python/test_business_told\.py$''']
+regexes = ['''"password": "mat-khau-rieng-1"''']

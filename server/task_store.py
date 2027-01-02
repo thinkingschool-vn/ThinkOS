@@ -859,6 +859,16 @@ class TaskStore:
         by = {str(r["status"]): int(r["n"]) for r in rows}
         return {"queued": by.get("triage", 0) + by.get("todo", 0) + by.get("ready", 0), "running": by.get("running", 0)}
 
+    def counts_by_user(self) -> list[tuple]:
+        """[(user_id, status, block_kind, how many)] of the unfinished jobs of every account but the owner, every board,
+        team jobs left out. One reading for everybody (work_counts.py)."""
+        with self._lock:
+            rows = self._db.execute(
+                """SELECT user_id, status, block_kind, COUNT(*) AS n FROM tasks WHERE user_id<>'' AND lane<>'team'
+                   AND status IN ('triage','todo','ready','running','review','blocked')
+                   GROUP BY user_id, status, block_kind""").fetchall()
+        return [(str(r["user_id"]), str(r["status"]), str(r["block_kind"] or ""), int(r["n"])) for r in rows]
+
     def open_task_texts(self) -> list[str]:
         """Title, intent and metadata of every task not finished yet, in every brain (2026-12-05: a chat being deleted
         keeps a sent file that one of these still names)."""

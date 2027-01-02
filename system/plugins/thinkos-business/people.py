@@ -14,7 +14,7 @@ import localefmt
 import security_log
 import user_prefs
 
-from . import checks, rules, team_chat
+from . import checks, dates, rules, team_chat
 from .errors import Refused, lock_hint
 from .grants import MANAGER, MEMBER
 from .known import OWNER, Known
@@ -154,8 +154,8 @@ class Actions:
     def note_joined(self, view: Mapping) -> Mapping:
         """Write down everybody who has a password by now as joined: the core does not remember it once the password is
         taken away, and nothing here ever takes the mark back."""
-        news = {a["id"]: {"joined": True} for a in self._accounts.listed()
-                if a["has_password"] and (rules.record_of(view, a) or {}).get("joined") is False}
+        news = {a["id"]: found for a in self._accounts.listed()
+                if (found := dates.came_in(rules.record_of(view, a), a, self._ctx.slug))}
         if not news:
             return view
         self._rev = view["rev"]

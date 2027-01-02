@@ -90,8 +90,15 @@
              input: input };
   }
 
+  // The sentence of the plugin that manages people (ctx.set_invite_note), as the server put it on the page's host:
+  // {vi, en}, or null.
+  function noteOf(host) {
+    var d = host.dataset || {};
+    return d.noteVi && d.noteEn ? { vi: d.noteVi, en: d.noteEn } : null;
+  }
+
   // Draw the form into `host` (emptied first). opts: {mode, token, current (the temporary password, when known),
-  // onDone()}. Returns the form element.
+  // note (of an invite), onDone()}. Returns the form element.
   function mount(host, opts) {
     opts = opts || {};
     var loc = root.location || {};
@@ -123,6 +130,12 @@
       err.textContent = key ? t(key) : "";
     }
     function sayText(text) { err.removeAttribute("data-i18n"); err.textContent = text || ""; }
+    // Words of the server and not of the dictionary, so a change of language is followed here.
+    var noteLine = mode === "invite" && opts.note ? el("p", { class: "sp-lead sp-note" }) : null;
+    function drawNote() {
+      noteLine.textContent = opts.note[root.JavisI18n && root.JavisI18n.lang() === "vi" ? "vi" : "en"];
+    }
+    if (noteLine) { drawNote(); root.addEventListener("javis:i18n", drawNote); }
     var submitKey = change ? "macc.pw_title" : mode === "invite" ? "pw1.save" : "pw1.submit";
     var btn = el("button", { type: "submit", class: "sp-btn", i18n: submitKey, text: t(submitKey) });
     var form = el("form", { class: "sp-card" + (change ? " sp-compact" : ""), novalidate: "" }, [
@@ -132,6 +145,7 @@
       cur && cur.wrap, pass.wrap, again.wrap, err,
       // Read before the button: what an account here means, whoever made the link.
       mode === "invite" ? el("p", { class: "sp-lead sp-owner", i18n: "pw1.owner_sees", text: t("pw1.owner_sees") }) : null,
+      noteLine,
       btn,
       mode === "first" ? el("button", { type: "button", class: "sp-out", i18n: "pw1.sign_out", text: t("pw1.sign_out") }) : null,
       // A link works once: someone who opens it again already has a password and only needs the sign-in form.
@@ -160,6 +174,7 @@
     // Without its token the page can do nothing: the fields are off and the line says what to do.
     function drawLink() {
       [pass.input, again.input, btn].forEach(function (x) { x.disabled = !usable(); });
+      if (noteLine) noteLine.hidden = !usable();
       say(usable() ? "" : "pw1.err_no_token");
     }
     // The password is set: the sign-in name, once, before going in.
@@ -192,6 +207,7 @@
       var url = mode === "invite" ? "/invite/redeem" : "/me/password";
       var body = mode === "invite" ? { token: token, password: pass.input.value }
         : { current_password: current, password: pass.input.value };
+      if (noteLine) body.noted = true;     // read above the button: the plugin need not tell them again
       fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body) })
         .then(function (r) {
@@ -262,5 +278,5 @@
 
   // The standalone page (dashboard/set-password.html) marks its host.
   var host = document.getElementById("spHost");
-  if (host) mount(host, {});
+  if (host) mount(host, { note: noteOf(host) });
 })(typeof window !== "undefined" ? window : null);

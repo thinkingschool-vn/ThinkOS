@@ -10,9 +10,10 @@ import sys
 import threading
 from typing import Callable, Mapping, Optional
 
-from . import provider, team_chat
+from . import dates, provider, team_chat
 from .grants import account_key
 from .known import OWNER
+from .readings import Readings
 from .sign_ins import SignIns
 from .store import FILE_NAME, Store, Unreadable
 
@@ -22,9 +23,12 @@ _live: dict = {}        # data folder -> Live
 
 class Live:
     def __init__(self, folder, accounts, listing: Callable[[], list]):
-        self.store = Store(folder / FILE_NAME)
+        self.store = Store(folder / FILE_NAME, finish=dates.kept)
         self.acting = threading.Lock()      # one action of people.py at a time
         self.leaving: set = set()           # who is being let go right now: nobody gives them anything meanwhile
+        self.told_at_start = False          # told.start() ran since the plugin was turned on
+        self.told_unwritten: dict = {}      # {(user id, since): what told.py could not write about them yet}
+        self.readings = Readings()          # what the Activity tab reads of the core's logs
         self.sign_ins = SignIns(listing)
         self._accounts = accounts
         self._give_uids()
