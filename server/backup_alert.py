@@ -7,6 +7,9 @@ error and the step to take. A success resets the count and marks the notice it f
 found another one running is not counted.
 
 One failure alone does not ring: a dropped connection on one round fixes itself on the next.
+
+`ask` files one notice when the sync waits for the owner before it deletes very many files (sync_brake.py). One for each
+brain and not one at every sync; it counts as read once the brain no longer waits.
 """
 from __future__ import annotations
 
@@ -21,6 +24,45 @@ ALERT_AFTER = 2
 
 def _dedup_key(day: str) -> str:
     return f"backup-failing:{day}"
+
+
+def _waiting_key(question: dict) -> str:
+    return f"backup-waiting:{question['brain']}:{int(question['since'])}"
+
+
+def what_is_missing(question: dict) -> str:
+    """One sentence of a question of sync_brake.py."""
+    name, here, there = question.get("label") or question["brain"], question["here"], question["there"]
+    if here:
+        return localefmt.chu(f"Bộ não {name}: máy này thiếu {here} tệp mà GitHub có.",
+                             f"Brain {name}: this machine lacks {here} files that GitHub has.")
+    return localefmt.chu(f"Bộ não {name}: {there} tệp đã bị xoá trên GitHub.",
+                         f"Brain {name}: {there} files were deleted on GitHub.")
+
+
+def ask(backup_cfg: dict, result: dict, *, inbox=None) -> None:
+    """Keep `backup_cfg["waiting"]` as the last sync that got that far has it. Never raises."""
+    if "waiting" not in result:
+        return
+    if inbox is None:
+        import inbox as inbox_module
+        inbox = inbox_module
+    try:
+        before = {_waiting_key(one) for one in backup_cfg.get("waiting") or []}
+        now = {_waiting_key(one): one for one in result["waiting"]}
+        backup_cfg["waiting"] = result["waiting"]
+        for key, question in now.items():
+            if key not in before:
+                inbox.add(what_is_missing(question) + localefmt.chu(
+                    " ThinkOS chưa xoá gì. Mở trang Tự học, khung Đồng bộ brain với GitHub, để lấy lại tệp hoặc xác nhận xoá.",
+                    " ThinkOS has deleted nothing. Open the Self-learning page, Sync brains with GitHub box, to take the files "
+                    "back or to confirm the deletion."),
+                    kind="system", source="backup", level="important", dedup=key,
+                    title=localefmt.chu("Sao lưu GitHub đang chờ bạn", "GitHub backup is waiting for you"))
+        for key in before - now.keys():
+            inbox.read_by_dedup(key)
+    except Exception as e:  # noqa: BLE001
+        print(f"[backup alert] {type(e).__name__}: {e}", file=sys.stderr)
 
 
 def record(backup_cfg: dict, result: dict, *, inbox=None, today: str = "") -> dict:

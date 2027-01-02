@@ -116,7 +116,7 @@ def settle(world):
         Machine(world, name).synced()
 
 
-def cut_while_applying(monkeypatch, machine, files_done, error=Killed):
+def cut_while_applying(monkeypatch, machine, files_done, error=Killed, **more):
     """The sync ends after this many files have been copied into the brains."""
     left, real = [files_done], sync_step.copy
 
@@ -129,6 +129,6 @@ def cut_while_applying(monkeypatch, machine, files_done, error=Killed):
     with monkeypatch.context() as patch:
         patch.setattr(sync_step, "copy", copy)
         try:
-            return machine.sync()
+            return machine.sync(**more)
         except Killed:
             return None

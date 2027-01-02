@@ -1,0 +1,604 @@
+"""One sync would delete very many files: it stops for that brain and asks the owner (server/sync_brake.py)."""
+from _paths import ROOT, SERVER  # noqa: E402,F401
+import os
+import random
+import shutil
+import subprocess
+import sys
+
+import pytest
+
+import accepted_brains
+import git_brain
+import sync_brake
+import sync_mirror
+import sync_step
+from sync_world import Killed, Machine, copy_world, cut_while_applying, new_world, remote_files, settle
+from test_sync_cut_off import EVERY, sync_cut_at
+
+STEP = 1 if EVERY == 1 else 19        # a cut of each kind at every 19th call
+LOOP = "---\ntype: loop\nname: l\nenabled: true\ninterval_min: 60\n---\n\ndo it\n"
+
+
+@pytest.fixture(autouse=True)
+def no_wait_for_locks(monkeypatch):
+    monkeypatch.setattr(sync_step, "LOCK_WAIT_S", 0)
+
+
+def note(brain, n):
+    return f"{brain}/n{n:03}.md"
+
+
+def two(tmp_path, count=40):
+    """Two machines in step, each with the brains Main and Shop of `count` notes."""
+    world = new_world(tmp_path / "w")
+    here, there = Machine(world, "here"), Machine(world, "there")
+    for brain in ("Main", "Shop"):
+        for n in range(count):
+            here.write(note(brain, n), f"{brain} {n}\n" + f"the text of note {n * 7919} in {brain}\n" * 5)
+    here.synced()
+    there.synced()
+    return world, here, there
+
+
+def answer(machine, delete, brain="Shop", question=None):
+    """What the button of the owner does."""
+    question = question or waiting(machine)[brain]
+    return machine.synced(answers={brain: {"id": question["id"], "delete": delete}})
+
+
+def waiting(machine):
+    step = sync_step.read(machine.mirror)
+    return step.waiting.get("brains", {}) if step else {}
+
+
+def lose(machine, brain="Shop", keep=0):
+    for path in sorted((machine.brains / brain).glob("*.md"))[keep:]:
+        path.unlink()
+
+
+def wipe(machine, how):
+    if how == "folder gone":
+        shutil.rmtree(machine.brains / "Shop")
+    elif how == "folder empty":
+        lose(machine)
+    elif how == "most files gone":
+        lose(machine, keep=5)
+    else:                                   # what the app puts into a brain that it finds empty
+        lose(machine)
+        machine.write("Shop/CLAUDE.md", "fresh\n")
+        machine.write("Shop/memory/MEMORY.md", "fresh\n")
+
+
+LOSSES = ["folder gone", "folder empty", "most files gone", "made anew by the app"]
+
+
+# ---- this machine lost files ----
+
+@pytest.mark.parametrize("how", LOSSES)
+def test_a_machine_that_lost_a_brain_deletes_it_nowhere(tmp_path, how):
+    world, here, there = two(tmp_path)
+    before = there.files()
+    wipe(here, how)
+    left = here.files()
+    there.write("Main/new.md", "from there")
+    there.synced()
+    for _ in range(3):
+        done = here.synced()
+        there.synced()
+        asked, = done["waiting"]
+        assert asked["brain"] == "Shop" and asked["here"] == (35 if how == "most files gone" else 40)
+        assert asked["there"] == 0 and len(asked["sample"]) == sync_brake.SAMPLE
+        assert asked["sample"][0].startswith("Shop/n")
+    assert here.files() == {**left, "Main/new.md": "from there"}            # the other brain goes on, this one waits
+    assert {rel: text for rel, text in there.files().items() if rel in before} == before
+
+
+def test_both_brains_gone_at_once_like_a_disk_that_is_not_mounted(tmp_path):
+    world, here, there = two(tmp_path)
+    before = there.files()
+    aside = here.home / "aside"
+    here.brains.rename(aside)
+    here.brains.mkdir()
+    done = here.synced()
+    assert {one["brain"] for one in done["waiting"]} == {"Main", "Shop"}
+    assert here.files() == {} and remote_files(world) == set(before)        # nothing is put where the disk belongs
+    there.write("Shop/n000.md", "edited there")
+    there.synced()
+    here.synced()
+    shutil.rmtree(here.brains)
+    aside.rename(here.brains)                                               # the disk is back
+    here.write("Main/n001.md", "edited here")
+    done = here.synced()
+    there.synced()
+    assert not done["waiting"] and not waiting(here)
+    assert here.files() == there.files() == {**before, "Shop/n000.md": "edited there", "Main/n001.md": "edited here"}
+
+
+@pytest.mark.parametrize("how", LOSSES)
+def test_taking_the_files_back(tmp_path, how):
+    world, here, there = two(tmp_path)
+    before = there.files()
+    wipe(here, how)
+    here.synced()
+    there.write("Shop/n001.md", "edited there")
+    there.write("Shop/more.md", "new there")
+    there.synced()
+    here.synced()
+    done = answer(here, delete=False)
+    assert not done["waiting"] and not waiting(here)
+    settle(world)
+    got = here.files()
+    assert got == there.files()
+    assert {**before, "Shop/n001.md": "edited there", "Shop/more.md": "new there"}.items() <= got.items()
+
+
+def test_the_owner_says_that_the_files_are_to_go(tmp_path):
+    world, here, there = two(tmp_path)
+    lose(here, keep=5)
+    here.synced()
+    assert not answer(here, delete=True)["waiting"]
+    settle(world)                       # the other machine got the answer of its owner's first machine as a mass deletion
+    assert waiting(there) and len([rel for rel in there.files() if rel.startswith("Shop/")]) == 40
+    answer(there, delete=True)
+    settle(world)
+    assert here.files() == there.files() and len([rel for rel in here.files() if rel.startswith("Shop/")]) == 5
+
+
+# ---- the other direction ----
+
+def old_version_pushes(world, tmp_path, remove=(), write=()):
+    """An older ThinkOS, or anybody with git, changes the repository without asking."""
+    clone = tmp_path / "old"
+    shutil.rmtree(clone, onerror=sync_mirror.force)
+
+    def git(*args):
+        subprocess.run(["git", "-C", str(clone), "-c", "user.name=o", "-c", "user.email=o@x", *args], check=True,
+                       capture_output=True)
+    subprocess.run(["git", "clone", "-q", "-b", "main", str(world / "remote.git"), str(clone)], check=True)
+    for rel in remove:
+        (clone / rel).unlink()
+    for rel, text in dict(write).items():
+        (clone / rel).write_bytes(text.encode())
+    git("add", "-A")
+    git("commit", "-q", "-m", "x")
+    git("push", "-q", "origin", "HEAD:main")
+
+
+def test_a_mass_deletion_in_the_repository_is_not_followed(tmp_path):
+    world, here, there = two(tmp_path)
+    before = here.files()
+    old_version_pushes(world, tmp_path, [note("Shop", n) for n in range(40)], {"Main/n000.md": "edited"})
+    for machine in (here, there, here, there):
+        asked, = machine.synced()["waiting"]
+        assert (asked["brain"], asked["here"], asked["there"]) == ("Shop", 0, 40)
+    assert here.files() == there.files() == {**before, "Main/n000.md": "edited"}
+    answer(here, delete=False)                  # the repository gets them again
+    assert set(before) == remote_files(world)
+    settle(world)
+    assert not waiting(here) and not waiting(there)
+    assert here.files() == there.files() == {**before, "Main/n000.md": "edited"}
+
+
+def test_a_mass_deletion_in_the_repository_that_was_meant(tmp_path):
+    world, here, there = two(tmp_path)
+    old_version_pushes(world, tmp_path, [note("Shop", n) for n in range(30)])
+    here.synced()
+    here.write("Shop/n003.md", "edited while it waits")
+    here.write("Shop/mine.md", "new while it waits")
+    here.synced()
+    asked = waiting(here)["Shop"]
+    assert asked["there"] == 29                                     # an edited file is not deleted
+    answer(here, delete=True)
+    shop = {rel: text for rel, text in here.files().items() if rel.startswith("Shop/")}
+    assert len(shop) == 12 and shop["Shop/n003.md"] == "edited while it waits" and shop["Shop/mine.md"] == "new while it waits"
+    assert set(here.files()) == remote_files(world)
+
+
+# ---- what is asked and what not ----
+
+@pytest.mark.parametrize("lost, has, asks", [
+    (1, 40, False), (5, 40, False), (9, 40, False), (10, 40, True), (10, 51, False), (99, 5000, False), (100, 5000, True),
+    (3, 5, False), (4, 7, True), (4, 8, False), (1, 1, True), (3, 3, True), (0, 0, False), (0, 9, False)])
+def test_the_limit(lost, has, asks):
+    assert sync_brake.too_many(lost, has) is asks
+
+
+def test_daily_tidying_is_not_asked_about(tmp_path):
+    world, here, there = two(tmp_path)
+    for n in range(8):
+        here.delete(note("Shop", n))
+    assert not here.synced()["waiting"]
+    there.synced()
+    assert here.files() == there.files() and len(here.files()) == 72
+
+
+def test_moving_and_renaming_is_not_deleting(tmp_path):
+    world, here, there = two(tmp_path)
+    (here.brains / "Shop/archive").mkdir()
+    for n in range(35):
+        (here.brains / note("Shop", n)).rename(here.brains / f"Shop/archive/{n}.md")
+    here.write("Shop/archive/3.md", (here.brains / "Shop/archive/3.md").read_text() + "one more line\n")
+    assert not here.synced()["waiting"]
+    assert not there.synced()["waiting"]
+    assert here.files() == there.files()
+    (here.brains / "Shop").rename(here.brains / "Store")            # the whole brain, by hand
+    assert not here.synced()["waiting"]
+    there.synced()
+    assert here.files() == there.files() and not any(rel.startswith("Shop/") for rel in there.files())
+
+
+def test_a_copy_that_was_there_before_does_not_count_as_moved(tmp_path):
+    world, here, there = two(tmp_path)
+    for n in range(40):
+        here.write(f"Main/copy{n}.md", here.files()[note("Shop", n)])
+    here.synced()
+    there.synced()
+    shutil.rmtree(here.brains / "Shop")
+    assert [one["brain"] for one in here.synced()["waiting"]] == ["Shop"]
+
+
+def test_a_brain_deleted_in_the_app_is_deleted_everywhere(tmp_path):
+    world, here, there = two(tmp_path)
+    here.delete_brain("Shop")
+    for machine in (here, there, here):
+        assert not machine.synced()["waiting"]
+    assert here.files() == there.files() and len(here.files()) == 40
+    assert list(there.trash.glob("Shop__*"))
+
+
+def test_a_brain_that_waits_can_still_be_deleted_in_the_app(tmp_path):
+    world, here, there = two(tmp_path)
+    lose(here, keep=5)
+    here.synced()
+    here.delete_brain("Shop")
+    assert not here.synced()["waiting"] and not waiting(here)
+    settle(world)
+    assert here.files() == there.files() and len(here.files()) == 40
+
+
+def test_a_marker_that_is_older_than_the_brain_does_not_hide_a_loss(tmp_path):
+    """The default brain is never deleted by a marker (protected_names)."""
+    world, here, there = two(tmp_path)
+    shutil.rmtree(here.brains / "Shop")
+    git_brain.write_tombstone(str(here.brains), "Shop")
+    assert [one["brain"] for one in here.synced(protected_names={"Shop"})["waiting"]] == ["Shop"]
+    assert len(remote_files(world)) == 80
+
+
+def test_a_new_machine_gets_everything_without_a_question(tmp_path):
+    world, here, there = two(tmp_path)
+    third = Machine(world, "third")
+    assert not third.synced()["waiting"]
+    assert third.files() == here.files()
+
+
+def test_files_that_this_machine_does_not_sync_do_not_hide_an_empty_brain(tmp_path):
+    world = new_world(tmp_path / "w")
+    here, there = Machine(world, "here"), Machine(world, "there")
+    for n in range(3):
+        there.write(f"Shop/{n}.md", str(n))
+    for n in range(20):
+        there.write(f"Shop/{n}.png", str(n))
+    there.synced(sync_images=True)
+    here.synced()
+    for n in range(3):
+        here.delete(f"Shop/{n}.md")
+    assert here.synced()["waiting"]
+
+
+# ---- the answer ----
+
+def test_an_old_answer_does_not_count_for_a_larger_deletion(tmp_path):
+    world, here, there = two(tmp_path)
+    lose(here, keep=25)
+    here.synced()
+    first = waiting(here)["Shop"]
+    lose(here, keep=5)
+    asked, = answer(here, delete=True, question=first)["waiting"]
+    assert asked["id"] != first["id"] and asked["here"] == 35 and asked["since"] == first["since"]
+    assert len(remote_files(world)) == 80
+
+
+def test_an_edit_on_the_other_side_makes_an_answer_old(tmp_path):
+    world, here, there = two(tmp_path)
+    lose(here, keep=5)
+    here.synced()
+    first = waiting(here)["Shop"]
+    there.write(note("Shop", 20), "edited there")
+    there.synced()
+    assert answer(here, delete=True, question=first)["waiting"]
+    answer(here, delete=True)
+    settle(world)
+    assert here.files()[note("Shop", 20)] == "edited there"
+
+
+def test_an_answer_before_anybody_was_asked_does_nothing(tmp_path):
+    world, here, there = two(tmp_path)
+    lose(here, keep=5)
+    other = Machine(shutil.copytree(world, tmp_path / "copy"), "here")
+    other.synced()
+    question = waiting(other)["Shop"]
+    assert answer(here, delete=True, question=question)["waiting"]
+    assert len(remote_files(world)) == 80
+
+
+def test_once_asked_it_waits_also_below_the_limit(tmp_path):
+    """Files come back one by one. The last ones are not deleted because they are few."""
+    world, here, there = two(tmp_path)
+    before = here.files()
+    lose(here, keep=5)
+    here.synced()
+    for n in range(5, 38):
+        here.write(note("Shop", n), before[note("Shop", n)])
+    asked, = here.synced()["waiting"]
+    assert asked["here"] == 2 and len(remote_files(world)) == 80
+    for n in (38, 39):
+        here.write(note("Shop", n), before[note("Shop", n)])
+    assert not here.synced()["waiting"] and not waiting(here)
+
+
+@pytest.mark.parametrize("delete", [False, True])
+@pytest.mark.parametrize("files_done", [0, 7, 33])
+@pytest.mark.parametrize("error", [Killed, OSError])
+def test_an_answer_that_is_cut_off_is_asked_again(tmp_path, monkeypatch, delete, files_done, error):
+    world, here, there = two(tmp_path)
+    before = there.files()
+    lose(here, keep=5)
+    here.synced()
+    take_back = {"Shop": {"id": waiting(here)["Shop"]["id"], "delete": False}}
+    cut_while_applying(monkeypatch, here, files_done, error, answers=take_back)
+    asked, = here.synced()["waiting"]
+    assert asked["here"] == 35 - files_done and remote_files(world) == set(before)
+    answer(here, delete)
+    there.synced()
+    if delete:
+        assert len([rel for rel in remote_files(world) if rel.startswith("Shop/")]) == 5 + files_done
+    else:
+        assert here.files() == there.files() == before
+
+
+def test_an_answer_that_cannot_reach_github_changes_nothing(tmp_path):
+    world, here, there = two(tmp_path)
+    lose(here, keep=5)
+    here.synced()
+    question = waiting(here)["Shop"]
+    (world / "remote.git").rename(world / "away.git")
+    for delete in (True, False):
+        done = here.sync(answers={"Shop": {"id": question["id"], "delete": delete}})
+        assert not done["ok"] and "waiting" not in done
+    (world / "away.git").rename(world / "remote.git")
+    assert waiting(here)["Shop"]["id"] == question["id"] and len(here.files()) == 45
+    assert len(remote_files(world)) == 80
+
+
+# ---- while it waits ----
+
+def test_edits_of_both_sides_while_it_waits(tmp_path):
+    world, here, there = two(tmp_path)
+    lose(here, keep=10)
+    here.synced()
+    here.write(note("Shop", 1), "here\n")
+    there.write(note("Shop", 2), "there\n")
+    here.write(note("Shop", 3), "both: here\n")
+    there.write(note("Shop", 3), "both: there\n")
+    here.write("Shop/new-here.md", "n")
+    there.delete(note("Shop", 4))
+    there.synced()
+    for _ in range(2):
+        assert here.synced()["waiting"] and not here.synced()["conflicts"]
+        there.synced()
+    assert here.files()[note("Shop", 1)] == "here\n" and "Shop/new-here.md" not in there.files()
+    done = answer(here, delete=False)
+    assert len(done["conflicts"]) == 1
+    settle(world)
+    got = here.files()
+    assert got == there.files() and len([rel for rel in got if rel.startswith("Shop/")]) == 42
+    assert got[note("Shop", 1)] == "here\n" and got[note("Shop", 2)] == "there\n"
+    assert note("Shop", 4) in got                   # deleted over there meanwhile: it was among the files that were asked about
+    assert {"both: here\n", "both: there\n"} <= set(got.values())
+
+
+def test_waiting_does_not_fill_the_history(tmp_path):
+    world, here, there = two(tmp_path)
+    lose(here, keep=5)
+    here.synced()
+
+    def commits():
+        return subprocess.run(["git", "-C", str(world / "remote.git"), "rev-list", "--count", "main"], capture_output=True,
+                              text=True, check=True).stdout
+    count = commits()
+    for _ in range(3):
+        here.synced()
+    assert commits() == count
+
+
+def test_a_mirror_made_anew_while_it_waits_loses_nothing(tmp_path):
+    world, here, there = two(tmp_path)
+    before = there.files()
+    lose(here, keep=5)
+    here.synced()
+    there.write(note("Shop", 1), "edited there")
+    there.synced()
+    here.synced()
+    shutil.rmtree(here.mirror, onerror=sync_mirror.force)
+    settle(world)
+    if waiting(here):
+        answer(here, delete=False)
+        settle(world)
+    assert here.files() == there.files() and set(here.files()) >= set(before)
+    assert "edited there" in here.files().values()
+
+
+def test_what_both_had_survives_the_housekeeping_of_git(tmp_path):
+    world, here, there = two(tmp_path)
+    lose(here, keep=5)
+    here.synced()
+    assert git_brain._git(str(here.mirror), "gc", "--prune=now", "-q").returncode == 0
+    assert here.synced()["waiting"]
+    answer(here, delete=False)
+    settle(world)
+    assert len(here.files()) == 80
+
+
+def test_the_repository_is_gone_or_a_new_one(tmp_path):
+    """The branch is not there: what this machine sends has the files that it lost."""
+    world, here, there = two(tmp_path)
+    before = here.files()
+    shutil.rmtree(here.brains / "Shop")
+    shutil.rmtree(world / "remote.git", onerror=sync_mirror.force)
+    subprocess.run(["git", "init", "--bare", "-q", "-b", "main", str(world / "remote.git")], check=True)
+    assert here.synced()["waiting"]
+    assert remote_files(world) == set(before)
+    answer(here, delete=False)
+    assert here.files() == before
+
+
+def test_another_machine_sends_while_this_one_does(tmp_path, monkeypatch):
+    """The push is refused and the merge is done a second time; the brain that waits is still as it was."""
+    world, here, there = two(tmp_path)
+    lose(here, keep=5)
+    here.write(note("Shop", 1), "edited here")
+    here.write("Main/x.md", "x")
+    left = here.files()
+    real, pushed = subprocess.run, []
+
+    def run(cmd, *args, **kw):
+        if "push" in cmd and str(here.mirror) in cmd and not pushed:
+            pushed.append(1)
+            there.write("Main/y.md", "y")
+            there.write("Shop/z.md", "z")
+            with monkeypatch.context() as inner:
+                inner.setattr(subprocess, "run", real)
+                inner.setattr(git_brain, "_SYNC_LOCK", __import__("threading").Lock())
+                there.synced()
+        return real(cmd, *args, **kw)
+    with monkeypatch.context() as patch:
+        patch.setattr(subprocess, "run", run)
+        asked, = here.synced()["waiting"]
+    assert asked["here"] == 35 and here.files() == {**left, "Main/y.md": "y"}
+    answer(here, delete=False)
+    settle(world)
+    assert here.files() == there.files() and here.files()[note("Shop", 1)] == "edited here" and len(here.files()) == 83
+
+
+def test_work_that_came_while_it_waited_does_not_start_by_itself(tmp_path, monkeypatch):
+    world, here, there = two(tmp_path)
+    told = []
+    monkeypatch.setattr(accepted_brains, "work_arrives", lambda new: told.extend(new))
+    lose(here, keep=5)
+    here.synced()
+    there.write("Shop/Javis/loops/l.md", LOOP)
+    there.synced()
+    here.synced()
+    assert told == ["Shop"] or told == []               # `there` took nothing over, `here` has not got it yet
+    told.clear()
+    here.synced()
+    answer(here, delete=False)
+    assert (here.brains / "Shop/Javis/loops/l.md").is_file() and told == ["Shop"]
+
+
+# ---- a sync that ends anywhere ----
+
+@pytest.fixture(scope="module")
+def waiting_world(tmp_path_factory):
+    """`here` waits for its owner, and both machines have changed both brains since."""
+    world, here, there = two(tmp_path_factory.mktemp("waiting"), 12)
+    lose(here, keep=3)
+    here.synced()
+    for machine in (here, there):
+        for brain in ("Main", "Shop"):
+            machine.write(note(brain, 1 if machine is here else 2), f"edited {machine.home.name} {brain}")
+            machine.write(f"{brain}/new {machine.home.name}.md", f"new {machine.home.name} {brain}")
+    there.synced()
+    return world
+
+
+@pytest.mark.parametrize("delete", [None, False])
+@pytest.mark.parametrize("how", ["killed before", "killed after", "git runs too long", "git fails", "disk full"])
+def test_cut_off_anywhere_while_a_brain_waits(waiting_world, tmp_path, monkeypatch, how, delete):
+    point = 1 + (len(how) + bool(delete is None)) % STEP
+    while True:
+        world = copy_world(waiting_world, tmp_path / str(point))
+        here, there = Machine(world, "here"), Machine(world, "there")
+        answers = None if delete is None else {"Shop": {"id": waiting(here)["Shop"]["id"], "delete": False}}
+        if answers:                                     # the edits over there came after the question
+            here.synced()
+            answers["Shop"]["id"] = waiting(here)["Shop"]["id"]
+            there.write("Main/later.md", "later")
+            there.synced()
+        if not sync_cut_at(here, point, how, answers=answers):
+            break
+        for _ in range(2):
+            here.synced()
+            there.synced()
+        assert waiting(here) or answers, f"{how} at call {point}"
+        for question in list(waiting(here).values()):
+            here.synced(answers={"Shop": {"id": question["id"], "delete": False}})
+        settle(world)
+        assert here.files() == there.files() and not waiting(here) and not waiting(there), f"{how} at call {point}"
+        assert set(here.files()) == remote_files(world) and len(here.files()) == 28 + bool(answers), f"{how} at call {point}"
+        edited = {f"{what} {who} {brain}" for what in ("edited", "new") for who in ("here", "there") for brain in ("Main", "Shop")}
+        assert edited <= set(here.files().values()), f"{how} at call {point}"
+        point += STEP
+    assert point > 20
+
+
+# ---- anything in any order ----
+
+@pytest.mark.parametrize("seed", range(int(os.environ.get("THINKOS_SYNC_SEEDS") or 6)))
+def test_nothing_is_lost_whatever_happens(tmp_path, monkeypatch, seed):
+    """Two machines, each with accidents. A text that was there is on a machine or in the repository until an owner deleted
+    it: one file at a time, or by an answer."""
+    dice = random.Random(seed)
+    world, here, there = two(tmp_path, 14)
+    alive, count = set(here.files().values()), 0
+    for _ in range(26):
+        machine = dice.choice((here, there))
+        files = machine.files()
+        what = dice.choice(["edit", "add", "delete", "lose", "sync", "sync", "cut", "keep", "drop"])
+        brain = dice.choice(("Main", "Shop"))
+        inside = sorted(rel for rel in files if rel.startswith(brain + "/"))
+        if what == "edit" and inside:
+            count += 1
+            rel = dice.choice(inside)
+            text = f"edit {count} {'x' * count}"
+            alive.discard(files[rel])
+            machine.write(rel, text)
+            alive.add(text)
+        elif what == "add":
+            count += 1
+            machine.write(f"{brain}/add{count}.md", f"add {count} {'y' * count}")
+            alive.add(f"add {count} {'y' * count}")
+        elif what == "delete" and inside and not waiting(machine):
+            rel = dice.choice(inside)
+            alive.discard(files[rel])
+            machine.delete(rel)
+        elif what == "lose" and len(inside) > 8 and not waiting(machine):
+            machine.synced()                    # what only this machine has cannot be saved by anybody
+            settle(world)
+            shutil.rmtree(machine.brains / brain)
+        elif what == "cut":
+            cut_while_applying(monkeypatch, machine, dice.randrange(6), dice.choice((Killed, OSError)))
+        elif what in ("keep", "drop"):
+            for name, question in waiting(machine).items():
+                if what == "drop" and dice.random() < 0.3:
+                    there_now = {**here.files(), **there.files()}
+                    machine.synced(answers={name: {"id": question["id"], "delete": True}})
+                    alive = {text for rel, text in there_now.items() if text in alive and not rel.startswith(name + "/")}
+                elif what == "keep":
+                    machine.synced(answers={name: {"id": question["id"], "delete": False}})
+        else:
+            machine.synced()
+    for _ in range(4):
+        for machine in (here, there):
+            for name, question in waiting(machine).items():
+                machine.synced(answers={name: {"id": question["id"], "delete": False}})
+            machine.synced()
+    assert not waiting(here) and not waiting(there)
+    assert here.files() == there.files() and set(here.files()) == remote_files(world)
+    assert alive <= set(here.files().values())
+
+
+if __name__ == "__main__":
+    sys.exit(pytest.main([__file__, "-q"]))

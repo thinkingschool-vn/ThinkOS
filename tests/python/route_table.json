@@ -10620,6 +10620,16 @@
  {
   "order": 1066,
   "type": "APIRoute",
+  "path": "/backup/deletions",
+  "name": "backup_deletions",
+  "methods": [
+   "POST"
+  ],
+  "trong": null
+ },
+ {
+  "order": 1067,
+  "type": "APIRoute",
   "path": "/attention",
   "name": "attention_list",
   "methods": [
@@ -10628,7 +10638,7 @@
   "trong": null
  },
  {
-  "order": 1067,
+  "order": 1068,
   "type": "APIRoute",
   "path": "/batch",
   "name": "batch_reads",

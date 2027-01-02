@@ -18,6 +18,8 @@ this works wherever the last sync ended, and however often. `commit` is null as 
 look like edits made here.
 
 `refill`: brains that are being copied back from the mirror; a file they lack is not deleted, it has not come yet.
+`waiting`: the brains that the owner is asked about before very many files are deleted (sync_brake.py). The mirror has them
+as the remote does, and the brains here were left alone. `apart`: the same of the commit in `coming`.
 `images`: the images of the mirror are in the brains too. Without it a switch turned on just now would read them as deleted.
 """
 from __future__ import annotations
@@ -35,6 +37,7 @@ import git_brain
 import localefmt
 import private_files
 import replace_file
+import sync_brake
 import sync_merge
 import sync_mirror
 from sync_mirror import Stopped, head
@@ -52,6 +55,8 @@ class Step(NamedTuple):
     coming: Optional[str] = None
     theirs: Optional[str] = None
     arrived: dict = {}
+    waiting: dict = {}
+    apart: tuple = ()
 
 
 def _file(mirror) -> Path:
@@ -68,9 +73,12 @@ def read(mirror) -> Optional[Step]:
         data = json.loads(_file(mirror).read_bytes())
         ids = [data["commit"], data.get("coming"), data.get("theirs")]
         arrived = {path: tuple(had) for path, had in (data.get("arrived") or {}).items()}
+        waiting, apart = data.get("waiting") or {}, tuple(data.get("apart") or ())
+        if waiting and not (_is_id(waiting["old"]) and all(isinstance(one["id"], str) for one in waiting["brains"].values())):
+            return None
         if all(one is None or _is_id(one) for one in ids) and all(isinstance(name, str) for name in data["refill"]) \
                 and all(len(had) == 3 for had in arrived.values()):
-            return Step(ids[0], tuple(data["refill"]), data["images"] is True, ids[1], ids[2], arrived)
+            return Step(ids[0], tuple(data["refill"]), data["images"] is True, ids[1], ids[2], arrived, waiting, apart)
     except (FileNotFoundError, ValueError, TypeError, KeyError, AttributeError):
         pass
     return None
@@ -87,11 +95,11 @@ def _save(path: Path, text: str) -> None:
         replace_file.replace(beside, path)
 
 
-def in_place(mirror, images: bool) -> None:
-    """Every file of the mirror's HEAD is in the brains, or the owner has changed it since."""
+def in_place(mirror, images: bool, waiting: Optional[dict] = None) -> None:
+    """Every file of the mirror's HEAD is in the brains, or the owner has changed it since. Except for brains that wait."""
     commit = head(mirror)
     if commit:
-        write(mirror, Step(commit, (), images))
+        write(mirror, Step(commit, (), images, waiting=waiting or {}))
 
 
 def _sent_file(mirror) -> Path:
@@ -133,7 +141,7 @@ def recover(mirror, brains) -> Step:
 def _back(mirror, brains, step: Step) -> tuple:
     """(where the mirror is now, whether it had to start anew)"""
     if step.coming or step.arrived:
-        step = step._replace(coming=None, theirs=None, arrived=_arrived(mirror, brains, step))
+        step = step._replace(coming=None, theirs=None, apart=(), arrived=_arrived(mirror, brains, step))
         write(mirror, step)
     anew = sync_mirror.go_back(mirror, step.commit)
     if anew:
@@ -168,6 +176,7 @@ def _arrived(mirror, brains, step: Step) -> dict:
         new, theirs = sync_merge.tree(mirror, step.coming), sync_merge.tree(mirror, step.theirs)
     except RuntimeError:                # git has lost one of them: then the files count as edited here
         return out
+    old, new, theirs = (sync_brake.without(files, step.apart) for files in (old, new, theirs))
     everything = True
     for path, entry in new.items():
         if entry != old.get(path) and not git_brain._backup_skip(path):

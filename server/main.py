@@ -11678,10 +11678,12 @@ def _sync_mirror() -> Path:
     return cfgmod.STATE_DIR / "brains-backup"
 
 
-def _do_backup(brain: str = "") -> dict:
+def _do_backup(brain: str = "", answers: dict = None) -> dict:
     """Đồng bộ 2 CHIỀU toàn bộ thư mục brains với repo GitHub. Tham số brain giữ cho
     tương thích chữ ký cũ nhưng KHÔNG dùng - luôn đồng bộ cả BRAINS_DIR.
-    Cập nhật last_backup/last_status/last_report."""
+    Cập nhật last_backup/last_status/last_report.
+
+    `answers`: what the owner said to a deletion of very many files (sync_brake.py). Only POST /backup/deletions has one."""
     cfg = cfgmod.read_settings()
     b = cfg.get("backup", {}) or {}
     tok = backup_github.effective_token(b)
@@ -11692,7 +11694,9 @@ def _do_backup(brain: str = "") -> dict:
     res = git_brain.sync_brains(BRAINS_DIR, mirror, b["repo_url"], tok, b.get("branch") or "main",
                                 trash_dir=str(cfgmod.STATE_DIR / "brain-trash"),
                                 protected_names={_default_brain_dir().name},
-                                sync_images=bool(b.get("sync_images")))
+                                sync_images=bool(b.get("sync_images")), answers=answers)
+    for question in res.get("waiting") or []:
+        question["label"] = brain_label.display(Path(BRAINS_DIR) / question["brain"]) if question["brain"] else "/"
     # Ghi lại trạng thái (đọc lại cfg mới nhất để không đè thay đổi song song)
     cfg = cfgmod.read_settings()
     cfg.setdefault("backup", {})
@@ -11709,6 +11713,8 @@ def _do_backup(brain: str = "") -> dict:
             bits.append("khôi phục từ backup")
         if res.get("not_copied"):
             bits.append(f"⚠ {res['not_copied']} mục chưa đọc được nên chưa sao lưu: " + ", ".join(res["not_copied_sample"][:2]))
+        if res.get("waiting"):
+            bits.append("⚠ đang chờ bạn quyết: " + ", ".join(one["label"] for one in res["waiting"][:3]))
         detail = (" · " + ", ".join(bits)) if bits else ""
         cfg["backup"]["last_status"] = "✓ Đồng bộ 2 chiều " + localefmt.now().strftime("%H:%M %d/%m") + detail
     else:
@@ -11722,6 +11728,7 @@ def _do_backup(brain: str = "") -> dict:
     # Failures in a row ring the bell once a day (#1928): a status line on the Self-learning page alone let a backup
     # stay broken for weeks unnoticed.
     backup_alert.record(cfg["backup"], res)
+    backup_alert.ask(cfg["backup"], res)
     cfgmod.write_settings(cfg)
     return res
 
@@ -11749,6 +11756,8 @@ def backup_status(brain: str = Query("brain")):
         "last_backup": b.get("last_backup", 0.0),
         "last_status": b.get("last_status", ""),
         "last_report": b.get("last_report") or {},
+        # Brains of which a sync would delete very many files: the owner takes them back or confirms (sync_brake.py).
+        "waiting": b.get("waiting") or [],
         "has_git": git_brain.has_git(),
         "brains_dir": BRAINS_DIR,
         "brains_count": n_brains,
@@ -46021,6 +46030,19 @@ async def brain_allow_background(brain: str = Form(...)):
         return JSONResponse({"ok": False, "error": str(e)}, status_code=500)
     tasks_feature.wake()
     return {"ok": True, "path": found}
+
+
+@app.post("/backup/deletions")
+async def backup_deletions(request: Request, brain: str = Form(...), id: str = Form(...), delete: str = Form("0")):
+    """The owner answers a sync that waits before it deletes very many files: take them back, or delete them. Holds for
+    the very files that were shown (`id`). Not for an API token, nor for a tool on this machine that only calls the address:
+    a browser sends its Origin with every POST."""
+    if (denied := _doi_phien_that(request)) is not None:
+        return denied
+    if not request.headers.get("origin"):
+        return JSONResponse({"ok": False, "error": localefmt.chu("Hãy bấm nút này trên trang Tự học.",
+                                                                 "Use the button on the Self-learning page.")}, status_code=403)
+    return await asyncio.to_thread(_do_backup, "", {brain: {"id": id, "delete": delete == "1"}})
 
 
 # ============================================================

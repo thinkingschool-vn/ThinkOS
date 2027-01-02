@@ -5696,6 +5696,9 @@ select option, select optgroup { background-color: var(--bg2); color: var(--text
 .bl-ib:hover { background: var(--surface-3, var(--bg3)); color: var(--text); }
 .bl-ib.danger { color: var(--red); }
 .bl-ib .ic { width: 18px; height: 18px; }
+.bl-wait { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid var(--warn-ink);
+  border-radius: var(--radius-md); }
+.bl-wait .lv-meta { overflow-wrap: anywhere; }
 .bl-form { display: flex; flex-direction: column; gap: 12px; }
 .bl-list { max-height: min(60vh, 520px); overflow-y: auto; }
 .bl-pick { width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; background: var(--surface-1, var(--bg2)); }
