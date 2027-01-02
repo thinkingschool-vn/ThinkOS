@@ -40608,12 +40608,17 @@ def _github_session_info(sid: str) -> dict:
     """Title, the person's latest request, and the engine/model a chat runs on, for the PR, the review and metrics.
 
     `task` is the latest message the PERSON wrote (not a fix round Javis opened): a chat can hold several jobs, and
-    the chat title only describes the first one."""
+    the chat title only describes the first one. In a team chat it is the owner's latest message without the words of a
+    person it quotes: this text leaves the machine in the pull request and feeds the review prompt."""
     store = get_store()
     row = store.get_session(sid) or {}
     task = ""
     try:
-        for m in reversed(store.get_messages(sid) or []):
+        if str(row.get("channel") or "").startswith("team:"):
+            rows = store.team_messages_after(sid, 0, store.count_messages(sid), people=False)
+        else:
+            rows = store.get_messages(sid)
+        for m in reversed(rows or []):
             if m.get("role") != "user":
                 continue
             text = chat_recall.strip_block(str(m.get("content") or "")).strip()

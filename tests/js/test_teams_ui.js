@@ -258,7 +258,7 @@ check("0.176 swipe left past the threshold replies; vertical moves stay scrollin
       /S\.unswipe = SW\.bind\(el, \{\s*selector: "\.tm-msg",\s*bubble: "\.tm-bubble",/.test(teamsJs)
       && /run: function \(m\) \{ startReply\(m\.getAttribute\("data-mid"\)\); \}/.test(teamsJs) && /\.tm-msg \{ touch-action: pan-y;/.test(css));
 check("0.179 long press uses msg-press.js (Reply, Copy, Pin; emoji on assistant messages); unbound on leave",
-      /S\.unpress = MP\.bind\(el, \{\s*selector: "\.tm-msg"/.test(teamsJs) && /if \(S\.unpress\) \{ S\.unpress\(\);/.test(teamsJs)
+      /S\.unpress = MP\.bind\(el, pressMenu\(\)\)/.test(teamsJs) && /function pressMenu\(\) \{\s*return \{\s*selector: "\.tm-msg"/.test(teamsJs) && /if \(S\.unpress\) \{ S\.unpress\(\);/.test(teamsJs)
       && /if \(S\.unswipe\) \{ S\.unswipe\(\);/.test(teamsJs));
 check("bảng (bàn phím) đưa focus vào emoji đầu; đóng trả focus về nút góc hay nút Trả lời", /\.tm-sheet \.tm-rx-pick"\) \|\| box\.querySelector\("\.tm-sheet button"\);\s*if \(first\) first\.focus\(\)/.test(teamsJs)
       && /\.tm-rx-btn\[data-rx-toggle="' \+ S\.focusBack/.test(teamsJs));
@@ -526,7 +526,7 @@ check("phone: the long-press card gets the time and date of the held message", /
   && /^\d\d:\d\d$/.test(TM.whenText({ ts: Date.now() / 1000 })) && TM.whenText({ ts: 0 }) === "" && TM.whenText(null) === ""
   && /when: function \(m\) \{ return whenText\(msgById\(Number\(m\.getAttribute\("data-mid"\)\)\)\); \},/.test(teamsJs));
 check("0.194.1 tin không có mốc giờ thì không bịa giờ", !TM.messageHtml(Object.assign({}, am, { ts: 0 }), { members: members }).includes("tm-time"));
-check("T5 nhấn giữ mở bảng cho mọi tin (cả tin của chủ)", /S\.unpress = MP\.bind\(el, \{\s*selector: "\.tm-msg",/.test(teamsJs)
+check("T5 nhấn giữ mở bảng cho mọi tin (cả tin của chủ)", /S\.unpress = MP\.bind\(el, pressMenu\(\)\)/.test(teamsJs) && /function pressMenu\(\) \{\s*return \{\s*selector: "\.tm-msg",/.test(teamsJs)
       && /S\.unswipe = SW\.bind\(el, \{\s*selector: "\.tm-msg",/.test(teamsJs));
 
 // Trang chiếm trọn chiều cao, khung soạn một hàng ở đáy.

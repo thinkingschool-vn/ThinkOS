@@ -6580,6 +6580,47 @@
     }
   }
 
+  // The long-press menu of a message on a phone (msg-press.js). Only an assistant's own message takes an emoji, and a
+  // person's message or an answer made from one is never pinned: the server refuses both.
+  function pressMenu() {
+    return {
+      selector: ".tm-msg",
+      bubble: ".tm-bubble",
+      holdOn: ".tm-rx-btn",
+      emoji: REACTIONS,
+      canReact: function (m) {
+        var x = msgById(Number(m.getAttribute("data-mid")));
+        return m.classList.contains("tm-msg-agent") && !!x && x.author_kind === "agent";
+      },
+      current: function (m) {
+        var x = msgById(Number(m.getAttribute("data-mid")));
+        return x && x.reaction && x.reaction.value !== "none" ? x.reaction.value : "";
+      },
+      react: function (m, value) {
+        var mid = Number(m.getAttribute("data-mid"));
+        var x = msgById(mid);
+        sendReaction(mid, nextReaction(x && x.reaction && x.reaction.value, value));
+      },
+      when: function (m) { return whenText(msgById(Number(m.getAttribute("data-mid")))); },
+      actions: function (m) {
+        var mid = m.getAttribute("data-mid");
+        var x = msgById(Number(mid));
+        if (!x) return [];
+        var out = [{ icon: "reply", label: tw("teams.msg_reply"), run: function () { startReply(mid); } },
+          { icon: "copy", label: tw("teams.copy"), run: function () { copyMsg(mid); } }];
+        if (!(x.meta || {}).decision && x.author_kind !== "member" && x.author_kind !== "group_answer") {
+          out.push({ icon: "pin", label: tw("teams.decision_pin_short"), run: function () {
+            call("POST", teamUrl("/messages/" + q(mid) + "/decision"), { on: true }).then(function (r) {
+              if (r.code !== 200) return fail(r);
+              loadMsgs(false);
+            });
+          } });
+        }
+        return out;
+      }
+    };
+  }
+
   function render(el) {
     if (S && S.scroll) S.scroll.detach();
     if (S && S.barRO) S.barRO.disconnect();
@@ -6678,39 +6719,7 @@
     // messages) and Reply / Copy / Pin at the bottom.
     var MP = typeof window !== "undefined" && window.JavisMsgPress;
     if (MP) {
-      S.unpress = MP.bind(el, {
-        selector: ".tm-msg",
-        bubble: ".tm-bubble",
-        holdOn: ".tm-rx-btn",
-        emoji: REACTIONS,
-        canReact: function (m) { return m.classList.contains("tm-msg-agent"); },
-        current: function (m) {
-          var x = msgById(Number(m.getAttribute("data-mid")));
-          return x && x.reaction && x.reaction.value !== "none" ? x.reaction.value : "";
-        },
-        react: function (m, value) {
-          var mid = Number(m.getAttribute("data-mid"));
-          var x = msgById(mid);
-          sendReaction(mid, nextReaction(x && x.reaction && x.reaction.value, value));
-        },
-        when: function (m) { return whenText(msgById(Number(m.getAttribute("data-mid")))); },
-        actions: function (m) {
-          var mid = m.getAttribute("data-mid");
-          var x = msgById(Number(mid));
-          if (!x) return [];
-          var out = [{ icon: "reply", label: tw("teams.msg_reply"), run: function () { startReply(mid); } },
-            { icon: "copy", label: tw("teams.copy"), run: function () { copyMsg(mid); } }];
-          if (!(x.meta || {}).decision) {
-            out.push({ icon: "pin", label: tw("teams.decision_pin_short"), run: function () {
-              call("POST", teamUrl("/messages/" + q(mid) + "/decision"), { on: true }).then(function (r) {
-                if (r.code !== 200) return fail(r);
-                loadMsgs(false);
-              });
-            } });
-          }
-          return out;
-        }
-      });
+      S.unpress = MP.bind(el, pressMenu());
     }
     drawAll(false);
     loadTeams(false);

@@ -1416,7 +1416,7 @@ def register(app, deps: TeamApiDeps) -> TeamApi:
             # 0.195.0: the owner works here now; the Teams page opens this team next time, on any device.
             api.teams().mark_owner(team_id)
             quote_of = body.get("quote_of")
-            if quote_of is not None and type(quote_of) is not int:
+            if quote_of is not None and (type(quote_of) is not int or not 0 < quote_of < 2 ** 63):   # a SQLite row id
                 return _err(400, "quote_of không hợp lệ", "Invalid quote_of")
             try:
                 # Before the files: a refused message must not leave its files in the team's documents.

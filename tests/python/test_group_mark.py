@@ -360,6 +360,38 @@ asyncio.run(runner._volunteer_turn(TID, OTHER, quoted_mid, 1, {"reason": ""}))
 check("10. no later prompt reads the quoted words, as history, decision, step input or volunteer turn",
       "OWNER-ADDS" in later_reads[0] and prompts
       and not any(w in p for p in later_reads + prompts for w in STAFF_WORDS), (later_reads[0], prompts))
+info = main._github_session_info(SID)
+check("9 again. after a quoting message, the pull request and its review read the owner's words only",
+      "OWNER-ADDS" in info["task"] and not any(w in json.dumps(info, ensure_ascii=False) for w in STAFF_WORDS), info)
+generic = [ss.get_messages(SID), ss.get_messages_page(SID, 200)["messages"],
+           ss.get_messages_page(SID, 200, with_tools=False)["messages"]]
+mine = [[m for m in rows_ if m["id"] == quoted_mid][0] for rows_ in generic]
+check("10. the reads that know no author (main chat history, voice, public share) have none of the quote either",
+      all("OWNER-ADDS" in m["content"] and not any(w in m["content"] for w in STAFF_WORDS)
+          and "quotes_person" not in m for m in mine), mine)
+for label, text, want in (
+        ("a quoted line the owner typed is kept", "> Hà: HA-SAYS\n>\n> more\n\nmine\n> typed\nend", "mine\n> typed\nend"),
+        ("a reply that is only such a line", "> Hà: HA-SAYS\n\n> typed", "> typed"),
+        ("a skill block stands before the quote", "[SKILL: x\ny]\n\n> Hà: HA-SAYS\n\n> typed", "[SKILL: x\ny]\n\n\n> typed")):
+    words = sessions.owner_words({"content": text, "meta": {"quotes_person": 1}})
+    check(f"10. {label}", words == want, repr(words))
+check("10. without the mark nothing is dropped", sessions.owner_words({"content": "> a\n\nb", "meta": {}}) == "> a\n\nb")
+some_mid = group_answer("FOR-AN", audience=[AN])
+code = send(quote_of=some_mid)
+check("10. an answer only some may read is not quoted in the group, and says why", code == (409, 0)
+      and send.last.json()["error"] in ("Câu trả lời này chỉ một số người đọc được, không trích vào nhóm được.",
+                                        "Only some people can read this answer, so it cannot be quoted in the group."),
+      (code, send.last.text))
+ss._write(lambda con: con.execute("UPDATE messages SET meta_json='{broken' WHERE id=?", (some_mid,)) and None)
+check("10. nor one whose meta cannot be read", send(quote_of=some_mid) == (409, 0), send.last.text)
+unread = team_people.clean_message(ss.team_message(SID, some_mid), AN, lambda key: "Viết bài", "chu")
+ss._write(lambda con: con.execute("UPDATE messages SET meta_json='[]' WHERE id=?", (some_mid,)) and None)
+unread2 = team_people.clean_message(ss.team_message(SID, some_mid), AN, lambda key: "Viết bài", "chu")
+check("audience: a stored meta that cannot be read hides the answer", unread.get("hidden") is True
+      and unread2.get("hidden") is True and "FOR-AN" not in json.dumps([unread, unread2]), (unread, unread2))
+drop("id=?", some_mid)
+check("10. a quote id no store can hold is a bad request",
+      [send(quote_of=n) for n in (2 ** 63, -1, 0, True)] == [(400, 0)] * 4, send.last.text)
 check("10. quoting that message again is held like the person's own", send(quote_of=quoted_mid, as_job=True) == (409, 0))
 api.teams().remove_person(TID, AN)
 check("10. one person left: a plain quote is still sent", send(quote_of=group_mid) == (200, 1), send.last.text)
@@ -368,6 +400,8 @@ check("10. nobody left: even a plain quote is refused", send(quote_of=group_mid)
 check("10. nobody left: quoting an assistant is as before", send(quote_of=agent_mid) == (200, 1), send.last.text)
 
 solo = new_team("Solo")
+check("10. there, a quoted message that is gone is sent as before",
+      send(solo["team_id"], quote_of=999999, as_job=True) == (200, 1), send.last.text)
 solo_mid, _ = ss.append_team_message(solo["session_id"], "assistant", "A", author_kind="agent", author_ref=KEY)
 check("10. a team that never had a person: a quote changes nothing",
       send(solo["team_id"], quote_of=solo_mid, as_job=True) == (200, 1)

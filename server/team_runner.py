@@ -882,8 +882,9 @@ class TeamRunner:
         """The id of the quoted message when it holds a person's words, 0 when the quote is free (or there is none).
 
         Raises QuoteHeld when those words would become an order: the message is a job, or nobody is left in the team, so
-        its assistants answer with the owner's rights. A quote of a message that is not in this team counts as held. A
-        resend of a stored message is free: it stores and starts nothing."""
+        its assistants answer with the owner's rights. A quote of a message that is not in this team counts as held,
+        unless the team never had a person. An answer only some people may read is never quoted: the whole team would
+        read it. A resend of a stored message is free: it stores and starts nothing."""
         if quote_of is None:
             return 0
         team = self._team(team_id)
@@ -893,6 +894,13 @@ class TeamRunner:
         src = self.sessions.team_message(team["session_id"], int(quote_of))
         if src is not None and src.get("author_kind") not in PERSON_MADE and not src["meta"].get(QUOTES_PERSON):
             return 0
+        if src is None and not self.teams.ever_had_people(team_id):
+            return 0
+        import team_people
+        if src is not None and src.get("author_kind") == GROUP_ANSWER and not team_people.answer_for_everybody(src):
+            raise QuoteHeld(localefmt.chu(
+                "Câu trả lời này chỉ một số người đọc được, không trích vào nhóm được.",
+                "Only some people can read this answer, so it cannot be quoted in the group."))
         if as_job or not self.teams.people(team_id):
             raise QuoteHeld(localefmt.chu(
                 "Trợ lý không nhận lời trích này, vì nó là lời của người trong nhóm hoặc được viết từ lời của họ. "
@@ -1058,8 +1066,9 @@ class TeamRunner:
                     named.append(uid)
         try:
             # Role "member", not "user": every path that reads a chat's messages for a model, learning, recall, a PR
-            # description or an export takes only "user" and "assistant" rows, so a person's words never pass for the
-            # owner's there.
+            # description or an export takes only "user" and "assistant" rows, so a person's message never passes for the
+            # owner's there. The owner's own message can still quote one: a reader that feeds a prompt or leaves the
+            # machine takes `team_messages_after(people=False)` or `sessions.owner_words`.
             mid, created = self.sessions.append_team_message(sid, "member", text, author_kind="member",
                                                              author_ref=user_id, client_msg_id=cmid,
                                                              meta={"people": named} if named else None)

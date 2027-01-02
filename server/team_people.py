@@ -156,13 +156,19 @@ def asker_name(msg: dict, owner_name: str = "") -> str:
     return display_name(uid)
 
 
-def may_read_answer(msg: dict, viewer: str) -> bool:
-    """May `viewer` read this group answer. No `audience`: everybody in the team. Anything that is not a list of ids
-    that names them: no."""
+def answer_for_everybody(msg: dict) -> bool:
+    """May everybody in the team read this group answer: it says who asked and names no `audience`. An answer always
+    stores who asked, so one without it has a meta that could not be read, and is nobody's."""
     meta = msg.get("meta") if isinstance(msg.get("meta"), dict) else {}
-    if "audience" not in meta:
+    return bool(meta.get("asker")) and "audience" not in meta
+
+
+def may_read_answer(msg: dict, viewer: str) -> bool:
+    """May `viewer` read this group answer. An `audience` that is not a list of ids naming them: no."""
+    if answer_for_everybody(msg):
         return True
-    return isinstance(meta["audience"], list) and bool(viewer) and viewer in meta["audience"]
+    meta = msg.get("meta") if isinstance(msg.get("meta"), dict) else {}
+    return isinstance(meta.get("audience"), list) and bool(viewer) and viewer in meta["audience"]
 
 
 def clean_message(msg: Optional[dict], viewer: str, name_of_agent: Optional[Callable[[str], str]] = None,

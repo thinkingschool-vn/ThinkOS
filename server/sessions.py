@@ -191,15 +191,20 @@ TEAM_AUTHOR_KINDS = ("owner", "agent", "system") + PERSON_MADE
 _NOT_PEOPLE = "AND COALESCE(author_kind, '') NOT IN (%s) " % ", ".join("'%s'" % k for k in PERSON_MADE)
 # Meta key of an owner message that quotes a PERSON_MADE message on top: the id of the quoted one.
 QUOTES_PERSON = "quotes_person"
+_QUOTES_SQL = f"meta_json LIKE '%\"{QUOTES_PERSON}\": %' AS {QUOTES_PERSON}"
 
 
 def owner_words(msg: Optional[Dict[str, Any]]) -> str:
     """The text of a team message as a prompt may read it. An owner message that quotes a person's words loses its
-    quoted lines ("> ..."): they are staff words inside a message whose author is the owner."""
+    quote, the first unbroken run of "> " lines (chat-quote.js builds exactly one, after a skill block if there is one):
+    they are staff words inside a message whose author is the owner. A later "> " line is the owner's own and stays."""
     text = str((msg or {}).get("content") or "")
     if not ((msg or {}).get("meta") or {}).get(QUOTES_PERSON):
         return text
-    return "\n".join(line for line in text.split("\n") if not line.startswith(">")).strip()
+    lines = text.split("\n")
+    start = next((i for i, line in enumerate(lines) if line.startswith(">")), len(lines))
+    end = next((i for i in range(start, len(lines)) if not lines[i].startswith(">")), len(lines))
+    return "\n".join(lines[:start] + lines[end:]).strip()
 
 
 _DM_REACTION_SQL = """
@@ -1229,6 +1234,8 @@ class SessionStore:
             d["meta"] = json.loads(raw) if raw else {}
         except Exception:
             d["meta"] = {}
+        if not isinstance(d["meta"], dict):
+            d["meta"] = {}
         # T2: hash nội dung đã lưu (sau khi bỏ khối điều khiển) để giao diện gửi lại `seen_sha` khi thả reaction.
         d["content_sha"] = content_sha(d.get("content"))
         return d
@@ -1561,6 +1568,10 @@ class SessionStore:
         """Một dòng bảng messages -> dict trả ra ngoài (mở gói tool_calls_json). T2: kèm `content_sha` của nội dung đã
         lưu, để giao diện gửi lại (`seen_sha`) khi thả reaction."""
         d = dict(r)
+        if d.pop(QUOTES_PERSON, None):
+            # A team's owner message with a person's words on top: these reads feed the main chat's prompts, voice and
+            # public shares, and none of them knows an author. The Teams page reads `get_team_messages_page`.
+            d["content"] = owner_words({"content": d.get("content"), "meta": {QUOTES_PERSON: True}})
         if "content" in d:
             d["content_sha"] = content_sha(d.get("content"))
         if d.get("tool_calls_json"):
@@ -1890,7 +1901,7 @@ class SessionStore:
 
     def get_messages(self, session_id: str) -> List[Dict[str, Any]]:
         rows = self._read(
-            "SELECT id, role, content, ts, tool_calls_json, "
+            f"SELECT id, role, content, ts, tool_calls_json, {_QUOTES_SQL}, "
             "(SELECT json_object('utterance_id',utterance_id,'message_id',message_id,'response_policy',response_policy,'answer_requested',answer_requested,'state',state) FROM voice_receipts WHERE message_id=messages.id) AS voice_metadata FROM messages "
             "WHERE session_id = ? ORDER BY ts, id",
             (session_id,),
@@ -1945,7 +1956,7 @@ class SessionStore:
         column is not even read then, and the messages carry no `tool_calls` key.
         """
         limit = max(1, int(limit))
-        sql = ("SELECT id, role, content, ts, " + ("tool_calls_json, " if with_tools else "visual_content, ") +
+        sql = (f"SELECT id, role, content, ts, {_QUOTES_SQL}, " + ("tool_calls_json, " if with_tools else "visual_content, ") +
             "(SELECT json_object('utterance_id',utterance_id,'message_id',message_id,'response_policy',response_policy,'answer_requested',answer_requested,'state',state) FROM voice_receipts WHERE message_id=messages.id) AS voice_metadata FROM messages "
                "WHERE session_id = ?")
         params: List[Any] = [session_id]

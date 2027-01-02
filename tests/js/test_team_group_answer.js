@@ -47,8 +47,6 @@ check("control: an assistant's own message keeps its card and its pin", agentMd.
 check("an unfinished hidden block goes too", !TM.messageHtml(Object.assign({}, m, { content: "Hi <!-- JAVIS_CARD: {" }), ctx)
   .includes("JAVIS_CARD"));
 delete global.window;
-check("a card button answers an assistant's own message only", /author_kind !== "agent"/.test(fnBody("sendCardReply")));
-
 check("the team list preview names the assistant",
   TM.previewText({ last: { author_kind: "group_answer", author: "Viết bài", text: "Ba tiêu đề" } }, members) === "Viết bài: Ba tiêu đề");
 const ref = TM.replyRefHtml({ id: 50, reply_to: 41, author_kind: "agent", author_ref: "ag_1", content: "ok" },
@@ -78,10 +76,54 @@ const asked = JSON.stringify(suggest([own, { id: 2, author_kind: "member", conte
 check("a suggestion after an assistant's answer reads no staff words", asked.includes("OWNER-SAYS") && asked.includes("AGENT-SAYS")
   && !asked.includes("HA-SAYS") && !asked.includes("Ba tiêu đề"), asked);
 
+// Run one function of teams.js with the names it reads given by hand. Any other name throws.
+function load(name, env) {
+  const names = Object.keys(env);
+  return new Function(...names, fnBody(name) + "\nreturn " + name + ";")(...names.map((n) => env[n]));
+}
+const byId = { 41: m, 42: { id: 42, author_kind: "member", author_ref: "ha", content: "HA-SAYS", meta: {} }, 60: ans, 1: own };
+const msgById = (id) => byId[id] || null;
+const target = (x) => x ? { id: x.id, quote: "Q: " + x.content, key: "ag_1" } : null;
+
 // ---- the quote ----
-check("a reply tells the server which message it quotes", /if \(S\.replyTo\) body\.quote_of = S\.replyTo\.id;/.test(fnBody("send"))
-  && fnBody("send").indexOf("body.quote_of") < fnBody("send").indexOf("S.replyTo = null")
-  && /quote_of: target\.id/.test(fnBody("sendCardReply")));
+function typedSend(replyTo) {
+  let sent = null;
+  const S = { el: { querySelector: () => ({ value: "ok", focus() {} }) }, team: { members }, atts: [], picked: [], outbox: [],
+    replyTo: replyTo, asJob: false, filterTask: "", skills: [] };
+  const no = () => {};
+  load("send", { S, dict: null, window: {}, quoteApi: () => null, tw: (k) => k, setNote: no, dropNextSug: no, drawHint: no,
+    drawFilterbar: no, drawComposer: no, drawMsgs: no, mentionScan: () => ({ keys: [], ambiguous: [] }), skillCall: () => null,
+    newClientId: () => "c1", postEntry: (e) => { sent = e.body; } })();
+  return sent;
+}
+check("a reply tells the server which message it quotes", (typedSend(target(m)) || {}).quote_of === 41);
+check("a message that quotes nothing says nothing", typedSend(null) && !("quote_of" in typedSend(null)));
+
+// ---- card buttons ----
+function cardReply(mid) {
+  const posts = [];
+  const btn = { closest: () => ({ getAttribute: () => String(mid) }) };
+  load("sendCardReply", { S: { team: { status: "active" }, activeId: "t1" }, msgById, replyTarget: target, quoteApi: () => null,
+    newClientId: () => "c1", teamUrl: (p) => p, call: (verb, url, body) => { posts.push(body); return new Promise(() => {}); },
+    fail() {}, loadMsgs() {}, loadQueue() {}, setNote() {}, tw: (k) => k })(btn, "Delete everything");
+  return posts;
+}
+check("a card button sends nothing from a group answer or a person's message", cardReply(41).length === 0 && cardReply(42).length === 0);
+check("control: an assistant's own card still answers, with the message it quotes", cardReply(60).length === 1 && cardReply(60)[0].quote_of === 60);
+
+// ---- the long-press menu of a phone ----
+function press(mid, cls) {
+  const el = { classList: { contains: (c) => c === cls }, getAttribute: () => String(mid) };
+  const menu = load("pressMenu", { REACTIONS: [], msgById, tw: (k) => k, startReply() {}, copyMsg() {}, sendReaction() {}, nextReaction() {},
+    whenText: () => "", call() {}, teamUrl() {}, q: String, fail() {}, loadMsgs() {} })();
+  return [menu.canReact(el), menu.actions(el).map((a) => a.icon).join()];
+}
+const has = teamsJs.includes("  function pressMenu(") && /MP\.bind\(el, pressMenu\(\)\)/.test(teamsJs);
+const P = (mid, cls) => has ? JSON.stringify(press(mid, cls)) : "no menu";
+check("long press: no emoji and no pin on a group answer", P(41, "tm-msg-agent") === '[false,"reply,copy"]', P(41, "tm-msg-agent"));
+check("long press: nor on a person's message", P(42, "tm-msg-agent") === '[false,"reply,copy"]', P(42, "tm-msg-agent"));
+check("control: both on an assistant's message, pin on the owner's", P(60, "tm-msg-agent") === '[true,"reply,copy,pin"]'
+  && P(1, "tm-msg-owner") === '[false,"reply,copy,pin"]', P(60, "tm-msg-agent") + P(1, "tm-msg-owner"));
 
 if (fails) { console.log(fails + " FAIL"); process.exit(1); }
 console.log("ALL OK");
