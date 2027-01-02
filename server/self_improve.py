@@ -421,6 +421,8 @@ class LoopFeature:
             "origin_chat": str(fm.get("origin_chat") or "").strip(),
             # 0.429.0: the chatbot whose turn created the loop ("" = the owner or Javis Core), for the Tasks page.
             "bot_id": str(fm.get("bot_id", "") or "").strip(),
+            # an assistant that woke by itself made it (self_woken_turn.self_woken).
+            "self_woken": str(fm.get("self_woken", False)).strip().lower() in ("true", "1", "yes", "on"),
             # the Partners-page assistant this loop runs as ("" = Javis), set when a partner chat made it.
             "agent": "" if account else _agent_slug(fm.get("agent", "")),
             "account": account,
@@ -486,6 +488,8 @@ class LoopFeature:
             fm["ambient_mcp"] = True
         if loop.get("bot_id"):   # 0.429.0: keep which chatbot made it across edits and toggles
             fm["bot_id"] = loop["bot_id"]
+        if loop.get("self_woken"):
+            fm["self_woken"] = True
         if loop.get("origin_chat"):
             fm["origin_chat"] = loop["origin_chat"]
         if loop.get("agent"):    # same for the assistant it runs as
@@ -1197,7 +1201,8 @@ class LoopFeature:
                 _turn = turn_context.make("loop", job=self._ledger_job(brain, slug, slot, reason))
                 _turn["brain"] = str(brain or "")   # E4a: usage lines name the brain the loop ran in
                 _turn.update(assistant=loop.get("agent", ""), job_chat=loop.get("owner_chat", ""),
-                             origin_chat=loop.get("origin_chat", ""), by_bot=loop.get("bot_id", ""))
+                             origin_chat=loop.get("origin_chat", ""), by_bot=loop.get("bot_id", ""),
+                             self_woken=bool(loop.get("self_woken")))
                 if loop.get("account"):
                     # C7: an account's loop runs as that account, after the hold check of every round
                     # (open, same account record, level "loop", its own Sub Brain). Held: paused with the
@@ -1631,6 +1636,9 @@ class LoopFeature:
                 "quiet_hours": quiet_hours.strip(), "max_runs_per_day": mr,
                 "owner_chat": (oc or "").strip(), "notify": nf, "body": body,
                 "bot_id": old["bot_id"] if old else "",
+                # The owner rewrote the text: the owner's words again. Saving it unchanged keeps the stamp.
+                "self_woken": bool(old and old.get("self_woken")
+                                   and body.replace("\r\n", "\n").strip() == str(old.get("body") or "").strip()),
                 "agent": old["agent"] if old else "",
                 "origin_chat": old.get("origin_chat", "") if old else "",
                 # C7: an account's loop stays the account's when the owner edits it (it never becomes the owner's).

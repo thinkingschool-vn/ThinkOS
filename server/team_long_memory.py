@@ -21,6 +21,8 @@ import re
 import sys
 from typing import Any, Callable, Optional
 
+from sessions import PERSON_MADE
+
 OPEN_JOBS_LIMIT = 8            # số việc mở tối đa trong khối
 OPEN_JOB_INTENT_CHARS = 300    # yêu cầu gốc của mỗi việc
 CONTRIB_LIMIT = 8              # số người góp tối đa liệt kê
@@ -120,6 +122,8 @@ def unconsumed_feedback_lines(teams, sessions, team: dict, name_of: Callable[[st
     out = []
     for fb in rows[:UNCONSUMED_LIMIT]:
         msg = sessions.team_message(team["session_id"], fb["message_id"])
+        if (msg or {}).get("author_kind") in PERSON_MADE:
+            continue   # its words come from a person of the team
         excerpt = _one_line((msg or {}).get("content"), UNCONSUMED_EXCERPT) if msg else "(tin không còn)"
         who = "bạn" if fb["agent_key"] == agent_key else name_of(fb["agent_key"])
         bits = [f'- [#{fb["message_id"]}] tin của {who}: "{excerpt}"',

@@ -226,6 +226,7 @@ import accounts          # the accounts of this install besides the owner's
 import invites           # one-time links for an account to set its own password (2026-12-20)
 import brain_scope       # records a folder outside the brain list being used as a brain
 import access            # the one question "may this account do this", and the class of every route
+import group_turn        # a turn that answers in a group chat with people
 import member_chat       # the confined chat of a signed-in account that is not the owner
 import member_models     # what each person chose on their Models page (2026-12-27)
 import account_agents       # 2026-12-22: agents and workflows of an account (the agent question)
@@ -326,7 +327,7 @@ import agent_lessons             # T3 phần L: kho bài học có phạm vi (te
 import agent_budget              # T3 phần L: hạn mức lượt tự phát mỗi trợ lý mỗi ngày (agent_daily_calls)
 import agent_review              # T3 phần L: lượt xem xét reaction, tự rà soát có tự áp và quay lại
 import agent_ledger              # T2: sổ lượt chung (trần máy chủ) và lý do thức theo agent
-from sessions import get_store   # kho phiên hội thoại (sqlite + fts5): list/resume/search
+from sessions import GROUP_ANSWER, get_store   # kho phiên hội thoại (sqlite + fts5): list/resume/search
 import compaction   # nén hội thoại dài cho engine API (tóm tắt phần cũ thay vì cắt bỏ)
 import lenh_he_thong   # lõi dùng chung của lệnh "/" hệ thống (web + Telegram): /plan /compact /usage...
 from chat_runtime import ChatRuntime
@@ -6051,10 +6052,14 @@ def _bot_turn_scope(brain, chat_id):
         _AGY_BOT_TURN.reset(token)
 
 
+def _agy_bot_cwd_path(tag) -> Path:
+    return Path(cfgmod.STATE_DIR) / "agy_bot_cwd" / hashlib.sha1(str(tag).encode("utf-8")).hexdigest()[:12]
+
+
 def _agy_bot_cwd(tag) -> str:
     """An empty folder of its own for one bot chat's Antigravity turn, emptied before each turn: no brain, no
     `.agents` config, nothing a native step could read. Stable per chat, so agy does not collect a workspace per turn."""
-    p = Path(cfgmod.STATE_DIR) / "agy_bot_cwd" / hashlib.sha1(str(tag).encode("utf-8")).hexdigest()[:12]
+    p = _agy_bot_cwd_path(tag)
     try:
         if p.exists():
             shutil.rmtree(p, ignore_errors=True)
@@ -6578,6 +6583,20 @@ def _without_claude_settings(cli):
     return cli
 
 
+def _without_claude_tools(cli):
+    """Take every built-in tool of Claude Code out of this run (`--tools=`), those that never ask for permission too: a
+    turn in a group chat with people has the hub's list and nothing beside it. A Claude Code too old for the flag does
+    not start, so the turn fails closed. Wrapped from outside, as `_without_claude_settings`."""
+    orig = cli._options
+
+    def _options(*a, **k):
+        o = orig(*a, **k)
+        o.tools = []
+        return o
+    cli._options = _options
+    return cli
+
+
 def _claude_sub_stream_tools(model, messages, reasoning="off", *, brain=None, tag="bot",
                             mode="full", turn_key=None):
     """Gói Claude Code CÓ tool, cho bot chuyên trách - thay `anthropic_chat_with_mcp(oauth_token=)`.
@@ -6619,11 +6638,15 @@ def _claude_sub_stream_tools(model, messages, reasoning="off", *, brain=None, ta
     hidden = mcp_hub.hidden_tools(account) if account else mcp_hub.OWNER_ONLY_TOOLS
     cli.disallowed_tools = (list(BOT_CAM_NATIVE) + ["Skill", "SlashCommand"]
                             + [f"mcp__javis__{t}" for t in sorted(hidden)])
-    if account:
+    in_group = group_turn.current() is not None
+    if account or in_group:
         # 2026-12-22: a person's turn runs on a Claude account that person may use (ai_accounts.py), not always on
-        # account 1; its wrapper goes on before the one that drops settings.
+        # account 1; its wrapper goes on before the one that drops settings. The owner asking in a group: the account
+        # the owner's own chat would take now.
         _plan_account_apply(cli, "anthropic-cli")
     _without_claude_settings(cli)
+    if in_group:
+        _without_claude_tools(cli)
     stream = _claude_sub_doc(cli, _claude_kem_anh(messages, _cli_do_sau(cli, reasoning, prompt)), model)
     return _drop_file_after(stream, cli.mcp_config) if turn_key else stream
 
@@ -27012,23 +27035,63 @@ async def _bridge_chat_socket(ws):
 # ---- the chat of a signed-in account that is not the owner (member_chat.py) ----
 # Turns running for such accounts: chat session id -> {"user", "task", "tag", "text"}. Kept apart from _CHAT_RUNTIME,
 # which shows every running turn to every socket of the owner's chat: an account must never see the owner's turns, and
-# the owner's pages never see these.
+# the owner's pages never see these. The answers of group chats (group_queue.py) hold their place here too, the owner's
+# as well, under a key that starts with "group:": they count for their asker, and are no chat (`_group_turn_key`).
 _MEMBER_RUNNING: dict = {}
+# The GroupQueue once there is one: told when a private chat ends (a place is free) and when an account is closed.
+_GROUP_QUEUE: list = []
 # The open chat sockets of each such account: account id -> {socket id: send function}. A turn's frames go to every tab
 # of its account, so a page that reconnects mid-turn still gets the rest.
 _MEMBER_SOCKETS: dict = {}
+
+
+def _group_turn_key(key) -> bool:
+    return str(key).startswith("group:")
+
+
+def _group_running(user_id) -> int:
+    """GroupQueue `running`: how many turns this person has at once, private chats and group answers together. For the
+    owner only group answers: the owner's own chats are not kept here and have no such limit."""
+    return sum(1 for e in list(_MEMBER_RUNNING.values()) if e["user"] == user_id)
+
+
+def _group_hold(key, entry) -> None:
+    _MEMBER_RUNNING[key] = entry
+
+
+def _group_release(key) -> None:
+    """The queue looks for the next one by itself after this."""
+    _MEMBER_RUNNING.pop(key, None)
+
+
+def _group_queue_made(queue) -> None:
+    """TeamApiDeps `group_made`."""
+    _GROUP_QUEUE[:] = [queue]
+
+
+def _member_turn_over(conv_sid) -> None:
+    """A private chat turn gives its place back: a group answer of that person may have waited for it."""
+    _MEMBER_RUNNING.pop(conv_sid, None)
+    for queue in _GROUP_QUEUE:
+        queue.pump()
 
 
 def _member_account_closed(user_id) -> None:
     """accounts.on_closed: an account was locked or removed. Stop its running chat turns now (2026-12-17): the engine
     process by tag, and the dashboard turn's own task. A channel turn (D6) runs inside the channel's handler, so only
     its engine is stopped there, and the hub refuses its next read anyway (mcp_hub._account_read_closed). Safe from
-    any thread: the work is handed to the server's loop."""
+    any thread: the work is handed to the server's loop. Its answers in group chats stop too, the waiting ones are
+    dropped."""
     uid = identity.clean_user_id(user_id)
     if not uid:
         return
 
     def stop_turns():
+        for queue in _GROUP_QUEUE:
+            try:
+                queue.drop_person(uid)      # first: it says why, before the engine below ends
+            except Exception as e:  # noqa: BLE001
+                print(f"[group queue] stop {uid}: {type(e).__name__}", file=sys.stderr)
         for ent in [e for e in list(_MEMBER_RUNNING.values()) if e.get("user") == uid]:
             try:
                 cancel_all(ent.get("tag"))
@@ -27556,6 +27619,13 @@ async def _account_background_stream(user_id, root, prompt, *, mode="suggest", t
 account_background.set_runner(_account_background_stream)
 
 
+def _member_lang(uid, text):
+    """The language an account's turn answers `text` in: what the text asks for, else the account's own."""
+    member_ui = (user_prefs.get(uid).get("ui_lang") or accounts.default_language(uid)
+                 or localefmt.ngon_ngu_giao_dien())
+    return lang_mod.resolve(turn_text=_lang_turn_text(text), reply_pref=member_ui, ui_lang=member_ui)
+
+
 async def _member_answer(principal, conv_sid, text, root, user_mid, tag, prov, api_key, api_model, mcfg, *,
                          channel="dashboard", chat_id="", on_event=None) -> tuple:
     """The engine run of one turn of an account that is not the owner: (answer, shown, actual_model, errors). Only hub
@@ -27584,11 +27654,7 @@ async def _member_answer(principal, conv_sid, text, root, user_mid, tag, prov, a
 
     try:
         meter = await _member_meter(uid, prov, lambda: _billed_model(prov, actual_model or api_model))
-        lc = cfgmod.read_settings().get("locale") or {}
-        prefs = await asyncio.to_thread(user_prefs.get, uid)
-        member_ui = (prefs.get("ui_lang") or await asyncio.to_thread(accounts.default_language, uid)
-                     or localefmt.ngon_ngu_giao_dien())
-        lang = lang_mod.resolve(turn_text=_lang_turn_text(text), reply_pref=member_ui, ui_lang=member_ui)
+        lang = await asyncio.to_thread(_member_lang, uid, text)
         writable = bool(turn["brain_name"]) and await asyncio.to_thread(access.brain_writable, uid, turn["brain_name"])
         sysprompt = member_chat.HEAD + member_chat.write_note(writable) + await asyncio.to_thread(
             build_system_prompt, root, lang=lang, session_id=conv_sid, personal=False)
@@ -27718,6 +27784,233 @@ def _member_partner(uid, conv_sid, root):
         return None
 
 
+def _group_engine(uid) -> tuple:
+    """(model settings, provider, key, model, why not) of a group answer: the asker's own pick, as their private chat
+    makes it. Blocking: call it in a thread."""
+    settings = cfgmod.read_settings()
+    if uid != identity.OWNER_ID:
+        mcfg, prov, _kind, key, model, why = _member_engine(uid, settings)
+        if not why and prov == "antigravity-cli":
+            why = localefmt.chu("Antigravity chưa trả lời được trong nhóm. Chọn model khác ở trang Models của bạn.",
+                                "Antigravity cannot answer in a group yet. Pick another model on your Models page.")
+        return mcfg, prov, key, model, why
+    with ai_accounts.acting_as(uid):
+        mcfg = settings.get("model") or {}
+        prov, kind, key, model = _chat_provider(mcfg)
+        return mcfg, prov, key, model, _member_account_refusal(mcfg, prov) or member_chat.engine_refusal(prov, kind, key)
+
+
+def _group_root(uid, brain) -> str:
+    """The folder of the group's brain, "" when the asker may not open it or it is gone: never the default brain in its
+    place (`_member_brain`)."""
+    if uid != identity.OWNER_ID:
+        return _member_brain(uid, brain)[0]
+    raw = str(brain or "").strip() or "brain"
+    return _brain_root(raw) if raw == "brain" or _BRAIN_IS_DIR.get(raw) else ""
+
+
+def _group_member_agent(uid, brain, slug) -> bool:
+    """TeamApiDeps `member_agent`: may this person use the assistant `slug` of a group's brain. Blocking."""
+    root = _member_brain(uid, brain)[0]
+    return bool(root) and not account_agents.is_core(slug) and account_agents.allowed_in(
+        uid, account_agents.AGENT, account_agents.USE, root, slug)
+
+
+def _group_author(team, msg) -> str:
+    """The name a group message is quoted under."""
+    kind, ref = msg.get("author_kind"), str(msg.get("author_ref") or "")
+    if kind == "member":
+        return team_people.display_name(ref)
+    if kind == "owner":
+        return _group_asker(identity.OWNER_ID)
+    if kind in ("agent", GROUP_ANSWER) and ref:
+        return _TEAM_API.runner()._name(team, ref)
+    return "ThinkOS"
+
+
+def _group_asker(uid) -> str:
+    if uid != identity.OWNER_ID:
+        return team_people.display_name(uid)
+    return str((cfgmod.read_settings().get("auth") or {}).get("username") or "")[:80] or localefmt.chu("Chủ team", "Owner")
+
+
+def _group_ready(ask, uid) -> dict:
+    """What a group answer starts from, or {"why": a reason code}. In doubt, no. Blocking: call it in a thread.
+
+    Who is present is asked before anything is read: somebody who comes in between is then not among those the answer
+    was made for, whatever it read."""
+    team = ask.team if isinstance(ask.team, dict) else {}
+    team_id = str(team.get("team_id") or "")
+    present = group_turn.present(team_id)
+    if present is None or not uid or (uid != identity.OWNER_ID and not (uid in present and access.account_open(uid))):
+        return {"why": "access"}
+    root = _group_root(uid, team.get("brain_id"))
+    if not root:
+        return {"why": "access"}
+    # The assistant's file in the group's own brain. One a Sub Brain takes from its main brain is not read here.
+    if (account_agents.is_core(ask.slug) or account_agents.live_file(root, account_agents.AGENT, ask.slug) is None
+            or not account_agents.allowed_in(uid, account_agents.AGENT, account_agents.USE, root, ask.slug)):
+        return {"why": "agent_gone"}
+    since = _TEAM_API.teams().latest_join(team_id)
+    chat = get_store()
+    asked = chat.team_message(team["session_id"], ask.message_id)
+    rows = chat.get_team_messages_page(team["session_id"], 200, (asked["ts"], asked["id"]) if asked else None,
+                                       since_ts=since)["messages"]
+    quoted, restricted = group_turn.history(rows, question_id=ask.message_id, since=since, present=present,
+                                            name_of=lambda m: _group_author(team, m))
+    return {"why": "", "root": root, "present": tuple(present), "quoted": quoted, "restricted": restricted,
+            "asker": _group_asker(uid)}
+
+
+def _group_sysprompt(ask, uid, root) -> str:
+    """The system prompt of a group answer, "" when the assistant is gone. Call it with the turn bound: a group turn
+    reads nothing of a main brain."""
+    if account_agents.live_file(root, account_agents.AGENT, ask.slug) is None:
+        return ""
+    persona = account_agents.persona_block(root, ask.slug)
+    if not persona:
+        return ""
+    if uid == identity.OWNER_ID:
+        lang = lang_mod.resolve(turn_text=_lang_turn_text(ask.text), reply_pref=localefmt.output_language(),
+                                ui_lang=localefmt.ngon_ngu_giao_dien())
+    else:
+        lang = _member_lang(uid, ask.text)
+    # No session id: the files attached to the group are not read.
+    return (group_turn.HEAD + build_system_prompt(root, lang=lang, personal=False, session_id="") + "\n\n" + persona)
+
+
+def _group_engine_failed(uid, prov, error) -> str:
+    """Log a failed group answer and return what the asker may read of it: the error for the owner, nothing for staff.
+    The log gets the HTTP status only: an engine's error can quote the request, which holds people's messages."""
+    status = re.search(r"\b[45]\d\d\b", error)
+    print(f"[group answer] {prov}: no answer" + (f", HTTP {status.group()}" if status else "")
+          + ("" if error else ", empty"), file=sys.stderr)
+    return error[:300] if uid == identity.OWNER_ID else ""
+
+
+async def _group_answer(ask: "group_turn.GroupAsk") -> "group_turn.GroupResult":
+    """One assistant's answer in a group chat with people, whoever asks, the owner included. It runs on the asker's
+    account, model and daily limit (the owner: the owner's model, no limit), in a turn marked as the group's, so the hub
+    gives it reads only and only what everybody present holds (group_turn.py).
+
+    Nothing is stored and nothing is streamed: the caller posts the text after `group_turn.verdict`. A turn that fails,
+    runs out of its limit or is stopped gives no half answer; what it used is still billed. Cancelled, it ends the engine
+    and raises; nothing else is raised. The turn's key and its record of used connections end with it
+    (`GroupResult.used` keeps a copy)."""
+    try:
+        return await _group_run(ask)
+    except ai_accounts.NoAccount as e:
+        return group_turn.GroupResult(False, reason="engine", detail=str(e))
+    except Exception as e:  # noqa: BLE001 - a broken turn is a failed answer; the text of the error may quote messages
+        print(f"[group answer] {type(e).__name__}", file=sys.stderr)
+        return group_turn.GroupResult(False, reason="engine")
+
+
+_GROUP_CLOSE_S = 20      # how long the engine of a group answer may take to end; under group_queue.CANCEL_WAIT_S
+
+
+async def _group_run(ask) -> "group_turn.GroupResult":
+    """The turn of `_group_answer`, which turns what it raises into a failed answer."""
+    Result = group_turn.GroupResult
+    uid = identity.clean_user_id(ask.asker)
+    ready = await asyncio.to_thread(_group_ready, ask, uid)
+    if ready["why"]:
+        return Result(False, reason=ready["why"])
+    mcfg, prov, api_key, api_model, why = await asyncio.to_thread(_group_engine, uid)
+    if why:
+        return Result(False, reason="engine", detail=why, engine=prov)
+    why = await asyncio.to_thread(account_spend.refusal, uid, prov, api_model)
+    if why:
+        return Result(False, reason="limit", detail=str(why), engine=prov, model=api_model or "")
+    root, team_id, text_only = ready["root"], ask.team["team_id"], prov in group_turn.TEXT_ONLY
+    # `team`: the channel whose turns start no work of their own. No session id: to the hub that means a private chat.
+    turn = turn_context.make("team", chat_type="group", chat_id=team_id, la_chu=False, provider=prov)
+    identity.stamp_turn(turn, identity.user(uid, "system"), root)
+    turn["brain_name"] = await asyncio.to_thread(_member_brain_name, root)
+    group_turn.mark(turn, team_id, ask.answer_id)
+    install_ping.poke("activity")
+    token = turn_context.bind(turn)
+    acc_token = ai_accounts.track() if uid != identity.OWNER_ID else None
+    answer, error, limit, actual_model, stream, meter = "", None, "", "", None, None
+    try:
+        if acc_token is not None:
+            _member_note_account(mcfg, prov, api_key)
+        meter = await _member_meter(uid, prov, lambda: _billed_model(prov, actual_model or api_model))
+        sysprompt = await asyncio.to_thread(_group_sysprompt, ask, uid, root)
+        if not sysprompt:
+            return Result(False, reason="agent_gone", engine=prov)
+        question = group_turn.prompt(ready["quoted"], ready["asker"], ask.text)
+        if text_only:
+            question = plain_prompt.plain(question)      # no `@path` a CLI could open by itself
+        tools, route = ([], {}) if text_only else await mcp_hub.discover_all(group_turn.MODE, vault_root=root,
+                                                                               for_bot=True)
+        # engine_grant="": the tools an account was given for its private chats (engine_grants.py) do not count here.
+        stream = _member_stream(prov, api_key, api_model,
+                                [{"role": "system", "content": sysprompt}, {"role": "user", "content": question}],
+                                _chat_reasoning(mcfg, prov), tools, route, root, ask.tag, engine_grant="",
+                                mode=group_turn.MODE)
+        async for ev in stream:
+            et = ev.get("type")
+            if et == "text" and ev.get("content"):
+                answer += ev["content"]
+            elif et == "meta":
+                actual_model = ev.get("model") or actual_model
+            elif et == "usage":
+                usage_store.record(prov, _billed_model(prov, actual_model or api_model), ev.get("input", 0),
+                                   ev.get("output", 0), ev.get("cost"), account=ev.get("account"))
+            elif et == "spend_stop":
+                limit = str(ev.get("content") or "") or group_turn.reason_text("limit")
+            elif et in ("error", "limit_exceeded"):
+                error = error or str(ev.get("content") or ev.get("message") or et)
+        used = tuple(group_turn.used(ask.answer_id))
+    finally:
+        if meter is not None:
+            round_meter.reset(meter)        # before anything awaits, as in `_member_answer`
+        try:
+            if stream is not None:
+                # Ends the engine now (and removes Claude Code's config of this turn). One that hangs is cancelled after
+                # a while. Most then end, and the key below with them; one that ignores that too keeps this turn and its
+                # key until it ends by itself (GroupQueue leaves it behind). A timer and not wait_for, which would close
+                # the stream in another task.
+                late = asyncio.get_running_loop().call_later(_GROUP_CLOSE_S, asyncio.current_task().cancel)
+                try:
+                    await stream.aclose()
+                finally:
+                    late.cancel()
+        except Exception:  # noqa: BLE001
+            pass
+        finally:                            # a second Stop during that wait must not leave the key alive
+            if acc_token is not None:
+                ai_accounts.untrack(acc_token)
+            turn_context.reset(token)
+            group_turn.forget(ask.answer_id)
+            if text_only:                   # the tag is this answer's own, so its empty folder is never used again
+                for tag in (ask.tag, "grok-member:" + ask.tag):
+                    shutil.rmtree(_agy_bot_cwd_path(tag), ignore_errors=True)
+    made = {"engine": prov, "model": actual_model or api_model or "", "text_only": text_only}
+    if limit:
+        return Result(False, reason="limit", detail=limit, **made)
+    answer = answer.strip()
+    # A plan CLI can give "out of quota" as its answer: that is about the plan of the install, not for the group.
+    if error is None and prov in member_chat.PLAN_ENGINES and _het_luot_ap_dao(answer):
+        error = answer
+    if error is not None or not answer:
+        return Result(False, reason="engine", detail=_group_engine_failed(uid, prov, error or ""), **made)
+    return Result(True, text=answer, present_then=ready["present"], history_read=bool(ready["quoted"]),
+                  restricted_read=ready["restricted"], used=used, **made)
+
+
+def _group_present(team_id):
+    """The people who may enter this team chat right now (group_turn.present), None when there is no such team."""
+    team = _TEAM_API.teams().get(team_id) if _TEAM_API.exists() else None
+    if not team:
+        return None
+    return [p["user_id"] for p in _TEAM_API.teams().people(team_id) if _TEAM_API.may_enter(p["user_id"], team)]
+
+
+group_turn.set_present(_group_present)
+
+
 async def _member_turn(principal, conv_sid, text, root, user_mid, tag, prov, api_key, api_model, mcfg) -> None:
     """One dashboard turn of an account that is not the owner (`_member_answer`), streamed to its pages."""
     uid = principal.user_id
@@ -27813,19 +28106,19 @@ async def _member_message(principal, payload, reply) -> None:
     # Its own delete (POST /me/sessions/{id}/delete) may have run since the chat was read above: now that the turn holds
     # its entry, a delete refuses, so asking once more closes the gap (2026-12-17).
     if row and not await asyncio.to_thread(store.get_session, conv_sid):
-        _MEMBER_RUNNING.pop(conv_sid, None)
+        _member_turn_over(conv_sid)
         return await refuse(conv_sid, localefmt.chu("Cuộc trò chuyện này vừa bị xoá. Mở một cuộc trò chuyện mới.",
                                                     "This chat was just deleted. Start a new chat."))
     try:
         user_mid = await asyncio.to_thread(store.append_message, conv_sid, "user", text, client_msg_id=cmid or None)
     except BaseException:
-        _MEMBER_RUNNING.pop(conv_sid, None)
+        _member_turn_over(conv_sid)
         raise
     await reply({"type": "chat_ack", "session_id": conv_sid, "client_msg_id": cmid, "dup": False})
     task = asyncio.ensure_future(_member_turn(principal, conv_sid, text, root, user_mid, tag, prov, api_key,
                                               api_model, mcfg))
     _MEMBER_RUNNING[conv_sid]["task"] = task
-    task.add_done_callback(lambda _t, sid=conv_sid: _MEMBER_RUNNING.pop(sid, None))
+    task.add_done_callback(lambda _t, sid=conv_sid: _member_turn_over(sid))
 
 
 @app.get("/ui/page-slots")
@@ -28583,7 +28876,7 @@ async def _member_chat_socket(ws, principal) -> None:
     try:
         await reply({"type": "hello", "stop_tag": f"member:{sock_id[:8]}", "capabilities": [],
                      "running": [{"session_id": sid, "text": e["text"]} for sid, e in list(_MEMBER_RUNNING.items())
-                                 if e["user"] == uid],
+                                 if e["user"] == uid and not _group_turn_key(sid)],
                      "resumes": []})
         while True:
             raw = await ws.receive_text()
@@ -28607,7 +28900,8 @@ async def _member_chat_socket(ws, principal) -> None:
                     continue
                 if action == "stop":
                     ent = _MEMBER_RUNNING.get(str(payload.get("session_id") or ""))
-                    if ent is not None and ent["user"] == uid:
+                    if (ent is not None and ent["user"] == uid
+                            and not _group_turn_key(payload.get("session_id"))):    # those: GroupQueue.stop
                         cancel_all(ent["tag"])
                         if ent["task"] is not None:
                             ent["task"].cancel()
@@ -38411,7 +38705,7 @@ async def _member_channel_turn(user_id, channel, chat, text) -> str:
         await asyncio.to_thread(store.append_message, conv_sid, "assistant", answer)
         return answer
     finally:
-        _MEMBER_RUNNING.pop(conv_sid, None)
+        _member_turn_over(conv_sid)
 
 
 def _tg_member_chat(chat) -> bool:
@@ -40645,13 +40939,14 @@ async def _github_notify(sid: str, text: str, ok: bool):
 github_work.configure(notify=_github_notify)
 
 
-async def _github_start_turn(sid: str, text: str) -> bool:
+async def _github_start_turn(sid: str, text: str, by: str = github_work.AUTO) -> bool:
     """A fix round (0.364.0) runs as the next turn of the same chat: same worktree, same engine. It goes through
     the follow-up opener the chat's WebSocket handler left in `_NOI_TIEP_WEB` (it waits for the chat to be idle).
-    False when this process has none for the chat (after a restart): github_work then asks the person instead."""
+    False when this process has none for the chat (after a restart): github_work then asks the person instead. `by`:
+    who asked, github_work.OWNER or AUTO; only a team chat tells them apart."""
     team = await asyncio.to_thread(_github_team, str(sid or ""))
     if team is not None:
-        return await _github_team_fix(team, text)
+        return await _github_team_fix(team, text, by)
     runner = _NOI_TIEP_WEB.get(str(sid or ""))
     if runner is None:
         return False
@@ -40661,24 +40956,37 @@ async def _github_start_turn(sid: str, text: str) -> bool:
     return True
 
 
-async def _github_team_fix(team: dict, text: str) -> bool:
-    """A fix round of a team chat's repo (0.449.0) is handed to the team as a job, like the owner assigning it: the
-    leader plans, a member fixes in the same worktree, and the job's end pushes again (`_team_job_done`). The same
-    round text never makes a second job (client_msg_id from its hash). False when the team cannot take a job."""
+async def _github_team_fix(team: dict, text: str, by: str = github_work.AUTO) -> bool:
+    """A turn of a team chat's repo (0.449.0) is handed to the team as a job, like the owner assigning it: the leader
+    plans, a member fixes in the same worktree, and the job's end pushes again (`_team_job_done`). The same text never
+    makes a second job (client_msg_id from its hash).
+
+    With people in the team only the owner gives jobs: what the owner asked for (`by` OWNER: their next job, their click
+    on "Fix them") goes through, a round opened on its own does not. Raises github_work.TurnRefused with the reason."""
     if team.get("status") == "archived":
-        return False
+        raise github_work.TurnRefused(localefmt.chu("Nhóm đã lưu trữ.", "The team is archived."))
     cmid = "github:" + hashlib.sha256(str(text or "").encode("utf-8")).hexdigest()[:24]
 
     def _submit():
-        return _TEAM_API.runner().submit(team["team_id"], text, as_job=True, client_msg_id=cmid,
-                                         via={"correlation_id": cmid, "kenh": "github"})
+        runner = _TEAM_API.runner()
+        with runner.accept_lock:
+            held = "" if by == github_work.OWNER else runner.people_refusal(
+                team["team_id"], "Nhóm đang có người nên vòng sửa không tự chạy. Bạn hãy giao nó thành việc trong nhóm.",
+                "There are people in this group, so the fix round does not start by itself. Give it to the group as a "
+                "job.")
+            if held:
+                raise github_work.TurnRefused(held)
+            return runner.submit(team["team_id"], text, as_job=True, client_msg_id=cmid,
+                                 via={"correlation_id": cmid, "kenh": "github"})
     try:
         sub = await asyncio.to_thread(_submit)
-    except Exception as e:  # noqa: BLE001 - github_work then asks the person instead
+    except github_work.TurnRefused:
+        raise
+    except Exception as e:  # noqa: BLE001 - the log keeps the cause, the chat a sentence
         print(f"[team github fix] {type(e).__name__}: {e}", file=sys.stderr)
-        return False
+        sub = {}
     if not sub.get("task_id"):
-        return False
+        raise github_work.TurnRefused(localefmt.chu("Chưa giao được việc cho nhóm.", "The group did not take the job."))
     if sub.get("created"):
         _TEAM_API.kick()
     return True
@@ -40688,12 +40996,17 @@ def _github_session_info(sid: str) -> dict:
     """Title, the person's latest request, and the engine/model a chat runs on, for the PR, the review and metrics.
 
     `task` is the latest message the PERSON wrote (not a fix round Javis opened): a chat can hold several jobs, and
-    the chat title only describes the first one."""
+    the chat title only describes the first one. In a team chat it is the owner's latest message without the words of a
+    person it quotes: this text leaves the machine in the pull request and feeds the review prompt."""
     store = get_store()
     row = store.get_session(sid) or {}
     task = ""
     try:
-        for m in reversed(store.get_messages(sid) or []):
+        if str(row.get("channel") or "").startswith("team:"):
+            rows = store.team_messages_after(sid, 0, store.count_messages(sid), people=False)
+        else:
+            rows = store.get_messages(sid)
+        for m in reversed(rows or []):
             if m.get("role") != "user":
                 continue
             text = chat_recall.strip_block(str(m.get("content") or "")).strip()
@@ -40795,7 +41108,13 @@ def _github_reviewers() -> list:
     return out
 
 
-github_work.configure(start_turn=_github_start_turn, session_info=_github_session_info,
+def _github_chat_open(sid: str) -> bool:
+    """False for the chat of an archived team: it takes no turn until the owner opens it again."""
+    team = _github_team(sid)
+    return team is None or team.get("status") != "archived"
+
+
+github_work.configure(start_turn=_github_start_turn, session_info=_github_session_info, chat_open=_github_chat_open,
                       review=_github_review_ask, reviewers=_github_reviewers, reviewer_label=_github_reviewer_label,
                       brain_root=lambda b: str(_brain_root(b)))
 github_routes._DEPS.busy_jobs = github_work.busy_jobs
@@ -41724,6 +42043,7 @@ resonance_api.register_a5(app, _RESONANCE_API_DEPS)
 
 
 # ── Nhóm chat team (T1, spec docs/superpowers/specs/2026-10-13-team-chat-design.md) ──
+import team_people  # noqa: E402   names of people in a team chat
 import team_api  # noqa: E402
 import team_runner  # noqa: E402
 import team_engine  # noqa: E402
@@ -42798,7 +43118,7 @@ def _agent_judge_build():
             # Cửa sổ quan sát 6.4 KHÔNG mở cho dịch ngưỡng do nhãn của chủ ("Đáng lẽ nên nói" / "Nên im"): đó là chủ dạy
             # trực tiếp, không được tự quay lại (8.3: không đè thiết lập chủ đang giữ). Thay đổi do tự rà soát (offset_set,
             # eagerness_set) thì phần L tự ghi cửa sổ của mình (agent_review), nên ở đây không ghi lần hai.
-            policy_change=_judge_policy_change_noop))
+            policy_change=_judge_policy_change_noop, quiet=lambda ctx: _pulse_quiet(ctx)))
         _register_judge_view_part()
         _wire_judge_with_pulse()
         # Công bố SAU khi đã đăng ký người gửi và mục hiển thị: luồng khác thấy bộ phán xử thì nó đã nối đủ.
@@ -43192,7 +43512,9 @@ _TEAM_API = team_api.register(app, team_api.TeamApiDeps(
     work_dir=lambda team: coding_store.cwd_cua_phien(team.get("session_id") or "") if team.get("session_id") else "",
     report=_notify_owner, job_done=_team_job_done, skill_block=_team_skill_block,
     member_brain=lambda uid, brain_id: _member_brain(uid, brain_id)[1],
-    member_publish=lambda uid, frame: _member_send(uid, frame), member_notify=_team_person_notify))
+    member_publish=lambda uid, frame: _member_send(uid, frame), member_notify=_team_person_notify,
+    group_answer=_group_answer, group_running=_group_running, group_hold=_group_hold, group_release=_group_release,
+    group_made=_group_queue_made, member_agent=_group_member_agent))
 
 
 async def _team_people_fan_out(ev):
@@ -44008,11 +44330,17 @@ def _pulse_team(ctx):
     return _TEAM_API.teams().get(str(ctx)[len("team:"):])
 
 
+def _pulse_quiet(ctx):
+    """People are in the team of this context (or it cannot be told): no pulse, no lesson message, no job of its own."""
+    return _TEAM_API.exists() and _TEAM_API.runner().quiet_context(ctx)
+
+
 def _pulse_team_live(key, ctx):
     """Nhóm của ngữ cảnh CHỈ khi nhóm đang hoạt động và `key` là thành viên đang tham gia (review T3 P P2-1). Mọi đường đăng
-    tin hay xếp việc tự phát vào nhóm (nhịp, phán xử, học) đi qua đây: rời nhóm, nhóm tạm dừng hay lưu trữ thì không đăng."""
+    tin hay xếp việc tự phát vào nhóm (nhịp, phán xử, học) đi qua đây: rời nhóm, nhóm tạm dừng hay lưu trữ thì không đăng.
+    A team with people in it is not live either: an assistant says nothing there by itself."""
     team = _pulse_team(ctx)
-    if team is None or team.get("status") != "active":
+    if team is None or team.get("status") != "active" or _pulse_quiet(ctx):
         return None
     try:
         return team if _TEAM_API.teams().is_active_member(team["team_id"], key) else None
@@ -44028,7 +44356,8 @@ def _pulse_contexts(key):
         for t in teams.teams_of_agent(key):
             tid = t["team_id"] if isinstance(t, dict) else str(t)
             team = teams.get(tid)
-            if team and team.get("status") == "active" and teams.is_active_member(tid, key):
+            if (team and team.get("status") == "active" and teams.is_active_member(tid, key)
+                    and not _pulse_quiet(f"team:{tid}")):
                 out.append(f"team:{tid}")
     return out
 
@@ -44161,7 +44490,16 @@ def _pulse_engine_for(key, ctx, purpose):
     provider, model, execute = _team_engine_for({"brain_id": _pulse_brain_of(key), "team_id": team_id}, key, purpose)
 
     async def run(req):
-        body = {**req, "team_id": team_id, "task_id": None, "purpose": purpose}
+        started = req.get("engine_started")
+
+        async def engine_started(*marks):
+            # Right before the model call: somebody may have come into the team since this wake began.
+            if await asyncio.to_thread(_pulse_quiet, ctx):
+                raise RuntimeError("people are in this team")
+            if started is not None:
+                await started(*marks)
+
+        body = {**req, "team_id": team_id, "task_id": None, "purpose": purpose, "engine_started": engine_started}
         if not req.get("tool_turn"):
             return await execute(body)
         # Lượt có công cụ của Auto toàn quyền (2026-11-14): lượt nền chủ đã cho phép khi bật Auto, như nhắc hẹn hay việc
@@ -44201,6 +44539,11 @@ def _pulse_on_loop(coro):
 
 
 def _pulse_enqueue(key, ctx, item, src):
+    with _TEAM_API.guard():   # people are added under this lock: nobody comes in between the check and the job
+        return _pulse_enqueue_locked(key, ctx, item, src)
+
+
+def _pulse_enqueue_locked(key, ctx, item, src):
     team = _pulse_team_live(key, ctx)
     if team is None:
         return None
@@ -44237,11 +44580,12 @@ def _pulse_dm_session(key):
 def _pulse_post(key, ctx, text, meta):
     ss = get_store()
     if str(ctx).startswith("team:"):
-        team = _pulse_team_live(key, ctx)
-        if team is None:
-            return None
-        mid, _ = ss.append_team_message(team["session_id"], "assistant", text, author_kind="agent", author_ref=key,
-                                        meta=meta)
+        with _TEAM_API.guard():   # people are added under this lock: nobody comes in between the check and the post
+            team = _pulse_team_live(key, ctx)
+            if team is None:
+                return None
+            mid, _ = ss.append_team_message(team["session_id"], "assistant", text, author_kind="agent", author_ref=key,
+                                            meta=meta)
         msg = ss.team_message(team["session_id"], mid)
         _pulse_on_loop(_CHAT_RUNTIME.publish({"type": "team_message", "team_id": team["team_id"], "message": msg}))
         _pulse_on_loop(_team_people_fan_out({"type": "team_message", "team_id": team["team_id"], "message": msg}))
@@ -44638,15 +44982,16 @@ def _learn_send(key, ctx, text, meta):
     """Tin MỚI của lượt xem xét reaction (`ask_back`/`revise`), sau khi bộ phán xử nói `speak`. Nhóm: tin của trợ lý trả
     lời tin bị phản hồi. Chat riêng: tin của trợ lý trong phiên chat riêng của nó (như tin chủ động của nhịp)."""
     if str(ctx).startswith("team:"):
-        team = _pulse_team_live(key, ctx)
-        if team is None:
-            return None   # rời nhóm, nhóm tạm dừng hay lưu trữ: không đăng (review T3 P P2-1)
         ss = get_store()
-        mid, _ = ss.append_team_message(team["session_id"], "assistant", text, author_kind="agent", author_ref=key,
-                                        reply_to=meta.get("reply_to"),
-                                        meta={"proactive": True, "review": meta.get("review") or "",
-                                              "pulse_source": meta.get("source_ref") or "",
-                                              "decision_id": meta.get("decision_id")})
+        with _TEAM_API.guard():   # as in _pulse_post
+            team = _pulse_team_live(key, ctx)
+            if team is None:
+                return None   # rời nhóm, nhóm tạm dừng, lưu trữ hay có người: không đăng (review T3 P P2-1)
+            mid, _ = ss.append_team_message(team["session_id"], "assistant", text, author_kind="agent", author_ref=key,
+                                            reply_to=meta.get("reply_to"),
+                                            meta={"proactive": True, "review": meta.get("review") or "",
+                                                  "pulse_source": meta.get("source_ref") or "",
+                                                  "decision_id": meta.get("decision_id")})
         msg = ss.team_message(team["session_id"], mid)
         if _TEAM_API.exists() and msg:
             msg = _TEAM_API.runner().message_view(team, msg)

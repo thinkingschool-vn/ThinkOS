@@ -47,7 +47,7 @@ async def notify(sid, text, ok):
     posted.append((sid, text, ok))
 
 
-async def start_turn(sid, text):
+async def start_turn(sid, text, by):
     turns.append((sid, text))
     return True
 

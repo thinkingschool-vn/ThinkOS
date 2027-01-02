@@ -227,7 +227,7 @@ check("3. the message keeps its real sender and a client id under the sender's n
 check("3. it is stored with the role of a person, never the owner's \"user\" role", stored["role"] == "member", stored)
 r = clients["lan"].post(f"/me/teams/{TID}/messages", headers=LOCAL, json={"text": "Lan here", "client_msg_id": "c1"})
 check("3. a resend returns the same message", r.status_code == 200 and r.json() == {"ok": True, "message_id": LAN_MID,
-                                                                                    "created": False}, r.text)
+                                                                                    "created": False, "notes": []}, r.text)
 r = clients["mai"].post(f"/me/teams/{TID}/messages", headers=LOCAL, json={"text": "Mai here", "client_msg_id": "c1"})
 check("3. the same client id from another person is another message", r.status_code == 200
       and r.json()["created"] and r.json()["message_id"] != LAN_MID, r.text)

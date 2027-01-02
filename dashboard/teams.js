@@ -205,6 +205,11 @@
       (p.who ? "<b>" + esc(p.who) + "</b>" + esc(p.words) : esc(p.words)).replace(/\n/g, "<br>") + "</span></button>";
   }
 
+  // The assistant behind a group answer: its current name, else the one the server sent (it may have left the team).
+  function answererName(m, member) {
+    return member ? (member.name || member.slug) : (m.author_name || m.author_ref || "");
+  }
+
   // 0.192.0 (owner, 16/10/2026: "agent phản hồi ai thì phải tag vào hoặc quote lại"): an assistant's message that answers
   // another one shows that message on top, like a reply in a group chat. Tapping it goes to the message.
   function replyRefHtml(m, ctx) {
@@ -214,6 +219,7 @@
     var mine = t.author_kind === "owner";
     var a = mine ? null : (memberOf(ctx.members, t.author_ref) || (ctx.authors || {})[t.author_ref] || null);
     var who = mine ? tw("teams.owner") : t.author_kind === "agent" ? (a ? (a.name || a.slug) : t.author_ref)
+      : t.author_kind === "group_answer" ? answererName(t, a)
       : t.author_kind === "member" ? (t.author_name || t.author_ref || tw("teams.person")) : tw("teams.system");
     return '<button type="button" class="tm-quote tm-quote-ref" data-jump="' + esc(t.id) + '" data-ts="' + esc(t.ts) + '" title="' +
       esc(tw("teams.quote_open")) + '"><span class="tm-quote-ico" aria-hidden="true">' + ic("quote") + "</span>" +
@@ -494,7 +500,7 @@
   function previewText(t, members) {
     var last = t.last;
     if (!last || !last.text) return tw("teams.no_messages");
-    var who = last.author_kind === "owner" ? tw("teams.you") : last.author_kind === "agent" ? (last.author || "")
+    var who = last.author_kind === "owner" ? tw("teams.you") : last.author_kind === "agent" || last.author_kind === "group_answer" ? (last.author || "")
       : last.author_kind === "member" ? (last.author || tw("teams.person")) : "";
     return (who ? who + ": " : "") + plainPreview(last.text, 120);
   }
@@ -669,7 +675,10 @@
     leader_changed: "teams.reply.why.leader_changed", superseded: "teams.reply.why.superseded",
     lease_lost: "teams.reply.why.lease_lost",
     timeout: "teams.reply.why.timeout", auth: "teams.reply.why.auth", no_leader: "teams.reply.why.no_leader",
-    server_ceiling: "teams.reply.why.server_ceiling" };
+    server_ceiling: "teams.reply.why.server_ceiling",
+    // Answers in a group with people (server/group_queue.py).
+    people_joined: "teams.reply.why.people_joined", limit: "teams.reply.why.limit", stopped: "teams.reply.why.stopped",
+    access: "teams.reply.why.access", not_shared: "teams.reply.why.not_shared", agent_gone: "teams.reply.why.agent_gone" };
   var STUCK_QUEUED_S = 600;   // khớp team_store.STUCK_QUEUED_S: chờ lâu hơn thì cho Thử lại
   var LEADER_SLOT = "__leader__";   // khớp team_runner.LEADER_SLOT: tin thường gửi lúc nhóm chưa có điều phối
 
@@ -692,6 +701,15 @@
       return '<button type="button" class="ws-btn tm-reply-act" data-reply-act="' + esc(a.act) + '"' +
         (a.slug ? ' data-slug="' + esc(a.slug) + '"' : "") + ">" + esc(tw(a.key)) + "</button>";
     }).join("");
+  }
+
+  // What the line under the composer says after a send: the sentences of the server, and words for the codes it knows.
+  var NOTE_KEY = { daily_cap: "teams.daily_cap", people_no_mention: "teams.note.people_no_mention",
+    people_unknown: "teams.note.people_unknown" };
+  function noteText(notes) {
+    var list = notes || [];
+    for (var code in NOTE_KEY) if (list.indexOf(code) >= 0) return tw(NOTE_KEY[code]);
+    return list.filter(function (n) { return !/^[a-z_]+$/.test(n); }).join(" · ");
   }
 
   function replyStatusHtml(m, ctx) {
@@ -757,6 +775,7 @@
     }
     // G1: a signed-in person's message is a chat bubble with their name and a person mark, never a system line.
     if (m.author_kind === "member") return personMessageHtml(m, hit);
+    if (m.author_kind === "group_answer") return groupAnswerHtml(m, ctx, hit);
     if (m.author_kind !== "owner" && m.author_kind !== "agent") {
       return '<div class="tm-sys' + (hit ? " tm-msg-hit" : "") + '" data-mid="' + esc(m.id) + '">' +
         esc(m.content).replace(/\n/g, "<br>") + "</div>";
@@ -851,6 +870,27 @@
       esc(tw("teams.copy")) + '">' + ic("copy") + "</button></div>";
     return '<div class="tm-msg tm-msg-agent tm-msg-person' + (hit ? " tm-msg-hit" : "") + '" data-mid="' + id + '">' +
       personAvaHtml(who, m.author_avatar) + '<div class="tm-col"><div class="tm-bubble">' + head + body + "</div>" + acts +
+      "</div></div>";
+  }
+
+  // An assistant's answer to a person in the team, written from staff members' words. It looks like the assistant's other
+  // bubbles and says who it answers. No pin and no reaction (the server refuses both), and its hidden blocks are
+  // dropped: a card button would send words nobody can see as the owner's own message.
+  function groupAnswerHtml(m, ctx, hit) {
+    var author = memberOf(ctx.members, m.author_ref) || (ctx.authors || {})[m.author_ref] || null;
+    var who = answererName(m, author);
+    var id = esc(m.id);
+    var head = '<div class="tm-head"><span class="tm-who">' + esc(who) + "</span>" +
+      (m.answer_to ? '<span class="tm-role">' + esc(tw("teams.answer_to", { name: m.answer_to })) + "</span>" : "") + "</div>";
+    var words = String(m.content == null ? "" : m.content).replace(/<!--[\s\S]*?(?:-->|$)/g, "").trim();
+    var body = replyRefHtml(m, ctx) + markMentions(bodyHtml(Object.assign({}, m, { content: words }), false, false), ctx.members).html;
+    var acts = '<div class="tm-hacts">' + timeHtml(m) +
+      '<button type="button" class="tm-hact" data-reply="' + id + '" aria-label="' + esc(tw("teams.msg_reply")) + '" title="' +
+      esc(tw("teams.msg_reply")) + '">' + ic("quote") + "</button>" +
+      '<button type="button" class="tm-hact" data-copy="' + id + '" aria-label="' + esc(tw("teams.copy")) + '" title="' +
+      esc(tw("teams.copy")) + '">' + ic("copy") + "</button></div>";
+    return '<div class="tm-msg tm-msg-agent' + (hit ? " tm-msg-hit" : "") + '" data-mid="' + id + '">' +
+      agentAva(author || { name: who }, 28) + '<div class="tm-col"><div class="tm-bubble">' + head + body + "</div>" + acts +
       "</div></div>";
   }
 
@@ -2013,6 +2053,7 @@
     return '<div class="tm-search-count">' + esc(tw("teams.search_results", { n: results.length })) + "</div>" +
       results.map(function (x) {
         var who = x.author_kind === "owner" ? tw("teams.owner") : x.author_kind === "agent" ? nameOf(members, x.author_ref)
+          : x.author_kind === "group_answer" ? answererName(x, memberOf(members, x.author_ref))
           : x.author_kind === "member" ? (x.author_name || x.author_ref || tw("teams.person")) : tw("teams.system");
         return '<button type="button" class="tm-search-hit" data-jump="' + esc(x.id) + '" data-ts="' + esc(x.ts) + '">' +
           '<span class="tm-who">' + esc(who) + "</span> " + '<span class="tm-search-snip">' + esc(x.snippet) + "</span></button>";
@@ -3070,6 +3111,7 @@
     var author = mine ? null : (memberOf(S.team.members, m.author_ref) || (S.team.authors || {})[m.author_ref] || null);
     var who = mine ? tw("teams.owner")
       : m.author_kind === "member" ? (m.author_name || tw("teams.person"))
+      : m.author_kind === "group_answer" ? answererName(m, author)
       : author ? (author.name || author.slug || m.author_ref) : (m.author_ref || tw("teams.system"));
     var Q = quoteApi();
     var partShort = function (n) { return Q ? Q.xemTruoc(part, n) : part.replace(/\s+/g, " ").slice(0, n); };
@@ -3083,12 +3125,14 @@
   // message, in this team (they used to go to the hidden main chat).
   function sendCardReply(btn, text) {
     var host = btn && btn.closest && btn.closest(".tm-msg");
-    var target = host ? replyTarget(msgById(Number(host.getAttribute("data-mid"))), "") : null;
+    var from = host ? msgById(Number(host.getAttribute("data-mid"))) : null;
+    if (from && from.author_kind !== "agent") return;   // only an assistant's own message may put words in the owner's mouth
+    var target = replyTarget(from, "");
     text = String(text || "").trim();
     if (!target || !text || S.team.status === "archived") return;
     var Q = quoteApi();
     var body = { text: Q ? Q.ghep(target.quote, text) : text, mentions: target.key ? [target.key] : [], as_job: false,
-      client_msg_id: newClientId() };
+      client_msg_id: newClientId(), quote_of: target.id };
     var forTeam = S.activeId;
     var post = function () {
       return call("POST", teamUrl("/messages"), body).then(function (r) {
@@ -3385,6 +3429,7 @@
       if (p.author_kind === "owner") return tw("teams.owner");
       var a = memberOf(ctx.members, p.author_ref) || (ctx.authors || {})[p.author_ref];
       if (p.author_kind === "member") return p.author_name || p.author_ref || tw("teams.person");
+      if (p.author_kind === "group_answer") return answererName(p, a);
       return a ? (a.name || a.slug) : (p.author_kind === "agent" ? p.author_ref : tw("teams.system"));
     };
     var pinRow = function (p, x) {
@@ -4877,6 +4922,7 @@
     var entry = { cid: newClientId(), text: text, typed: typed, atts: atts, replyTo: S.replyTo, asJob: S.asJob, picked: S.picked,
       ts: Date.now() / 1000, state: "sending", err: "" };
     var body = { text: text, mentions: mentions, as_job: S.asJob, client_msg_id: entry.cid };
+    if (S.replyTo) body.quote_of = S.replyTo.id;   // the server holds back a quote of a person's words (team_runner.submit)
     if (scan.all) body.mention_all = true;
     if (atts.length) body.attachments = atts.map(function (a) { return { path: a.path, name: a.name, kind: a.kind }; });
     entry.body = body;
@@ -4910,8 +4956,7 @@
         entry.state = "sent";
         entry.mid = r.j.message_id;
         if (entry.atts.length && S.side && S.tab === "info") loadInfo();
-        setNote(r.j.notes && r.j.notes.length ? r.j.notes.filter(function (n) { return !/^[a-z_]+$/.test(n); }).join(" · ") : "");
-        if ((r.j.notes || []).indexOf("daily_cap") >= 0) setNote(tw("teams.daily_cap"));
+        setNote(noteText(r.j.notes));
         // The bubble goes only once the server's copy is on screen (`pendingEntries` hides it then); a load that failed
         // or answered late no longer takes the owner's message away with it.
         loadMsgs(false).then(function () { pruneOutbox(); drawMsgs(false); });
@@ -6272,7 +6317,10 @@
       if (!last || Number(last.id) !== Number(mid) || last.author_kind !== "agent" || sugFor === Number(mid)) return;
       sugFor = Number(mid);
       var team = S.activeId;
-      var ctx = S.msgs.slice(-6).filter(function (m) { return m.author_kind === "owner" || m.author_kind === "agent"; })
+      // No words of the people in the team: not theirs, not a group answer, not an owner message that quotes one.
+      var ctx = S.msgs.slice(-6).filter(function (m) {
+        return (m.author_kind === "owner" && !(m.meta || {}).quotes_person) || m.author_kind === "agent";
+      })
         .map(function (m) {
           var name = m.author_kind === "agent" ? nameOf(S.team.members, m.author_ref) : "";
           return { role: m.author_kind === "owner" ? "user" : "assistant",
@@ -6543,6 +6591,47 @@
     }
   }
 
+  // The long-press menu of a message on a phone (msg-press.js). Only an assistant's own message takes an emoji, and a
+  // person's message or an answer made from one is never pinned: the server refuses both.
+  function pressMenu() {
+    return {
+      selector: ".tm-msg",
+      bubble: ".tm-bubble",
+      holdOn: ".tm-rx-btn",
+      emoji: REACTIONS,
+      canReact: function (m) {
+        var x = msgById(Number(m.getAttribute("data-mid")));
+        return m.classList.contains("tm-msg-agent") && !!x && x.author_kind === "agent";
+      },
+      current: function (m) {
+        var x = msgById(Number(m.getAttribute("data-mid")));
+        return x && x.reaction && x.reaction.value !== "none" ? x.reaction.value : "";
+      },
+      react: function (m, value) {
+        var mid = Number(m.getAttribute("data-mid"));
+        var x = msgById(mid);
+        sendReaction(mid, nextReaction(x && x.reaction && x.reaction.value, value));
+      },
+      when: function (m) { return whenText(msgById(Number(m.getAttribute("data-mid")))); },
+      actions: function (m) {
+        var mid = m.getAttribute("data-mid");
+        var x = msgById(Number(mid));
+        if (!x) return [];
+        var out = [{ icon: "reply", label: tw("teams.msg_reply"), run: function () { startReply(mid); } },
+          { icon: "copy", label: tw("teams.copy"), run: function () { copyMsg(mid); } }];
+        if (!(x.meta || {}).decision && x.author_kind !== "member" && x.author_kind !== "group_answer") {
+          out.push({ icon: "pin", label: tw("teams.decision_pin_short"), run: function () {
+            call("POST", teamUrl("/messages/" + q(mid) + "/decision"), { on: true }).then(function (r) {
+              if (r.code !== 200) return fail(r);
+              loadMsgs(false);
+            });
+          } });
+        }
+        return out;
+      }
+    };
+  }
+
   function render(el) {
     if (S && S.scroll) S.scroll.detach();
     if (S && S.barRO) S.barRO.disconnect();
@@ -6641,39 +6730,7 @@
     // messages) and Reply / Copy / Pin at the bottom.
     var MP = typeof window !== "undefined" && window.JavisMsgPress;
     if (MP) {
-      S.unpress = MP.bind(el, {
-        selector: ".tm-msg",
-        bubble: ".tm-bubble",
-        holdOn: ".tm-rx-btn",
-        emoji: REACTIONS,
-        canReact: function (m) { return m.classList.contains("tm-msg-agent"); },
-        current: function (m) {
-          var x = msgById(Number(m.getAttribute("data-mid")));
-          return x && x.reaction && x.reaction.value !== "none" ? x.reaction.value : "";
-        },
-        react: function (m, value) {
-          var mid = Number(m.getAttribute("data-mid"));
-          var x = msgById(mid);
-          sendReaction(mid, nextReaction(x && x.reaction && x.reaction.value, value));
-        },
-        when: function (m) { return whenText(msgById(Number(m.getAttribute("data-mid")))); },
-        actions: function (m) {
-          var mid = m.getAttribute("data-mid");
-          var x = msgById(Number(mid));
-          if (!x) return [];
-          var out = [{ icon: "reply", label: tw("teams.msg_reply"), run: function () { startReply(mid); } },
-            { icon: "copy", label: tw("teams.copy"), run: function () { copyMsg(mid); } }];
-          if (!(x.meta || {}).decision) {
-            out.push({ icon: "pin", label: tw("teams.decision_pin_short"), run: function () {
-              call("POST", teamUrl("/messages/" + q(mid) + "/decision"), { on: true }).then(function (r) {
-                if (r.code !== 200) return fail(r);
-                loadMsgs(false);
-              });
-            } });
-          }
-          return out;
-        }
-      });
+      S.unpress = MP.bind(el, pressMenu());
     }
     drawAll(false);
     loadTeams(false);
@@ -6711,7 +6768,7 @@
     bannersHtml: bannersHtml, reactCornerHtml: reactCornerHtml, reactBarHtml: reactBarHtml, sheetHtml: sheetHtml,
     hoverActsHtml: hoverActsHtml, bodyHtml: bodyHtml, skillSplit: skillSplit, skillCall: skillCall, listSync: listSync, pendingHtml: pendingHtml, copyTextOf: copyTextOf, fileChipHtml: fileChipHtml, uploadError: uploadError, pickFiles: pickFiles, plainPreview: plainPreview, previewText: previewText,
     nextReaction: nextReaction, REACTIONS: REACTIONS, authorityHtml: authorityHtml, readGrant: readGrant,
-    searchResultsHtml: searchResultsHtml, replyStatusHtml: replyStatusHtml, headLine: headLine,
+    searchResultsHtml: searchResultsHtml, replyStatusHtml: replyStatusHtml, noteText: noteText, headLine: headLine,
     typingHtml: typingHtml, pinsHtml: pinsHtml, markMentions: markMentions, replyRefHtml: replyRefHtml,
     allTags: allTags, filterTeams: filterTeams, tagBarHtml: tagBarHtml, tagMenuRows: tagMenuRows, tagPickRows: tagPickRows,
     lastWorkedTeam: lastWorkedTeam, TAG_NONE: TAG_NONE, unreadHtml: unreadHtml, jobReplyPayload: jobReplyPayload, canAnswer: canAnswer,
