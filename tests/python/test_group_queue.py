@@ -834,6 +834,19 @@ async def clock_and_gaps():
     w.let("late cut")
     await until(lambda: w.state(mid)[0] not in ("queued", "running"))
     check("a turn that was cut posts nothing, whatever its answer", w.state(mid) == ("error", "access") and w.posts() == [])
+    settle_ok, failed = w.teams.settle_reply, []
+
+    def fails_once(*a, **k):
+        if not failed:
+            failed.append(1)
+            raise sqlite3.OperationalError("database is locked")
+        return settle_ok(*a, **k)
+    w.teams.settle_reply = fails_once
+    mid = w.ask(AN, "late cut 2")
+    w.let("late cut 2")
+    await until(lambda: w.state(mid)[0] not in ("queued", "running"))
+    check("... and says why it was cut, also when the first write fails", failed and w.state(mid) == ("error", "access"),
+          w.state(mid))
     # open, run by nobody, and not from before
     mid, _ = w.write(AN, "orphan")
     w.teams.queue_group_replies(w.tid, mid, [A1], AN)

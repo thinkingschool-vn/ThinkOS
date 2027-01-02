@@ -430,7 +430,7 @@ class GroupQueue:
             now = self.teams.reply(row["team_id"], row["message_id"], row["agent_key"])
             if not now or now["status"] != "running" or int(now["attempt"]) != turn.attempt:
                 return                              # ended meanwhile; whoever did it said why
-            team, why = None, why or turn.cut       # cut after its answer came in: nothing is posted
+            team, why = None, turn.cut or why       # cut after its answer came in: nothing is posted
             if not why:
                 team, why = self._refusal(row)
             if not why and not (isinstance(res, group_turn.GroupResult) and res.ok and res.text.strip()):
