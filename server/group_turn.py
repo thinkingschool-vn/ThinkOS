@@ -16,6 +16,7 @@ the tools and again at every call, which covers every engine.
 """
 from __future__ import annotations
 
+import re
 import sys
 import threading
 from typing import Callable, Optional
@@ -42,9 +43,11 @@ _LOCK = threading.Lock()
 
 # ---- the mark ----
 def mark(turn: dict, team_id: str, answer_id: str) -> dict:
-    """Make `turn` a group turn: the answer `answer_id` of the team chat `team_id`."""
+    """Make `turn` a group turn: the answer `answer_id` of the team chat `team_id`. Never the owner's own turn, also when
+    the owner asks: who asks is on the stamp (identity.stamp_turn), and without one the turn gets no tool."""
     turn["group"] = {"team_id": str(team_id or ""), "answer_id": str(answer_id or "")}
     turn["hub_mode"] = MODE
+    turn["la_chu"] = False
     return turn
 
 
@@ -104,19 +107,41 @@ def shared_ids(team_id: str, conns) -> tuple:
 
 
 # ---- which tools ----
-def _names(node, schema: bool) -> set:
-    """Every argument name in a schema, or every key in the arguments of a call, at any depth."""
-    found, stack = set(), [node]
+# One word of an argument's name: "callbackUrl", "page_url", "URLs", "web-hook".
+_WORD = re.compile(r"[A-Z]+s(?![a-z])|[A-Z]+(?![a-z])|[A-Z]?[a-z]+")
+_ADDRESS_WORDS = ADDRESS_FIELDS | {"hostname", "iri"}
+# The only address fields that stay open: (connector id, exact argument name) -> why.
+ADDRESS_EXEMPT = {
+    ("google-search-console", "siteUrl"): "names a property the account already has in Search Console; the server matches "
+                                          "it against that list and only Google is asked",
+}
+
+
+def _is_address(name: str) -> bool:
+    for word in _WORD.findall(name):
+        word = word.lower()
+        if word in _ADDRESS_WORDS or word.rstrip("s") in _ADDRESS_WORDS or word.endswith(("url", "urls", "uri", "uris")):
+            return True
+    return False
+
+
+def _takes_address(node, schema: bool, connector_id: str) -> bool:
+    """Is there an address among the argument names of a schema, or the keys in the arguments of a call, at any depth. In
+    a schema also a field whose `format` says it is one."""
+    stack = [node]
     while stack:
         at = stack.pop()
         if isinstance(at, dict):
             named = at.get("properties") if schema else at
-            if isinstance(named, dict):
-                found |= {str(k).casefold() for k in named}
+            if isinstance(named, dict) and any(
+                    _is_address(str(k)) and (connector_id, str(k)) not in ADDRESS_EXEMPT for k in named):
+                return True
+            if schema and isinstance(at.get("format"), str) and at["format"].lower().startswith(("uri", "url", "iri")):
+                return True
             stack += at.values()
         elif isinstance(at, (list, tuple)):
             stack += at
-    return found
+    return False
 
 
 def tool_open(connector: Optional[dict], conn: dict, tool: str, schema: dict) -> bool:
@@ -129,13 +154,16 @@ def tool_open(connector: Optional[dict], conn: dict, tool: str, schema: dict) ->
         return False             # what runs behind it is not in the catalog
     if str(tool or "").lower() in CLOSED_TOOLS or not mcp_catalog.declared_read(connector, tool, schema):
         return False
-    return not _names(schema, True) & ADDRESS_FIELDS
+    if not isinstance(schema.get("properties"), dict):
+        return False             # it does not say what it takes
+    return not _takes_address(schema, True, str(conn.get("connector_id") or ""))
 
 
 def call_open(team_id: str, connector: Optional[dict], conn: dict, tool: str, schema: dict, args) -> bool:
-    """Both halves, asked at a call. An address the tool did not declare is refused as well."""
-    return (tool_open(connector, conn, tool, schema) and not _names(args, False) & ADDRESS_FIELDS
-            and shared(team_id, conn))
+    """Both halves, asked at a call. An argument the tool did not declare, or an address inside one, is refused as
+    well."""
+    return (tool_open(connector, conn, tool, schema) and set(args or {}) <= set(schema["properties"])
+            and not _takes_address(args, False, str(conn.get("connector_id") or "")) and shared(team_id, conn))
 
 
 # ---- what an answer used ----

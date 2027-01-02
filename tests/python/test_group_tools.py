@@ -245,9 +245,10 @@ SEARCH_CONSOLE_READS = {"list_sites", "search_analytics", "detect_quick_wins", "
                         "detect_content_decay", "find_cannibalization", "find_ctr_opportunities", "brand_split",
                         "multi_site_overview", "diagnose_site"}
 
-# Every read the catalog declares: (connector, name or pattern). Each was looked at before it was written here: does it
-# only read, and can it send data to an address the asker chooses? A new one turns this test red until somebody does
-# the same for it. The comments name the ones a group does not get.
+# Every read the built-in catalog declares: (connector, name or pattern). A new entry turns this test red until somebody
+# looks at it: does it only read, and can it send data to an address the asker chooses? The comments name the ones a
+# group does not get. For a pattern (WILDCARDS below) that holds the pattern, not each tool: a tool the server adds later
+# under such a name is open without anybody looking, and only the address rule of `tool_open` still judges it.
 REVIEWED = {
     # closed: gateways and the custom API card (they run or describe anything behind them)
     ("composio", "COMPOSIO_SEARCH_TOOLS"), ("composio", "COMPOSIO_GET_TOOL_SCHEMAS"),
@@ -293,6 +294,12 @@ REVIEWED = {
 }
 
 
+WILDCARDS = {("google-tasks", "list_*"), ("google-tasks", "get_*"), ("google-ads", "customers_*"),
+             ("google-ads", "metadata_*"), ("google-ads", "search_*"), ("google-analytics", "get_*"),
+             ("google-analytics", "list_*"), ("google-analytics", "run_*"), ("asana", "get_*"), ("asana", "list_*"),
+             ("asana", "search_*"), ("asana", "*_typeahead*")}
+
+
 def declared_reads_of_the_catalog():
     return {(cid, p) for cid, con in mcp_catalog.tat_ca().items() for p in (con.get("tool_meta") or {}).get("read") or []}
 
@@ -306,6 +313,8 @@ def rules():
     marked = group(OWNER)
     check("1. the mark names the team and the answer, and the lowest level",
           marked["group"] == {"team_id": TEAM, "answer_id": "a-1"} and marked["hub_mode"] == "suggest")
+    check("1. a marked turn is never the owner's own", marked["la_chu"] is False
+          and group_turn.mark(plain_turn(OWNER), TEAM, "a")["la_chu"] is False)
     check("1. no turn, no mark", group_turn.current() is None)
     tok = turn_context.bind(marked)
     group_turn.current()["team_id"] = "edited"
@@ -362,7 +371,35 @@ def rules():
             t for t in closed if group_turn.tool_open(con, conn, t, PLAIN)
             or mcp_catalog.allowed(con, "readonly", "full", t, {}, "write")[0]])
     missing, extra = REVIEWED - declared_reads_of_the_catalog(), declared_reads_of_the_catalog() - REVIEWED
-    check("2. every declared read was looked at", not missing and not extra, (missing, extra))
+    check("2. every declared entry was looked at", not missing and not extra, (missing, extra))
+    patterns = {x for x in REVIEWED if set(x[1]) & set("*?[")}
+    check("2. and the ones that are patterns are these", patterns == WILDCARDS, patterns ^ WILDCARDS)
+
+    con, conn = CATALOG["mail"], CONNS["mail"]
+    for name in ("page_url", "webhook_url", "callbackUrl", "file_url", "endpoint_url", "imageURL", "URLs", "URLFilter", "url2",
+                 "callbackurl", "web-hook-link", "hostname", "sourceUris", "siteUrl"):
+        deep = {"type": "object", "properties": {"a": {"type": "array", "items": {"anyOf": [takes("q"), takes(name)]}}}}
+        check(f"2. an address by any name closes a tool: {name}", not group_turn.tool_open(con, conn, "list_mail", takes(name))
+              and not group_turn.tool_open(con, conn, "list_mail", deep)
+              and not group_turn.call_open(TEAM, con, conn, "list_mail", PLAIN, {"q": {name: "x"}}))
+    for name in ("curly", "hosted", "linked", "security", "q", "max_results", "pageToken"):
+        check(f"2. a name that is no address does not: {name}", group_turn.tool_open(con, conn, "list_mail", takes(name)))
+    for fmt in ("uri", "url", "iri", "URI", "uri-reference"):
+        deep = {"type": "object", "properties": {"q": {"type": "array", "items": {"type": "string", "format": fmt}}}}
+        check(f"2. nor may a field say it is one: {fmt}", not group_turn.tool_open(con, conn, "list_mail", deep))
+    check("2. a date field may", group_turn.tool_open(con, conn, "list_mail", {
+        "type": "object", "properties": {"day": {"type": "string", "format": "date"}}}))
+    for schema in ({}, {"type": "object"}, {"$ref": "#/$defs/A", "$defs": {"A": PLAIN}}, {"anyOf": [PLAIN]}, {"properties": []}):
+        check(f"2. a schema that does not say its arguments is closed {schema}",
+              not group_turn.tool_open(con, conn, "list_mail", schema))
+    check("2. nor does an argument the schema does not say get through",
+          not group_turn.call_open(TEAM, con, conn, "list_mail", PLAIN, {"other": "x"})
+          and group_turn.call_open(TEAM, con, conn, "list_mail", PLAIN, {"q": "x"}))
+    gsc, site = mcp_catalog.get("google-search-console"), {"id": "g", "connector_id": "google-search-console"}
+    check("2. Search Console's siteUrl is the one exemption, by exact name", group_turn.tool_open(
+        gsc, site, "search_analytics", takes("siteUrl", "days")) and not any(
+        group_turn.tool_open(gsc, site, "search_analytics", takes(n)) for n in ("site_url", "siteUrls", "pageUrl", "siteurl"))
+        and set(group_turn.ADDRESS_EXEMPT) == {("google-search-console", "siteUrl")})
 
 
 async def lists():
@@ -433,10 +470,11 @@ async def lists():
     # a turn that names nobody
     drop_cache()
     for turn in (group_turn.mark(turn_context.make("team"), TEAM, "a"),
+                 group_turn.mark(turn_context.make("dashboard", la_chu=True), TEAM, "a"),
                  group_turn.mark(identity.stamp_turn(turn_context.make("team"), identity.NOBODY, str(BRAIN)), TEAM, "a")):
         got = await in_turn(turn, in_process)
         text = await in_turn(turn, lambda: in_process("javis_read_file", {"path": "notes/ok.md"}))
-        check("1. a group turn that names nobody opens nothing", conn_tools(got) == set() and "price" not in text, (got, text))
+        check("1. a group turn that names nobody gets no tool at all", got == set() and "price" not in text, (got, text))
 
     # the tool search
     cfg = c.read_settings()
@@ -610,8 +648,73 @@ async def leftovers():
     check("3. a plugin tool reached some other way is refused, for the owner too", out == REFUSED, (name, out))
 
 
+async def ended():
+    """The turn ends while its list is being built: the caller gets nothing, never the owner's or a bot's list."""
+    def killing(real, token):
+        def stop(*a, **kw):
+            token[0]._binding.alive = False
+            return real(*a, **kw)
+        return stop
+    steps = [(mcp_hub, "_account_vault"), (mcp_hub, "_group_shared"), (mcp_store, "resolved"),
+             (mcp_client, "discover_resolved"), (mcp_hub, "_builtin_tools")]
+    for make, who in ((group, OWNER), (group, AN), (plain_turn, AN)):
+        for module, name in steps:
+            if make is plain_turn and name in ("_account_vault", "_group_shared"):
+                continue
+            drop_cache()
+            real, token = getattr(module, name), [None]
+            setattr(module, name, killing(real, token))
+            token[0] = turn_context.bind(make(who))
+            try:
+                got = await mcp_hub.discover_all("full", vault_root=str(BRAIN))
+            finally:
+                turn_context.reset(token[0])
+                setattr(module, name, real)
+            check(f"3. {make.__name__} {who}: the turn ends at {name}: no list", got == ([], {}), sorted(got[1]))
+            check(f"3. {make.__name__} {who}: and nothing is kept of it ({name})", not mcp_hub._cache, list(mcp_hub._cache))
+
+    # a list made for one person's private chat
+    drop_cache()
+    RAN.clear()
+    _, route = await in_turn(plain_turn(AN), lambda: mcp_hub.discover_all("full", vault_root=str(BRAIN)))
+    for name, args in (("sales__create_order", {}), ("javis_read_file", {"path": "notes/ok.md"}), ("javis_use_skill", {"name": "ownskill"}),
+                       ("javis_query", {"ref": "r"})):
+        for turn in (None, plain_turn(OWNER), plain_turn(HA), group(AN)):
+            out = await in_turn(turn, lambda: route[name]["call"](args))
+            check(f"3. {name} of An's own list runs for nobody else", str(out).startswith("ERROR: the turn this") and not RAN, (turn, out))
+    out = await in_turn(plain_turn(AN), lambda: route["sales__create_order"]["call"]({}))
+    check("6. and for An as before", out == "ran:create_order", out)
+
+    # the turn ends during the check of a call
+    _, route = await in_turn(group(AN), lambda: mcp_hub.discover_all("full", vault_root=str(BRAIN)))
+    RAN.clear()
+    real, token = group_turn.call_open, [turn_context.bind(group(AN))]
+    group_turn.call_open = killing(real, token)
+    try:
+        out = await route["mail__list_mail"]["call"]({})
+    finally:
+        group_turn.call_open = real
+        turn_context.reset(token[0])
+    check("3. a turn that ends during the check of a call: refused, nothing sent", out == REFUSED and not RAN, (out, RAN))
+
+
+async def large():
+    rows = json.dumps({"rows": [{"id": i, "name": f"order {i}", "total": i * 1000} for i in range(3000)]})
+    limit = int(mcp_hub.tool_result_shaper.settings()["inline"])
+    for body in (rows, "line of a log\n" * 9000):
+        REPLY["list_mail"] = body
+        for way in (in_process, over_http):
+            for asker in (AN, OWNER):
+                out = await in_turn(group(asker), lambda: way("mail__list_mail"))
+                check(f"5. {asker} {way.__name__}: a large result is cut, says so, and names no tool the group lacks",
+                      len(out) <= limit and "javis_query" not in out and "not shown" in out, (len(out), out[-300:]))
+        out = await in_turn(plain_turn(AN), lambda: in_process("mail__list_mail"))
+        check("6. in a private chat it can be read on, as before", "javis_query" in out, out[:300])
+    REPLY.clear()
+
+
 async def main():
-    for step in (lists, doors, files, notes, leftovers):
+    for step in (lists, doors, files, notes, leftovers, ended, large):
         HERE["people"] = [AN, HA]
         await step()
 
