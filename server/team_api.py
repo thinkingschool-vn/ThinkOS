@@ -1222,6 +1222,8 @@ class TeamOps:
             for row in self.api.teams().people(team["team_id"]):
                 self.api.notify_added(team, row["user_id"], by, row)
         self.api.notify_made(team)
+        if by != identity.OWNER_ID:         # the owner's page that made one has it already
+            self.api.runner()._state(team["team_id"])
         self.api.runner().group_changed(team["team_id"])
 
     def update(self, root: str, team_id: str, *, by: str = identity.OWNER_ID, **fields) -> dict:

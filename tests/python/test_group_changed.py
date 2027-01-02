@@ -112,8 +112,11 @@ who, r = told(lambda: me(AN, "", {"client_req_id": "r1", "name": "Nội dung", "
                                   "people": [HA, KHOA], "agents": ["viet-bai"]}))
 TID = r.json()["team_id"]
 check("made: its people, and the other manager of the team", who == [AN, HA, KHOA, VY], who)
+check("made: the owner's open page hears of it too", {"type": "team_state", "team_id": TID} in TO_OWNER, TO_OWNER)
 accounts.set_status(KHOA, accounts.LOCKED)
+TO_OWNER.clear()
 who, _ = told(lambda: me(AN, f"/{TID}/update", {"name": "Nội dung mới"}))
+check("a new name: the owner's page as well", {"type": "team_state", "team_id": TID} in TO_OWNER, TO_OWNER)
 check("a new name: nobody whose account is locked", who == [AN, HA, VY], who)
 who, _ = told(lambda: me(AN, f"/{TID}/people", {"add": [TU], "remove": [HA]}))
 check("who came, and who was taken out", who == [AN, HA, TU, VY], who)
