@@ -33,6 +33,7 @@ from typing import Any, Callable, Optional
 import access
 import identity
 import localefmt
+import team_store
 from sessions import GROUP_ANSWER
 
 # A person's message: the longest text taken, and the most people one message may name.
@@ -98,9 +99,10 @@ def _account_then(user_id: str, at: Any) -> Optional[dict]:
         return None
 
 
-def account_name(user_id: str) -> str:
-    """The name of the account that has this id now, "" when there is none."""
-    return str((_account_then(user_id, None) or {}).get("name") or "")
+def account_now(user_id: str) -> tuple:
+    """(the name of the account that has this id now, when it was made), ("", 0.0) when there is none."""
+    rec = _account_then(user_id, None) or {}
+    return str(rec.get("name") or ""), float(rec.get("created") or 0)
 
 
 # (account id, when they wrote or asked; None for now) -> their name.
@@ -115,7 +117,7 @@ def names_of(store: Any, team_id: str) -> PersonName:
         if rec:
             return str(rec.get("name") or user_id)
         try:
-            return (store.person(team_id, user_id) or {}).get("name_then") or str(user_id or "")
+            return team_store.kept_name((store.person(team_id, user_id) or {}).get("name_then"), at) or str(user_id or "")
         except Exception as e:  # noqa: BLE001
             print(f"[team people] a name that was kept: {type(e).__name__}", file=sys.stderr)
             return str(user_id or "")
@@ -147,8 +149,9 @@ def is_person(user_id: str) -> bool:
 
 
 def may_enter(user_id: str, team: Optional[dict], store: Any,
-              brain_check: Optional[Callable[[str, str], str]] = None) -> bool:
-    """May `user_id` read and write in `team` right now. Never raises: in doubt, no."""
+              brain_check: Optional[Callable[[str, str], str]] = None, row: Optional[dict] = None) -> bool:
+    """May `user_id` read and write in `team` right now. Never raises: in doubt, no. `row`: theirs in `team_people`, when
+    the caller has just read the rows of everybody."""
     try:
         if not team:
             return False
@@ -159,8 +162,9 @@ def may_enter(user_id: str, team: Optional[dict], store: Any,
             return False
         if not access.account_open(uid):
             return False
-        row = store.person(team["team_id"], uid) if store is not None else None
-        if not row or row.get("status") != "active":
+        if row is None:
+            row = store.person(team["team_id"], uid) if store is not None else None
+        if not row or (row.get("team_id"), row.get("user_id")) != (team["team_id"], uid) or row.get("status") != "active":
             return False
         return _may_join(uid, team, brain_check)
     except Exception:  # noqa: BLE001

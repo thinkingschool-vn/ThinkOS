@@ -45,7 +45,8 @@ import team_gate
 import turn_context
 from sessions import GROUP_ANSWER, PERSON_MADE, QUOTES_PERSON, owner_words
 from team_store import (CAP_MAX, DEFAULT_CAPS, FIXED_CAPS, OWNER_CAPS, PEOPLE_JOINED, REACTION_EMOJI, STEP_OPEN,
-                        UNLIMITED_CAPS, QuoteHeld, TeamError, TurnCapReached)
+                        UNLIMITED_CAPS, QuoteHeld, TeamError, TurnCapReached, clean_name, prompt_name,
+                        prompt_ref, staff_made)
 
 log = logging.getLogger("javis.team_runner")
 LEASE_REQUEUE_MAX = 2   # số lần một bước được chạy lại vì mất quyền giữ trợ lý trước khi chặn việc
@@ -526,14 +527,6 @@ class PeopleJoined(RuntimeError):
     """Somebody is in the team now: a chat turn with the owner's rights must not reach the model."""
 
 
-def prompt_name(team: dict) -> str:
-    """What a group is called in a prompt that runs with the owner's rights. A name that somebody else gave it is their
-    words, which never go there."""
-    if team.get("business_team") or str(team.get("created_by") or identity.OWNER_ID) != identity.OWNER_ID:
-        return "nhóm chat"
-    return str(team.get("name") or "")
-
-
 class TeamRunner:
     def __init__(self, *, teams, tasks, sessions, engine_for: Callable[[dict, str, str], tuple],
                  agent_info: Callable[[str, str], Optional[dict]], publish: Optional[Callable[[dict], Any]] = None,
@@ -810,7 +803,7 @@ class TeamRunner:
             preview = " ".join(ASKS_OWNER_RE.sub("", str(text or "")).split())[:160]
             self._notify(team["team_id"], localefmt.chu("{ten} gọi bạn trong nhóm \"{nhom}\": {xem}",
                                                         "{ten} called you in team \"{nhom}\": {xem}",
-                                                        ten=self._name(team, author_ref), nhom=team.get("name") or "",
+                                                        ten=self._name(team, author_ref), nhom=clean_name(team.get("name")),
                                                         xem=preview))
         return mid
 
@@ -2692,7 +2685,7 @@ class TeamRunner:
                     raise TeamError("chỉ sửa được trợ lý do nhóm này quản lý")
                 info = self.agent_info(root, key) or {}
                 slug = info.get("slug") or m["slug_at_join"]
-                others = [t["name"] for t in self.teams.teams_with_member(key) if t["team_id"] != team_id]
+                others = [prompt_ref(t) for t in self.teams.teams_with_member(key) if t["team_id"] != team_id]
                 wake_error = ""
                 if kind == "set_resonance":
                     got = admin.set_resonance(root, slug, bool(op.get("on")), by)
@@ -3125,7 +3118,7 @@ class TeamRunner:
         để lời nhắc không mời trưởng nhóm dùng một quyền mà pha áp dụng sẽ từ chối. Gọi không kèm ghim (`_UNPINNED`) thì
         dùng dòng đang hiệu lực như trước."""
         lines = [f"# NHÓM: {prompt_name(team)}"]
-        if team.get("description"):
+        if team.get("description") and not staff_made(team):
             lines.append(f"Mô tả: {team['description']}")
         lines.append("Thành viên:")
         for m in self.teams.members(team["team_id"]):
@@ -4206,7 +4199,7 @@ class TeamRunner:
         self._refresh_acc_card(team, task["id"])
         self._notify(team["team_id"], localefmt.chu("Nhóm \"{nhom}\" chờ bạn nghiệm thu: {t}",
                                                      "Team \"{nhom}\" waits for your acceptance: {t}",
-                                                     nhom=team.get("name") or "", t=task.get("title") or ""))
+                                                     nhom=clean_name(team.get("name")), t=task.get("title") or ""))
         return "team_blocked"
 
     def _refresh_acc_card(self, team: dict, task_id: str) -> None:
@@ -5189,7 +5182,7 @@ class TeamRunner:
                           reply_to=reply_to, meta={"kind": "approval_request", "approval": team_approval.view(ap)})
         self.approvals.set_message(ap["approval_id"], card)
         self._notify(team["team_id"], localefmt.chu("Nhóm \"{nhom}\" xin duyệt: {t}", "Team \"{nhom}\" asks for approval: {t}",
-                                                     nhom=cur.get("name") or "", t=ap["title"]),
+                                                     nhom=clean_name(cur.get("name")), t=ap["title"]),
                      ref=self.approval_ref(ap["approval_id"]))
 
     def mandate_job_needs_approval(self, team: dict, task_id: str, title: str, opp: dict, mandate: dict) -> Optional[str]:
