@@ -112,7 +112,7 @@
   // ---- the block ----
   function button(act, words, more) {
     return '<button type="button" class="ws-btn' + ((more && more.cls) || "") + '" data-tp="' + act + '"' + (more && more.uid ? ' data-uid="' + esc(more.uid) + '"' : "") +
-      (more && more.label ? ' aria-label="' + esc(more.label) + '"' : "") + (more && more.off ? " disabled" : "") + ">" + ((more && more.icon) || "") + esc(words) + "</button>";
+      (more && more.label ? ' aria-label="' + esc(more.label) + '"' : "") + (more && more.off ? " disabled" : "") + ">" + (more && more.icon ? ic(more.icon) + " " : "") + esc(words) + "</button>";
   }
   function face(name) {
     if (root && root.JavisTeams && root.JavisTeams.avaHtml) return root.JavisTeams.avaHtml(name);
@@ -187,7 +187,7 @@
     if (picked) ui.name = label(picked);
     var people = inside(data), of = data.business_team, open = team.status !== "archived";
     var h = '<div class="tm-info-sechead"><h4>' + esc(t("teams.people_h", { n: people.length })) + "</h4>" +
-      (open ? button("add", t("teams.people_add"), { icon: ic("plus") + " " }) : "") + "</div>";
+      (open ? button("add", t("teams.people_add"), { icon: "plus" }) : "") + "</div>";
     if (of && !of.gone) h += '<p class="tm-sub tp-of">' + esc(t("teams.people_of_team", { team: of.name, name: data.created_by_name })) + "</p>";
     if (of && of.gone) {
       h += '<div class="tp-box tp-gone">' + paras([t("teams.people_gone", { team: of.name }), t("teams.people_gone_wait"), t("teams.people_detach_p")]) +
