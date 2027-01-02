@@ -217,9 +217,10 @@
     }
     if (!layered()) afters.splice(0).forEach(function (fn) { fn(); });
   });
-  // For a change to the history entry of the page itself: runs `fn` once no layer's entry is on top of it.
+  // For a change to the history entry of the page itself: runs `fn` once no layer's entry is on top of it, ours or one of
+  // the Inbox (jvi), the model panel (jvmp), the file editor (jvfe), the picture viewer (jvlb) or the picture cropper.
   var afters = [];
-  function layered() { return backs.length + owed + skipPops > 0; }
+  function layered() { return backs.length + owed + skipPops > 0 || /"(jv\w+|aacrop)":/.test(JSON.stringify(window.history.state) || ""); }
   function afterBack(fn) { if (layered()) afters.push(fn); else fn(); }
 
   function phoneItems(list) {

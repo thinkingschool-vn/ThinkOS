@@ -504,11 +504,7 @@
       if (msg) { e.preventDefault(); e.returnValue = msg; }
     });
   }
-  // Trang cũ đã gộp đi đâu. Giữ bảng này thay vì xoá trắng: người dùng có bookmark, có nút
-  // trong chat, và có thói quen. Bấm vào một id đã biến mất mà không có chỗ đáp là màn hình
-  // trắng không giải thích gì.
-  // Trang Trợ lý và Quy trình gộp thành Cộng sự ở 0.59.0; ai bấm nút cũ trong chat hay
-  // bookmark vẫn tới nơi.
+  // Where the old page ids went: bookmarks and buttons in old chats still use them.
   // 0.422.0: Kanban and Scheduled became the Tasks page; the old Scheduled link opens its Recurring list.
   const TRANG_GOP = { runtime: "usage", agents: "workspace", workflows: "workspace", kanban: "tasks", selfimprove: "tasks" };
   // The page a `#p=<page id>` deep link opens (issue 1346), or "" when the hash is not one. Known ids are the rail's
@@ -587,7 +583,7 @@
   const PAGE_KEY = "javis_page";   // sessionStorage: the page, or "settings/<tab>"
   let _pageKey = "";               // the same, for the page on screen
   let _waitPage = "";              // a saved page whose plugin or permission is not known yet
-  let _link = null;                // the link followed last: {hash, page it opened, again()}
+  let _link = null;                // the link in the address: {hash, page it opened, seen(yes): do not, or do, follow it again}
   const firstPage = () => (isMember() ? "chat" : "today");
   function linkPage(hash) {
     return deepLinkPage(hash) || (deepLinkTask(hash) ? "tasks" : deepLinkConv(hash) ? "conversations" : /^#cs=/.test(hash) ? "workspace" : "");
@@ -603,7 +599,7 @@
   }
   function khoiPhucTrang() {
     if (Alpine.store("nav").active !== "home") return;   // a voice command or a notice was faster
-    const hash = location.hash || "", link = linkPage(hash);
+    const hash = location.hash || "", link = linkPage(hash) || (/[?&]mo_phien=/.test(location.search) ? "chat" : "");   // notifications.js moPhien
     if (link) return navigateTo(link);
     const [id, tab] = savedPage();
     // A file link comes from a chat, and the file opens beside it.
@@ -622,16 +618,19 @@
       if (id !== _waitPage) _waitPage = "";   // moved on
       try { sessionStorage.setItem(PAGE_KEY, _pageKey); } catch (e) {}
     }
-    if (_link) JavisShell.afterBack(leaveLink);
+    leaveLink();
   }
   // Another page than the link's is open: the link goes out of the address, or a reload would go back to it and pressing
-  // it again would do nothing (the same address fires no hashchange).
+  // it again would do nothing (the same address fires no hashchange). On a phone a layer's own history entry may be on
+  // top: the link is still in the one below, and stepping back onto it is no reason to follow it again.
   function leaveLink() {
     const was = _link;
     if (!was || was.page === _pageKey) return;
     _link = null;
-    was.again();
-    if (location.hash === was.hash) history.replaceState(history.state, "", location.pathname + location.search);
+    const clean = () => { if (location.hash === was.hash) history.replaceState(history.state, "", location.pathname + location.search); };
+    was.seen(true);
+    clean();
+    JavisShell.afterBack(() => { clean(); was.seen(false); });
   }
   // Local diagnostic ring: time to the first frame after a page renderer returns.
   // This is not INP. Async panels may still update. Never store URLs, account or brain names.
@@ -693,7 +692,6 @@
       // Về nơi có hiển thị model thì làm mới, phòng khi model bị đổi bằng đường khác
       // (trang Models, Cài đặt nhanh, hoặc chỉnh tay settings).
       if (id === "home" || id === "chat") refreshModelUi();
-      // Nút điều khiển cockpit (cài đặt, giọng nói, làm mới) chỉ hiện ở trang Javis, không hiện navbar trang quản lý
       document.body.classList.toggle("in-console", id !== "home");
       // Rời trang Cài đặt → cất #quickSet về holder TRƯỚC khi cviewBody bị ghi đè (giữ node + handler).
       if (id !== "settings") parkQuickSet(true);
@@ -4779,7 +4777,7 @@
         '<aside class="chatpage-side" id="chatPageSide"></aside>' +
         '<div class="chatpage-main">' +
           '<div class="chatpage-bar">' +
-            // Phone only (CSS hides it on a computer): opens the Conversations/Files drawer.
+            // Phone only: opens the Conversations/Files drawer.
             '<button class="cp-ico-btn cp-side-toggle" type="button" data-i18n-title="cs.cp_side_open" data-i18n-aria="cs.cp_side_open" ' +
               'title="' + esc(window.t("cs.cp_side_open")) + '" aria-label="' + esc(window.t("cs.cp_side_open")) + '">' + ic("panel-left") + '</button>' +
             // 0.251.0: the open conversation's name (sessions-ui.js renderTitle draws it).
@@ -6438,8 +6436,7 @@
     // Theo dõi Studio mở/đóng → bật/tắt graph theo
     const st = document.getElementById("studio");
     if (st) new MutationObserver(recomputeGraph).observe(st, { attributes: true, attributeFilter: ["class"] });
-    // Màn hình co/giãn qua ngưỡng mobile → tính lại (chỉ tắt/bật graph, KHÔNG tự nhảy trang:
-    // đang đứng ở màn Javis mà tự bị đẩy sang Trò chuyện là mất chỗ đang xem)
+    // Màn hình co/giãn qua ngưỡng mobile → chỉ tắt/bật graph, không tự nhảy trang
     window.matchMedia("(max-width: 860px)").addEventListener("change", recomputeGraph);
     // Đổi brain (Select Brain) → nạp lại trang quản lý đang xem theo brain mới (không cần F5)
     const gs = document.getElementById("graphSource");
@@ -6469,12 +6466,11 @@
     // or Partners no longer downloads the graph and runs its physics behind that page.
     try { if (window.JavisCockpit && window.JavisCockpit.firstPage) window.JavisCockpit.firstPage(Alpine.store("nav").active); } catch (e) {}
 
-    // Deep links in the URL hash: #open=<vault path> (file links in chat), #cs=<agent|workflow:slug[:session]> (a
-    // partner's chat), #p=<page id> (a dashboard page, issue 1346) and #task=<id> (one item of the Tasks page). Read once on load, after settings (below), and
-    // again each time the hash changes in an open tab, so a link followed there works too. A hash is handled once, so
-    // the load read and a hashchange racing it never open the same thing twice. Once another page is open the link leaves
-    // the address (leaveLink), which fires no hashchange.
+    // Links in the URL hash: #open=<vault path>, #cs=<agent|workflow:slug[:session]> (a partner's chat), #p=<page id>,
+    // #task=<id> and #ht=<id>. Read on load, after settings (below), and each time the hash changes; each is handled once.
+    // Once another page is open the link leaves the address (leaveLink), which fires no hashchange.
     let deepHashDone = null;
+    const linkOf = (hash, page) => ({ hash, page, seen: (yes) => { if (yes) deepHashDone = hash; else if (deepHashDone === hash) deepHashDone = null; } });
     const runDeepLink = () => {
       const h = location.hash || "";
       if (h === deepHashDone) return;
@@ -6513,12 +6509,12 @@
         const cv = deepLinkConv(h);
         if (cv) openConvLink(cv);
         // The partners page opens a moment later, once its code is here.
-        if (h) _link = { hash: h, page: c ? "workspace" : _pageKey, again: () => { deepHashDone = null; } };
+        if (h) _link = linkOf(h, c ? "workspace" : _pageKey);
       } catch (e) {}
     };
     window.addEventListener("hashchange", runDeepLink);
-    // khoiPhucTrang has opened this page: followed now, not once the settings are in, when the person may have moved on.
-    if (deepLinkPage(location.hash)) runDeepLink();
+    // Followed once the settings are in, unless the person has moved on by then. A purchase code is not such a link.
+    if (linkPage(location.hash) || /^#open=/.test(location.hash)) _link = linkOf(location.hash, _pageKey);
 
     if (member) {
       graphEnabled = false;

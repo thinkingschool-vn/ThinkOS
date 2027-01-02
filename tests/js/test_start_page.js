@@ -23,20 +23,26 @@ function cut(from, to) {
   if (a < 0 || b < 0) throw new Error("console.js no longer holds " + from);
   return CON.slice(a, b + to.length);
 }
+const tick = () => new Promise((r) => setTimeout(r, 15));
 const settle = async () => { for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r)); };
 const PLUGIN = { id: "ext:team", path: "/ext/team/", label: "Team", group: "viec" };
 
 // One browser tab. `session`: its sessionStorage page (null: a new visit). `member`: the optional pages the server opens
 // for it, or null for the owner. `before(page)` runs before boot() picks the page.
-function page({ session = null, hash = "", member = null, plugins = [], phone = false, saved = {}, before = null } = {}) {
+function page({ session = null, hash = "", search = "", inbox = false, member = null, plugins = [], phone = false, saved = {}, before = null } = {}) {
   const on = {}, drawn = [], replaced = [], hold = [], bodyEl = { innerHTML: "", classList: { add() {}, remove() {} }, querySelector: () => ({ addEventListener() {} }) };
   const store = (o) => ({ data: o, getItem: (k) => (k in o ? o[k] : null), setItem: (k, v) => { o[k] = String(v); }, removeItem: (k) => { delete o[k]; } });
   const el = () => ({ innerHTML: "", classList: { toggle() {}, add() {}, remove() {} }, querySelector: () => null, querySelectorAll: () => [], setAttribute() {}, addEventListener() {} });
   const answer = (j) => new Promise((res) => hold.push(() => res({ ok: true, status: 200, json: async () => j })));
   const box = { console, setTimeout, clearTimeout, Promise, JSON, Object, Array, String, RegExp, parseInt, decodeURIComponent, Number, Date,
     sessionStorage: store(session === null ? {} : { javis_page: session }), localStorage: store({ ...saved }),
-    location: { hash, pathname: "/", search: "" }, history: { state: null, entries: 0, pushState(s) { box.history.state = s; }, go() {},
-      replaceState(s, t, url) { replaced.push(url); box.location.hash = url.includes("#") ? url.slice(url.indexOf("#")) : ""; } },
+    location: { hash, pathname: "/", search },
+    // As a browser: a step back is heard a moment later, popstate first, then hashchange when the address differs.
+    history: { at: 0, list: [{ state: null, hash }], get state() { return this.list[this.at].state; },
+      pushState(st, t, url) { this.list.length = ++this.at; this.list.push({ state: st, hash: url === undefined ? box.location.hash : url }); },
+      replaceState(st, t, url) { replaced.push(url); this.list[this.at] = { state: st, hash: box.location.hash = url.includes("#") ? url.slice(url.indexOf("#")) : "" }; },
+      back() { this.go(-1); },
+      go(n) { setTimeout(() => { const was = box.location.hash; this.at = Math.max(0, this.at + n); box.location.hash = this.list[this.at].hash; p.pop(this.state); if (box.location.hash !== was) on.hashchange.forEach((f) => f()); }, 0); } },
     matchMedia: () => ({ matches: phone, addEventListener() {} }), performance: null,
     addEventListener(n, f) { (on[n] = on[n] || []).push(f); },
     document: { body: el(), documentElement: el(), activeElement: null, hidden: false, getElementById: el, querySelector: () => null, querySelectorAll: () => [], addEventListener() {} },
@@ -56,9 +62,11 @@ function page({ session = null, hash = "", member = null, plugins = [], phone = 
   Object.assign(box, { __drawn: drawn, __body: bodyEl });
   vm.runInContext(`
     const VIEW_META = { home: {} }, VIEW_ICON = {}, COLLAPSE_ICON = "", MEMBER_VIEWS = { conversations: [], workspace: [], tasks: [], models: [], settings: [] };
-    const esc = String, t = (k) => k, body = () => __body, saveViewport = () => {}, trackNavigation = () => {}, refreshModelUi = () => {}, parkQuickSet = () => {}, recomputeGraph = () => {};
-    const _goiNhom = () => {}, openTaskLink = () => { Alpine.store("nav").go("tasks"); }, openConvLink = () => { Alpine.store("nav").go("conversations"); };
-    const openVaultPath = () => {}, moCongSu = () => { setTimeout(() => Alpine.store("nav").go("workspace"), 0); };
+    const esc = String, t = (k) => k, __opened = [], __settingsIn = [];
+    const  body = () => __body, saveViewport = () => {}, trackNavigation = () => {}, refreshModelUi = () => {}, parkQuickSet = () => {}, recomputeGraph = () => {};
+    const _goiNhom = () => {}, openTaskLink = (id) => { __opened.push("task:" + id); Alpine.store("nav").go("tasks"); }, openConvLink = (id) => { __opened.push("conv:" + id); Alpine.store("nav").go("conversations"); };
+    window.__opened = __opened;
+    const openVaultPath = (x) => { __opened.push("file:" + x); }, moCongSu = () => { __opened.push("cs"); setTimeout(() => Alpine.store("nav").go("workspace"), 0); };
     let _pageLeave = null, _pagePrev = "", _tabHoiThoaiCho = "", _renderGen = 0;
     ${cut("  const RAIL_ITEMS = [", "const RAIL_BY_ID = Object.fromEntries(RAIL_ITEMS.map(i => [i.id, i]));")}
     ${cut("  let _railPlugins = [];", "\n  }\n")}
@@ -82,11 +90,15 @@ function page({ session = null, hash = "", member = null, plugins = [], phone = 
   const nav = stores.nav;
   const p = { box, nav, drawn, replaced, at: () => nav.active, tab: () => nav.settingsTab, key: () => box.sessionStorage.data.javis_page, body: () => bodyEl.innerHTML,
     go: (id, tab) => (tab ? vm.runInContext(`navigateTo(${JSON.stringify(id)}, true, ${JSON.stringify(tab)})`, box) : nav.go(id)),
-    follow(h) { const was = box.location.hash; box.location.hash = h; if (h !== was) on.hashchange.forEach((f) => f()); },   // as a browser: no event for the same address
+    follow(h) { const was = box.location.hash; if (h !== was) box.history.pushState(null, "", h); box.location.hash = h; if (h !== was) on.hashchange.forEach((f) => f()); },   // as a browser: no event for the same address
     pop(state) { const e = { state, stopImmediatePropagation() {} }; (on.popstate || []).forEach((f) => f(e)); },
     async answer() { for (let i = 0; i < 4; i++) { await settle(); hold.splice(0).forEach((f) => f()); } await settle(); },
     async take(now) { member = now; vm.runInContext("loadMemberPages()", box); await p.answer(); },   // the owner changed what this member may open
     reload(more) { return page({ session: p.key() === undefined ? null : p.key(), hash: box.location.hash, member, plugins, ...more }); } };
+  if (inbox) {   // the Inbox's own layers and history entries
+    const src = read("dashboard/conversations.js");
+    p.back = vm.runInContext("(() => {" + src.slice(src.indexOf("  // ---- phone Back (issue 2445) BEGIN"), src.indexOf("  // ---- phone Back (issue 2445) END")) + "\nreturn backSteps(window); })()", box);
+  }
   if (before) before(p);
   box.__boot();
   return p;
@@ -140,9 +152,46 @@ const start = (o) => page(o).at();
   p = page({ hash: "#p=models", phone: true });
   const out = p.box.JavisShell.backCloses(() => {});     // the "More" sheet: its own entry on top of the history
   p.go("files"); out();
-  check("phone: under an open sheet the address is left alone", p.box.location.hash === "#p=models" && !p.replaced.length, p.replaced);
-  await new Promise((r) => setTimeout(r, 5)); p.pop(null);
+  check("phone: with the sheet's entry on top, a reload already stays", p.reload().at() === "files", p.box.location.hash);
+  await tick();
   check("... and cleaned once the sheet's entry is gone", p.box.location.hash === "" && p.at() === "files", [p.box.location.hash, p.at()]);
+
+  // The Inbox puts an entry of its own on the history while a customer's chat is open on a phone.
+  for (const where of ["chat", "files"]) {
+    p = page({ hash: "#ht=12", phone: true, inbox: true }); p.box.__link();
+    p.back.mo("thread", () => true); p.go(where); await tick();
+    check("phone: leaving a customer's chat opened by a link, a reload stays on " + where, p.reload().at() === where, p.box.location.hash);
+    p.go("conversations"); p.box.__opened.length = 0;
+    p.back.dong("thread"); await tick();
+    check("... and the arrow of the next customer's chat does not open the first one again", !p.box.__opened.length && p.at() === "conversations" && p.box.location.hash === "", [p.box.__opened, p.box.location.hash]);
+    p.follow("#ht=12");
+    check("... while the link itself still works", p.box.__opened.join() === "conv:12", p.box.__opened);
+  }
+  for (const [hash, first] of [["#task=k:1", "tasks"], ["#ht=12", "conversations"], ["#cs=agent:lan", "workspace"], ["#open=a.md", "chat"]]) {
+    p = page({ hash }); p.go("files"); p.box.__link(); await tick();
+    check("leaving " + hash + " before the settings arrive is not undone", p.at() === "files" && !p.box.__opened.length && p.box.location.hash === "", [p.at(), p.box.__opened]);
+    p = page({ hash }); p.box.__link(); await tick();
+    check("... and staying follows it", p.at() === first && p.box.__opened.length === 1, [p.at(), p.box.__opened]);
+  }
+  check("a purchase code in the address is never thrown away by moving on", (p = page({ hash: "#license-code=JB-1" }), p.go("files"), p.box.location.hash === "#license-code=JB-1"));
+
+  // ───────────── the "ThinkOS has answered" notification: /?mo_phien=<id> ─────────────
+  check("it opens on Chat at once, for the owner, over a saved page, and for a member", page({ search: "?mo_phien=s1" }).drawn.join() === "chat"
+    && page({ search: "?mo_phien=s1", session: "files" }).drawn.join() === "chat" && page({ search: "?mo_phien=s1", member: [] }).drawn.join() === "chat");
+  const noti = read("dashboard/notifications.js"), cutN = (a, b) => noti.slice(noti.indexOf(a), noti.indexOf(b, noti.indexOf(a)));
+  for (const member of [null, []]) {
+    for (const from of ["today", "account", "chat", "home"]) {
+      if (member && (from === "today" || from === "home")) continue;
+      p = page({ member }); p.go(from);
+      p.box.JavisSessions = { open: (id) => p.box.__opened.push(p.at() + ":" + id) };
+      vm.runInContext(cutN("  function moPhien(sid) {", "  async function moTheoId") + "\nmoPhien('s1');", p.box);
+      const want = from === "home" ? "home" : "chat";
+      check("tapped while " + (member ? "a member" : "the owner") + " is on " + from + ": the chat is on screen, then opened", p.at() === want && p.box.__opened.join() === want + ":s1", [p.at(), p.box.__opened]);
+    }
+  }
+  const mem = {}, nb = { location: { search: "?mo_phien=s1", pathname: "/" }, history: { replaceState() { nb.location.search = ""; } }, sessionStorage: { setItem: (k, v) => { mem[k] = v; } }, URLSearchParams, setTimeout() {} };
+  vm.createContext(nb); vm.runInContext(cutN('      var phienTu = new URLSearchParams', '      var idTu = '), nb);
+  check("the address is cleaned before the app picks its page: the page is remembered", mem.javis_page === "chat" && page({ session: mem.javis_page }).at() === "chat", mem);
 
   // ───────────── something opened a page before the start ─────────────
   p = page({ before: (q) => q.go("teams") });

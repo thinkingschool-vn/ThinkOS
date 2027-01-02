@@ -601,6 +601,7 @@
       if (phienTu) {
         history.replaceState(null, "", location.pathname);
         setTimeout(function () { moPhien(phienTu); }, 1200);
+        sessionStorage.setItem("javis_page", "chat");   // console.js: the page the app opens on
       }
       var idTu = new URLSearchParams(location.search).get("mo_thu");
       if (idTu) {
@@ -610,11 +611,13 @@
     } catch (e) {}
   }
 
-  // A "Javis has answered" push opens its chat (/?mo_phien=<id>). The chat code may still be loading on a cold start.
+  // A "Javis has answered" push opens its chat (/?mo_phien=<id>), on a page that shows it. The chat code may still be
+  // loading on a cold start.
   function moPhien(sid) {
     var lan = 0;
     (function thu() {
       if (window.JavisSessions && window.JavisSessions.open) {
+        try { var nav = Alpine.store("nav"); if (nav.active !== "home") nav.go("chat"); } catch (e) {}
         try { window.JavisSessions.open(sid); } catch (e) {}
         return;
       }
