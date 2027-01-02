@@ -7,8 +7,9 @@ cơ sở dữ liệu, không có tài khoản. Sửa file đó là kho đổi.
 gói, kiểm, hỏi, cài, gỡ sạch) nằm ở `server/pack_install.py` và nó không quan tâm gói đến từ
 đâu. Cài từ kho đi qua **đúng** màn hình xác nhận như kéo một tệp `.zip` vào.
 
-Kho nằm ở **REPO RIÊNG**: [blogminhquy/javis-store](https://github.com/blogminhquy/javis-store),
-ThinkOS đọc `index.json` ở đó qua `raw.githubusercontent.com`. Người dùng đổi sang kho khác được ở
+Kho nằm ở **REPO RIÊNG**: [thinkingschool-vn/thinkos-store](https://github.com/thinkingschool-vn/thinkos-store), chép
+từ Javis Store bằng `tools/import_upstream.py` của repo đó (địa chỉ máy chủ gốc đổi về kho này, bỏ gói có giấy phép
+không cho dùng ở công ty). ThinkOS đọc `index.json` ở đó qua `raw.githubusercontent.com`. Người dùng đổi sang kho khác được ở
 `settings.json` khoá `packs.store_url`.
 
 Tách repo là điểm mấu chốt của cả tầng này, không phải chuyện gọn gàng. Hai thứ nó mở ra:

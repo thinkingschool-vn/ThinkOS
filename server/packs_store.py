@@ -45,10 +45,10 @@ TTL = 6 * 3600
 FORMAT = "javis-pack-index"
 FORMAT_VERSION = 1
 
-# ThinkOS has no default remote store: the bundled packs and "Install from .zip" are all there is until the operator
-# writes their own index address into settings `packs.store_url`. With no address nothing is fetched. The upstream
-# author's store reads as no address too, so settings saved by an older install do not bring it back.
-STORE_MAC_DINH = ""
+# The ThinkOS Store: our own copy of the packs, in its own repository, so adding a pack needs no ThinkOS release. An
+# operator can write another index address into settings `packs.store_url`. The upstream author's store reads as no
+# choice at all, so settings saved by an older install do not bring it back.
+STORE_MAC_DINH = "https://raw.githubusercontent.com/thinkingschool-vn/thinkos-store/main/index.json"
 
 # Loại năng lực một mục trong kho mang lại. Đây là thứ chia lưới thành các tab "Trợ lý /
 # Kỹ năng / Quy trình / Công cụ", nên nó là trường quan trọng nhất về mặt trưng bày.

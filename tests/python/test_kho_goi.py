@@ -262,17 +262,25 @@ check("kho hỏng KHÔNG làm hỏng phần gói đã cài",
 # ============================================================
 # Tách repo là điểm mấu chốt: thêm một gói không còn dính tới việc ra bản mới của app, và người
 # lạ gửi Pull Request vào kho được mà không cần quyền ghi vào mã nguồn Javis.
-check("ThinkOS ships no default store", SHIPPED_STORE == "")
-packs_store.STORE_MAC_DINH = SHIPPED_STORE
+check("the default is the ThinkOS Store, read as a raw file from its own repository",
+      SHIPPED_STORE == "https://raw.githubusercontent.com/thinkingschool-vn/thinkos-store/main/index.json")
+packs_store.STORE_MAC_DINH = ""
 _kho_trong = asyncio.run(packs_store.lay(lam_moi=True))
 check("no store set: an empty catalog that says so, not an error",
       _kho_trong["ok"] and _kho_trong["no_store"] and _kho_trong["packs"] == [] and "error" not in _kho_trong)
+packs_store.STORE_MAC_DINH = SHIPPED_STORE
 import config as _cfg_store  # noqa: E402
 _saved_store = _cfg_store.read_settings()
 try:
     _cfg_store.write_settings({**_saved_store, "packs": {**(_saved_store.get("packs") or {}),
                                "store_url": "https://raw.githubusercontent.com/blogminhquy/javis-store/main/index.json"}})
-    check("a machine that saved the upstream store has no store", packs_store.url_kho() == "")
+    check("a machine that saved the upstream store gets the ThinkOS Store", packs_store.url_kho() == SHIPPED_STORE)
+    _packs = [{"id": "acme.x", "download": {"url": "https://store.example.com/x.zip"}}]
+    packs_store._ghi_cache({"fetched_at": time.time(), "packs": _packs, "url": "https://git.javisos.com/javis-store/raw/index.json"})
+    check("a catalog saved from another store is not used", packs_store._doc_cache() == {})
+    packs_store._ghi_cache({"fetched_at": time.time(), "packs": _packs, "url": SHIPPED_STORE})
+    check("a catalog saved from this store is", packs_store._doc_cache().get("packs") == _packs)
+    packs_store.CACHE.unlink()
     _cfg_store.write_settings({**_saved_store, "packs": {**(_saved_store.get("packs") or {}),
                                "store_url": "https://example.com/my-store/index.json"}})
     check("a custom store the owner chose is kept", packs_store.url_kho() == "https://example.com/my-store/index.json")
