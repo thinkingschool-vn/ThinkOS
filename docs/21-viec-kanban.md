@@ -133,6 +133,8 @@ Có ba chỗ để trả lời, chỗ nào cũng như nhau:
 - Gõ vào ô trả lời trên thẻ việc ở trang **Công việc** rồi bấm **Gửi trả lời**.
 - Nhắn bình thường trong chat (Telegram, Zalo cũng được), nói rõ là trả lời việc nào. Javis tự chuyển câu trả lời vào đúng việc.
 
+Riêng việc chạy quy trình đang dừng ở **bước chờ duyệt** thì chỉ bạn bấm duyệt được, trong ThinkOS: trên thẻ ở trang **Hôm nay** hoặc ô trả lời của việc ở trang **Công việc**. Nhắn "duyệt" trong chat thì Javis chỉ bạn tới đó, không duyệt thay. Mỗi lần duyệt chỉ chạy bước đó một lần.
+
 Trả lời xong, việc tự quay lại hàng đợi và chạy tiếp. Lần chạy sau đọc được câu hỏi, câu trả lời của bạn và phần lần trước đã làm xong, nên không làm lại từ đầu và không hỏi lại điều đã hỏi. Hỏi rồi trả lời **không** tính thêm lượt thử. Một việc hỏi nhiều lần thì ngăn chi tiết có mục **Hỏi đáp với bạn** ghi lại đủ từng lượt.
 
 **Xóa khỏi bảng** hỏi xác nhận trước: "Xóa task này khỏi bảng? Task sẽ được lưu trữ để không mất lịch sử." Việc đang chạy phải **Dừng task** trước rồi mới xoá được. Nếu thao tác không thành, Javis hiện hộp báo lỗi nguyên văn từ server, hoặc "Không thể cập nhật task".
@@ -329,7 +331,7 @@ Trang web không phủ hết những gì server làm được. Các endpoint dư
 | `POST /kanban/task` | Tạo việc. Ngoài các trường có trên form còn nhận `chat_id`, `capability`, `execution_mode`, `deps` (danh sách id cách nhau bằng dấu phẩy), `idempotency_key` và `supersedes` (id các việc đang kẹt mà việc mới thay: chúng được lưu trữ cùng lúc tạo việc mới, việc nào đang chờ chúng thì chuyển sang chờ việc mới). Cần đăng nhập; từ trong khung chat thì dùng tool `javis_task` |
 | `POST /kanban/run` | Chạy đúng một việc theo id |
 | `POST /kanban/task/move` | Chuyển việc sang một trạng thái khác |
-| `POST /kanban/task/answer` | Trả lời việc đang dừng hỏi: `id` và `answer`. Việc về hàng đợi, chạy tiếp với câu trả lời |
+| `POST /kanban/task/answer` | Trả lời việc đang dừng hỏi: `id` và `answer`. Việc về hàng đợi, chạy tiếp với câu trả lời. Duyệt một bước của quy trình thì chỉ trang ThinkOS của chủ máy gửi được, token API bị từ chối |
 | `POST /kanban/purge` | Xoá hẳn việc đã kết thúc. Mặc định chỉ đụng việc đã lưu trữ và đã huỷ; thêm `include_done=1` mới đụng việc hoàn thành |
 | `POST /kanban/clear` | Xoá trắng bảng, trừ việc đang chạy. Không hoàn tác được |
 

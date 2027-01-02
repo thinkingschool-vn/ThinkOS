@@ -132,6 +132,8 @@ You can answer in any of three places, all equal:
 - Type in the answer box on the job's card on the Work page and press **Send answer**.
 - Just reply in chat (Telegram or Zalo too), saying which job it is for. Javis passes the answer to the right job.
 
+A job that runs a workflow and stops at a **step waiting for approval** is different: only you can approve it, in ThinkOS, on the card on the **Today** page or in the job's answer box on the **Work** page. Write "approve" in chat and Javis points you there instead of approving for you. One approval runs that step once.
+
 Once answered, the job goes back to the queue and carries on. The next run reads the question, your answer and what the previous run already finished, so it neither starts over nor asks again. Asking and answering does **not** use up another attempt. A job that asks several times keeps every round under **Questions and answers** in the detail drawer.
 
 **Remove from board** asks for confirmation first, explaining the task will be archived so no history is lost. A running job must be stopped with **Stop task** before it can be removed. If an action fails, Javis shows the server's error verbatim, or "Could not update the task".
@@ -317,7 +319,7 @@ The web page does not cover everything the server can do. The endpoints below ar
 | `POST /kanban/task` | Creates a job. Besides the form fields it also accepts `chat_id`, `capability`, `execution_mode`, `deps` (a comma-separated id list), `idempotency_key` and `supersedes` (ids of blocked jobs the new one replaces: they are archived as it is created, and jobs waiting for them wait for the new one) |
 | `POST /kanban/run` | Runs exactly one job by id |
 | `POST /kanban/task/move` | Moves a job to another state |
-| `POST /kanban/task/answer` | Answers a job that stopped to ask: `id` and `answer`. The job returns to the queue and carries on with the answer |
+| `POST /kanban/task/answer` | Answers a job that stopped to ask: `id` and `answer`. The job returns to the queue and carries on with the answer. Approving a workflow step is taken from the owner's ThinkOS page only, an API token is refused |
 | `POST /kanban/purge` | Permanently deletes finished work. By default it only touches archived and cancelled work; add `include_done=1` to touch completed work |
 | `POST /kanban/clear` | Wipes the board except running work. Cannot be undone |
 
