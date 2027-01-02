@@ -4,7 +4,7 @@ Every pull request gets one Claude review (`.github/workflows/review.yml`, drive
 A merge needs CI green AND this review green. Background and the owner's decision: `docs/quy-uoc-dev.md`,
 section "Claude duyệt trước khi merge".
 
-Javis is installed on many people's machines and VPSes, and a merge to `main` ships to them within minutes.
+ThinkOS is installed on many people's machines and VPSes, and a merge to `main` ships to them within minutes.
 Review for the people who will run this code, not for the author.
 
 ## Severity
@@ -25,7 +25,7 @@ finding. Each finding says: file, line, what goes wrong, the concrete failure sc
   identical path broken elsewhere (Zalo, Messenger, web chat) is incomplete.
 - Changes to shared state: settings files, the brain (vault), `memory/`, SQLite stores. Writes must not lose a
   user's existing data, and a migration must keep working for brains created by older versions.
-- Windows and Linux both run Javis: paths, encodings (`utf-8`), line endings, case-sensitive file names
+- Windows and Linux both run ThinkOS: paths, encodings (`utf-8`), line endings, case-sensitive file names
   (`memory/` is lowercase on purpose).
 
 ## Pass 2: security
@@ -59,7 +59,7 @@ Hard rules, each one **important** when broken:
 - Prompt text sent to a model is written in English, one version for every language.
 - A test is never deleted, skipped or weakened, and nothing is added to an allowlist
   (`info_tip_allow.json`, a baseline file) just to turn CI green.
-- `CLAUDE.md` is the system prompt of every Javis chat turn: dev-only rules belong in `docs/quy-uoc-dev.md`,
+- `CLAUDE.md` is the system prompt of every ThinkOS chat turn: dev-only rules belong in `docs/quy-uoc-dev.md`,
   not there.
 - Agents and workflows live flat at the brain root (`agents/`, `workflows/`), never in `Javis/agents/`.
 - New Zalo tools go into the `zalo-extras` plugin of the `javis.zalo` store pack, not into a new plugin.
