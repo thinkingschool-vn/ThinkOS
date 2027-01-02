@@ -56,6 +56,14 @@ async def _noop():
 
 api.deps.spawn = lambda coro: coro.close()
 api.deps.broadcast = lambda ev: _noop()
+
+
+async def no_answer(ask):
+    """The group's own lane is test_group_routes.py's and test_group_app.py's: here it never reaches a model."""
+    return main.group_turn.GroupResult(False, reason="engine")
+
+
+api.deps.group_answer = no_answer
 B = str(SHARED)
 OWNER_PW = "matkhau-chu-1"
 cfg = c.read_settings()
@@ -161,7 +169,8 @@ check("3. nor by writing it anew", r.status_code == 409
 check("3. the owner may still edit it", web.put(f"/teams/{TID}/mandate", params={"brain": B}, headers=H,
                                                json=MANDATE).json()["mandate"]["status"] == "paused")
 r = post(f"/teams/{TID}/messages/{asked[0]['message_id']}/replies/{LEAD}/retry", {})
-check("3. try again says why not", r.status_code == 409 and len(r.json()["error"]) > 20, r.text[:200])
+check("3. try again goes to the group's own lane", r.json().get("retried") is True
+      and store.reply(TID, asked[0]["message_id"], LEAD)["asker"] == "owner", r.text[:200])
 n = count()
 r = post(f"/teams/{TID}/messages", {"text": "Mọi người ơi", "client_msg_id": "w1"})
 check("3. the owner's message is stored and told why nobody answers", r.json().get("notes") == ["people_no_mention"]

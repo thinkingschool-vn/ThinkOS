@@ -43427,8 +43427,8 @@ _TEAM_API = team_api.register(app, team_api.TeamApiDeps(
     report=_notify_owner, job_done=_team_job_done, skill_block=_team_skill_block,
     member_brain=lambda uid, brain_id: _member_brain(uid, brain_id)[1],
     member_publish=lambda uid, frame: _member_send(uid, frame), member_notify=_team_person_notify,
-    group_running=_group_running, group_hold=_group_hold, group_release=_group_release, group_made=_group_queue_made,
-    member_agent=_group_member_agent))
+    group_answer=_group_answer, group_running=_group_running, group_hold=_group_hold, group_release=_group_release,
+    group_made=_group_queue_made, member_agent=_group_member_agent))
 
 
 async def _team_people_fan_out(ev):

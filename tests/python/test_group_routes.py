@@ -90,7 +90,6 @@ async def notice(uid, text, dedup, urgent=True):
 
 
 api.deps.broadcast, api.deps.member_publish, api.deps.member_notify = to_owner, to_person, notice
-WIRED = api.deps.group_answer
 api.deps.group_answer = None
 
 # ---- the lane ----
