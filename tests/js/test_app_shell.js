@@ -28,7 +28,7 @@ function cut(from, to) {
 // One page load. `member`: the pages this account may open, or null for the owner.
 function load({ member = null, plugins = [], locked = [], order = null, saved = {}, active = "home" } = {}) {
   const store = new Map(Object.entries(saved)), els = {}, handlers = {}, drawn = [], effects = [];
-  const el = (id) => (els[id] = els[id] || { id, innerHTML: "", contains: () => false, querySelector: () => null, querySelectorAll: () => [],
+  const el = (id) => (els[id] = els[id] || { id, innerHTML: "", contains: () => false, querySelector: () => null, querySelectorAll: () => [], setAttribute() {}, removeAttribute() {},
     classList: { toggle() {}, add() {}, remove() {} }, addEventListener() {} });
   const box = { console, setTimeout, clearTimeout, Promise, JSON, Object, Array, String,
     localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)) },
