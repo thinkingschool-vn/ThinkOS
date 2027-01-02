@@ -5857,6 +5857,16 @@ class TeamRunner:
             out.append(team["team_id"])
         return out
 
+    def _with_own_jobs(self, read: Callable[[], list]) -> tuple:
+        """(the rows `read` gives, the jobs this process had while it read). Looked at before and after: one that starts
+        meanwhile is in the second look, one that ends meanwhile in the first."""
+        def own() -> set:
+            with self._pool_lock:
+                return set(self._pool)
+        before = own()
+        rows = read()
+        return rows, before | own()
+
     def recover(self) -> dict:
         """Sau restart (spec 8.6): lượt chưa tới mốc engine thì hoàn, bước về chờ, việc chạy tiếp; lượt đã qua mốc thì
         `interrupted` (tính một lần), bước `interrupted`.
@@ -5866,7 +5876,9 @@ class TeamRunner:
         asks in two cases (`_restart_stop_reason`): an outside action of the step may already have gone out, or
         restarts cut the same step RESTART_RESUME_MAX times already. Chat replies a restart cut short are handed back
         in `replies` for the caller to run again (they are text only, nothing can happen twice). Not those of a group
-        with people (`asker`): they cost whoever asked, so that person decides whether to ask again."""
+        with people (`asker`): they cost whoever asked, so that person decides whether to ask again.
+
+        The server already takes requests while this runs: a job of this process (`_with_own_jobs`) was cut by nothing."""
         self._recover_acceptance_decisions()
         interrupted_tasks = set()
         cut_steps: dict = {}
@@ -5876,7 +5888,10 @@ class TeamRunner:
         cut_replies = self.teams.interrupt_open_replies(before=self.started_at)
         for r in cut_replies:
             self._publish_replies(r["team_id"], r["message_id"])
-        for t in self.teams.open_turns():
+        turns, own = self._with_own_jobs(self.teams.open_turns)
+        for t in turns:
+            if t["task_id"] in own:
+                continue
             self.teams.release_busy(t["agent_key"], t["turn_id"])
             if t["engine_at"] is None:
                 self.teams.refund_turn(t["turn_id"])
@@ -5892,7 +5907,10 @@ class TeamRunner:
                 if t["task_id"]:
                     interrupted_tasks.add(t["task_id"])
         resumed, blocked = [], []
-        for task in self.tasks.team_running_tasks():
+        running, own = self._with_own_jobs(self.tasks.team_running_tasks)
+        for task in running:
+            if task["id"] in own:
+                continue
             self._ensure_quality_contract(task['id'])
             self.tasks.team_take_over(task["id"], self.worker_id)
             # A clean stop settles the turn itself (CancelledError in `_turn`) and leaves its step `running` with no
