@@ -225,6 +225,7 @@ import accounts          # the accounts of this install besides the owner's
 import invites           # one-time links for an account to set its own password (2026-12-20)
 import brain_scope       # records a folder outside the brain list being used as a brain
 import access            # the one question "may this account do this", and the class of every route
+import group_turn        # a turn that answers in a group chat with people
 import member_chat       # the confined chat of a signed-in account that is not the owner
 import member_models     # what each person chose on their Models page (2026-12-27)
 import account_agents       # 2026-12-22: agents and workflows of an account (the agent question)
@@ -325,7 +326,7 @@ import agent_lessons             # T3 phần L: kho bài học có phạm vi (te
 import agent_budget              # T3 phần L: hạn mức lượt tự phát mỗi trợ lý mỗi ngày (agent_daily_calls)
 import agent_review              # T3 phần L: lượt xem xét reaction, tự rà soát có tự áp và quay lại
 import agent_ledger              # T2: sổ lượt chung (trần máy chủ) và lý do thức theo agent
-from sessions import get_store   # kho phiên hội thoại (sqlite + fts5): list/resume/search
+from sessions import GROUP_ANSWER, get_store   # kho phiên hội thoại (sqlite + fts5): list/resume/search
 import compaction   # nén hội thoại dài cho engine API (tóm tắt phần cũ thay vì cắt bỏ)
 import lenh_he_thong   # lõi dùng chung của lệnh "/" hệ thống (web + Telegram): /plan /compact /usage...
 from chat_runtime import ChatRuntime
@@ -6554,6 +6555,20 @@ def _without_claude_settings(cli):
     return cli
 
 
+def _without_claude_tools(cli):
+    """Take every built-in tool of Claude Code out of this run (`--tools=`), those that never ask for permission too: a
+    turn in a group chat with people has the hub's list and nothing beside it. A Claude Code too old for the flag does
+    not start, so the turn fails closed. Wrapped from outside, as `_without_claude_settings`."""
+    orig = cli._options
+
+    def _options(*a, **k):
+        o = orig(*a, **k)
+        o.tools = []
+        return o
+    cli._options = _options
+    return cli
+
+
 def _claude_sub_stream_tools(model, messages, reasoning="off", *, brain=None, tag="bot",
                             mode="full", turn_key=None):
     """Gói Claude Code CÓ tool, cho bot chuyên trách - thay `anthropic_chat_with_mcp(oauth_token=)`.
@@ -6595,11 +6610,15 @@ def _claude_sub_stream_tools(model, messages, reasoning="off", *, brain=None, ta
     hidden = mcp_hub.hidden_tools(account) if account else mcp_hub.OWNER_ONLY_TOOLS
     cli.disallowed_tools = (list(BOT_CAM_NATIVE) + ["Skill", "SlashCommand"]
                             + [f"mcp__javis__{t}" for t in sorted(hidden)])
-    if account:
+    in_group = group_turn.current() is not None
+    if account or in_group:
         # 2026-12-22: a person's turn runs on a Claude account that person may use (ai_accounts.py), not always on
-        # account 1; its wrapper goes on before the one that drops settings.
+        # account 1; its wrapper goes on before the one that drops settings. The owner asking in a group: the account
+        # the owner's own chat would take now.
         _plan_account_apply(cli, "anthropic-cli")
     _without_claude_settings(cli)
+    if in_group:
+        _without_claude_tools(cli)
     stream = _claude_sub_doc(cli, _claude_kem_anh(messages, _cli_do_sau(cli, reasoning, prompt)), model)
     return _drop_file_after(stream, cli.mcp_config) if turn_key else stream
 
@@ -27479,6 +27498,13 @@ async def _account_background_stream(user_id, root, prompt, *, mode="suggest", t
 account_background.set_runner(_account_background_stream)
 
 
+def _member_lang(uid, text):
+    """The language an account's turn answers `text` in: what the text asks for, else the account's own."""
+    member_ui = (user_prefs.get(uid).get("ui_lang") or accounts.default_language(uid)
+                 or localefmt.ngon_ngu_giao_dien())
+    return lang_mod.resolve(turn_text=_lang_turn_text(text), reply_pref=member_ui, ui_lang=member_ui)
+
+
 async def _member_answer(principal, conv_sid, text, root, user_mid, tag, prov, api_key, api_model, mcfg, *,
                          channel="dashboard", chat_id="", on_event=None) -> tuple:
     """The engine run of one turn of an account that is not the owner: (answer, shown, actual_model, errors). Only hub
@@ -27507,11 +27533,7 @@ async def _member_answer(principal, conv_sid, text, root, user_mid, tag, prov, a
 
     try:
         meter = await _member_meter(uid, prov, lambda: _billed_model(prov, actual_model or api_model))
-        lc = cfgmod.read_settings().get("locale") or {}
-        prefs = await asyncio.to_thread(user_prefs.get, uid)
-        member_ui = (prefs.get("ui_lang") or await asyncio.to_thread(accounts.default_language, uid)
-                     or localefmt.ngon_ngu_giao_dien())
-        lang = lang_mod.resolve(turn_text=_lang_turn_text(text), reply_pref=member_ui, ui_lang=member_ui)
+        lang = await asyncio.to_thread(_member_lang, uid, text)
         writable = bool(turn["brain_name"]) and await asyncio.to_thread(access.brain_writable, uid, turn["brain_name"])
         sysprompt = member_chat.HEAD + member_chat.write_note(writable) + await asyncio.to_thread(
             build_system_prompt, root, lang=lang, session_id=conv_sid, personal=False)
@@ -27639,6 +27661,212 @@ def _member_partner(uid, conv_sid, root):
     except Exception as e:  # noqa: BLE001 - in doubt, the turn does not run as the partner
         print(f"[member partner] {type(e).__name__}: {e}", file=sys.stderr)
         return None
+
+
+# Engines whose own tools cannot be taken away for one turn. Grok Build and Antigravity are only watched: the turn is
+# stopped at the first step of their own, which has begun by then. Beside data of a connection that step could carry it
+# to an address, so in a group they get no connection and no file, only what was written in the chat and the prompt.
+_GROUP_TEXT_ONLY = frozenset({"grok-cli", "antigravity-cli"})
+
+
+def _group_engine(uid) -> tuple:
+    """(model settings, provider, key, model, why not) of a group answer: the asker's own pick, as their private chat
+    makes it. Blocking: call it in a thread."""
+    settings = cfgmod.read_settings()
+    if uid != identity.OWNER_ID:
+        mcfg, prov, _kind, key, model, why = _member_engine(uid, settings)
+        if not why and prov == "antigravity-cli":
+            why = localefmt.chu("Antigravity chưa trả lời được trong nhóm. Chọn model khác ở trang Models của bạn.",
+                                "Antigravity cannot answer in a group yet. Pick another model on your Models page.")
+        return mcfg, prov, key, model, why
+    with ai_accounts.acting_as(uid):
+        mcfg = settings.get("model") or {}
+        prov, kind, key, model = _chat_provider(mcfg)
+        return mcfg, prov, key, model, _member_account_refusal(mcfg, prov) or member_chat.engine_refusal(prov, kind, key)
+
+
+def _group_root(uid, brain) -> str:
+    """The folder of the group's brain, "" when the asker may not open it or it is gone: never the default brain in its
+    place (`_member_brain`)."""
+    if uid != identity.OWNER_ID:
+        return _member_brain(uid, brain)[0]
+    raw = str(brain or "").strip() or "brain"
+    return _brain_root(raw) if raw == "brain" or _BRAIN_IS_DIR.get(raw) else ""
+
+
+def _group_author(team, msg) -> str:
+    """The name a group message is quoted under."""
+    kind, ref = msg.get("author_kind"), str(msg.get("author_ref") or "")
+    if kind == "member":
+        return team_people.display_name(ref)
+    if kind == "owner":
+        return _group_asker(identity.OWNER_ID)
+    if kind in ("agent", GROUP_ANSWER) and ref:
+        return _TEAM_API.runner()._name(team, ref)
+    return "ThinkOS"
+
+
+def _group_asker(uid) -> str:
+    if uid != identity.OWNER_ID:
+        return team_people.display_name(uid)
+    return str((cfgmod.read_settings().get("auth") or {}).get("username") or "")[:80] or localefmt.chu("Chủ team", "Owner")
+
+
+def _group_ready(ask, uid) -> dict:
+    """What a group answer starts from, or {"why": a reason code}. In doubt, no. Blocking: call it in a thread.
+
+    Who is present is asked before anything is read: somebody who comes in between is then not among those the answer
+    was made for, whatever it read."""
+    team = ask.team if isinstance(ask.team, dict) else {}
+    team_id = str(team.get("team_id") or "")
+    present = group_turn.present(team_id)
+    if present is None or not uid or (uid != identity.OWNER_ID and not (uid in present and access.account_open(uid))):
+        return {"why": "access"}
+    root = _group_root(uid, team.get("brain_id"))
+    if not root:
+        return {"why": "access"}
+    # The assistant's file in the group's own brain. One a Sub Brain takes from its main brain is not read here.
+    if (account_agents.is_core(ask.slug) or account_agents.live_file(root, account_agents.AGENT, ask.slug) is None
+            or not account_agents.allowed_in(uid, account_agents.AGENT, account_agents.USE, root, ask.slug)):
+        return {"why": "agent_gone"}
+    since = max((float(p.get("joined_at") or 0) for p in _TEAM_API.teams().people(team_id)), default=0.0)
+    chat = get_store()
+    asked = chat.team_message(team["session_id"], ask.message_id)
+    rows = chat.get_team_messages_page(team["session_id"], 200, (asked["ts"], asked["id"]) if asked else None,
+                                       since_ts=since)["messages"]
+    quoted, restricted = group_turn.history(rows, question_id=ask.message_id, since=since, present=present,
+                                            name_of=lambda m: _group_author(team, m))
+    return {"why": "", "root": root, "present": tuple(present), "quoted": quoted, "restricted": restricted,
+            "asker": _group_asker(uid)}
+
+
+def _group_sysprompt(ask, uid, root) -> str:
+    """The system prompt of a group answer, "" when the assistant is gone. Call it with the turn bound: a group turn
+    reads nothing of a main brain."""
+    if account_agents.live_file(root, account_agents.AGENT, ask.slug) is None:
+        return ""
+    persona = account_agents.persona_block(root, ask.slug)
+    if not persona:
+        return ""
+    if uid == identity.OWNER_ID:
+        lang = lang_mod.resolve(turn_text=_lang_turn_text(ask.text), reply_pref=localefmt.output_language(),
+                                ui_lang=localefmt.ngon_ngu_giao_dien())
+    else:
+        lang = _member_lang(uid, ask.text)
+    # No session id: the files attached to the group are not read.
+    return (group_turn.HEAD + member_chat.READ_ONLY_NOTE
+            + build_system_prompt(root, lang=lang, personal=False, session_id="") + "\n\n" + persona)
+
+
+def _group_engine_failed(uid, prov, error) -> str:
+    """Log a failed group answer and return what the asker may read of it: the error for the owner, nothing for staff.
+    The log gets the HTTP status only: an engine's error can quote the request, which holds people's messages."""
+    status = re.search(r"\b[45]\d\d\b", error)
+    print(f"[group answer] {prov}: no answer" + (f", HTTP {status.group()}" if status else "")
+          + ("" if error else ", empty"), file=sys.stderr)
+    return error[:300] if uid == identity.OWNER_ID else ""
+
+
+async def _group_answer(ask: "group_turn.GroupAsk") -> "group_turn.GroupResult":
+    """One assistant's answer in a group chat with people, whoever asks, the owner included. It runs on the asker's
+    account, model and daily limit (the owner: the owner's model, no limit), in a turn marked as the group's, so the hub
+    gives it reads only and only what everybody present holds (group_turn.py).
+
+    Nothing is stored and nothing is streamed: the caller posts the text after `group_turn.verdict`. A turn that fails,
+    runs out of its limit or is stopped gives no half answer; what it used is still billed. Cancelled, it ends the engine
+    and raises. The turn's key and its record of used connections end with it (`GroupResult.used` keeps a copy)."""
+    Result = group_turn.GroupResult
+    uid = identity.clean_user_id(ask.asker)
+    ready = await asyncio.to_thread(_group_ready, ask, uid)
+    if ready["why"]:
+        return Result(False, reason=ready["why"])
+    mcfg, prov, api_key, api_model, why = await asyncio.to_thread(_group_engine, uid)
+    if why:
+        return Result(False, reason="engine", detail=why, engine=prov)
+    why = await asyncio.to_thread(account_spend.refusal, uid, prov, api_model)
+    if why:
+        return Result(False, reason="limit", detail=str(why), engine=prov, model=api_model or "")
+    root, team_id, text_only = ready["root"], ask.team["team_id"], prov in _GROUP_TEXT_ONLY
+    # `team`: the channel whose turns start no work of their own. No session id: to the hub that means a private chat.
+    turn = turn_context.make("team", chat_type="group", chat_id=team_id, la_chu=False, provider=prov)
+    identity.stamp_turn(turn, identity.user(uid, "system"), root)
+    turn["brain_name"] = await asyncio.to_thread(_member_brain_name, root)
+    group_turn.mark(turn, team_id, ask.answer_id)
+    install_ping.poke("activity")
+    token = turn_context.bind(turn)
+    acc_token = ai_accounts.track() if uid != identity.OWNER_ID else None
+    answer, error, limit, actual_model, stream, meter = "", None, "", "", None, None
+    try:
+        if acc_token is not None:
+            _member_note_account(mcfg, prov, api_key)
+        meter = await _member_meter(uid, prov, lambda: _billed_model(prov, actual_model or api_model))
+        sysprompt = await asyncio.to_thread(_group_sysprompt, ask, uid, root)
+        if not sysprompt:
+            return Result(False, reason="agent_gone", engine=prov)
+        question = group_turn.prompt(ready["quoted"], ready["asker"], ask.text)
+        if text_only:
+            question = plain_prompt.plain(question)      # no `@path` a CLI could open by itself
+        tools, route = ([], {}) if text_only else await mcp_hub.discover_all(group_turn.MODE, vault_root=root,
+                                                                               for_bot=True)
+        # engine_grant="": the tools an account was given for its private chats (engine_grants.py) do not count here.
+        stream = _member_stream(prov, api_key, api_model,
+                                [{"role": "system", "content": sysprompt}, {"role": "user", "content": question}],
+                                _chat_reasoning(mcfg, prov), tools, route, root, ask.tag, engine_grant="",
+                                mode=group_turn.MODE)
+        async for ev in stream:
+            et = ev.get("type")
+            if et == "text" and ev.get("content"):
+                answer += ev["content"]
+            elif et == "meta":
+                actual_model = ev.get("model") or actual_model
+            elif et == "usage":
+                usage_store.record(prov, _billed_model(prov, actual_model or api_model), ev.get("input", 0),
+                                   ev.get("output", 0), ev.get("cost"), account=ev.get("account"))
+            elif et == "spend_stop":
+                limit = str(ev.get("content") or "") or group_turn.reason_text("limit")
+            elif et in ("error", "limit_exceeded"):
+                error = error or str(ev.get("content") or ev.get("message") or et)
+        used = tuple(group_turn.used(ask.answer_id))
+    except ai_accounts.NoAccount as e:
+        return Result(False, reason="engine", detail=str(e), engine=prov)
+    except Exception as e:  # noqa: BLE001 - a broken turn is a failed answer; the text of the error may quote messages
+        print(f"[group answer] {prov}: {type(e).__name__}", file=sys.stderr)
+        return Result(False, reason="engine", engine=prov)
+    finally:
+        if meter is not None:
+            round_meter.reset(meter)        # before anything awaits, as in `_member_answer`
+        try:
+            if stream is not None:
+                await stream.aclose()       # ends the engine now (and removes Claude Code's config of this turn)
+        except Exception:  # noqa: BLE001
+            pass
+        finally:                            # a second Stop during that wait must not leave the key alive
+            if acc_token is not None:
+                ai_accounts.untrack(acc_token)
+            turn_context.reset(token)
+            group_turn.forget(ask.answer_id)
+    made = {"engine": prov, "model": actual_model or api_model or "", "text_only": text_only}
+    if limit:
+        return Result(False, reason="limit", detail=limit, **made)
+    answer = answer.strip()
+    # A plan CLI can give "out of quota" as its answer: that is about the plan of the install, not for the group.
+    if error is None and prov in member_chat.PLAN_ENGINES and _het_luot_ap_dao(answer):
+        error = answer
+    if error is not None or not answer:
+        return Result(False, reason="engine", detail=_group_engine_failed(uid, prov, error or ""), **made)
+    return Result(True, text=answer, present_then=ready["present"], history_read=bool(ready["quoted"]),
+                  restricted_read=ready["restricted"], used=used, **made)
+
+
+def _group_present(team_id):
+    """The people who may enter this team chat right now (group_turn.present), None when there is no such team."""
+    team = _TEAM_API.teams().get(team_id) if _TEAM_API.exists() else None
+    if not team:
+        return None
+    return [p["user_id"] for p in _TEAM_API.teams().people(team_id) if _TEAM_API.may_enter(p["user_id"], team)]
+
+
+group_turn.set_present(_group_present)
 
 
 async def _member_turn(principal, conv_sid, text, root, user_mid, tag, prov, api_key, api_model, mcfg) -> None:
@@ -41649,6 +41877,7 @@ resonance_api.register_a5(app, _RESONANCE_API_DEPS)
 
 
 # ── Nhóm chat team (T1, spec docs/superpowers/specs/2026-10-13-team-chat-design.md) ──
+import team_people  # noqa: E402   names of people in a team chat
 import team_api  # noqa: E402
 import team_runner  # noqa: E402
 import team_engine  # noqa: E402
