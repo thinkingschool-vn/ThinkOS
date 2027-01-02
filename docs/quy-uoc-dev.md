@@ -1214,6 +1214,10 @@ Nhóm chat team trước chỉ có chủ và agent. Giờ chủ thêm được n
   `POST /me/teams/{id}/mute`. Trang tin chỉ từ lúc người đó vào nhóm, đã làm sạch (`team_people.clean_message`: không
   đường dẫn file, không reaction, kết cục trả lời, tên việc, gợi ý phán xử, ghi chú). Route của chủ:
   `GET/POST /teams/{id}/people`, `DELETE /teams/{id}/people/{user_id}`.
+- Quản lý lập và sửa nhóm của team mình (`group_manage.py`, 2027-01-02): `GET /me/teams/options`, `POST /me/teams`,
+  `GET /me/teams/{id}`, `POST /me/teams/{id}/update|people|agents`. Hỏi `access.team_chat_manage` ở MỖI lần gọi và hỏi lại
+  trong khoá lúc ghi; danh sách plugin đưa chỉ để gợi ý, lõi kiểm lại từng người và từng trợ lý. Trần ở
+  `team_store.STAFF_LIMITS`, kiểm trong cùng giao dịch với việc ghi.
 - Đã đọc: người dùng con trỏ `team_people.read_msg_id` (`sessions.team_unread_for` bỏ tin của chính họ); `teams.read_at`
   của chủ không bao giờ bị route của người chạm tới. Sự kiện đọc chỉ gửi về socket của chính người đó.
 - Thông báo: chỉ người được nêu trong `people` của tin, một lần mỗi (nhóm, tin, người), bỏ qua khi họ tắt thông báo,

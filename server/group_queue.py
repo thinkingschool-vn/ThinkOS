@@ -196,6 +196,17 @@ class GroupQueue:
         else:
             self._end_rows_of(whose)
 
+    def drop_team(self, team_id: str) -> None:
+        """This group was archived: its answers stop now and the waiting ones are dropped. Its status is stored before
+        this, so what is asked meanwhile ends by the rules before it starts."""
+        for row in self.teams.group_open():
+            if row["team_id"] == team_id:
+                try:
+                    with self._lock:
+                        self._end(row, "access")
+                except Exception as e:  # noqa: BLE001 - the others still end; `sweep` ends this one
+                    _log("dropping an answer", e)
+
     @staticmethod
     def _is_of(row: dict, whose: tuple) -> bool:
         return row["asker"] == whose[0] and whose[1] in ("", row["team_id"])

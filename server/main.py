@@ -27787,6 +27787,25 @@ def _group_member_agent(uid, brain, slug) -> bool:
         uid, account_agents.AGENT, account_agents.USE, root, slug)
 
 
+def _group_brains() -> list:
+    """TeamApiDeps `group_brains`. A brain without a name grants are given under is left out. Blocking."""
+    out = []
+    for b in _list_brains_sync().get("brains") or []:
+        raw = "brain" if b.get("is_default") else b.get("path")
+        name = _member_brain_name(_brain_root(raw))
+        if name:
+            out.append({"id": name, "name": b.get("label") or name, "root": _brain_key(raw)})
+    return out
+
+
+def _group_agents(brain) -> list:
+    """TeamApiDeps `group_agents`: the assistants with a file in this brain itself, as `_group_ready` takes
+    them: not those of its main brain. Blocking."""
+    return [{"slug": a["slug"], "name": str(a.get("name") or a["slug"])} for a in agents_index(brain, kem_prompt=False)
+            if not account_agents.is_core(a["slug"])
+            and account_agents.live_file(brain, account_agents.AGENT, a["slug"]) is not None]
+
+
 def _group_author(team, msg) -> str:
     """The name a group message is quoted under."""
     kind, ref = msg.get("author_kind"), str(msg.get("author_ref") or "")
@@ -43503,7 +43522,8 @@ _TEAM_API = team_api.register(app, team_api.TeamApiDeps(
     member_publish=lambda uid, frame: _member_send(uid, frame), member_notify=_team_person_notify,
     owner_notify=_team_owner_notify,
     group_answer=_group_answer, group_running=_group_running, group_hold=_group_hold, group_release=_group_release,
-    group_made=_group_queue_made, member_agent=_group_member_agent))
+    group_made=_group_queue_made, member_agent=_group_member_agent, group_brains=_group_brains,
+    group_brain_name=_member_brain_name, group_agents=_group_agents))
 
 
 async def _team_people_fan_out(ev):

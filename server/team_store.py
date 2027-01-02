@@ -213,6 +213,22 @@ class TeamError(Exception):
 PEOPLE_JOINED = "people_joined"
 
 
+# What a group that staff run may hold: people in it, its assistants, and open groups of one team.
+STAFF_LIMITS = {"people": 50, "agents": 10, "groups": 20}
+
+
+class TeamLimit(TeamError):
+    """One more than STAFF_LIMITS allows, and nothing was written. `what`: which of them."""
+
+    def __init__(self, what: str):
+        super().__init__(f"too many {what}")
+        self.what = what
+
+
+class NobodyLeft(TeamError):
+    """The last person of a group would go: without anybody its assistants would run by themselves again."""
+
+
 class QuoteHeld(TeamError):
     """The quoted message holds a person's words, which a turn with the owner's rights must not read (409)."""
 
@@ -444,14 +460,15 @@ class TeamStore:
     def create_team(self, brain_id: str, name: str, description: str, session_id: str, by: str = "owner",
                     team_id: Optional[str] = None, members: Optional[list] = None, leader_key: Optional[str] = None,
                     client_req_id: Optional[str] = None, business_team: str = "", business_team_name: str = "",
-                    people: Iterable = ()) -> dict:
+                    people: Iterable = (), limits: Optional[dict] = None) -> dict:
         """`team_id` cho trước khi phiên hội thoại đã tạo với kênh `team:<team_id>` (xem `new_team_id`).
 
         `members` [(agent_key, slug)] và `leader_key` ghi trong CÙNG giao dịch với nhóm (0.142.0): không còn nhóm nửa
         vời khi lỗi giữa chừng. `client_req_id` trùng (bấm hai lần, mạng chậm gửi lại) thì không tạo gì, trả nhóm cũ.
 
         `people` (account ids) are in it from that same transaction on: a group meant for people is never one without any,
-        which the assistants would run by themselves. Who may be in it is checked by the caller."""
+        which the assistants would run by themselves. Who may be in it is checked by the caller. `limits` (STAFF_LIMITS):
+        TeamLimit for more than that, after the look for the same request, so that one is never refused its own group."""
         name = clean_name(name)
         if not name:
             raise TeamError("thiếu tên nhóm")
@@ -465,12 +482,17 @@ class TeamStore:
                 if dup is not None:
                     tid = dup["team_id"]
             if dup is None:
+                people, members = list(dict.fromkeys(str(p) for p in people)), list(members or [])
+                if limits:
+                    self._within(limits, people=len(people), agents=len({str(k) for k, _s in members}),
+                                 groups=1 + c.execute("SELECT COUNT(*) FROM teams WHERE business_team=? AND "
+                                                      "status != 'archived'", (str(business_team),)).fetchone()[0])
                 c.execute("INSERT INTO teams(team_id,brain_id,name,description,session_id,created_at,updated_at,"
                           "created_by,client_req_id,business_team,business_team_name) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
                           (tid, brain_id, name, str(description or "")[:2000], session_id, now, now,
                            str(by or "owner")[:80], req, str(business_team or ""), clean_name(business_team_name)))
                 self._event(c, tid, "created", by, None, {"name": name})
-                for key, slug in dict.fromkeys((str(k), str(s)) for k, s in (members or [])):
+                for key, slug in dict.fromkeys((str(k), str(s)) for k, s in members):
                     c.execute("INSERT OR IGNORE INTO team_members(team_id,agent_key,slug_at_join,role,status,joined_at) "
                               "VALUES(?,?,?,?,?,?)", (tid, key, slug, "member", "active", now))
                     self._event(c, tid, "member_added", by, None, {"agent_key": key, "slug": slug})
@@ -481,9 +503,25 @@ class TeamStore:
                     c.execute("UPDATE team_members SET role='leader' WHERE team_id=? AND agent_key=?", (tid, leader_key))
                     c.execute("UPDATE teams SET leader_key=? WHERE team_id=?", (leader_key, tid))
                     self._event(c, tid, "leader_set", by, {"leader_key": None}, {"leader_key": leader_key})
-                for uid in dict.fromkeys(str(p) for p in people):
+                for uid in people:
                     self._put_person(c, tid, uid, by, now)
         return self.get(tid)
+
+    @staticmethod
+    def _within(limits: dict, **have: int) -> None:
+        for what, n in have.items():
+            if n > limits[what]:
+                raise TeamLimit(what)
+
+    def of_business_teams(self, business_teams: Iterable) -> list:
+        """The groups of these teams of people, newest activity first, archived ones too."""
+        uids = [str(u) for u in business_teams if u]
+        if not uids:
+            return []
+        with closing(self._conn()) as c:
+            return [self._team(r) for r in c.execute(
+                f"SELECT * FROM teams WHERE business_team IN ({','.join('?' * len(uids))}) ORDER BY updated_at DESC",
+                uids).fetchall()]
 
     def find_by_request(self, brain_id: str, client_req_id: str) -> Optional[dict]:
         req = str(client_req_id or "").strip()[:80]
@@ -713,25 +751,41 @@ class TeamStore:
                       "AND (identity_json IS NULL OR identity_json != ?)", (data, team_id, agent_key, data))
 
     def add_member(self, team_id: str, agent_key: str, slug: str, by: str = "owner") -> dict:
+        with self._Tx(self) as c:
+            return self._add_member(c, team_id, agent_key, slug, by, time.time())
+
+    def _add_member(self, c, team_id: str, agent_key: str, slug: str, by: str, now: float) -> dict:
+        if c.execute("SELECT 1 FROM teams WHERE team_id=?", (team_id,)).fetchone() is None:
+            raise TeamError("không có nhóm này")
+        r = c.execute("SELECT * FROM team_members WHERE team_id=? AND agent_key=?", (team_id, agent_key)).fetchone()
+        if r is not None and r["status"] == "active":
+            return self._member(r)
+        if r is None:
+            c.execute("INSERT INTO team_members(team_id,agent_key,slug_at_join,role,status,joined_at) "
+                      "VALUES(?,?,?,?,?,?)", (team_id, agent_key, slug, "member", "active", now))
+        else:
+            # Vào lại là thành viên thường: cờ "do nhóm quản lý" không tự sống lại (chủ phải giao lại; review T3).
+            c.execute("UPDATE team_members SET status='active', role='member', slug_at_join=?, joined_at=?, "
+                      "left_at=NULL, managed_by_team=0 WHERE team_id=? AND agent_key=?",
+                      (slug, now, team_id, agent_key))
+        c.execute("UPDATE teams SET updated_at=? WHERE team_id=?", (now, team_id))
+        self._event(c, team_id, "member_added", by, None, {"agent_key": agent_key, "slug": slug})
+        return self._member(c.execute("SELECT * FROM team_members WHERE team_id=? AND agent_key=?",
+                                      (team_id, agent_key)).fetchone())
+
+    def change_members(self, team_id: str, add: Iterable, remove: Iterable, by: str, limits: dict) -> None:
+        """Assistants in ([(agent_key, slug)]) and out (agent keys), all of it or nothing. TeamLimit when that adds one
+        over the limit."""
         now = time.time()
         with self._Tx(self) as c:
-            if c.execute("SELECT 1 FROM teams WHERE team_id=?", (team_id,)).fetchone() is None:
-                raise TeamError("không có nhóm này")
-            r = c.execute("SELECT * FROM team_members WHERE team_id=? AND agent_key=?", (team_id, agent_key)).fetchone()
-            if r is not None and r["status"] == "active":
-                return self._member(r)
-            if r is None:
-                c.execute("INSERT INTO team_members(team_id,agent_key,slug_at_join,role,status,joined_at) "
-                          "VALUES(?,?,?,?,?,?)", (team_id, agent_key, slug, "member", "active", now))
-            else:
-                # Vào lại là thành viên thường: cờ "do nhóm quản lý" không tự sống lại (chủ phải giao lại; review T3).
-                c.execute("UPDATE team_members SET status='active', role='member', slug_at_join=?, joined_at=?, "
-                          "left_at=NULL, managed_by_team=0 WHERE team_id=? AND agent_key=?",
-                          (slug, now, team_id, agent_key))
-            c.execute("UPDATE teams SET updated_at=? WHERE team_id=?", (now, team_id))
-            self._event(c, team_id, "member_added", by, None, {"agent_key": agent_key, "slug": slug})
-            return self._member(c.execute("SELECT * FROM team_members WHERE team_id=? AND agent_key=?",
-                                          (team_id, agent_key)).fetchone())
+            for key in remove:
+                self._drop_member(c, team_id, key, "removed", by, now)
+            add = list(add)
+            for key, slug in add:
+                self._add_member(c, team_id, key, slug, by, now)
+            if add:
+                self._within(limits, agents=c.execute("SELECT COUNT(*) FROM team_members WHERE team_id=? AND "
+                                                      "status='active'", (team_id,)).fetchone()[0])
 
     def _drop_member(self, c, team_id: str, agent_key: str, status: str, by: str, now: float) -> bool:
         r = c.execute("SELECT * FROM team_members WHERE team_id=? AND agent_key=? AND status='active'",
@@ -1779,35 +1833,59 @@ class TeamStore:
     def add_person(self, team_id: str, user_id: str, by: str = "owner") -> dict:
         """Put a signed-in person in the team. Already active: unchanged. Removed before: active again, joined now (they
         read from the new join on), their read cursor and mute kept. The caller checks who may be added."""
-        now = time.time()
         with self._Tx(self) as c:
-            if c.execute("SELECT 1 FROM teams WHERE team_id=?", (team_id,)).fetchone() is None:
-                raise TeamError("không có nhóm này")
-            r = c.execute("SELECT * FROM team_people WHERE team_id=? AND user_id=?", (team_id, user_id)).fetchone()
-            if r is not None and r["status"] == "active":
-                return self._person(r)
-            if r is None:
-                self._put_person(c, team_id, user_id, by, now)
-            else:
-                c.execute("UPDATE team_people SET status='active', added_by=?, joined_at=?, left_at=NULL "
-                          "WHERE team_id=? AND user_id=?", (str(by or "owner")[:80], now, team_id, user_id))
-                self._event(c, team_id, "person_added", by, None, {"user_id": user_id})
+            self._person_in(c, team_id, user_id, by, time.time())
             return self._person(c.execute("SELECT * FROM team_people WHERE team_id=? AND user_id=?",
                                           (team_id, user_id)).fetchone())
+
+    def _person_in(self, c, team_id: str, user_id: str, by: str, now: float) -> bool:
+        """False when they were in it already."""
+        if c.execute("SELECT 1 FROM teams WHERE team_id=?", (team_id,)).fetchone() is None:
+            raise TeamError("không có nhóm này")
+        r = c.execute("SELECT status FROM team_people WHERE team_id=? AND user_id=?", (team_id, user_id)).fetchone()
+        if r is not None and r["status"] == "active":
+            return False
+        if r is None:
+            self._put_person(c, team_id, user_id, by, now)
+        else:
+            c.execute("UPDATE team_people SET status='active', added_by=?, joined_at=?, left_at=NULL "
+                      "WHERE team_id=? AND user_id=?", (str(by or "owner")[:80], now, team_id, user_id))
+            self._event(c, team_id, "person_added", by, None, {"user_id": user_id})
+        return True
 
     def remove_person(self, team_id: str, user_id: str, by: str = "owner", name: str = "", since: float = 0) -> bool:
         """Take a person out of the team. Their messages stay, with their id as the author. False when not active.
         `name`: what their account is called and `since` when it was made, kept in `name_then`."""
         with self._Tx(self) as c:
-            r = c.execute("SELECT name_then FROM team_people WHERE team_id=? AND user_id=? AND status='active'",
-                          (team_id, user_id)).fetchone()
-            if r is None:
-                return False
-            kept = _keep_name(r["name_then"], str(name), float(since or 0)) if name else r["name_then"]
-            c.execute("UPDATE team_people SET status='removed', left_at=?, name_then=? WHERE team_id=? AND user_id=?",
-                      (time.time(), kept, team_id, user_id))
-            self._event(c, team_id, "person_removed", by, {"user_id": user_id}, None)
-            return True
+            return self._person_out(c, team_id, user_id, by, name, since, time.time())
+
+    def _person_out(self, c, team_id: str, user_id: str, by: str, name: str, since: float, now: float) -> bool:
+        r = c.execute("SELECT name_then FROM team_people WHERE team_id=? AND user_id=? AND status='active'",
+                      (team_id, user_id)).fetchone()
+        if r is None:
+            return False
+        kept = _keep_name(r["name_then"], str(name), float(since or 0)) if name else r["name_then"]
+        c.execute("UPDATE team_people SET status='removed', left_at=?, name_then=? WHERE team_id=? AND user_id=?",
+                  (now, kept, team_id, user_id))
+        self._event(c, team_id, "person_removed", by, {"user_id": user_id}, None)
+        return True
+
+    def change_people(self, team_id: str, add: Iterable, remove: dict, by: str, limits: Optional[dict] = None) -> tuple:
+        """People in (account ids) and out ({account id: (name, since)} as `remove_person` takes them), all of it or
+        nothing. (who came in, who went out). With `limits` (STAFF_LIMITS) also TeamLimit when that adds one too many, and
+        NobodyLeft when it takes the last one out."""
+        now = time.time()
+        with self._Tx(self) as c:
+            gone = [uid for uid, known in remove.items() if self._person_out(c, team_id, uid, by, *known, now)]
+            came = [uid for uid in add if self._person_in(c, team_id, uid, by, now)]
+            if limits:
+                here = c.execute("SELECT COUNT(*) FROM team_people WHERE team_id=? AND status='active'",
+                                 (team_id,)).fetchone()[0]
+                if came:
+                    self._within(limits, people=here)
+                if gone and not here:
+                    raise NobodyLeft("the last person")
+            return came, gone
 
     def remove_person_everywhere(self, user_id: str, by: str = "owner", name: str = "", since: float = 0) -> int:
         """The account was removed (accounts.remove): take it out of every team it is active in, with its mute and read
