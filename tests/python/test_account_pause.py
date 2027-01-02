@@ -109,11 +109,14 @@ check("with the provider gone the session is refused, as forbidden",
 check("and the token too", TestClient(main.app).get("/_test/member-page", headers=bearer).status_code == 403)
 check("the session was not deleted", c.valid_session(lan_tok) and c.session_user(lan_tok) == "lan")
 check("the account still knows who it is", cl.get("/auth/status", headers=_LOCAL).json().get("user") == "lan")
+check("... and that it is paused, so its page can say why", cl.get("/auth/status", headers=_LOCAL).json().get("paused") is True)
+check("nobody else is told of a pause", TestClient(main.app).get("/auth/status", headers=_LOCAL).json().get("paused") is False)
 check("nor was the account or its token", accounts.get("lan")["status"] == "active"
       and any(t.get("id") == lan_api["id"] for t in c.list_api_tokens()))
 access.set_provider(provider, "team")    # installed again
 check("with the provider back the same session works", cl.get("/_test/member-page", headers=_LOCAL).status_code == 200)
 check("and the same token", TestClient(main.app).get("/_test/member-page", headers=bearer).status_code == 200)
+check("and the pause is over", cl.get("/auth/status", headers=_LOCAL).json().get("paused") is False)
 
 # 4. Queued work
 store = task_store.TaskStore(_STATE / "kanban.db")
@@ -130,6 +133,15 @@ check("with the account open its job is next, by priority", next_id() == t_lan)
 check("with no gate given the store behaves as before", (store.next_candidate(brain) or {}).get("id") == t_lan)
 access.clear_provider("team")
 check("with no provider the account's job is skipped and the owner's runs", next_id() == t_owner)
+import account_background as _ab   # noqa: E402
+import localefmt                  # noqa: E402
+
+for where, why in (("the board", lambda uid: tasks._account_hold_reason(uid)), ("background work", lambda uid: _ab.hold_reason(uid, "reminder", brain))):
+    lang = localefmt.dat_ngon_ngu_yeu_cau("vi")
+    off, gone = why("lan"), why("nobody-here")
+    localefmt.bo_ngon_ngu_yeu_cau(lang)
+    check(f"{where} names what is off", "ThinkOS Business đang tắt" in off and "bị khoá" not in off, off)
+    check("... and a locked or removed account as that", "bị khoá" in gone and "ThinkOS Business" not in gone, gone)
 check("the skipped job is still queued", store.get_task(t_lan)["status"] in ("triage", "ready"))
 check("the owner's job is never held back", tasks._account_may_run("") and tasks._account_may_run(None))
 check("a stored value that is not an id holds the job back, it does not become the owner's",

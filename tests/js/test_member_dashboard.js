@@ -61,6 +61,9 @@ check("the owner's menu is exactly the app's groups (no member filter on the own
   assert.ok(consoleSrc.includes("return isMember() ? L.memberGroups(out) : out;"), "only a member's groups are filtered");
 });
 
+check("a member whose session ended signs in again on the same page", () => {
+  assert.ok(A.routeOk("POST", "/auth/login"));      // held back, the sign-in form could only say "forbidden"
+});
 check("routeOk: member and public routes pass, owner routes do not", () => {
   [["GET", "/me/prefs"], ["POST", "/me/prefs"], ["GET", "/me/teams/t1/messages"], ["POST", "/upload"], ["HEAD", "/auth/status"],
     ["GET", "/ui/plugin-menu"], ["GET", "/static/console.js"], ["GET", "/ext/team/"], ["GET", "/"],

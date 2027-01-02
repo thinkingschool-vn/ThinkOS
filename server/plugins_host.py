@@ -783,9 +783,9 @@ class PluginContext:
 
     def own_sub_brains(self):
         """Own Sub Brains of accounts (own_sub_brain.py, 2026-12-18), for the plugin that manages people: `create`,
-        `find`, `release`, `release_account`, `owner_of`, `transfer` (2026-12-22, handing one to another account), and
-        `OwnSubBrainError`. An account opens and writes its own
-        Sub Brain without the permission provider being asked.
+        `take_back` (one just made, when the next step failed), `find`, `release`, `release_account`, `owner_of`,
+        `transfer` (2026-12-22, handing one to another account), and `OwnSubBrainError`. An account opens and writes its
+        own Sub Brain without the permission provider being asked.
 
         Only for a plugin that ships with Javis or came in an installed pack, as `accounts`."""
         if self.source not in ("bundled", "pack"):

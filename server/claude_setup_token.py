@@ -277,7 +277,7 @@ def start(cli: str, env: dict = None, who: str = "", preempt: bool = False) -> d
         e = dict(os.environ)
         e.update(env or {})
         # The command makes a token for the plan it signs in to, never with one already in the environment.
-        for k in ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"):
+        for k in ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
             e.pop(k, None)
         e.update(TERM="xterm-256color", COLUMNS=str(COLUMNS), LINES=str(ROWS))
         proc = subprocess.Popen([cli, "setup-token"], stdin=slave, stdout=slave, stderr=slave, env=e,

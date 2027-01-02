@@ -594,7 +594,22 @@ def test_an_own_brain_that_could_not_be_made_leaves_the_list_as_it_was(monkeypat
     monkeypatch.setattr(main.own_sub_brain, "_write_key", refuse)
     with pytest.raises(OSError, match="disk full"):
         main.own_sub_brain.create("someone", "Whole")
-    assert accepts(name) is was_allowed
+    assert accepts(name) is was_allowed and not (BRAINS / name).exists()
+
+
+@pytest.mark.parametrize("was_allowed", [False, True])
+def test_an_own_brain_that_is_taken_back_leaves_the_list_as_it_was(monkeypatch, was_allowed):
+    """The next step of an invitation failed. What the owner allowed before is not lost with the folder."""
+    name = f"Back {was_allowed}"
+    (BRAINS / "Whole").mkdir(exist_ok=True)
+    if was_allowed:
+        main.ACCEPTED_BRAINS.accept(BRAINS / name)
+    import accounts
+    monkeypatch.setattr(accounts, "get", lambda _uid: {"id": "someone", "name": name})
+    made = main.own_sub_brain.create("someone", "Whole")
+    assert made["created"] and made["folder"] == name and accepts(name)
+    assert main.own_sub_brain.take_back(name)
+    assert accepts(name) is was_allowed and not (BRAINS / name).exists()
 
 
 def test_the_start_reads_what_the_sync_and_the_state_folder_know(monkeypatch, tmp_path):

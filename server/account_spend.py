@@ -182,7 +182,19 @@ def unmeasured(user_id: str, provider: str) -> bool:
     """Claude Code paid by an API key, for an account with a limit. It says what a turn cost only when the turn ends, so
     a turn that is stopped would cost the key and count nothing."""
     import usage_store               # it imports this module when it logs a call
-    return usage_store._on_api_key(provider) and capped(user_id)
+    return usage_store._on_api_key(provider) and capped(user_id) and _may_run_on_account_1(user_id)
+
+
+def _may_run_on_account_1(user_id: str) -> bool:
+    """Only account 1 of Claude Code runs on a key. Somebody with a limit and another account there never runs on it
+    (ai_accounts.keep)."""
+    import ai_accounts
+    import config as cfgmod
+    import plan_accounts
+    if not plan_accounts.in_use("anthropic-cli"):
+        return True                  # the key mode: every turn of the card runs as account 1
+    m = cfgmod.read_settings().get("model") or {}
+    return bool(ai_accounts.keep(m, "anthropic-cli", [{"id": plan_accounts.MAIN}], user_id))
 
 
 def used_up(user_id: str) -> str:
@@ -254,9 +266,10 @@ def _settle(noted) -> None:
             if uid in _told:
                 return
             _told.add(uid)
+        numbers = {"spent": f"{after:.2f}", "limit": f"{limit:.2f}"}
+        with_comma = {k: v.replace(".", ",") for k, v in numbers.items()}       # as the Vietnamese pages write them
         _notifier(uid, localefmt.chu("Sắp hết hạn mức hôm nay", "Almost at today's limit"),
-                  localefmt.chu("Bạn đã dùng {spent} trong {limit} USD của hôm nay.",
-                                "You have used {spent} of today's {limit} USD.",
-                                spent=f"{after:.2f}", limit=f"{limit:.2f}"))
+                  localefmt.chu("Bạn đã dùng {spent} trong {limit} USD của hôm nay.".format(**with_comma),
+                                "You have used {spent} of today's {limit} USD.".format(**numbers)))
     except Exception as e:  # noqa: BLE001 - a notice is never worth a failed turn
         print(f"[account spend] notice: {type(e).__name__}: {e}", file=sys.stderr)

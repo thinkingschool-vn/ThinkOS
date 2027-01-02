@@ -54,6 +54,11 @@ def check(name, cond, detail=""):
 
 # ---- the install: Claude Code first (signed out here), three OpenRouter keys, one Groq key, an extra ChatGPT account ----
 SECRET = "Gmail rieng cua chu"
+# Before the AI accounts: a new account inherits none that an earlier one of its id signed in.
+for uid, name in (("lan", "Lan"), ("hung", "Hùng")):
+    accounts.create(uid, name)
+    accounts.set_password(uid, f"matkhau-{uid}-1")
+
 with cfgmod._SETTINGS_LOCK:
     cfg = cfgmod.read_settings()
     m = cfg["model"]
@@ -71,10 +76,6 @@ with cfgmod._SETTINGS_LOCK:
     ai_accounts.put(m, "openrouter", "acc_lan00001", "lan")
     m["catalog"] = {"openrouter": ["owner/big", "a/one", "b/two"], "groq": ["g-owner", "g-two"]}
     cfgmod.write_settings(cfg)
-
-for uid, name in (("lan", "Lan"), ("hung", "Hùng")):
-    accounts.create(uid, name)
-    accounts.set_password(uid, f"matkhau-{uid}-1")
 
 MODELS = {"lan": {"openrouter", "groq"}, "hung": set()}           # cards whose every model is granted
 ONLY = {}                                                         # {uid: {(card, model)}}: single models

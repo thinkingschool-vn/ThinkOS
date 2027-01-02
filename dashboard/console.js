@@ -2425,6 +2425,8 @@
       fd.append("brain", fbrain());
       try { return await (await fetch(url, { method: "POST", body: fd })).json(); } catch (e) { return { error: e.message }; }
     };
+    // A plugin may bring its own page: the menu gets or loses the item now, not at the next reload.
+    const menuAgain = () => window.JavisReloadPluginMenu && window.JavisReloadPluginMenu();
     async function toggle(p, btn, confirmed) {
       if (p.enabled && p.holds_accounts && !confirmed) { holderSheet(p, false); return; }
       if (btn) btn.disabled = true;
@@ -2434,6 +2436,7 @@
       else if (r && r.note) alert(r.note);
       else toast(tt(p.enabled ? "cs.pl_t_off" : "cs.pl_t_on", { ten: p.name }));
       await load();
+      menuAgain();
     }
     // Remove does not delete the files of the install: the code tree is read-only on Docker, and a git pull would bring
     // them back. The plugin is marked removed and its tools leave every brain.
@@ -2444,6 +2447,7 @@
       if (removed) toast(tt("cs.pl_t_removed", { ten: p.name }), () => setRemoved(p, false));
       else toast(tt("cs.pl_t_restored", { ten: p.name }));
       await load();
+      menuAgain();
     }
     async function machineAction(id, what) {
       try {
@@ -2898,11 +2902,9 @@
         const tm = r.text_skipped_sample || [];
         const tq = r.text_skipped
           ? `<div style="color:var(--text3);font-size:12.5px;margin-top:3px">${esc(window.t("cs.bk_text_skipped", { so: r.text_skipped, mb: r.text_max_mb || 50 }))}${tm.length ? ": " + esc(tm.slice(0, 3).join(", ")) + (r.text_skipped > 3 ? "..." : "") : ""}</div>` : "";
-        const nc = r.not_copied
-          ? `<div style="color:var(--warn-ink);font-size:12.5px;margin-top:3px">${WARN_ICON} ${esc(window.t("cs.bk_not_copied", { so: r.not_copied }))}: ${esc((r.not_copied_sample || []).slice(0, 3).join(", "))}${r.not_copied > 3 ? "..." : ""}</div>` : "";
         const uw = (r.oversized_dropped || []).length
           ? `<div style="color:var(--text3);font-size:12.5px;margin-top:3px">${esc(window.t("cs.bk_unwedged", { so: r.oversized_dropped.length }))}</div>` : "";
-        el.querySelector("#bkStatus").innerHTML = `<span style="color:var(--green)">${CHECK_ICON} ${esc(window.t("cs.bk_sync_done"))}${bits.length ? " - " + esc(bits.join(", ")) : " - " + esc(window.t("cs.bk_synced_same"))}.</span>${cf}${nc}${mq}${tq}${uw}`;
+        el.querySelector("#bkStatus").innerHTML = `<span style="color:var(--green)">${CHECK_ICON} ${esc(window.t("cs.bk_sync_done"))}${bits.length ? " - " + esc(bits.join(", ")) : " - " + esc(window.t("cs.bk_synced_same"))}.</span>${cf}${window.JavisBackupLink?.notCopied(r) || ""}${mq}${tq}${uw}`;
       } else {
         el.querySelector("#bkStatus").innerHTML = `<span style="color:var(--red)">${ic("circle-x")} ${esc(r.error || window.t("app.err_low"))}</span>`;
       }

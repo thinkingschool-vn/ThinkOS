@@ -611,8 +611,8 @@ def _account_level(who, conn) -> str:
     return access.connection_level(who, (conn or {}).get("id"), connector=(conn or {}).get("connector_id") or "")
 
 
-_NOT_GRANTED = ("Tài khoản của bạn chưa được cấp kết nối này. Nhờ chủ máy cấp quyền ở phần quản lý người dùng.",
-                "This connection is not granted to your account. Ask the owner to grant it in user management.")
+_NOT_GRANTED = ("Tài khoản của bạn chưa được cấp kết nối này. Nhờ chủ máy cấp quyền ở trang Nhân viên.",
+                "This connection is not granted to your account. Ask the owner to grant it on the Staff page.")
 
 
 def _gate_mode(mode) -> str:
