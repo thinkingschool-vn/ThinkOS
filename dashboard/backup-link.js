@@ -47,7 +47,7 @@
 
   function tw(k, v) { return window.t ? window.t(k, v) : k; }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
-  function ic(n) { return typeof window.ic === "function" ? window.ic(n) : ""; }
+  function ic(n, opts) { return typeof window.ic === "function" ? window.ic(n, opts) : ""; }
   function api(url, body) {
     var opt = { credentials: "same-origin" };
     if (body) {
@@ -138,6 +138,14 @@
     });
   }
 
+  // r: the answer of a sync. Files it could not read are not in the backup, and the owner has to know.
+  function notCopied(r) {
+    if (!r.not_copied) return "";
+    return '<div style="color:var(--warn-ink);font-size:12.5px;margin-top:3px">' + ic("triangle-alert", { cls: "ic-warn" }) + " " +
+      esc(tw("cs.bk_not_copied", { so: r.not_copied })) + ": " + esc((r.not_copied_sample || []).slice(0, 3).join(", ")) +
+      (r.not_copied > 3 ? "..." : "") + "</div>";
+  }
+
   // GitHub refused to create the repo (a "Sign in with GitHub" token has no Administration permission): github.com/new
   // already filled in, the page that lets Javis see the new repo when the sign-in is the app, then back to the list.
   function manualCreate(r, gh, next) {
@@ -197,5 +205,5 @@
     draw();
   }
 
-  window.JavisBackupLink = { mount: mount };
+  window.JavisBackupLink = { mount: mount, notCopied: notCopied };
 })();
