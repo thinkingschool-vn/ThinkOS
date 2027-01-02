@@ -210,10 +210,17 @@
   }
   window.addEventListener("popstate", function (e) {
     // Our own step back is not news: a page that has just opened may have a layer of its own on top by now.
-    if (skipPops) { skipPops--; e.stopImmediatePropagation(); return; }
-    var n = (e.state && e.state.jvm) || 0;
-    while (backs.length > n) backs.pop()();
+    if (skipPops) { skipPops--; e.stopImmediatePropagation(); }
+    else {
+      var n = (e.state && e.state.jvm) || 0;
+      while (backs.length > n) backs.pop()();
+    }
+    if (!layered()) afters.splice(0).forEach(function (fn) { fn(); });
   });
+  // For a change to the history entry of the page itself: runs `fn` once no layer's entry is on top of it.
+  var afters = [];
+  function layered() { return backs.length + owed + skipPops > 0; }
+  function afterBack(fn) { if (layered()) afters.push(fn); else fn(); }
 
   function phoneItems(list) {
     var all = list.length <= PHONE_BAR.length;
@@ -375,8 +382,61 @@
   placeTop();
   if (window.JavisAccount && window.JavisAccount.ready) window.JavisAccount.ready.then(drawUser);   // its name arrives with the answer
 
+  // ---- how much waits for the owner: the number at Today in the menu ----
+  // The count of GET /attention for the brain in use. The Today page reads that list itself and hands over what it shows
+  // (set), so the list is not asked for twice and the two numbers are one. On every other page it is asked for once a
+  // minute and when something changed. A count that is not known is null and draws no number; a member never asks.
+  var WAIT_MS = 60000, NEWS_MS = 800;   // NEWS_MS: events that come in a burst are answered by one request
+  var wait = { answer: null, brain: "", asked: 0, timer: null, due: 0 };
+
+  function held(brain) { return wait.brain === brain ? wait.answer : null; }
+  function count() {
+    var a = held(window.currentBrainPath());
+    return a && (a.count || !(a.errors || []).length) ? a.count : null;
+  }
+  function setWait(answer, brain) {
+    wait.asked++;   // a request still on its way is older than this
+    wait.answer = answer || null;
+    wait.brain = brain === undefined ? window.currentBrainPath() : brain;
+    var n = count(), was = host.nav.waits, partial = n !== null && (wait.answer.errors || []).length > 0;
+    if (n === null ? was : !was || was.n !== n || was.partial !== partial) host.nav.waits = n === null ? null : { n: n, partial: partial };
+  }
+  // A later event never puts off what is due sooner.
+  function askIn(ms) {
+    var due = Date.now() + ms;
+    if (wait.timer && wait.due <= due) return;
+    clearTimeout(wait.timer);
+    wait.timer = setTimeout(ask, ms);
+    wait.due = due;
+  }
+  function ask() {
+    clearTimeout(wait.timer);
+    wait.timer = null;
+    var A = window.JavisAccount;
+    if (document.hidden || A.member()) return Promise.resolve();   // hidden: asked again when it is looked at
+    askIn(WAIT_MS);
+    if (!A.user() || host.nav.active === "today") return Promise.resolve();
+    var mine = ++wait.asked, brain = window.currentBrainPath();
+    return fetch("/attention?brain=" + encodeURIComponent(brain), { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
+      .then(function (j) { if (mine === wait.asked) setWait(j && j.ok ? j : null, brain); });
+  }
+  function watchWaiting() {
+    window.addEventListener("javis:agent-jobs-changed", function () { askIn(0); });
+    ["javis:team-event", "javis:resonance-agents-changed", "javis:sessions-changed"].forEach(function (name) {
+      window.addEventListener(name, function (e) {
+        var d = e.detail || {};
+        if (d.reason !== "open" && d.type !== "team_typing" && d.type !== "team_read") askIn(NEWS_MS);
+      });
+    });
+    document.addEventListener("visibilitychange", ask);
+    document.getElementById("graphSource").addEventListener("change", function () { setWait(null); ask(); });
+    window.JavisAccount.ready.then(ask);
+  }
+
   function connect(h) {
     host = h;
+    watchWaiting();
     if (isMac()) document.getElementById("goToKey").textContent = "Cmd K";
     window.Alpine.effect(relocate);
   }
@@ -384,6 +444,7 @@
   window.JavisShell = { connect: connect, sections: sections, menu: menu, word: word, lit: lit, landing: landing, savedKind: savedKind,
     tabUnread: tabUnread, openTab: openTab, openSection: openSection, setAction: setAction, mainButton: mainButton,
     canOpen: function (id) { return !!host && host.env().canOpen(id); },
-    relocate: relocate, renderAdvanced: renderAdvanced, phoneItems: phoneItems, closeMore: closeMore, backCloses: backCloses,
+    relocate: relocate, renderAdvanced: renderAdvanced, phoneItems: phoneItems, closeMore: closeMore, backCloses: backCloses, afterBack: afterBack,
     openUserMenu: openUserMenu, closeUserMenu: closeUserMenu, setUnread: setUnread, focusUser: focusUser, menuOpen: menuOpen };
+  window.JavisAttention = { count: count, refresh: ask, set: setWait, held: held };
 })();

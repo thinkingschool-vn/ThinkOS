@@ -58,6 +58,7 @@ async function open({ routes = {}, brain = "B", hidden = false, aiDown = false, 
   box.JavisI18n = { locale: () => "vi-VN", lang: () => "vi" };
   const env = { brain, aiDown, refuse };
   box.currentBrainPath = () => env.brain;
+  box.JavisAttention = { held: () => null, set() {} };   // the number in the menu: tests/js/test_attention_badge.js
   box.JavisAiHealth = { down: () => env.aiDown };
   box.JavisNav = { go: (id) => went.push(id) };
   box.JavisShell = { openTab: (id) => went.push("tab:" + id) };
@@ -285,6 +286,13 @@ async function open({ routes = {}, brain = "B", hidden = false, aiDown = false, 
   check("no failure known is no proof that an AI works: step 1 is not ticked", !p.$$(".td-step")[0].classList.contains("is-done") && !!p.$$(".td-step")[0].querySelector("button"));
   p = await open({ routes: { "/sessions": { sessions: [] }, "/connect/health": { engines: { claude: { ok: true } } } } });
   check("the AI was seen to answer: ticked, and the next step is the solid one", p.$$(".td-step")[0].classList.contains("is-done") && !!p.$$(".td-step")[2].querySelector(".primary"));
+  // An AI the health signal does not cover is never "seen": that is no reason to ask at every refresh.
+  p = await open(); await p.emit("javis:agent-jobs-changed"); await p.emit("javis:agent-jobs-changed");
+  check("what the steps need is asked once per visit", p.gets("/sessions") === 1 && p.gets("/connect/health") === 1 && p.gets("/attention") === 3, [p.gets("/sessions"), p.gets("/connect/health"), p.gets("/attention")]);
+  p.box.JavisToday.unmount(); p.mount(); await settle();
+  check("... and again at the next visit", p.gets("/sessions") === 2 && p.gets("/connect/health") === 2);
+  p = await open({ routes: { "/connect/health": { http: 500 } } }); await p.emit("javis:agent-jobs-changed");
+  check("... or when it could not be read", p.gets("/connect/health") === 2, p.gets("/connect/health"));
   p = await open({ routes: { "/sessions": { http: 500 } } });
   check("not known whether it was used: not called new", p.$$(".td-step").length === 0 && p.head() === t("today.h_clear"));
   p = await open({ aiDown: true, routes: { "/attention": answer([asking("1", "review")]) } });

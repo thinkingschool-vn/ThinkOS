@@ -224,7 +224,10 @@ check("the partners group is first in the background load", /UU_TIEN = \["congvi
 //    second message waits in the box (app.js). Both are answers of the socket and the composer, so start-up code by nature.
 //    2900 (2027-01-02, +0.8 KB): work given from the Today page goes out as a new chat without the files, the quote and the
 //    draft of the message being written in the chat box (app.js sendNew). They are variables of app.js, so it is start-up code.
-const CEILING = 2900 * 1024;
+//    2905 (2027-01-02, +5.3 KB): the app opens on Today and a reload stays on its page (console.js: the page is picked before
+//    anything is drawn), and the number of waiting things at Today in the menu, which is on every page (app-shell.js
+//    JavisAttention). Comments about things long gone were cut from console.js first.
+const CEILING = 2905 * 1024;
 const size = eager.reduce((sum, f) => sum + fs.statSync(path.join(ROOT, "dashboard", f)).size, 0);
 check("start-up JS stays under " + Math.round(CEILING / 1024) + " KB (3,572 KB before 2026-11-23, 3,208 KB after)", size <= CEILING,
   Math.round(size / 1024) + " KB in " + eager.length + " files");

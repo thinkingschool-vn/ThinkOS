@@ -894,7 +894,8 @@ Tài khoản đã đăng nhập mà không phải chủ chat trong một làn b�
     `javis.batch.*` trong localStorage là của chủ khi hai người dùng chung trình duyệt). CSS `html.is-member` ẩn đèn
     báo, dòng trạng thái, nút cockpit, thanh và chip model, mức suy nghĩ, giới hạn gói, nút +, mic gọi và đọc chữ
     (socket tài khoản chỉ nhận chữ), linh vật, nút sao, nút lọc và hàng thông báo đẩy của chuông.
-  - Trang đã lưu (`javis_last_page`) mà tài khoản không mở được thì về Trò chuyện; link `#task=` và `#ht=` dừng ngay ở
+  - Mở mới thì chủ vào Hôm nay, tài khoản vào Trò chuyện; tải lại thì ở nguyên trang (`sessionStorage` `javis_page`, mỗi tab
+    trình duyệt một trang). Trang đã lưu mà tài khoản không mở được thì về Trò chuyện; link `#task=` và `#ht=` dừng ngay ở
     dòng "chỉ chủ máy" (`openTaskLink`, `openConvLink` hỏi `pageOpen`), không chờ module không bao giờ nạp.
   - Thứ dùng hằng ngày (2026-12-17). Mọi route kiểm chủ sở hữu ở máy chủ trước; cuộc của chủ (không có dòng
     `session_users`), của tài khoản khác và của tài khoản đã xoá (`removed-...`) trả 404 như không tồn tại. Chủ gọi các

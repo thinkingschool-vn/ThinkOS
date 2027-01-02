@@ -37,6 +37,7 @@ function load({ member = null, plugins = [], locked = [], order = null, saved = 
       addEventListener(n, f) { (handlers[n] = handlers[n] || []).push(f); } } };
   box.window = box;
   box.t = (k) => VI[k] || k;
+  box.JavisAccount = { member: () => true, ready: new Promise(() => {}) };   // the number at Today: tests/js/test_attention_badge.js
   box.ic = (n) => `<svg data-i="${n}"></svg>`;
   const stores = {};
   box.Alpine = { store: (n, v) => (v === undefined ? stores[n] : (stores[n] = v)), effect: (f) => { effects.push(f); f(); }, nextTick: (f) => f() };
@@ -49,8 +50,8 @@ function load({ member = null, plugins = [], locked = [], order = null, saved = 
     const saveViewport = () => {}, trackNavigation = () => {}, refreshModelUi = () => {}, parkQuickSet = () => {}, recomputeGraph = () => {};
     const shellEnv = __env, renderPage = (id) => { __drawn.push(id); }, _navStore = () => Alpine.store("nav");
     let _pageLeave = null, _pagePrev = "", _refusedPage = "", _tabHoiThoaiCho = "";
+    const rememberPage = () => {};   // tests/js/test_start_page.js
     ${cut("const TRANG_GOP = {", "};")}
-    ${cut("const TRANG_CUOI_KEY = ", ";")}
     ${cut("  function navigateTo(id) {", "\n  }\n")}
     ${cut('    Alpine.store("nav", {', "\n    });")}
     ${cut("    window.JavisNav = {", "\n    };").replace(/VIEW_ICON/g, "({})").replace(/_chatSlots/g, "[]").replace(/TRANG_GIU_CHAT/g, "[]")}

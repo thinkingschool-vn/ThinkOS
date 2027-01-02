@@ -60,6 +60,7 @@ function load({ member = null, plugins = [], platform = "Win32", lazyFails = fal
   box.window = box;
   box.t = (k) => VI[k] || k;
   box.ic = (n) => `<svg data-i="${n}"></svg>`;
+  box.JavisAccount = { member: () => true, ready: new Promise(() => {}) };   // the number at Today: tests/js/test_attention_badge.js
   box.Alpine = { effect() {}, nextTick: (f) => f() };
   box.fetch = (url) => { fetched.push(url); return aliasesFail ? Promise.reject(new Error("offline"))
     : Promise.resolve({ ok: true, json: () => Promise.resolve(JSON.parse(read("dashboard/page-aliases.json"))) }); };

@@ -94,7 +94,7 @@
   <link rel="stylesheet" href="/static/ui-kit.css?v=3">
   <link rel="stylesheet" href="/static/pin-bar.css?v=1">
   <link rel="stylesheet" href="/static/console.css?v=164">
-  <link rel="stylesheet" href="/static/app-shell.css?v=7">
+  <link rel="stylesheet" href="/static/app-shell.css?v=8">
   <!-- Áp tông đã lưu TRƯỚC khi vẽ để không nháy tối rồi mới đổi sang sáng.
        Giá trị cũ "dim" (tông tối-nhạt, gỡ ở 0.9.250) quy về tối; theme.js sẽ ghi đè lại.
        Chưa chọn gì thì SÁNG (2026-11-05; trước đó là "auto"). Chế độ "auto" (0.74.0) tính theo khung giờ "HH:MM-HH:MM", cùng quy tắc với lightAt() trong
@@ -698,6 +698,7 @@
                 :title="($store.nav.i18nTick, s.label)" :aria-label="($store.nav.i18nTick, $store.nav.spoken(s))" :data-page="$store.nav.landing(s)">
           <span class="rail-ico" x-html="s.svg"></span>
           <span class="rail-lbl" x-text="($store.nav.i18nTick, s.label)"></span>
+          <span class="rail-num" x-text="$store.nav.waitsAt(s) || ''" aria-hidden="true"></span>
           <span class="rail-dot" x-show="$store.nav.sectionUnread(s)" aria-hidden="true" :title="($store.nav.i18nTick, t('nav.unread'))"></span>
         </button>
       </template>
@@ -725,6 +726,7 @@
               :title="($store.nav.i18nTick, s.label)" :aria-label="($store.nav.i18nTick, $store.nav.spoken(s))" :data-page="$store.nav.landing(s)">
         <span class="rail-ico" x-html="s.svg"></span>
         <span class="bar-lbl" x-text="($store.nav.i18nTick, s.label)"></span>
+        <span class="rail-num" x-text="$store.nav.waitsAt(s) || ''" aria-hidden="true"></span>
         <span class="rail-dot" x-show="$store.nav.sectionUnread(s)" aria-hidden="true"></span>
       </button>
     </template>
@@ -1118,7 +1120,7 @@
        file that calls the server: a member's page never sends an owner route (2026-12-17). -->
   <script src="/static/account-mode.js?v=7"></script>
   <!-- Recently opened chats kept in this browser for an instant first paint (chat-cache.js, 2026-11-08). Before app.js. -->
-  <script src="/static/chat-cache.js?v=1"></script>
+  <script src="/static/chat-cache.js?v=2"></script>
   <!-- Code của từng trang nạp khi cần (nap-cham.js, 0.417.0): các file LỚN chỉ một trang dùng không còn chặn lúc mở app.
        The console waits for a page's groups. Idle loading favors recent and common pages. -->
   <script id="javis-lazy" type="application/json">{
@@ -1144,7 +1146,7 @@
  ],
  "setup": [
   "/static/setup.css?v=3",
-  "/static/setup.js?v=4"
+  "/static/setup.js?v=5"
  ],
  "bellpanel": [
   "/static/bell-panel.js?v=5"
@@ -1190,7 +1192,7 @@
   "/static/ask-actions.js?v=2",
   "/static/agent-jobs.js?v=13",
   "/static/today-model.js?v=1",
-  "/static/today.js?v=1"
+  "/static/today.js?v=2"
  ],
  "teams": [
   "/static/team-github.js?v=1",
@@ -1344,7 +1346,7 @@
   <script src="/static/icons.js?v=3"></script>
   <script src="/static/ui-kit.js?v=6"></script>
   <!-- The menu's sections and the header above each page. -->
-  <script src="/static/app-shell.js?v=10"></script>
+  <script src="/static/app-shell.js?v=11"></script>
   <script src="/static/info-tip.js?v=2"></script>
   <!-- Timezone picker shared by the first-run setup and Settings (tz-picker.js, 0.443.0). -->
   <script src="/static/tz-picker.js?v=1"></script>
@@ -1507,7 +1509,7 @@
   <!-- login-vault.js (the Cookies page) loads with the lazy group "logins" (2026-12-13). -->
   <!-- messenger-connect.js loads with the lazy group "packs" (2026-11-23): only the Apps page draws it. -->
   <script src="/static/voice-catalog.js?v=1"></script>
-  <script src="/static/console.js?v=241"></script>
+  <script src="/static/console.js?v=242"></script>
   <script src="/static/mobile-chat.js?v=19"></script>
   <script src="/static/brain-view.js?v=1"></script>
   <script src="/static/push.js?v=6"></script>

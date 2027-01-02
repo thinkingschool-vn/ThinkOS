@@ -219,7 +219,8 @@
     const nav = Alpine.store("nav");
     _railTick();
     if (nav.active === OWNER_ONLY_PAGE) {      // a link came before the answer
-      if (pageOpen(_refusedPage)) nav.go(_refusedPage); else if (first) renderOwnerOnly(body());
+      if (pageOpen(_refusedPage)) { _waitPage = ""; nav.go(_refusedPage); }
+      else if (!startOver(_refusedPage) && first) renderOwnerOnly(body());
     } else if (nav.active === "tasks" && had !== _memberHas.tasks) {
       if (had) window.JavisMemberBackground?.refresh(); else renderPage("tasks");
     }
@@ -231,8 +232,8 @@
     _memberAsked = Date.now();
     loadPluginMenu(); loadMemberPages();
   }
-  let _pluginMenuP = null;
-  function loadPluginMenu() { return (_pluginMenuP = _loadPluginMenu()); }
+  let _pluginMenuP = null, _pluginsRead = false;
+  function loadPluginMenu() { return (_pluginMenuP = _loadPluginMenu().then(() => { _pluginsRead = true; })); }
   // A pack just installed from the Store (the paid sign-in checklist, 2026-12-22) brings its menu item in at once.
   if (typeof window !== "undefined") window.JavisReloadPluginMenu = () => { if (!isMember()) loadPluginMenu(); };
   async function _loadPluginMenu() {
@@ -271,6 +272,14 @@
   // shows how); a theme change here is passed on to it at once.
   function renderPluginPage(el, id) {
     const item = _railPlugins.find(x => x.id === id);
+    if (!item && !_pluginsRead && _pluginMenuP) {   // opened while the app starts
+      const gen = _renderGen;
+      el.innerHTML = `<div class="pg-loading pg-page">${esc(window.t("common.loading"))}</div>`;
+      _pluginMenuP.then(() => { if (gen === _renderGen) renderPage(id); });
+      return;
+    }
+    if (!item && startOver(id)) return;
+    _waitPage = "";
     el.classList.add("cview-flush");
     _pageLeave = () => { el.classList.remove("cview-flush"); };
     if (!item) {
@@ -322,6 +331,8 @@
     const opener = _railPlugins.find(p => p.unlocks === slot);
     if (opener) { Alpine.store("nav").go(opener.id); return; }
     const item = _railLocked.find(x => x.id === id);
+    if (!item && startOver(id)) return;
+    _waitPage = "";
     if (!item || !window.JavisLockedPage) {
       el.innerHTML = '<div class="plugin-gone">' + esc(window.t("lock.gone")) + "</div>";
       return;
@@ -560,7 +571,6 @@
     }
     return false;
   }
-  const TRANG_CUOI_KEY = "javis_last_page";
   // Where a member lands for a page only the owner can use (navigateTo, renderPage).
   const OWNER_ONLY_PAGE = "owner-only";
   function renderOwnerOnly(el) {
@@ -572,15 +582,56 @@
     const b = el.querySelector(".owner-only-back");
     if (b) b.onclick = () => Alpine.store("nav").go("chat");
   }
+  // ---- The page the app opens on (design of 2027-01-01, section 5): a link in the address, else the page this browser
+  // tab was on (a reload), else Today, or Chat for a member. ----
+  const PAGE_KEY = "javis_page";   // sessionStorage: the page, or "settings/<tab>"
+  let _pageKey = "";               // the same, for the page on screen
+  let _waitPage = "";              // a saved page whose plugin or permission is not known yet
+  let _link = null;                // the link followed last: {hash, page it opened, again()}
+  const firstPage = () => (isMember() ? "chat" : "today");
+  function linkPage(hash) {
+    return deepLinkPage(hash) || (deepLinkTask(hash) ? "tasks" : deepLinkConv(hash) ? "conversations" : /^#cs=/.test(hash) ? "workspace" : "");
+  }
+  function savedPage() {
+    let key = "";
+    try { key = sessionStorage.getItem(PAGE_KEY) || ""; } catch (e) {}
+    const [id, tab] = key.split("/"), late = /^(ext|lock):./.test(id);
+    if (!late && id !== "advanced" && !Object.prototype.hasOwnProperty.call(RAIL_BY_ID, id)) return [];
+    // A member's optional pages open once the server has said so (loadMemberPages).
+    if (late || (!pageOpen(id) && MEMBER_VIEWS[id])) _waitPage = id;
+    return pageOpen(id) || _waitPage ? [id, tab] : [];
+  }
   function khoiPhucTrang() {
-    let id = isMember() ? "chat" : "home";
-    try {
-      const saved = localStorage.getItem(TRANG_CUOI_KEY);
-      const resolved = TRANG_GOP[saved] || saved;
-      // A member's saved page that it cannot open (an owner's "workspace" on a shared browser) lands on Chat.
-      if ((resolved === "chat" || resolved === "workspace") && pageOpen(resolved)) id = resolved;
-    } catch (e) {}
-    navigateTo(id);
+    if (Alpine.store("nav").active !== "home") return;   // a voice command or a notice was faster
+    const hash = location.hash || "", link = linkPage(hash);
+    if (link) return navigateTo(link);
+    const [id, tab] = savedPage();
+    // A file link comes from a chat, and the file opens beside it.
+    navigateTo(id || (/^#open=/.test(hash) ? "chat" : firstPage()), true, tab);
+  }
+  // The saved page `id` turned out to be gone.
+  function startOver(id) {
+    if (_waitPage !== id) return false;
+    _waitPage = "";
+    Alpine.store("nav").go(firstPage());
+    return true;
+  }
+  function rememberPage(id, tab) {
+    _pageKey = tab && tab !== "general" ? id + "/" + tab : id;
+    if (id !== OWNER_ONLY_PAGE) {
+      if (id !== _waitPage) _waitPage = "";   // moved on
+      try { sessionStorage.setItem(PAGE_KEY, _pageKey); } catch (e) {}
+    }
+    if (_link) JavisShell.afterBack(leaveLink);
+  }
+  // Another page than the link's is open: the link goes out of the address, or a reload would go back to it and pressing
+  // it again would do nothing (the same address fires no hashchange).
+  function leaveLink() {
+    const was = _link;
+    if (!was || was.page === _pageKey) return;
+    _link = null;
+    was.again();
+    if (location.hash === was.hash) history.replaceState(history.state, "", location.pathname + location.search);
   }
   // Local diagnostic ring: time to the first frame after a page renderer returns.
   // This is not INP. Async panels may still update. Never store URLs, account or brain names.
@@ -636,15 +687,9 @@
       if (start != null) saveViewport(store.active, body());
       if (leave) { try { leave(); } catch (e) {} }   // dọn trang cũ trước khi thay nội dung
       if (store.active !== id) _pagePrev = store.active;
-      // (Trước 0.12.4 ở đây còn một nhát thu lớp chat phóng to. Lớp nổi đó đã bỏ - phóng to
-      // giờ là chuyển hẳn sang trang Trò chuyện, và _pageLeave ở trên đã trả node về HUD.)
       store.active = id;
       if (tab) store.settingsTab = tab;
-      // Chỉ nhớ hai khung hội thoại. Ghé Cài đặt, Cập nhật hay Đồ thị không làm mất
-      // nơi đang nói chuyện; chưa từng mở hội thoại thì lần đầu vẫn vào Đồ thị.
-      if (id === "chat" || id === "workspace") {
-        try { localStorage.setItem(TRANG_CUOI_KEY, id); } catch (e) {}
-      }
+      rememberPage(id, tab);
       // Về nơi có hiển thị model thì làm mới, phòng khi model bị đổi bằng đường khác
       // (trang Models, Cài đặt nhanh, hoặc chỉnh tay settings).
       if (id === "home" || id === "chat") refreshModelUi();
@@ -4737,13 +4782,8 @@
             // Phone only (CSS hides it on a computer): opens the Conversations/Files drawer.
             '<button class="cp-ico-btn cp-side-toggle" type="button" data-i18n-title="cs.cp_side_open" data-i18n-aria="cs.cp_side_open" ' +
               'title="' + esc(window.t("cs.cp_side_open")) + '" aria-label="' + esc(window.t("cs.cp_side_open")) + '">' + ic("panel-left") + '</button>' +
-            // The "Thu nhỏ" button back to the Javis screen is gone (owner 2026-11-28): the rail and the
-            // phone menu already reach every page, and its room lets the TOC button breathe.
             // 0.251.0: the open conversation's name (sessions-ui.js renderTitle draws it).
             '<span class="cp-conv-host"></span>' +
-            // Tiêu đề tĩnh "Trò chuyện với Javis" ĐÃ BỎ (chủ repo yêu cầu 01/09). Nó nói
-            // đúng một điều mà rail đang tô sáng và khung trống đã ghi bằng chữ in nghiêng
-            // ngay bên dưới, nên nó chỉ ăn chỗ. Chip project lùi về mép phải, chiếm chỗ đó.
             '<span class="proj-chip-host"></span>' +
           '</div>' +
           // Greeting of an empty chat: console.css "Empty chat greeting".
@@ -4820,9 +4860,7 @@
       // ĐẾM phản ứng để đá vào getter. Thiếu nó thì đổi ngôn ngữ xong rail vẫn chữ cũ
       // cho tới khi F5 - một kiểu hỏng nhìn như "lưu không ăn".
       i18nTick: 0,
-      // Owner, 19/11/2026: a red dot on Chat, Partners and Team when something there is unread (rail-unread.js), in
-      // place of a bell notification for every answer. 2026-12-14 (owner): the dot is the only mark on the rail. The
-      // number that sat next to Tasks for one day is gone, and Tasks carries no mark at all.
+      // What is unread has a red dot (rail-unread.js). Only Today has a number (waits, below); Tasks carries no mark.
       unread: {},
       tabUnread(id) { return JavisShell.tabUnread(this, id); },
       sectionUnread(s) { return s.tabs.some(x => this.tabUnread(x.id)); },
@@ -4832,8 +4870,14 @@
       get lit() { return JavisShell.lit(this.active, this.kind, this.sections); },
       get section() { return this.lit.section; },
       get tab() { return this.lit.tab; },
-      // What a screen reader says for a menu button: the button's name hides the dot inside it.
-      spoken(s) { return this.sectionUnread(s) ? s.label + ", " + t("nav.unread") : s.label; },
+      // What a screen reader says for a menu button: the button's name hides the number and the dot inside it.
+      spoken(s) {
+        const n = this.waitsAt(s);
+        return s.label + (n ? ", " + t(this.waits.partial ? "today.h_partial" : "today.h_count", { n }) : "") +
+          (this.sectionUnread(s) ? ", " + t("nav.unread") : "");
+      },
+      waits: null,   // {n, partial}: how much waits for the owner (app-shell.js JavisAttention); null: not known
+      waitsAt(s) { return s.id === "today" && this.waits ? this.waits.n : 0; },
       landing(s) { void this.tab; return JavisShell.landing(s); },
       openSection(id) { JavisShell.openSection(id); },
       get meta() { void this.i18nTick; return VIEW_META[this.active] || VIEW_META.home; },
@@ -6417,8 +6461,7 @@
     // Cột trái = Vault explorer (luôn có trong DOM ở màn home) → nạp cây ngay khi khởi động
     if (!member) renderVaultTree();
     initRailTooltip();   // tooltip nhanh cho rail thu gọn
-    // Trang đầu của thiết bị là Trò chuyện; các lần sau quay lại đúng khung đang dùng.
-    // Khôi phục ngay, trước các lời gọi mạng ở freshSettings, để tránh nháy màn Javis.
+    // Before the network calls of freshSettings, so no other page flashes first.
     khoiPhucTrang();
     // 2026-11-09: the start-up screen waits from here for the first page's own "Loading..." lines to go (boot-splash.js).
     try { if (window.JavisBoot) window.JavisBoot.pageStarted(); } catch (e) {}
@@ -6429,13 +6472,14 @@
     // Deep links in the URL hash: #open=<vault path> (file links in chat), #cs=<agent|workflow:slug[:session]> (a
     // partner's chat), #p=<page id> (a dashboard page, issue 1346) and #task=<id> (one item of the Tasks page). Read once on load, after settings (below), and
     // again each time the hash changes in an open tab, so a link followed there works too. A hash is handled once, so
-    // the load read and a hashchange racing it never open the same thing twice. Nothing here writes the hash, so a
-    // hash the app sets itself (the #p= fallbacks of other modules) cannot loop back into this.
+    // the load read and a hashchange racing it never open the same thing twice. Once another page is open the link leaves
+    // the address (leaveLink), which fires no hashchange.
     let deepHashDone = null;
     const runDeepLink = () => {
       const h = location.hash || "";
       if (h === deepHashDone) return;
       deepHashDone = h;
+      _link = null;
       // 2026-12-22: the shop's "back to Javis" button after a purchase, `#license-code=JB-...` or
       // `#license-handoff=<nonce>` (also after `#p=packs`). The fragment leaves the address bar first, for everyone and
       // before any module loads; then the Store asks the owner before it saves a code or trades the nonce for one.
@@ -6468,9 +6512,13 @@
         if (tk) openTaskLink(tk);
         const cv = deepLinkConv(h);
         if (cv) openConvLink(cv);
+        // The partners page opens a moment later, once its code is here.
+        if (h) _link = { hash: h, page: c ? "workspace" : _pageKey, again: () => { deepHashDone = null; } };
       } catch (e) {}
     };
     window.addEventListener("hashchange", runDeepLink);
+    // khoiPhucTrang has opened this page: followed now, not once the settings are in, when the person may have moved on.
+    if (deepLinkPage(location.hash)) runDeepLink();
 
     if (member) {
       graphEnabled = false;

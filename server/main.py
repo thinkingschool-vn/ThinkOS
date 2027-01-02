@@ -11224,8 +11224,13 @@ async def _settings_set(section, data, ai_box):
             if patch.get("setup_provider") in ("openai-oauth", "anthropic-cli", "openrouter", "ollama-local"):
                 cfg["setup_provider"] = patch["setup_provider"]
         if "setup_done" in patch:
+            was_new = bool(cfg.get("setup_step")) and not cfg.get("setup_done")
             cfg["setup_done"] = bool(patch["setup_done"])
             if cfg["setup_done"]:
+                # A new install starts without the mascot (design of 2027-01-01, section 4). Only the wizard's own first
+                # finish counts (it has a step on file): an install in use keeps the mascot, asked or not.
+                if was_new and "pet" not in cfg.setdefault("dashboard", {}):
+                    cfg["dashboard"]["pet"] = {"enabled": False}
                 cfg.pop("setup_step", None)
                 cfg.pop("setup_provider", None)
                 names = cfg.pop("setup_names", {})
