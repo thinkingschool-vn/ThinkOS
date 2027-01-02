@@ -29,9 +29,16 @@ def seed(brains, name, text="hi"):
     d = Path(brains) / name; d.mkdir(parents=True, exist_ok=True)
     (d / "note.md").write_text(text, encoding="utf-8")
 
-def sync(brains, mirror, trash):
+def sync(brains, mirror, trash, answers=None):
     return gb.sync_brains(brains, mirror, URL, TOKEN, "main",
-                          trash_dir=trash, protected_names={"Brain Default"})
+                          trash_dir=trash, protected_names={"Brain Default"}, answers=answers)
+
+def take_back(brains, mirror, trash, name):
+    """A brain that is gone without a marker: nothing is deleted anywhere, the sync asks (sync_brake.py), the owner takes it back."""
+    asked = sync(brains, mirror, trash).get("waiting") or []
+    check(f"{name} is gone without a marker -> the sync stops and asks", [q["brain"] for q in asked] == [name])
+    check(f"{name}: nothing was done to it before the answer", not (Path(brains) / name).exists())
+    return sync(brains, mirror, trash, {q["brain"]: {"id": q["id"], "delete": False} for q in asked})
 
 # --- Dựng: A tạo Foo, đẩy lên; B kéo về -> cả hai + remote đều có Foo ---
 Ab, Am, At = machine("A"); Bb, Bm, Bt = machine("B")
@@ -69,7 +76,7 @@ Cb, Cm, Ct = machine("C")
 seed(Cb, "Bar"); sync(Cb, Cm, Ct)   # đẩy Bar lên remote
 Db, Dm, Dt = machine("D"); sync(Db, Dm, Dt)  # D kéo Bar về
 import shutil as _sh; _sh.rmtree(str(Path(Db) / "Bar"))  # xóa TAY, KHÔNG tombstone
-sync(Db, Dm, Dt)
+take_back(Db, Dm, Dt, "Bar")
 check("Bảo vệ: Bar biến mất không tombstone -> được khôi phục", (Path(Db) / "Bar").exists())
 
 # --- Não mặc định miễn nhiễm: tombstone giả trỏ 'Brain Default' -> không bị xóa ---
@@ -78,13 +85,8 @@ seed(Eb, "Brain Default"); gb.write_tombstone(Eb, "Brain Default")
 sync(Eb, Em, Et)
 check("Não mặc định miễn nhiễm tombstone", (Path(Eb) / "Brain Default").exists())
 
-# --- Bảo vệ ĐA NÃO khi KHÔNG tombstone (case THẬT của _restore_missing_brains): máy có
-# NHIỀU não, xóa tay chỉ MỘT não -> não đó được khôi phục, não còn lại không đụng, remote
-# không mất não đã xóa tay. Khác case "Bảo vệ" phía trên (chỉ 1 não Bar -> sau khi rmtree
-# brains RỖNG hẳn -> _brains_has_content=False -> đi nhánh "restored", KHÔNG chạy nhánh
-# snapshot/prune nên KHÔNG thật sự gọi tới _restore_missing_brains; test đó sẽ PASS VÔ CỚ
-# dù có xóa hẳn hàm _restore_missing_brains đi). Ở đây "Keep" giữ brains không trống nên
-# _brains_has_content=True, nhánh snapshot/prune chạy thật, mới đi qua đúng hàm cần bảo vệ.
+# --- The same with several brains: one is gone without a marker. It is taken back, the other one is not touched, and the
+# remote never loses it.
 Fb, Fm, Ft = machine("F"); Gb, Gm, Gt = machine("G")
 seed(Fb, "Keep"); seed(Fb, "Gone")
 sync(Fb, Fm, Ft)
@@ -92,7 +94,7 @@ sync(Gb, Gm, Gt)
 check("Đa não: G nhận cả Keep lẫn Gone từ remote",
       (Path(Gb) / "Keep" / "note.md").exists() and (Path(Gb) / "Gone" / "note.md").exists())
 _sh.rmtree(str(Path(Gb) / "Gone"))   # xóa TAY chỉ Gone, KHÔNG tombstone; Keep giữ nguyên
-sync(Gb, Gm, Gt)
+take_back(Gb, Gm, Gt, "Gone")
 check("Đa não: Gone xóa tay được khôi phục trên G", (Path(Gb) / "Gone" / "note.md").exists())
 check("Đa não: Keep không bị đụng tới", (Path(Gb) / "Keep" / "note.md").exists())
 Hb, Hm, Ht = machine("H"); sync(Hb, Hm, Ht)   # máy thứ ba sync từ remote để soi remote còn Gone

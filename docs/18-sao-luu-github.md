@@ -81,8 +81,29 @@ Ghi chú an toàn của cơ chế:
 - **Chỉ file CHỮ mới được đồng bộ.** Ảnh, video, âm thanh, PDF và mọi file nhị phân khác không lên repo - xem mục [Chỉ đồng bộ THÔNG TIN, không đồng bộ media](#chỉ-đồng-bộ-thông-tin-không-đồng-bộ-media) ngay dưới.
 - File nhạy cảm cũng bị loại khỏi đồng bộ dù là chữ: hội thoại gốc (`memory/conversations`), log loop/learn (`Javis/loop-log`, `Javis/learn-log`, `Javis/learn-staging`), thống kê dùng skill (`Javis/skill-usage.json`), khoá lock, file `.tmp`, và `.git` riêng của từng brain. Những file này chỉ nằm trên máy tạo ra chúng.
 - Thùng rác brain (`brain-trash` trong thư mục state) nằm NGOÀI vùng đồng bộ nên không lên repo.
-- Máy có thư mục brains **trống** (máy mới, volume mới) được coi là KHÔI PHỤC: chỉ nhận dữ liệu về, không bao giờ đẩy "trạng thái trống" lên đè mất backup.
-- Xoá file/brain trên một máy thì lần đồng bộ sau các máy khác cũng xoá theo (đó là nghĩa của sync). Nhờ repo là git, mọi thứ vẫn nằm trong lịch sử commit - khôi phục được khi cần.
+- Máy **chưa từng đồng bộ** với repo này và có thư mục brains trống (máy mới) được coi là KHÔI PHỤC: chỉ nhận dữ liệu về, không bao giờ đẩy "trạng thái trống" lên đè mất backup.
+- Xoá vài file, hay xoá một brain bằng nút trong ThinkOS, trên một máy thì lần đồng bộ sau các máy khác cũng xoá theo (đó là nghĩa của sync). Nhờ repo là git, mọi thứ vẫn nằm trong lịch sử commit - khôi phục được khi cần.
+
+## Khi một lần đồng bộ sắp xoá rất nhiều file
+
+Một máy mất thư mục brain (ổ đĩa chưa gắn, xoá nhầm) trông giống hệt một máy mà chủ vừa dọn sạch. Vì vậy ThinkOS dừng lại hỏi, ở cả hai chiều: máy này thiếu file mà GitHub có, hoặc file đã bị xoá trên GitHub mà máy này còn giữ.
+
+ThinkOS hỏi khi một brain mất:
+
+- **toàn bộ** file (thư mục trống, mất, hoặc brain chỉ có một file), hoặc
+- từ **100 file** trở lên, hoặc
+- từ **10 file** trở lên và bằng ít nhất **một phần năm** brain, hoặc
+- **hơn 3 file** và **quá nửa** brain, hoặc
+- bất kỳ file nào, khi cả thư mục brain đã bị thay: bị xoá rồi ThinkOS điền lại các file mẫu, hoặc được chép lại từ một bản sao lưu cũ.
+
+Đổi tên và di chuyển file không tính là xoá. Xoá một brain bằng nút trong ThinkOS cũng không bị hỏi, và brain đó nằm trong thùng rác 30 ngày.
+
+Trong lúc chờ: brain đó đứng yên ở cả hai phía, các brain khác vẫn đồng bộ. Chuông báo một lần. Mở **Tự học → Đồng bộ brain với GitHub** và chọn:
+
+- **Lấy lại từ GitHub** (hoặc **Giữ các tệp này** khi GitHub là bên bị xoá): không mất file nào. Khi lấy lại, bản trên GitHub là bản chính; file nào ở máy này khác thì bản của máy được giữ cạnh, tên có `.conflict-local`.
+- **Xoá thật**: chỉ xoá đúng những file đã hiện. Nếu danh sách đã thay đổi, ThinkOS hỏi lại. Máy khác dùng chung repo cũng hỏi một lần trước khi xoá theo.
+
+File quay lại đủ (ví dụ ổ đĩa đã gắn) thì câu hỏi tự hết. Đồng bộ tự động không bao giờ tự trả lời thay bạn.
 
 ## Chỉ đồng bộ THÔNG TIN, không đồng bộ media
 
