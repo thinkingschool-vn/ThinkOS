@@ -146,7 +146,7 @@ who, _ = told(lambda: mine("POST", "/business-team", detach=True))
 check("taken off its team: the manager outside loses it, and is told", who == [AN, TU, VY], who)
 who, _ = told(lambda: mine("PATCH", "", name="Của chủ"))
 check("a group of the owner's: only who is in it", who == [AN, TU], who)
-mine("PATCH", "", status="archived")
+told(lambda: mine("PATCH", "", status="archived"))          # its frames must not fall into the next check
 who, _ = told(lambda: mine("DELETE", ""))
 check("deleted for good: who was in it", who == [AN, TU], who)
 TID = me(AN, "", {"client_req_id": "r2", "name": "Hai", "business_team": UID, "brain": "Shop"}).json()["team_id"]
