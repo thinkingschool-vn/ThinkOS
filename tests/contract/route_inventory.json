@@ -1070,6 +1070,7 @@
   {"method": "POST", "path": "/me/brain/settings", "auth": "not_probed", "reason": "only GET is probed"},
   {"method": "GET", "path": "/callback", "auth": "public", "status": 404},
   {"method": "POST", "path": "/brains/allow-background", "auth": "not_probed", "reason": "only GET is probed"},
+  {"method": "POST", "path": "/backup/deletions", "auth": "not_probed", "reason": "only GET is probed"},
   {"method": "GET", "path": "/attention", "auth": "sign_in", "status": 401},
   {"method": "GET", "path": "/workflows/approval", "auth": "sign_in", "status": 401},
   {"method": "POST", "path": "/workflows/approval", "auth": "not_probed", "reason": "only GET is probed"},

@@ -18,6 +18,14 @@ this works wherever the last sync ended, and however often. `commit` is null as 
 look like edits made here.
 
 `refill`: brains that are being copied back from the mirror; a file they lack is not deleted, it has not come yet.
+`waiting`: the brains that the owner is asked about before very many files are deleted (sync_brake.py). The mirror has them
+as the remote does, and the brains here were left alone. `apart`: the same of the commit in `coming`. Meanwhile the file says
+"commit": null and has the commit in "agreed". An older version knows nothing of brains that wait; it then begins anew from
+the last commit it sent, which loses no file, instead of taking what is missing for deleted.
+`times`: {path: time} of some files of the mirror at the end of the last sync. While they have them, the others have the
+times of the files in the brains too. git gives new ones to what it has to write again.
+`marked`: the brains with a mark in their folder, which tells it from one that was made again (sync_brake.py).
+`mark`: what stands in them, the commit of the last sync that came to its end. `commit` moves on before that.
 `images`: the images of the mirror are in the brains too. Without it a switch turned on just now would read them as deleted.
 """
 from __future__ import annotations
@@ -35,6 +43,7 @@ import git_brain
 import localefmt
 import private_files
 import replace_file
+import sync_brake
 import sync_merge
 import sync_mirror
 from sync_mirror import Stopped, head
@@ -42,6 +51,7 @@ from sync_mirror import Stopped, head
 NAME = "thinkos-in-step.json"
 SENT = ".sent"          # beside the mirror, which can be lost: the last commit that the remote took from here
 TEMP_PREFIX, TEMP_SUFFIX = ".javis-sync-", ".tmp"       # .tmp is left out of the backup
+TIMES = 40              # how many files `Step.times` has
 LOCK_WAIT_S = 60        # a git process that outlived its server may still hold a lock this long
 
 
@@ -52,6 +62,11 @@ class Step(NamedTuple):
     coming: Optional[str] = None
     theirs: Optional[str] = None
     arrived: dict = {}
+    waiting: dict = {}
+    apart: tuple = ()
+    marked: tuple = ()
+    times: dict = {}
+    mark: Optional[str] = None
 
 
 def _file(mirror) -> Path:
@@ -66,11 +81,16 @@ def read(mirror) -> Optional[Step]:
     """None when there is no such file, or nothing that makes sense in it. OSError when it cannot be read."""
     try:
         data = json.loads(_file(mirror).read_bytes())
-        ids = [data["commit"], data.get("coming"), data.get("theirs")]
+        ids = [data["agreed"] if data.get("waiting") else data["commit"], data.get("coming"), data.get("theirs")]
         arrived = {path: tuple(had) for path, had in (data.get("arrived") or {}).items()}
+        waiting, apart = data.get("waiting") or {}, tuple(data.get("apart") or ())
+        if waiting and not (_is_id(waiting["old"]) and all(isinstance(one["id"], str) for one in waiting["brains"].values())):
+            return None
         if all(one is None or _is_id(one) for one in ids) and all(isinstance(name, str) for name in data["refill"]) \
                 and all(len(had) == 3 for had in arrived.values()):
-            return Step(ids[0], tuple(data["refill"]), data["images"] is True, ids[1], ids[2], arrived)
+            return Step(ids[0], tuple(data["refill"]), data["images"] is True, ids[1], ids[2], arrived, waiting, apart,
+                        tuple(data.get("marked") or ()),
+                        dict(data.get("times") or {}), data.get("mark"))
     except (FileNotFoundError, ValueError, TypeError, KeyError, AttributeError):
         pass
     return None
@@ -79,7 +99,10 @@ def read(mirror) -> Optional[Step]:
 def write(mirror, step: Step) -> None:
     """On the disk when this returns. OSError when it cannot be written: then the old one stands."""
     if read(mirror) != step:
-        _save(_file(mirror), json.dumps(step._asdict(), ensure_ascii=False))
+        data = step._asdict()
+        if step.waiting:
+            data.update(commit=None, agreed=step.commit)
+        _save(_file(mirror), json.dumps(data, ensure_ascii=False))
 
 
 def _save(path: Path, text: str) -> None:
@@ -87,11 +110,18 @@ def _save(path: Path, text: str) -> None:
         replace_file.replace(beside, path)
 
 
-def in_place(mirror, images: bool) -> None:
-    """Every file of the mirror's HEAD is in the brains, or the owner has changed it since."""
+def in_place(mirror, images: bool, waiting: Optional[dict] = None, marked: tuple = ()) -> None:
+    """Every file of the mirror's HEAD is in the brains, or the owner has changed it since. Except for brains that wait."""
     commit = head(mirror)
     if commit:
-        write(mirror, Step(commit, (), images))
+        paths = sorted(sync_merge.tree(mirror, commit))
+        times = {path: _time(Path(mirror) / path) for path in paths[::len(paths) // TIMES + 1]}
+        write(mirror, Step(commit, (), images, waiting=waiting or {}, marked=marked, mark=commit, times=times))
+
+
+def has_times(mirror, step: Step) -> bool:
+    same = sum(1 for path, at in step.times.items() if at and _time(Path(mirror) / path) == at)
+    return same * 2 > len(step.times)
 
 
 def _sent_file(mirror) -> Path:
@@ -126,6 +156,9 @@ def recover(mirror, brains) -> Step:
     if not named.read_bytes().strip(b"\0\n"):       # emptied by a power cut; `go_back` gives the branch its commit
         named.write_text("ref: refs/heads/javis-sync\n", encoding="utf-8")
     step, _ = _back(mirror, brains, read(mirror) or Step(_guess(mirror, brains)))
+    if not sync_brake.knows_past(mirror, step.waiting):        # then it takes back what is missing, like any mirror made anew
+        sync_mirror.start_anew(mirror)
+        step = Step(None)
     write(mirror, step)
     return step
 
@@ -133,7 +166,7 @@ def recover(mirror, brains) -> Step:
 def _back(mirror, brains, step: Step) -> tuple:
     """(where the mirror is now, whether it had to start anew)"""
     if step.coming or step.arrived:
-        step = step._replace(coming=None, theirs=None, arrived=_arrived(mirror, brains, step))
+        step = step._replace(coming=None, theirs=None, apart=(), arrived=_arrived(mirror, brains, step))
         write(mirror, step)
     anew = sync_mirror.go_back(mirror, step.commit)
     if anew:
@@ -168,6 +201,7 @@ def _arrived(mirror, brains, step: Step) -> dict:
         new, theirs = sync_merge.tree(mirror, step.coming), sync_merge.tree(mirror, step.theirs)
     except RuntimeError:                # git has lost one of them: then the files count as edited here
         return out
+    old, new, theirs = (sync_brake.without(files, step.apart) for files in (old, new, theirs))
     everything = True
     for path, entry in new.items():
         if entry != old.get(path) and not git_brain._backup_skip(path):
