@@ -28,15 +28,17 @@ hostinger_env = set((hostinger.get("environment") or {}).keys())
 # 2026-12-22: two more names, both empty by default. The docs tell a locked-out owner to set them in this box, and the
 # container only sees a variable the compose file names, so without these lines the instruction did nothing.
 rescue = {"JAVIS_REQUIRE_SETUP_CODE", "JAVIS_RESET_2FA"}
+# 2027-01-01: the switches of the Rust server, empty (Python) by default, for the same reason.
+rust = {"THINKOS_SERVER", "THINKOS_RUST_ENGINE", "THINKOS_RUST_READS"}
 check(
-    "Hostinger chỉ hiện ba trường nhập có ý nghĩa + hai biến an toàn để trống",
+    "Hostinger chỉ hiện ba trường nhập có ý nghĩa + hai biến an toàn + ba công tắc Rust để trống",
     hostinger_env
-    == {"DOMAIN_NAME", "JAVIS_ADMIN_USER", "JAVIS_ADMIN_PASSWORD"} | rescue,
+    == {"DOMAIN_NAME", "JAVIS_ADMIN_USER", "JAVIS_ADMIN_PASSWORD"} | rescue | rust,
 )
 for _file in ("docker-compose.hostinger.yml", "docker-compose.yml"):
     _src = (ROOT / _file).read_text(encoding="utf-8")
-    check(f"{_file}: both safety variables reach the container and are empty (off) by default",
-          all(f"{k}: ${{{k}:-}}" in _src for k in rescue))
+    check(f"{_file}: the safety variables and the Rust switches reach the container and are empty (off) by default",
+          all(f"{k}: ${{{k}:-}}" in _src for k in rescue | rust))
 check(
     "không còn Watchtower nên không có token của nó",
     "WATCHTOWER" not in (ROOT / "docker-compose.hostinger.yml").read_text(encoding="utf-8"),
@@ -95,8 +97,8 @@ vps_env = set((vps.get("environment") or {}).keys())
 # rồi dán vào trình duyệt. Hai biến admin là ĐẦU VÀO CỦA NGƯỜI DÙNG, cùng loại với ba trường
 # của Hostinger, không phải mặc định kỹ thuật của image - nên chúng thuộc về đây.
 check(
-    "VPS production giữ kênh cập nhật + hai trường tài khoản quản trị + hai biến an toàn",
-    vps_env == {"THINKOS_UPDATE_REPO", "JAVIS_ADMIN_USER", "JAVIS_ADMIN_PASSWORD"} | rescue,
+    "VPS production giữ kênh cập nhật + hai trường tài khoản quản trị + hai biến an toàn + ba công tắc Rust",
+    vps_env == {"THINKOS_UPDATE_REPO", "JAVIS_ADMIN_USER", "JAVIS_ADMIN_PASSWORD"} | rescue | rust,
 )
 check("VPS production vẫn không lặp lại biến kỹ thuật của image", not (vps_env & internal))
 check(

@@ -104,6 +104,10 @@ unsafe_code = "forbid"
 [workspace.lints.clippy]
 unwrap_used = "warn"
 
+# The names of functions make up half of the program, and no user reads them.
+[profile.release]
+strip = true
+
 # Password hashing takes 120,000 rounds by design: unoptimized, the tests of it run for minutes.
 [profile.dev.package]
 hmac.opt-level = 3

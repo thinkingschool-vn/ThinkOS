@@ -483,7 +483,9 @@ async fn hanging_up_while_waiting_closes_the_request_to_python() {
                 drop(caller);
             }
             python.read_to_end().await;
-            assert!(left.elapsed() < Duration::from_secs(1), "{request}");
+            // One that changes something has the time to reach Python first.
+            let soon = if request == GET { 1 } else { 4 };
+            assert!(left.elapsed() < Duration::from_secs(soon), "{request}");
         }
     }
 }
@@ -661,7 +663,7 @@ async fn a_body_that_is_not_valid_is_the_fault_of_the_caller() {
 async fn a_body_that_stops_arriving_is_given_up() {
     let patience = Duration::from_millis(300);
     let rig = Rig::with(
-        |app| app.with_body_patience(patience),
+        |app| app.with_body_patience(patience).with_room_for(1, 1),
         Duration::from_secs(30),
     )
     .await;
@@ -678,7 +680,7 @@ async fn a_body_that_stops_arriving_is_given_up() {
 async fn a_body_that_only_trickles_is_given_up() {
     let patience = Duration::from_millis(300);
     let rig = Rig::with(
-        |app| app.with_body_patience(patience),
+        |app| app.with_body_patience(patience).with_room_for(1, 1),
         Duration::from_secs(30),
     )
     .await;

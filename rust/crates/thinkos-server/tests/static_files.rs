@@ -419,3 +419,22 @@ async fn a_name_as_host_needs_a_password() {
     let locked = app.response(Method::GET, "/static/page.html", &bad, true);
     assert!(locked.await.is_none());
 }
+
+/// However many are slow to take a file, it is in memory once.
+#[tokio::test]
+async fn everybody_who_gets_a_file_shares_its_bytes() {
+    let app = app();
+    for encoding in ["identity", "gzip"] {
+        let mut places = Vec::new();
+        let mut bodies = Vec::new();
+        for _ in 0..2 {
+            let headers = [("accept-encoding", encoding)];
+            let get = app.response(Method::GET, "/static/logos/data.json", &headers, false);
+            let body = get.await.unwrap().into_body().collect().await.unwrap();
+            let bytes = body.to_bytes();
+            places.push(bytes.as_ptr());
+            bodies.push(bytes);
+        }
+        assert_eq!(places[0], places[1], "{encoding}");
+    }
+}

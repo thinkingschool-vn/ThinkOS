@@ -44,6 +44,14 @@ containers of the same stack can reach it. An installer who wants their own toke
 the form because the docs send a locked-out owner to this form, and a container only sees the
 variables its compose file names. Empty means off.
 
+**Three more fields to leave empty (2027-01-01).** `THINKOS_SERVER`, `THINKOS_RUST_ENGINE` and `THINKOS_RUST_READS` are
+named for the same reason. With `THINKOS_SERVER=rust` the next Redeploy compiles the Rust server into the image, which is
+slow on a small VPS. Empty means Python, and nothing is compiled. A text pasted into hPanel before that day has neither the
+fields nor the new `command`, so the docs say to paste the file again first.
+
+**Thirty seconds to stop.** Docker ends a container after 10 seconds by default. The Rust server waits for Python and may
+need a little longer, so `stop_grace_period` is 30 seconds.
+
 **The published port (security incident 2026-11-09).** `7777` is the fallback entry: hPanel's Open
 button and `http://<ip>:7777`. Once `DOMAIN_NAME` is set, the port listens on `127.0.0.1` only.
 Traefik reaches Javis over the Docker network and the Caddy gateway over `127.0.0.1`, so HTTPS

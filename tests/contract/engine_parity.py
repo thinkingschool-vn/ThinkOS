@@ -25,6 +25,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
+import standstill  # noqa: E402
 from engine_named_cases import named_cases  # noqa: E402
 from engine_random_cases import random_case  # noqa: E402
 from harness import build_env, free_port, temp_root  # noqa: E402
@@ -159,6 +160,7 @@ def _check_all(cases: list, relay=None) -> list:
 
 
 def _inside(options) -> dict:
+    standstill.watch()
     started = time.monotonic()
     if options.other == "variants":
         with _a_provider() as provider:
@@ -196,7 +198,7 @@ def run(*arguments) -> dict:
                               cwd=root, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                               text=True, encoding="utf-8", errors="replace")
         if not report.exists():
-            raise RuntimeError(f"engine_parity.py ended with {done.returncode}:\n{done.stderr[-3000:]}")
+            raise RuntimeError(f"engine_parity.py ended with {done.returncode}:\n{done.stderr[-20000:]}")
         return json.loads(report.read_text(encoding="utf-8"))
     finally:
         shutil.rmtree(root, ignore_errors=True)

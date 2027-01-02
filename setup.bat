@@ -85,8 +85,8 @@ echo  ==========================================
 echo.
 
 cd server
-REM Duong dan day du, dau "/" truoc main.py: xem start-javis.vbs.
-python "%~dp0server/main.py"
+REM server\launch.py chon may chu roi chay no: xem start-javis.vbs.
+python "%~dp0server/launch.py"
 
 REM Neu python thoat (loi), giu cua so de doc loi
 echo.

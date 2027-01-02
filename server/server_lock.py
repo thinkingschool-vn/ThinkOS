@@ -15,6 +15,7 @@ from pathlib import Path
 
 import file_lock
 import port_guard
+import state_folder
 
 NAME = "server.lock"
 WAIT_S = 60        # the server before this one may still be stopping: systemd gives it 30 s, the updater 30 s
@@ -35,7 +36,10 @@ def is_server() -> bool:
 
 
 def claim(argv=None) -> None:
-    """For the top of main.py. May run twice: `python main.py` imports main again through uvicorn."""
+    """For the top of main.py. May run twice: `python main.py` imports main again through uvicorn.
+
+    Settles the state folder (state_folder.py) whoever imports main: this is the last moment before config reads it."""
+    state_folder.settle()
     if port_guard.server_launch(sys.argv if argv is None else argv) is not None:
         hold()
 
@@ -43,6 +47,7 @@ def claim(argv=None) -> None:
 def hold(stop=lambda: False) -> None:
     """Take the lock, or end this process. `stop` true while waiting: nobody wants this server any more."""
     global _server
+    state_folder.settle()   # thinkos_bridge.py comes here without `claim`
     path = state_dir() / NAME
     deadline = time.monotonic() + WAIT_S
     while (got := _take(path)).state in (file_lock.BUSY, file_lock.FAILED):

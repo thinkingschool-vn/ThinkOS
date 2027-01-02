@@ -14,7 +14,7 @@ use bytes::{Bytes, BytesMut};
 use http_body_util::{BodyDataStream, BodyExt, Full};
 use hyper::{
     Method, StatusCode,
-    body::{Body, Incoming},
+    body::Body,
     header::{CONTENT_TYPE, HeaderValue},
     http::request,
 };
@@ -23,8 +23,8 @@ use thinkos_types::bridge::SignInVerdict;
 use tokio::{sync::Semaphore, time::timeout_at};
 
 use crate::{
-    body::{Replayed, ResponseBody},
-    gate::visitor,
+    body::{Replayed, ResponseBody, Upload},
+    visitor::network,
 };
 
 const MAX_BODY: usize = 64 * 1024;
@@ -127,14 +127,14 @@ impl SignIn {
         refused.retain(|_, since| now.duration_since(*since) < REFUSED_FOR);
         // Full: whoever is left out is checked as before, two at a time.
         if refused.len() < MOST_REFUSED {
-            refused.insert(visitor(caller), now);
+            refused.insert(network(caller), now);
         }
     }
 
     fn is_refused(&self, caller: IpAddr) -> bool {
         let refused = self.refused.lock().unwrap_or_else(PoisonError::into_inner);
         refused
-            .get(&visitor(caller))
+            .get(&network(caller))
             .is_some_and(|since| since.elapsed() < REFUSED_FOR)
     }
 
@@ -144,7 +144,7 @@ impl SignIn {
         &self,
         caller: IpAddr,
         request: &request::Parts,
-        body: Incoming,
+        body: Upload,
         settings: &SettingsReader,
     ) -> Result<(Option<HeaderValue>, ResponseBody), hyper::Error> {
         let Some(kind) = FormKind::of(request) else {

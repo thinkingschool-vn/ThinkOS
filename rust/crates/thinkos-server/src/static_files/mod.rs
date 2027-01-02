@@ -3,7 +3,7 @@
 //! Everything else is `None`: the caller then asks Python. The rules mirror `server/main.py` (`_TinhGonStatic`,
 //! `_NenTinh`, `_static_cache_headers`, `_csrf_guard`), `server/bot_shield.py` and Starlette's `StaticFiles`.
 
-mod compress;
+mod contents;
 mod file;
 mod request;
 mod validators;
@@ -20,7 +20,7 @@ use hyper::{
 };
 
 use crate::body::{ResponseBody, empty, full, none};
-use compress::GzipCache;
+use contents::Contents;
 use file::FoundFile;
 use request::StaticRequest;
 use validators::Validators;
@@ -39,7 +39,7 @@ pub struct StaticFiles {
 
 struct Inner {
     dashboard: PathBuf,
-    gzip: GzipCache,
+    contents: Contents,
 }
 
 impl StaticFiles {
@@ -48,7 +48,7 @@ impl StaticFiles {
         Self {
             inner: Arc::new(Inner {
                 dashboard: app_root.join("dashboard"),
-                gzip: GzipCache::default(),
+                contents: Contents::default(),
             }),
         }
     }
@@ -103,17 +103,15 @@ impl Inner {
         // The 1024 byte minimum in `server/main.py` never applies: the middlewares inside `_NenTinh` turn each answer
         // into a stream, whose size it does not know. Only an empty file is left alone. `Vary` does not need a caller
         // that takes gzip.
-        let body = if request.kind.compressible && file.size > 0 {
+        let compressible = request.kind.compressible && file.size > 0;
+        if compressible {
             headers.insert(header::VARY, HeaderValue::from_static("Accept-Encoding"));
-            if request.takes_gzip {
-                headers.insert(header::CONTENT_ENCODING, HeaderValue::from_static("gzip"));
-                self.gzip.get_or_compress(&request.path, &mut file)?
-            } else {
-                file.read()?
-            }
-        } else {
-            file.read()?
-        };
+        }
+        let packed = compressible && request.takes_gzip;
+        if packed {
+            headers.insert(header::CONTENT_ENCODING, HeaderValue::from_static("gzip"));
+        }
+        let body = self.contents.get(&request.path, packed, &mut file)?;
         headers.insert(header::CONTENT_LENGTH, HeaderValue::from(body.len()));
         Some(respond(StatusCode::OK, headers, full(body)))
     }

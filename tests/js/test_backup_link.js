@@ -52,6 +52,18 @@ check("switches save at once, no separate Save", /bkAutoBtn\.onclick = async[^\n
 check("only the routes of the server are called",
   ["/backup/github/repos", "/backup/github/link", "/backup/github/create", "/backup/github/unlink"].every(u => js.includes(u)));
 
+// ---- files that are not in the backup (2027-01-02) ----
+// The line is built here and not in console.js, which every page loads.
+const box = { window: { t: (k, v) => k + (v ? " " + v.so : ""), ic: (n) => "<i>" + n + "</i>" }, document: {} };
+new Function("window", "document", "module", js)(box.window, box.document, undefined);
+const line = box.window.JavisBackupLink.notCopied;
+check("a sync that copied everything says nothing more", line({ ok: true }) === "" && line({ not_copied: 0 }) === "");
+check("files that could not be read are counted and named, and their names are escaped",
+  /<i>triangle-alert<\/i> cs\.bk_not_copied 2: Main\/a&lt;b&gt;\.md, c\.md<\/div>$/.test(line({ not_copied: 2, not_copied_sample: ["Main/a<b>.md", "c.md"] })));
+check("more than three end in dots", /a, b, c\.\.\.<\/div>$/.test(line({ not_copied: 9, not_copied_sample: ["a", "b", "c", "d"] })));
+check("the result of a sync on the page carries that line", /bk_sync_done[^\n]*JavisBackupLink\?\.notCopied\(r\)/.test(consoleJs));
+check("the line exists in vi and en", vi["cs.bk_not_copied"] && en["cs.bk_not_copied"]);
+
 // ---- words ----
 const keys = (js.match(/tw\("(bl\.[a-z_]+)"/g) || []).map(m => m.slice(4, -1));
 keys.push("bl.info_fast");

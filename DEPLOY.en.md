@@ -236,6 +236,12 @@ standing in so it only touches that instance. If the first instance runs `docker
 (with Caddy inside the project), move it to `docker-compose.multi.yml` before standing up the second
 one, or two Caddys will fight over port 443.
 
+**Two instances with different servers.** All instances on one machine share the image name `thinkos:local`, and that name
+points at the image built last. A container that runs keeps its own image. When instances differ in `THINKOS_SERVER` or in
+version, always create one again with `docker compose $CF up -d --build` in its own folder, never with a plain `up -d`: that
+takes the image of whichever instance was built last. `./update.sh` and Hostinger's Redeploy always build, so they need no
+care.
+
 ### A native install (no Docker)
 
 Clone into a different folder then set two variables before running:
@@ -322,6 +328,26 @@ Stop it with `stop-javis.bat`. Open http://localhost:7787
 | `OBSIDIAN_VAULT_PATH` | The main Second Brain vault | `vault/` in the repo (Docker: `/data/vault`) |
 | `BRAIN_PATH` | The brain folder | `brain/` in the repo (Docker: `/data/brain`) |
 | `CLAUDE_CWD` | Fallback folder for the Claude CLI (chat runs inside the brain folder) | the repo root |
+| `THINKOS_SERVER` | `rust` = the Rust server in front of Python | empty (Python only) |
+
+### Trying the Rust server on a VPS (optional)
+
+By default ThinkOS runs in Python and compiles nothing extra. To try Rust, set `THINKOS_SERVER=rust`, then:
+
+- **Docker**: add that line to the `.env` beside the compose file and run `docker compose up -d --build`.
+- **Hostinger**: first **paste the new text** of `docker-compose.hostinger.yml` into hPanel, because the text of an
+  older version does not know this variable and keeps running Python. Then fill it in the Environment box and Redeploy.
+- **Your own compose file**: pass `THINKOS_SERVER` in both `build.args` and `environment`, remove a `command` that starts
+  `uvicorn` (or change it to `python server/launch.py --host 0.0.0.0 --port 7787`), and add `stop_grace_period: 30s`. With
+  `uvicorn` still there ThinkOS runs in Python, and the log of the container says why.
+- **Native**: `THINKOS_SERVER=rust ./install.sh`. An existing install also needs `install.sh` once, because the service
+  file lies outside the source folder.
+
+The first time it may compile for long on a small VPS. It needs at least **1000 MB of free memory** (swap counts) **and
+2000 MB of disk**; with less it stops at once and says so, to leave the ThinkOS that runs alone. On a 1 GB VPS add 2 GB of
+swap first. `./update.sh` compiles the new version before it replaces any code, so the old one keeps running meanwhile.
+When a native install cannot build it, ThinkOS still runs in Python. When Docker cannot build it, the version that runs stays as it is. Back to Python: remove the line, then run
+`docker compose up -d` again (Docker) or restart the service (native).
 
 ---
 

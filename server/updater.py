@@ -4,26 +4,48 @@ Server spawn DETACHED:
 
     python updater.py --old-sha <sha> --old-version <v> --target <v> --port <p> --server-pid <pid>
 
-Chuỗi: stop server -> fetch/merge bản phát hành (stash nếu cây bẩn) -> pip -> start -> health.
-/health không lên → git reset --hard <old-sha> -> pip -> start (rollback tự động).
+Steps: back up the data (update_backup.py) -> stop the server and wait until it is gone -> fetch and merge the release
+(stash when the tree is dirty) -> pip, and the Rust program when this machine uses it -> start -> /health, where the new
+process must name the new version. Otherwise: stop -> git reset --hard <old-sha> -> pip -> start. The data is never put
+back. By hand, to the version before this one:
+
+    python updater.py --rollback
+
+`--no-backup` leaves the copy of the data out, for an owner who chose that after it could not be made.
+
 4 chế độ restart (service_mode): windows (bat/vbs), systemd (systemctl), launchd (Mac có
 job KeepAlive: KHÔNG kill PID mà `launchctl kickstart -k` - xem has_launchd_job), nohup
 (Mac không launchd hoặc Linux không systemd: kill PID rồi tự chạy lại uvicorn nền).
 Chỉ dùng stdlib (chạy được cả khi bản mới hỏng dependency)."""
 import argparse
 import datetime
+import json
 import os
 import re
 import subprocess
 import sys
 import time
+import traceback
 import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "server"))
+if __name__ == "__main__":
+    # Into a file or nowhere, Windows gives them an encoding without Vietnamese letters. A console has this one already.
+    for _stream in (sys.stdout, sys.stderr):
+        if _stream is not None:
+            _stream.reconfigure(encoding="utf-8", errors="backslashreplace")
+    if "--old-sha" not in sys.argv:     # started from a terminal: nothing has read .env yet, and STATE_DIR depends on it
+        import update_env
+        update_env.load(ROOT)
+        os.chdir(ROOT if os.name == "nt" else ROOT / "server")   # a relative folder counts from where the server starts
+import file_lock  # noqa: E402
 import release_channel  # noqa: E402
+import update_backup  # noqa: E402
+import update_rollback  # noqa: E402
 import update_state as us  # noqa: E402
+import update_steps  # noqa: E402
 import winproc  # noqa: E402
 
 # Updater được server spawn DETACHED, tức nó chạy KHÔNG CÓ console. Trên Windows, một tiến trình
@@ -62,7 +84,7 @@ def log(msg):
 
 def run(cmd):
     log("$ " + " ".join(cmd))
-    r = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True,
+    r = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True, encoding="utf-8", errors="replace",
                        creationflags=_CAM)
     if r.returncode != 0:
         log(f"  (rc={r.returncode}) " + (r.stderr or r.stdout or "").strip()[:500])
@@ -208,6 +230,9 @@ def _unit_main_pid(service_name):
 
 
 def stop_server(mode, server_pid=0, port=""):
+    """Stop the server and wait until its port and its data folder are free. False: something still runs.
+    `server_pid` is the process that holds the port: the Rust server when there is one, which would start a Python again
+    that is stopped alone."""
     if mode == "systemd-signal":
         # No right to stop a system unit as a normal user: the old server keeps serving while the release is merged
         # and installed; start_server swaps it by signal and systemd's Restart= brings up the new code.
@@ -224,13 +249,14 @@ def stop_server(mode, server_pid=0, port=""):
         log(f"launchd đang giữ job {_launchd_target()} → bỏ qua bước dừng, "
             "đổi ca bằng launchctl kickstart -k ở bước khởi động.")
     else:  # nohup: kill đúng PID server (mình là session riêng nên không chết theo)
-        pids = [server_pid] if server_pid else []
-        pids += [p for p in _pids_on_port(port) if p not in pids and p != os.getpid()]
-        if not pids:
-            log("Không tìm thấy tiến trình server để dừng (có thể đã tắt).")
-        for p in pids:
-            log(f"Dừng PID {p}…")
-            _kill_pid(p)
+        if server_pid:
+            log(f"Dừng PID {server_pid}…")
+            _kill_pid(server_pid, 30)
+        # Whatever else runs from this folder, the Rust server first (bin/stop-lib.sh).
+        run(["bash", "-c", '. "$1/bin/stop-lib.sh" && thinkos_stop "$1" "$2"', "stop", str(ROOT), str(port or "7787")])
+    if mode in ("systemd-signal", "launchd"):
+        return True      # swapped in start_server
+    return update_steps.wait_stopped(port, {str(us.STATE_DIR), str(ROOT / "server")})
 
 
 def start_server(mode, port=""):
@@ -297,11 +323,14 @@ def _wait_for_listener(port, timeout_s):
 
 
 def _start_nohup(port=""):
-    """Start uvicorn in the background exactly as install.sh does (the fallback with no service manager)."""
+    """Start the server in the background as install.sh does (the fallback with no service manager). launch.py chooses
+    between Rust and Python; a version from before it only knows uvicorn."""
     host = os.getenv("JAVIS_HOST", "127.0.0.1")
+    launcher = ROOT / "server" / "launch.py"
+    server = [str(launcher)] if launcher.is_file() else ["-m", "uvicorn", "main:app"]
     logf = open(us.STATE_DIR / "javis.log", "a", encoding="utf-8")
     subprocess.Popen(   # noqa: JAVIS_CONSOLE - server mới phải sống lâu hơn updater
-        [venv_python(), "-m", "uvicorn", "main:app", "--host", host, "--port", str(port or "7787")],
+        [venv_python(), *server, "--host", host, "--port", str(port or "7787")],
         cwd=str(ROOT / "server"), stdout=logf, stderr=subprocess.STDOUT,
         start_new_session=True,
         env={**os.environ, "JAVIS_STATE_DIR": os.getenv("JAVIS_STATE_DIR", str(us.STATE_DIR))})
@@ -469,6 +498,8 @@ def merge_release():
     fetched = run(["git", "fetch", remote, branch])
     if fetched.returncode != 0:
         return fetched, True
+    # update_steps.heal needs it when the power goes while git writes the files.
+    us.write_state({"merging": (run(["git", "rev-parse", "FETCH_HEAD"]).stdout or "").strip()})
     merged = run(["git", "merge", "--no-edit", "FETCH_HEAD"])
     if merged.returncode != 0 and "unrelated histories" in ((merged.stderr or "") + (merged.stdout or "")).lower():
         switched = _switch_to_rebuilt_history((current_branch.stdout or "").strip())
@@ -512,6 +543,12 @@ def chan_doan_pull_hong(loi: str, nhanh: str = "", theo_doi: str = "",
     thap = out.lower()
     remote, branch = release_source()
 
+    if "unable to unlink" in thap or "unable to create file" in thap:
+        in_the_way = next((line.strip() for line in out.splitlines() if "unable to" in line.lower()), "")[:300]
+        return _chu(f"Một chương trình khác đang mở tệp của ThinkOS: {in_the_way}. ThinkOS đã về bản cũ. Hãy đóng chương trình "
+                    "đó rồi bấm cập nhật lại.",
+                    f"Another program has a file of ThinkOS open: {in_the_way}. ThinkOS is back on the old version. Close that "
+                    "program, then press update again.")
     if "conflict" in thap or "automatic merge failed" in thap:
         files = list(dict.fromkeys(re.findall(r"Merge conflict in (\S+)", out, re.IGNORECASE)))
         names = (": " + ", ".join(files[:5])
@@ -589,17 +626,30 @@ def read_current_version():
         return "0.0.0"
 
 
-def poll_health(port, timeout_s=90):
+HEALTH_WAIT_S = 90
+HEALTH_EVERY_S = 3
+
+
+def poll_health(port, timeout_s=HEALTH_WAIT_S, version="", must_say=False):
+    """True once /health answers. With a `version`, only from a process that started as that version: an old server that
+    was not stopped also answers. Older versions do not say theirs, which is fine unless `must_say`."""
     url = f"http://127.0.0.1:{port}/health"
     deadline = time.time() + timeout_s
+    other = ""
     while time.time() < deadline:
         try:
             with urllib.request.urlopen(url, timeout=4) as r:
-                if r.status == 200:
+                said = json.loads(r.read(65536) or b"{}") if version and r.status == 200 else {}
+                running = said.get("version") or ""
+                if r.status == 200 and (not version or running == version or not (running or must_say)):
+                    log(f"/health: {running or '200'} {said.get('front') or ''}".rstrip())
                     return True
+                other = running or "a server that does not say its version"
         except Exception:
             pass
-        time.sleep(3)
+        time.sleep(HEALTH_EVERY_S)
+    if other:
+        log(f"/health is answered by {other}, not by {version}.")
     return False
 
 
@@ -722,9 +772,11 @@ def _systemd_worker_command(a, service_name, user=False):
         f"--working-directory={ROOT}",
         f"--setenv=JAVIS_NAME={service_name}",
         f"--setenv=JAVIS_PORT={a.port}",
-        f"--setenv=JAVIS_STATE_DIR={us.STATE_DIR}",
+        f"--setenv=JAVIS_STATE_DIR={os.path.abspath(us.STATE_DIR)}",
         f"--setenv=JAVIS_HOST={os.getenv('JAVIS_HOST', '127.0.0.1')}",
         f"--setenv={release_channel.ENV_REPO}={release_channel.repo()}",
+        *([f"--setenv=BRAINS_DIR={os.path.abspath(os.environ['BRAINS_DIR'])}"] if os.environ.get("BRAINS_DIR") else []),
+        *([f"--setenv=THINKOS_SERVER={os.environ['THINKOS_SERVER']}"] if os.environ.get("THINKOS_SERVER") else []),
         f"--setenv=HOME={os.getenv('HOME', str(Path.home()))}",
         f"--setenv=PATH={os.getenv('PATH', '')}",
         sys.executable, str(Path(__file__).resolve()),
@@ -732,6 +784,8 @@ def _systemd_worker_command(a, service_name, user=False):
         "--target", a.target, "--port", str(a.port),
         "--server-pid", str(a.server_pid), "--systemd-worker",
     ]
+    if a.no_backup:
+        command.append("--no-backup")
     if user:
         command.append("--restart-by-signal")
     return command
@@ -802,15 +856,25 @@ def main():
     ap.add_argument("--old-sha", default="")
     ap.add_argument("--old-version", default="")
     ap.add_argument("--target", default="")
-    ap.add_argument("--port", default=os.getenv("JAVIS_PORT", "7787"))
+    ap.add_argument("--port", dest="given_port", default="")
     ap.add_argument("--server-pid", type=int, default=0,
                     help="PID server đang chạy (để chế độ nohup kill đúng tiến trình)")
     ap.add_argument("--systemd-worker", action="store_true",
                     help="Updater đã được tách khỏi cgroup của ThinkOS")
     ap.add_argument("--restart-by-signal", action="store_true",
                     help="Worker under the user's systemd: restart the service by signal, not systemctl")
+    ap.add_argument("--rollback", action="store_true", help="Go back to the version before this one")
+    ap.add_argument("--no-backup", action="store_true", help="Update although the data could not be copied first")
+    ap.add_argument("--detached", action="store_true", help=argparse.SUPPRESS)
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
+    a.port = a.given_port or os.getenv("JAVIS_PORT", "7787")
+
+    if a.rollback:
+        return update_rollback.main(sys.modules[__name__], a)
+
+    if not a.old_sha:       # typed by a person
+        a.old_sha, a.old_version = _head_hien_tai(), a.old_version or read_current_version()
 
     if not release_source()[0]:
         # Before anything is stopped: no channel means no fetch, no merge and no restart.
@@ -822,7 +886,7 @@ def main():
 
     if a.dry_run:
         remote, branch = release_source()
-        print(f"PLAN: stop -> fetch({remote}/{branch}) + merge(stash nếu bẩn) "
+        print(f"PLAN: backup -> stop -> fetch({remote}/{branch}) + merge(stash nếu bẩn) "
               f"-> pip -> start -> health({a.port}) "
               f"-> rollback(reset {a.old_sha or '?'}) nếu không lên")
         return 0
@@ -833,15 +897,103 @@ def main():
     if mode == "systemd" and a.restart_by_signal:
         mode = "systemd-signal"
 
+    if file_lock.take(us.LOCK_FILE).state == file_lock.BUSY:
+        log("Another update is running.")
+        return 1
+
+    try:
+        code = _update(a, mode)
+    except Exception:  # noqa: BLE001 - whatever it is, ThinkOS must run again
+        code = _start_after_error(a, mode, traceback.format_exc())
+    if code == KEEP_RECORD:
+        return 1
+    us.write_state({"merging": "", "stash": ""})     # still there later: this update was cut short, see heal
+    return code
+
+
+KEEP_RECORD = 2       # of _update: the files are between two versions, and the next one must know
+
+
+def _start_after_error(a, mode, trace) -> int:
+    log(trace)
+    state = us.read_state()
+    if state.get("phase") == "preparing" and poll_health(a.port, 5):
+        up = True       # nothing was stopped yet
+    else:
+        failed = update_steps.heal(run, ROOT, state, log, update_steps.REPAIR_WAIT_S)
+        if failed:
+            return _end_not_whole(failed, state.get("stash") or "", "error")
+        start_server(mode, a.port)
+        up = poll_health(a.port, HEALTH_WAIT_S)
+    error = _chu(f"Cập nhật dừng giữa chừng: {trace.strip().splitlines()[-1][:300]}. ",
+                 f"The update stopped halfway: {trace.strip().splitlines()[-1][:300]}. ")
+    error += _chu("ThinkOS đang chạy.", "ThinkOS is running.") if up else _chu(
+        "ThinkOS chưa lên lại. Về bản trước bằng: python server/updater.py --rollback",
+        "ThinkOS has not come back up. Go back with: python server/updater.py --rollback")
+    us.write_state({"phase": "error", "result": "error", "error": error, "finished_at": _now()})
+    return 1
+
+
+def _end_not_whole(what, stash, result) -> int:
+    text = update_steps.not_whole(what, stash)
+    log(text)
+    us.write_state({"phase": "error", "result": result, "error": text, "finished_at": _now()})
+    return KEEP_RECORD
+
+
+def _update(a, mode) -> int:
     target = a.target or None
-    us.write_state({"phase": "preparing", "started_at": _now(), "finished_at": None,
+    before = us.read_state()
+    kept_sha, kept_version = us.version_before(before, a.old_sha)
+    us.write_state({"phase": "preparing", "started_at": _now(), "finished_at": None, "locked": True,
+                    "kept_sha": kept_sha, "kept_version": kept_version,        # for --rollback after one that is undone
                     "result": None, "error": None, "cause": None, "old_sha": a.old_sha,
-                    "old_version": a.old_version, "target_version": target, "stashed": False})
+                    "old_version": a.old_version, "target_version": target, "stashed": False, "notes": {},
+                    "backup_failed": False})
 
     log(f"Chế độ restart: {mode}")
 
+    notes = {}
+    error, skipped = ("", []) if a.no_backup else back_up(a.old_version)
+    if error:
+        us.write_state({"phase": "error", "result": "error", "finished_at": _now(), "backup_failed": True,
+                        "error": error + _chu(" ThinkOS chưa thay đổi gì và vẫn chạy bản cũ. Hãy đóng chương trình đang dùng "
+                                              "tệp đó rồi thử lại, hoặc cập nhật không sao lưu: bấm Cập nhật lần nữa và "
+                                              "đồng ý, hay chạy python server/updater.py --no-backup.",
+                                              " Nothing was changed and ThinkOS still runs the old version. Close the "
+                                              "program that uses the file and try again, or update without a backup: press "
+                                              "Update once more and agree, or run python server/updater.py --no-backup.")})
+        return KEEP_RECORD if update_steps.is_cut_short(before) else 1
+    if skipped:
+        names = ", ".join(skipped[:5]) + (f" (+{len(skipped) - 5})" if len(skipped) > 5 else "")
+        notes["backup"] = _chu(f"Bản sao lưu không có các tệp đang bị chương trình khác giữ: {names}.",
+                               f"These files were in use by another program and are not in the backup: {names}.")
+        log(notes["backup"])
+        us.write_state({"notes": notes})
+    if update_steps.is_cut_short(before):       # while the old server still runs: when it does not work, nothing is lost
+        update_steps.clear_git_lock(run, ROOT, log)
+        runtime_saved = set_aside_runtime_state()
+        failed = update_steps.heal(run, ROOT, before, log, 20)
+        put_back_runtime_state(runtime_saved)
+        if failed:
+            error = _chu(f"Lần cập nhật trước bị ngắt giữa chừng và chưa dọn xong: {failed}. ThinkOS vẫn chạy như trước. Hãy "
+                         "đóng chương trình đang dùng tệp đó rồi bấm Cập nhật lại.",
+                         f"The last update was cut short and is not cleaned up yet: {failed}. ThinkOS runs as before. Close "
+                         "the program that uses that file, then press Update again.")
+            log(error)
+            us.write_state({"phase": "error", "result": "error", "error": error, "finished_at": _now()})
+            return KEEP_RECORD
+        us.write_state({"merging": "", "stash": ""})
+
     log("Dừng server cũ…")
-    stop_server(mode, a.server_pid, a.port)
+    if stop_server(mode, a.server_pid, a.port) is False:
+        if not poll_health(a.port, 5):
+            start_server(mode, a.port)
+        error = _chu("Không dừng được máy chủ đang chạy nên chưa cập nhật gì. Hãy dừng ThinkOS bằng tay rồi thử lại.",
+                     "The running server could not be stopped, so nothing was updated. Stop ThinkOS by hand, then try again.")
+        log(error)
+        us.write_state({"phase": "error", "result": "error", "error": error, "finished_at": _now()})
+        return 1
     time.sleep(2)
 
     us.write_state({"phase": "pulling"})
@@ -857,27 +1009,22 @@ def main():
                         "finished_at": _now()})
         return 1
     if stash_oid:
-        us.write_state({"stashed": True})
+        us.write_state({"stashed": True, "stash": stash_oid})
     pull, tree_safe = merge_release()
+    if not tree_safe:
+        merging, in_the_way = us.read_state().get("merging") or "", ""
+        if merging:
+            at, in_the_way = update_steps.undo_or_finish_merge(run, ROOT, a.old_sha, merging, log)
+            if at == merging:
+                pull = subprocess.CompletedProcess(pull.args, 0, pull.stdout, "")
+        if in_the_way:
+            put_back_runtime_state(runtime_saved)
+            return _end_not_whole(in_the_way, stash_oid, "pull_failed")
+        # Whole again, or the merge had not begun and the files are as they were.
+    us.write_state({"merging": ""})
     if pull.returncode != 0:
         git_error = "\n".join(x for x in (pull.stdout, pull.stderr) if x)
         log("Hợp nhất bản phát hành LỖI:\n" + git_error)
-        if not tree_safe:
-            note = (_chu(f"Không xác nhận được cây Git an toàn. Kiểm tra git status và update.log "
-                         f"trước khi khởi động lại; "
-                         f"bản sao sửa đổi {stash_oid[:12]} vẫn trong git stash.",
-                         f"Could not confirm the Git tree is safe. Check git status and update.log "
-                         f"before restarting; "
-                         f"the copy of your changes {stash_oid[:12]} is still in git stash.")
-                    if stash_oid else
-                    _chu("Không xác nhận được cây Git an toàn. Kiểm tra git status và update.log "
-                         "trước khi khởi động lại.",
-                         "Could not confirm the Git tree is safe. Check git status and update.log "
-                         "before restarting."))
-            put_back_runtime_state(runtime_saved)
-            us.write_state({"phase": "error", "result": "pull_failed", "error": note,
-                            "finished_at": _now()})
-            return 1
         stash_note = ""
         if stash_oid:
             restored, restore_error = restore_local_changes(stash_oid)
@@ -897,7 +1044,7 @@ def main():
         them = "" if poll_health(a.port, 60) else _chu(
             " Server cũ CŨNG chưa lên lại - mở ThinkOS bằng tay để chạy tiếp.",
             " The old server has NOT come back up either - start ThinkOS by hand to continue.")
-        ly_do = chan_doan_pull_hong(git_error, merge_aborted=tree_safe)
+        ly_do = chan_doan_pull_hong(git_error)
         log("Chẩn đoán: " + (ly_do or "(không nhận ra nguyên nhân quen thuộc)"))
         tho = (git_error or _chu("Không hợp nhất được bản phát hành", "Could not merge the release")).strip()
         us.write_state({"phase": "error", "result": "pull_failed",
@@ -924,16 +1071,19 @@ def main():
     us.write_state({"phase": "installing"})
     log("Cài thư viện…")
     pip_moi = pip_install()
+    missing = update_steps.fetch_rust(ROOT, venv_python(), log)
+    if missing:
+        notes["rust"] = missing
 
-    us.write_state({"phase": "restarting"})
+    us.write_state({"phase": "restarting", "notes": notes})
     log("Khởi động bản mới…")
     log_mark = mark_server_logs()
     start_server(mode, a.port)
 
     us.write_state({"phase": "health_check"})
     log("Kiểm tra sức khoẻ…")
-    healthy = poll_health(a.port, 90)
     current = read_current_version()
+    healthy = poll_health(a.port, HEALTH_WAIT_S, current, True)
     outcome = us.update_outcome(healthy, current, a.old_version, target)
     log(f"health={healthy} current={current} → {outcome}")
 
@@ -985,8 +1135,22 @@ def main():
     # bản CŨ hay vẫn là bản MỚI đang hỏng, mà hai tình huống ấy cần hai cách chữa khác hẳn.
     hong = []
 
+    # First, while the scripts on disk are still those of the version that runs: an older stop script may not know it.
+    if stop_server(mode, 0, a.port) is False:
+        hong.append(_chu("không dừng được bản mới đang chạy dở", "the new version could not be stopped"))
+    time.sleep(2)
+
+    newer = _head_hien_tai()
+    us.write_state({"merging": a.old_sha})       # of what is being written now
     rs = run(["git", "reset", "--hard", a.old_sha])
     head = _head_hien_tai()
+    in_the_way = ""
+    if rs.returncode != 0:
+        in_the_way = update_steps.make_whole(run, ROOT, a.old_sha, "", log, update_steps.REPAIR_WAIT_S)
+        if not in_the_way:
+            rs, head = subprocess.CompletedProcess(rs.args, 0, "", ""), _head_hien_tai()
+        elif not update_steps.make_whole(run, ROOT, newer, a.old_sha, log):
+            in_the_way = ""         # all of the new version: it did not start, but nothing is mixed
     if rs.returncode != 0 or not head.startswith(a.old_sha[:7]):
         # Reset trượt là chuyện NẶNG NHẤT ở đây: mã nguồn vẫn là bản mới đang hỏng, nên bật
         # lại bao nhiêu lần cũng hỏng y như vậy. Phải nói thẳng, kèm lệnh chữa.
@@ -1020,12 +1184,14 @@ def main():
                          "reinstalling libraries for the old version failed - check the network, then run: "
                          "pip install -r requirements.txt"))
 
-    # Bản mới có thể đang chạy dở (lên tiến trình nhưng /health đỏ) → dừng hẳn trước khi
-    # bật bản cũ, kẻo nohup bind trùng cổng. Windows/systemd dừng lại cũng vô hại.
-    stop_server(mode, 0, a.port)
-    time.sleep(2)
+    if in_the_way:
+        hong.append(update_steps.not_whole(in_the_way, stash_oid))
+        us.write_state({"phase": "error", "result": "rollback_failed", "error": "; ".join(hong), "finished_at": _now()})
+        return KEEP_RECORD
+    us.write_state({"merging": ""})
+    update_steps.fetch_rust(ROOT, venv_python(), log)
     start_server(mode, a.port)
-    if poll_health(a.port, 90):
+    if poll_health(a.port, HEALTH_WAIT_S, read_current_version()):
         if stash_oid and stash_restored:
             if drop_update_stash(stash_oid, stash_restored):
                 us.write_state({"stashed": False})
@@ -1066,6 +1232,23 @@ def main():
                                       "server still does not start - most likely another process holds the port."))),
                     "finished_at": _now()})
     return 1
+
+
+def back_up(old_version) -> tuple:
+    """Copy the data before anything is touched: (why that failed, the files that had to be left out)."""
+    log("Sao lưu dữ liệu…")
+    skipped = []
+    try:
+        import env_file
+        other = env_file.read().get("JAVIS_STATE_DIR") or ""     # an old install may keep data in both (state_folder.py)
+    except ImportError:
+        other = ""
+    try:
+        log(f"  {update_backup.make(us.STATE_DIR, os.getenv('BRAINS_DIR') or ROOT / 'brains', old_version, other, skipped)}")
+    except update_backup.BackupError as exc:
+        log(f"  {exc}")
+        return str(exc), []
+    return "", skipped
 
 
 if __name__ == "__main__":

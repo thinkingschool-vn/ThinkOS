@@ -2,7 +2,7 @@ name: CI
 
 # Mỗi commit của một PR chỉ chạy các kiểm tra nhanh, đúng một lần, để có kết quả sớm.
 # - Không nghe `push`: nhánh có PR sẽ bị kiểm hai lần cho cùng một commit.
-# - Trọn bộ test Python và máy Windows chỉ chạy khi bấm tay (Actions, CI, Run workflow). Nên bấm trên `main` sau khi
+# - Trọn bộ test Python, máy Windows và ảnh Docker chỉ chạy khi bấm tay (Actions, CI, Run workflow). Nên bấm trên `main` sau khi
 #   merge thay đổi lớn: lượt đó cũng tạo bộ nhớ đệm mà mọi PR dùng lại được (đệm của một PR thì PR khác không đọc được).
 # - Không bao giờ dùng loại sự kiện chạy mã của PR với quyền của repo; ở đây không có khoá bí mật nào và quyền chỉ là đọc.
 # - Action bên ngoài ghim theo mã commit đầy đủ, vì nhãn phiên bản có thể bị trỏ sang mã khác.
@@ -188,6 +188,19 @@ jobs:
         env:
           PYTHONIOENCODING: utf-8
         run: python tests/run.py --py --shard ${{ matrix.shard }}/8 --jobs 2 --timeout 1200 -v
+
+  # Dựng ảnh có cả hai kiểu máy chủ rồi chạy thử từng kiểu. Ảnh nằm lại trên máy này, không đẩy đi đâu. Mọi lệnh với ảnh
+  # nằm trong tools/image_smoke.py, nên ở đây không có lệnh nào đẩy ảnh được (test_va_bao_mat_trung_binh_2026_11_05.py).
+  image:
+    name: Ảnh Docker
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 tools/image_smoke.py --build thinkos:check
 
   # Những thứ chỉ có trên Windows: vòng lặp proactor, Job object, Chrome thật, và server khởi động được trên Python mới.
   windows:

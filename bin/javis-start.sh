@@ -38,8 +38,21 @@ open_ui() {
   open "${URL}"
 }
 
-# Already up? Just open it.
-if curl -sf -o /dev/null "${URL}/" 2>/dev/null; then
+answers() { curl -sf -m 2 -o /dev/null "${URL}$1" 2>/dev/null; }
+
+# ThinkOS needs up to ~30 seconds before its pages work.
+wait_ready() {
+  local i
+  for i in $(seq 1 30); do
+    answers /health && return 0
+    sleep 1
+  done
+}
+
+# Already up? Just open it. thinkos-server answers /healthz from its first moment; /health works only once Python is
+# ready, and a second start meanwhile would end up beside the first one.
+if answers /healthz || answers /health; then
+  wait_ready
   open_ui
   exit 0
 fi
@@ -52,12 +65,8 @@ fi
 
 cd "${APP_DIR}/server" || exit 1
 JAVIS_STATE_DIR="${APP_DIR}/server" nohup "${PY}" \
-  -m uvicorn main:app --host 127.0.0.1 --port "${PORT}" > "${LOG}" 2>&1 &
-echo $! > "${PIDF}"
+  "${APP_DIR}/server/launch.py" --host 127.0.0.1 --port "${PORT}" > "${LOG}" 2>&1 &
+echo $! > "${PIDF}"   # launch.py becomes the Python server, or stands above the Rust server and passes on the signal to stop
 
-# Wait until healthy (max ~30s), then open the browser
-for _ in $(seq 1 30); do
-  sleep 1
-  if curl -sf -o /dev/null "${URL}/" 2>/dev/null; then break; fi
-done
+wait_ready
 open_ui

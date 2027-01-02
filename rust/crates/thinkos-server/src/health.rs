@@ -1,6 +1,6 @@
 use hyper::{
     Method, Response,
-    header::{CONTENT_TYPE, HeaderName, HeaderValue},
+    header::{CONNECTION, CONTENT_TYPE, HeaderName, HeaderValue},
     http::request,
 };
 use serde_json::json;
@@ -11,6 +11,7 @@ use crate::{
 };
 
 /// Answers `GET /healthz`: this server is alive, and `ready` tells whether Python is too. `None` for any other request.
+/// The connection ends with it: nobody can keep one by asking again and again.
 pub fn answer(request: &request::Parts, ready: bool) -> Option<Response<ResponseBody>> {
     if request.uri.path() != "/healthz" || !matches!(request.method, Method::GET | Method::HEAD) {
         return None;
@@ -19,6 +20,7 @@ pub fn answer(request: &request::Parts, ready: bool) -> Option<Response<Response
     let mut response = Response::new(full(health.to_string()));
     let headers = response.headers_mut();
     headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
+    headers.insert(CONNECTION, HeaderValue::from_static("close"));
     headers.insert(
         HeaderName::from_static("x-robots-tag"),
         HeaderValue::from_static(ROBOTS_TAG),

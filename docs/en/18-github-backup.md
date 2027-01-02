@@ -73,6 +73,8 @@ Each sync does 4 things in order:
 3. **Applies the result** back into the machine's brains folder (a file you edited by hand during the sync itself is not overwritten, the machine keeps your copy and the next round merges it).
 4. **Pushes** to GitHub (an ordinary push, NOT a force). If another machine pushed in between, Javis pulls, merges again and pushes again.
 
+The first time a sync brings work that runs by itself (a loop, a reminder, a job on the Tasks page) from another machine into a brain, that brain waits for you to allow it on this machine: open the **Tasks** page and press **Allow automatic runs**. Later syncs do not ask again.
+
 Safety notes about the mechanism:
 
 - The token is **not** stored in the brain or pushed to the repo. It lives in the local `settings.json` (git-ignored). Error messages mask the token too.
@@ -131,10 +133,12 @@ No manual git needed: install Javis, go to **Self-learning → ⇅ Sync brain wi
 
 ## Handling .conflict-* files
 
-When two machines edit the same file between syncs, you get an extra file such as `file-name.conflict-local-20260702-101530.md` next to the original:
+When two machines edit the same file between syncs, you get an extra file such as `file-name.conflict-local-20260702-101530-1a2b3c4d.md` next to the original:
 
 - The original file = the WINNING version (the one with the more recent edit).
 - The `.conflict-*` file = the LOSING version, kept verbatim so you can compare and merge by hand if needed.
+- If you edit a file while a sync is running, your version stays and the one from the other machine is saved as a `.conflict-*` file.
+- The `.conflict-*` copy of a loop never runs by itself.
 - Delete the `.conflict-*` file once you have looked at it (it syncs between machines like any other file).
 
 ## Safety notes

@@ -43,7 +43,7 @@ def doc(p):
 
 # ---- 1. start-javis.vbs /open ----
 vbs = doc("start-javis.vbs")
-i_run = vbs.find("server/main.py")
+i_run = vbs.find("server/launch.py")
 i_open = vbs.find('If LCase(WScript.Arguments(0)) = "/open" Then MoDashboard')
 check("vbs: /open chỉ chạy SAU khi đã bật server", 0 < i_run < i_open, (i_run, i_open))
 check("vbs: chờ /health có giới hạn (60 lần, mỗi lần 1 giây)", "For i = 1 To 60" in vbs and '"/health"' in vbs)
@@ -78,7 +78,7 @@ check("install.ps1 vẫn ASCII", all(ord(c) < 128 for c in inst))
 bat = doc("setup.bat")
 check("setup.bat: bật tự khởi động, JAVIS_NO_AUTOSTART=1 để bỏ",
       'if not "%JAVIS_NO_AUTOSTART%"=="1"' in bat and "javis-autostart.ps1\" install" in bat)
-check("setup.bat bật trước khi chạy server ở cửa sổ", bat.find("javis-autostart.ps1") < bat.find('python "%~dp0server/main.py"'))
+check("setup.bat bật trước khi chạy server ở cửa sổ", bat.find("javis-autostart.ps1") < bat.find('python "%~dp0server/launch.py"'))
 
 # ---- 3. macOS ----
 SH = shutil.which("bash")
@@ -104,6 +104,9 @@ if SH:
     srv = plistlib.loads((la / "vn.thinkingschool.thinkos.plist").read_bytes())
     op = plistlib.loads((la / "vn.thinkingschool.thinkos.open.plist").read_bytes())
     check("mac: agent server giữ nhãn vn.thinkingschool.thinkos (updater/watchdog nhận diện)", srv["Label"] == "vn.thinkingschool.thinkos" and srv["KeepAlive"] is True)
+    check("mac: the server agent goes through the launcher, on this machine only", srv["ProgramArguments"] == [
+        str(app / ".venv" / "bin" / "python"), str(app / "server" / "launch.py"), "--host", "127.0.0.1", "--port", "7790"],
+          srv["ProgramArguments"])
     check("mac: agent mở trình duyệt chạy một lần mỗi lần đăng nhập, KHÔNG KeepAlive",
           op["Label"] == "vn.thinkingschool.thinkos.open" and op.get("RunAtLoad") is True and "KeepAlive" not in op)
     body = op["ProgramArguments"][2]

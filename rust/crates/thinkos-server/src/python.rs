@@ -1,5 +1,8 @@
 //! Keeps the Python side running: starts it, learns its port, starts it again after a crash, stops it.
 
+mod output;
+mod policy;
+
 use std::{
     ffi::OsString,
     fmt::Write as _,
@@ -11,19 +14,20 @@ use std::{
 };
 
 use thinkos_config::SettingsReader;
-use thinkos_types::bridge::{ANNOUNCEMENT_PREFIX, Announcement, Hello, PROTOCOL_VERSION};
+use thinkos_types::bridge::{Announcement, Hello, PROTOCOL_VERSION};
 use thiserror::Error;
 use tokio::{
-    io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWriteExt, BufReader},
+    io::AsyncWriteExt,
     process::{Child, ChildStdin, Command},
     sync::{mpsc, watch},
-    time::timeout,
+    time::{interval_at, timeout},
 };
 
-use crate::{line::Door, upstream::Upstream};
+use output::pass_output;
+pub use policy::RestartPolicy;
 
-/// A longer line is passed on in pieces.
-const MAX_LINE: u64 = 64 * 1024;
+use crate::{Config, line::Door, upstream::Upstream};
+
 /// The exit code of a Python that may not run here, because another server uses the data folder (server_lock.py). It waited
 /// for its turn and said why, so it is not started again. This server ends with the same code.
 pub const NOT_ITS_TURN: u8 = 75;
@@ -41,14 +45,16 @@ pub struct PythonSide {
 }
 
 impl PythonSide {
-    /// `host` and `port` are the public address of this server. Python builds the addresses it hands to its tools from them.
-    pub fn new(program: PathBuf, app_root: &std::path::Path, host: &str, port: u16) -> Self {
+    /// `port` is the public one of this server. Python builds the addresses it hands to its tools from host and port, and
+    /// the updater stops this process first.
+    pub fn new(config: &Config, port: u16) -> Self {
         Self {
-            program,
-            script: app_root.join("server").join("thinkos_bridge.py"),
+            program: config.python.clone(),
+            script: config.app_root.join("server").join("thinkos_bridge.py"),
             env: vec![
-                ("JAVIS_HOST", host.into()),
+                ("JAVIS_HOST", config.host.clone().into()),
                 ("JAVIS_PORT", port.to_string().into()),
+                ("THINKOS_FRONT_PID", std::process::id().to_string().into()),
             ],
             line: None,
         }
@@ -76,42 +82,6 @@ impl PythonSide {
     }
 }
 
-/// When to start again, and when to stop trying.
-#[derive(Debug, Clone)]
-pub struct RestartPolicy {
-    pub first_delay: Duration,
-    pub longest_delay: Duration,
-    /// This many crashes within `window` are followed by a new start. One more is the end.
-    pub crashes: usize,
-    pub window: Duration,
-    /// How long Python may take to end by itself.
-    pub stop_timeout: Duration,
-    /// How long Python may take to get ready. Long: the first start on a small machine compiles everything.
-    pub ready_timeout: Duration,
-}
-
-impl Default for RestartPolicy {
-    fn default() -> Self {
-        Self {
-            first_delay: Duration::from_secs(1),
-            longest_delay: Duration::from_secs(8),
-            crashes: 5,
-            window: Duration::from_secs(5 * 60),
-            stop_timeout: Duration::from_secs(10),
-            ready_timeout: Duration::from_secs(5 * 60),
-        }
-    }
-}
-
-impl RestartPolicy {
-    fn delay(&self, crash: usize) -> Duration {
-        let doublings = u32::try_from(crash.saturating_sub(1)).unwrap_or(u32::MAX);
-        self.first_delay
-            .saturating_mul(2_u32.saturating_pow(doublings))
-            .min(self.longest_delay)
-    }
-}
-
 #[derive(Debug, Error)]
 pub enum PythonError {
     #[error("cannot start {program}: {source}")]
@@ -120,6 +90,8 @@ pub enum PythonError {
     Random(getrandom::Error),
     #[error("the Python side ended {0} times in a short while, giving up")]
     GaveUp(usize),
+    #[error("the Python side did not get ready {0} times in a row, giving up")]
+    NeverReady(usize),
     #[error("the Python side may not use the data folder, see its line above")]
     NotItsTurn,
 }
@@ -132,9 +104,11 @@ pub async fn supervise(
     mut stop: watch::Receiver<bool>,
 ) -> Result<(), PythonError> {
     let mut crashes: Vec<Instant> = Vec::new();
+    let mut failed_starts = 0;
     let mut first = true;
     loop {
-        let run = run_once(python, policy, current, &mut stop).await;
+        let mut was_ready = false;
+        let run = run_once(python, policy, current, &mut stop, &mut was_ready).await;
         retire(current);
         match run {
             Ok(Ended::Stopped) => return Ok(()),
@@ -147,6 +121,10 @@ pub async fn supervise(
             Err(error) => return Err(error),
         }
         first = false;
+        failed_starts = if was_ready { 0 } else { failed_starts + 1 };
+        if failed_starts > policy.crashes {
+            return Err(PythonError::NeverReady(failed_starts));
+        }
         let now = Instant::now();
         crashes.retain(|crash| now.duration_since(*crash) < policy.window);
         crashes.push(now);
@@ -180,6 +158,7 @@ async fn run_once(
     policy: &RestartPolicy,
     current: &watch::Sender<Option<Arc<Upstream>>>,
     stop: &mut watch::Receiver<bool>,
+    was_ready: &mut bool,
 ) -> Result<Ended, PythonError> {
     if *stop.borrow() {
         return Ok(Ended::Stopped);
@@ -203,13 +182,19 @@ async fn run_once(
     let stdin = greet(stdin, &key, line_port).await;
 
     let mut run = Run { key, port: None };
-    let ready_by = tokio::time::Instant::now() + policy.ready_timeout;
+    let started = tokio::time::Instant::now();
+    let ready_by = started + policy.ready_timeout;
+    let mut still_starting = interval_at(started + policy.say_starting, policy.say_starting);
     let ended = loop {
         tokio::select! {
             status = child.wait() => break ended_by_itself(status),
             () = tokio::time::sleep_until(ready_by), if current.borrow().is_none() => {
                 kill(&mut child).await;
                 break Ended::Crashed("it did not get ready in time".into());
+            }
+            _ = still_starting.tick(), if current.borrow().is_none() => {
+                let seconds = started.elapsed().as_secs();
+                tracing::info!(seconds, "the Python side is still starting");
             }
             () = stopped(stop) => {
                 // From here on nothing goes to a port that Python is about to give up.
@@ -226,6 +211,7 @@ async fn run_once(
                         if let (Some(line), Some(state_dir)) = (&python.line, state_dir) {
                             line.ready(state_dir.as_ref());
                         }
+                        *was_ready = true;
                         current.send_replace(Some(Arc::new(upstream)));
                         tracing::info!("the Python side is ready");
                     }
@@ -332,53 +318,6 @@ fn ended_by_itself(status: io::Result<ExitStatus>) -> Ended {
     }
 }
 
-/// Copies `from` to `to`, except for the announcements up to the one that says ready. Later ones could come from any code
-/// in that process, and must not send requests with their key to another port.
-async fn pass_output(
-    from: impl AsyncRead + Unpin,
-    mut to: impl tokio::io::AsyncWrite + Unpin,
-    announce: mpsc::Sender<Announcement>,
-) {
-    let mut from = BufReader::new(from);
-    let mut line = Vec::new();
-    let (mut at_line_start, mut ready) = (true, false);
-    loop {
-        line.clear();
-        match (&mut from)
-            .take(MAX_LINE)
-            .read_until(b'\n', &mut line)
-            .await
-        {
-            Ok(0) | Err(_) => return,
-            Ok(_) => {}
-        }
-        let announcement = if at_line_start && !ready {
-            parse_announcement(&line)
-        } else {
-            None
-        };
-        at_line_start = line.ends_with(b"\n");
-        if let Some(announcement) = announcement {
-            ready = announcement.ready;
-            // The receiver lives as long as the process is wanted.
-            let _ = announce.send(announcement).await;
-            continue;
-        }
-        // Without a reader of our own output, Python must still be able to write.
-        let _ = to.write_all(&line).await;
-        let _ = to.flush().await;
-    }
-}
-
-fn parse_announcement(line: &[u8]) -> Option<Announcement> {
-    let json = line.strip_prefix(ANNOUNCEMENT_PREFIX.as_bytes())?;
-    let parsed = serde_json::from_slice(json);
-    if parsed.is_err() {
-        tracing::warn!("the Python side sent an announcement that is not valid");
-    }
-    parsed.ok()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -418,59 +357,11 @@ mod tests {
     }
 
     #[test]
-    fn delays_double_up_to_the_longest() {
-        let policy = RestartPolicy::default();
-        let seconds: Vec<_> = (1..=5).map(|n| policy.delay(n).as_secs()).collect();
-        assert_eq!(seconds, [1, 2, 4, 8, 8]);
-        assert_eq!(policy.delay(usize::MAX).as_secs(), 8);
-    }
-
-    #[test]
     fn every_key_is_new_and_is_64_hex_digits() {
         let (one, two) = (new_key().unwrap(), new_key().unwrap());
         assert_ne!(one, two);
         assert_eq!(one.len(), 64);
         assert!(one.bytes().all(|byte| byte.is_ascii_hexdigit()));
-    }
-
-    async fn passed(output: &[u8]) -> (Vec<u8>, Vec<Announcement>) {
-        let (announce, mut announced) = mpsc::channel(8);
-        let mut copy = Vec::new();
-        pass_output(output, &mut copy, announce).await;
-        let mut heard = Vec::new();
-        while let Some(announcement) = announced.recv().await {
-            heard.push(announcement);
-        }
-        (copy, heard)
-    }
-
-    #[tokio::test]
-    async fn announcements_are_taken_out_and_the_rest_is_copied() {
-        let (copy, heard) = passed(
-            b"hello \xff\nTHINKOS-BRIDGE {\"v\":1,\"port\":5}\r\nno THINKOS-BRIDGE {\"v\":1}\n\
-              THINKOS-BRIDGE {\"v\":1,\"ready\":true,\"state_dir\":\"/d\"}\nlast",
-        )
-        .await;
-        assert_eq!(copy, b"hello \xff\nno THINKOS-BRIDGE {\"v\":1}\nlast");
-        assert_eq!(heard.len(), 2);
-        assert_eq!(heard[0].port, Some(5));
-        assert!(heard[1].ready);
-    }
-
-    #[tokio::test]
-    async fn an_announcement_after_ready_is_ordinary_output() {
-        let late = b"THINKOS-BRIDGE {\"v\":1,\"port\":6,\"ready\":true,\"state_dir\":\"/e\"}\n";
-        let first = b"THINKOS-BRIDGE {\"v\":1,\"port\":5,\"ready\":true,\"state_dir\":\"/d\"}\n";
-        let (copy, heard) = passed(&[first.as_slice(), late].concat()).await;
-        assert_eq!(copy, late);
-        assert_eq!(heard.len(), 1);
-    }
-
-    #[tokio::test]
-    async fn a_line_without_an_end_does_not_pile_up() {
-        let long = vec![b'x'; 200_000];
-        let (copy, _) = passed(&long).await;
-        assert_eq!(copy, long);
     }
 
     #[test]

@@ -161,6 +161,7 @@ import ops_index_watch   # keeps every brain's Javis/index.md current, cheaply
 import plugins_host   # hệ PLUGIN: thư mục Python thả vào, tự thêm tool/hook cho mọi engine qua hub
 import locked_slots   # 2026-12-21: locked menu items for paid features, and their intro page state
 import web_security   # chống CSRF-to-localhost + DNS-rebinding cho web API cục bộ
+import self_starting  # what in a brain would start by itself, read from its files
 import security_log   # account security log: sign-ins, account changes, outside edits (2026-11-09)
 import login_guard   # who a wrong password is counted against, and a rush of them (2026-12-23)
 import session_sockets  # an open WebSocket ends with the sign-in session that opened it (2026-12-21)
@@ -11677,6 +11678,11 @@ async def _settings_set(section, data, ai_box):
 # Dùng được nhiều máy (local + VPS) chung 1 repo: các máy tự khớp nhau qua repo.
 # UI + hướng dẫn ở trang Tự học (console.js renderLearn). Token lưu settings.json (gitignored).
 # ============================================================
+def _sync_mirror() -> Path:
+    """The copy of the brains that the GitHub sync works with (apart from the git of each brain)."""
+    return cfgmod.STATE_DIR / "brains-backup"
+
+
 def _do_backup(brain: str = "") -> dict:
     """Đồng bộ 2 CHIỀU toàn bộ thư mục brains với repo GitHub. Tham số brain giữ cho
     tương thích chữ ký cũ nhưng KHÔNG dùng - luôn đồng bộ cả BRAINS_DIR.
@@ -11687,7 +11693,7 @@ def _do_backup(brain: str = "") -> dict:
     if not (b.get("repo_url") and tok):
         return {"ok": False, "error": localefmt.chu("Chưa chọn repository để đồng bộ. Kết nối GitHub rồi chọn một repository riêng tư.",
                                                     "No repository to sync with yet. Connect GitHub, then pick a private repository.")}
-    mirror = str(cfgmod.STATE_DIR / "brains-backup")   # repo mirror riêng (tránh nested git từng brain)
+    mirror = str(_sync_mirror())
     res = git_brain.sync_brains(BRAINS_DIR, mirror, b["repo_url"], tok, b.get("branch") or "main",
                                 trash_dir=str(cfgmod.STATE_DIR / "brain-trash"),
                                 protected_names={_default_brain_dir().name},
@@ -11706,6 +11712,8 @@ def _do_backup(brain: str = "") -> dict:
             bits.append(f"{len(res['conflicts'])} xung đột (giữ cả 2 bản)")
         if res.get("restored"):
             bits.append("khôi phục từ backup")
+        if res.get("not_copied"):
+            bits.append(f"⚠ {res['not_copied']} mục chưa đọc được nên chưa sao lưu: " + ", ".join(res["not_copied_sample"][:2]))
         detail = (" · " + ", ".join(bits)) if bits else ""
         cfg["backup"]["last_status"] = "✓ Đồng bộ 2 chiều " + localefmt.now().strftime("%H:%M %d/%m") + detail
     else:
@@ -12466,6 +12474,8 @@ async def health(request: Request):
             or cfgmod.session_user(request.cookies.get("javis_session", "")) == identity.OWNER_ID):
         out["claude_cli"] = cli or "NOT FOUND"
         out["cwd"] = CLAUDE_CWD
+        # The updater asks which version this process started as: an old one that did not stop must not pass for the new.
+        out["version"], out["front"] = _BOOT_VERSION, "rust" if _BEHIND_RUST else "python"
     return out
 
 
@@ -13560,13 +13570,12 @@ async def new_brain(name: str = Form(...), parent: str = Form("")):
             }.get(why) or localefmt.chu("Bộ não chính không hợp lệ", "Invalid main brain")
             return JSONResponse({"ok": False, "error": msg, "code": why}, status_code=404 if why == "missing" else 400)
     try:
-        ACCEPTED_BRAINS.made_here(root)
         _ensure_brain_scaffold(root)
         if parent_folder:
             sub_brain.write_parent(root, parent_folder)
         brain_wall.accept_parent(root, new=True)
+        ACCEPTED_BRAINS.made_here(root)     # last: a brain that could not be made changes nothing in the list
     except Exception as e:
-        ACCEPTED_BRAINS.forget(safe)
         return JSONResponse({"ok": False, "error": str(e)}, status_code=500)
     finally:
         _brain_paths_changed()
@@ -13875,12 +13884,8 @@ def brain_export_file(id: str = Query("")):
 
 def _after_brain_import(res: dict) -> None:
     git_brain.clear_tombstone(BRAINS_DIR, res["name"])   # a brain once deleted under this name must not be swept again
+    _ensure_brain_scaffold(Path(res["path"]))
     ACCEPTED_BRAINS.made_here(res["path"])     # the import has switched its loops, reminders and plugins off
-    try:
-        _ensure_brain_scaffold(Path(res["path"]))
-    except Exception:
-        ACCEPTED_BRAINS.forget(res["name"])
-        raise
 
 
 def _brain_import_error(e: Exception):
@@ -21726,6 +21731,8 @@ def _waiting_brains() -> list:
     for root in _known_roots():
         try:
             count = 0 if ACCEPTED_BRAINS.accepts(root) else _self_running_work(str(Path(root).resolve()))
+            if not count and ACCEPTED_BRAINS.waits_since_sync(root):
+                count = len(self_starting.items(root))      # also a job of a board that is switched off here
             if count:
                 out.append({"path": root, "label": brain_label.display(Path(root)), "count": count})
         except Exception as e:  # noqa: BLE001 - one brain that cannot be read does not hide the others
@@ -21737,6 +21744,9 @@ def _seed_accepted_brains() -> None:
     """The first start with the list of accepted brains on a server that was used before. What ran goes on. Loops only ran
     in brains that were registered (loop_config.json), so in others an enabled one has to wait, or is named to the owner
     when its brain had other work that ran."""
+    synced = git_brain.brains_in(_sync_mirror())
+    if ACCEPTED_BRAINS.needs_synced:
+        ACCEPTED_BRAINS.remember_synced(synced)
     if not ACCEPTED_BRAINS.needs_seed:
         return
     registered = {str(Path(_brain_root(b)).resolve()) for b in loop_feature.scheduler_brains()}
@@ -21757,7 +21767,7 @@ def _seed_accepted_brains() -> None:
             begin += [f"{name} ({brain_label.display(Path(folder))})" for name in loops]
         else:
             left_out.append(folder)
-    ACCEPTED_BRAINS.seed(seeded, left_out)
+    ACCEPTED_BRAINS.seed(seeded, left_out, [*registered, *boards, *(Path(BRAINS_DIR) / name for name in synced)], synced)
     if begin:
         names = ", ".join(begin)
         damaged_store.say(localefmt.chu(
@@ -21791,9 +21801,18 @@ def _self_running_work(root: str) -> int:
 
 
 async def _tell_of_waiting_brains() -> None:
-    """The bell, once for each brain, when something in it would have started by now."""
+    """The bell, once for each brain: when something in it would have started by now, or the sync has brought work into it."""
     for brain in await asyncio.to_thread(_waiting_brains):
-        if await _has_due_work(str(Path(brain["path"]).resolve())) and await asyncio.to_thread(ACCEPTED_BRAINS.first_time_told, brain["path"]):
+        if await asyncio.to_thread(ACCEPTED_BRAINS.waits_since_sync, brain["path"]):
+            if await asyncio.to_thread(ACCEPTED_BRAINS.first_time_told, brain["path"]):
+                name = brain["label"]
+                await _loop_notify(localefmt.chu(
+                    f"Đồng bộ GitHub đã mang việc tự chạy từ máy khác vào bộ não {name}, nên bộ não này đang chờ bạn cho phép "
+                    "trên máy này. Mở trang Việc và bấm Cho phép tự chạy.",
+                    f"The GitHub sync brought work that runs by itself from another machine into the brain {name}, so this brain "
+                    "waits for you to allow it on this machine. Open the Tasks page and press Allow automatic runs."),
+                    source="schedules")
+        elif await _has_due_work(str(Path(brain["path"]).resolve())) and await asyncio.to_thread(ACCEPTED_BRAINS.first_time_told, brain["path"]):
             name = brain["label"]
             await _loop_notify(localefmt.chu(
                 f"Bộ não {name} có việc tới giờ chạy nhưng đang chờ bạn cho phép trên máy này. Mở trang Việc và bấm Cho "
@@ -23018,9 +23037,16 @@ async def _start_scheduler():
     except Exception as e:
         print(f"[zalo mcp migrate] {e}", file=_sys.stderr)
     try:
-        _record_boot_version(_read_version())   # duy trì last_good/previous cho tính năng lùi bản
+        _listens = port_guard.server_launch(sys.argv)     # behind Rust there is only the variable
+        _record_boot_version(_read_version(), port=str(_listens[1]) if _listens else os.getenv("JAVIS_PORT", ""))   # duy trì last_good/previous cho tính năng lùi bản
     except Exception:
         pass
+    try:
+        if _deploy_mode() != "docker" and server_lock.is_server():
+            import datetime as _dt
+            update_state.settle_interrupted(_BOOT_VERSION, _dt.datetime.now().isoformat(timespec="seconds"), localefmt.chu)
+    except Exception as e:
+        print(f"[update] {type(e).__name__}: {e}", file=_sys.stderr)
     try:
         _note_docker_update_not_taken()
     except Exception as e:
@@ -23594,6 +23620,9 @@ def _read_version() -> str:
     return "0.0.0"
 
 
+_BOOT_VERSION = _read_version()     # the file changes under a running server, this does not
+
+
 # Hai hàm này đã DỜI sang server/deploy_info.py để ollama_local.py dùng được mà không tạo
 # vòng import với main.py. Giữ lại tên cũ làm vỏ mỏng: hàng chục chỗ gọi trong file này và
 # trong updater không phải sửa theo.
@@ -23778,10 +23807,11 @@ def update_status():
             tail = "\n".join(lines[-50:])
     except Exception:
         tail = ""
-    return {"state": st, "log_tail": tail}
+    notes = [note for note in (_RUST_OFF, (st.get("notes") or {}).get("backup", "")) if note]
+    return {"state": st, "log_tail": tail, "notes": notes}
 
 
-_UPDATE_ACTIVE = {"preparing", "pulling", "installing", "restarting", "health_check", "rolling_back"}
+_UPDATE_ACTIVE = update_state.ACTIVE
 
 
 def _update_recent(started_at, window_s=900) -> bool:
@@ -23977,23 +24007,31 @@ async def do_update(request: Request):
     """Cập nhật lên bản mới nhất. Git checkout (windows/native) → spawn updater.py TÁCH RỜI
     (stop/pull/pip/start/health/rollback). Docker → Watchtower nếu có, không thì hướng dẫn Redeploy.
     C2 (2026-12-15): a pack or plugin the new core would not load stops the update with a warning
-    (`packs_conflict`), and the owner decides: the page sends again with {"accept_packs": true} to update anyway."""
-    accept = False
+    (`packs_conflict`), and the owner decides: the page sends again with {"accept_packs": true} to update anyway.
+    After an update that stopped because the data could not be copied (`backup_failed` in its state), {"no_backup": true}
+    updates without a copy."""
+    accept = no_backup = False
     try:
         raw = await _read_capped_body(request, 4096)
         body = json.loads(raw) if raw else {}
         accept = isinstance(body, dict) and body.get("accept_packs") is True
+        no_backup = isinstance(body, dict) and body.get("no_backup") is True
     except (ValueError, UnicodeDecodeError):
-        accept = False
-    return await _update_core(accept_packs=accept)
+        accept = no_backup = False
+    return await _update_core(accept_packs=accept, no_backup=no_backup)
 
 
 # Set by thinkos_bridge.py. Taken out of the environment, or a second ThinkOS started from the terminal in the app would
 # believe it too.
 _BEHIND_RUST = os.environ.pop("THINKOS_BEHIND_RUST", "") == "1"
+# The process that holds the public port then. Stopping this one alone would only make it start another.
+_FRONT_PID = os.environ.pop("THINKOS_FRONT_PID", "")
+# Set by launch.py: why Python runs on a machine that asks for the Rust server, in both languages. It stays in the
+# environment, because `python main.py` loads this file twice.
+_RUST_OFF = os.environ.get("THINKOS_RUST_OFF", "")
 
 
-async def _update_core(accept_packs: bool = False):
+async def _update_core(accept_packs: bool = False, no_backup: bool = False):
     """The body of POST /update, which only the Update button calls: nothing in Javis starts an update by itself
     (owner, 23/11/2026). Returns a dict, or a JSONResponse when it refuses."""
     import sys as _sys
@@ -24005,17 +24043,6 @@ async def _update_core(accept_packs: bool = False):
         return JSONResponse({"ok": False, "no_channel": True, "current": _read_version(), "latest": None,
                              "error": release_channel.none_text()}, status_code=409)
 
-    # The updater stops and starts whatever holds the public port. Behind the Rust server that is not this process, so the
-    # old code would go on running and the update still be called a success.
-    if _BEHIND_RUST and _deploy_mode() != "docker":
-        manual = "git pull" if os.name == "nt" else "./update.sh"
-        return JSONResponse({"ok": False, "current": _read_version(), "latest": None, "manual": manual,
-                             "error": localefmt.chu(
-                                 "ThinkOS đang chạy sau máy chủ Rust nên chưa tự cập nhật được từ đây. Hãy dừng ThinkOS, "
-                                 "cập nhật thủ công rồi mở lại.",
-                                 "ThinkOS runs behind the Rust server and cannot update itself from here yet. Stop ThinkOS, "
-                                 "update it manually, then start it again.")}, status_code=409)
-
     st = _read_update_state()
     if st.get("phase") in _UPDATE_ACTIVE and _update_recent(st.get("started_at")):
         return JSONResponse({"ok": False, "error": localefmt.chu("Đang cập nhật rồi, chờ chút.",
@@ -24024,8 +24051,8 @@ async def _update_core(accept_packs: bool = False):
 
     # Claim NGAY sau guard (KHÔNG có await ở giữa → nguyên tử với event loop) để chặn double-click:
     # request thứ 2 đọc phase="preparing" (thuộc _UPDATE_ACTIVE) sẽ bị 409.
-    _write_update_state({"phase": "preparing", "result": None, "error": None,
-                         "old_version": None, "old_sha": None, "target_version": None,
+    # old_sha and old_version stay those of the update before: the updater needs them (updater.py --rollback).
+    _write_update_state({"phase": "preparing", "result": None, "error": None, "locked": False, "target_version": None,
                          "started_at": now(), "finished_at": None})
 
     mode = _deploy_mode()
@@ -24097,8 +24124,7 @@ async def _update_core(accept_packs: bool = False):
     if refused is not None:
         return refused
     old_sha = _git_head(root)
-    _write_update_state({"phase": "preparing", "old_version": cur, "old_sha": old_sha,
-                         "target_version": latest, "result": None, "error": None, "stashed": False,
+    _write_update_state({"phase": "preparing", "target_version": latest, "result": None, "error": None, "stashed": False,
                          "started_at": now(), "finished_at": None})
     try:
         py = _sys.executable
@@ -24106,11 +24132,20 @@ async def _update_core(accept_packs: bool = False):
         port = os.getenv("JAVIS_PORT", "7787")
         args = [py, updater, "--old-sha", old_sha, "--old-version", cur,
                 "--target", latest or "", "--port", str(port),
-                "--server-pid", str(os.getpid())]
+                "--server-pid", _FRONT_PID if _BEHIND_RUST and _FRONT_PID.isdigit() else str(os.getpid())]
+        if no_backup:
+            args.append("--no-backup")
+        env = dict(os.environ)
+        if _BEHIND_RUST:
+            env["THINKOS_SERVER"] = "rust"       # what runs in front now is in front after the update too
+        if Path(env.get("JAVIS_STATE_DIR") or cfgmod.STATE_DIR) != cfgmod.STATE_DIR:
+            # Read from .env too late for config.py: the new server must choose its folders as this one did.
+            env.pop("JAVIS_STATE_DIR")
+        here = os.getcwd()      # relative folders of the environment count from it, for the updater as for this server
         if mode == "windows":
-            subprocess.Popen(args, cwd=root, creationflags=0x00000008 | 0x00000200)  # DETACHED|NEW_GROUP
+            subprocess.Popen(args, cwd=here, env=env, creationflags=0x00000008 | 0x00000200)  # DETACHED|NEW_GROUP
         else:
-            subprocess.Popen(args, cwd=root, start_new_session=True)
+            subprocess.Popen(args, cwd=here, env=env, start_new_session=True)
         return {"ok": True, "mode": mode,
                 "message": localefmt.chu("Đang cập nhật + khởi động lại (theo dõi ở thanh tiến trình).",
                                          "Updating and restarting (follow the progress bar).")}

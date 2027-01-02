@@ -35,9 +35,9 @@ Err.Clear
 On Error GoTo 0
 
 ' Chạy server ẩn (0 = cửa sổ ẩn, False = không chờ). Output -> server\javis.log
-' The full path, with "/" before main.py, on purpose: stop-javis.ps1 finds the server of THIS folder by it, and
-' the stop script of a Javis OS install kills every python whose command line has "server\main.py".
-sh.Run "cmd /c cd /d """ & root & """ && .venv\Scripts\python.exe """ & root & "\server/main.py"" > server\javis.log 2>&1", 0, False
+' server\launch.py picks the server (Python, or thinkos-server when THINKOS_SERVER=rust) and starts it with the full
+' path of this folder: stop-javis.ps1 finds the server by that path.
+sh.Run "cmd /c cd /d """ & root & """ && .venv\Scripts\python.exe """ & root & "\server/launch.py"" > server\javis.log 2>&1", 0, False
 
 ' 0.306.0: /open = cho server len roi MO dashboard (luc dang nhap may, luc cai xong). Chu repo 24/10/2026:
 ' "cai javis tren win hoac mac thi cai khoi dong cung trinh duyet". Khong co /open (nut Cap nhat, start-javis.bat)

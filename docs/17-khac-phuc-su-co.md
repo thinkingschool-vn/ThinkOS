@@ -169,7 +169,11 @@ Không, nếu chạy bằng Docker. Mọi ghi chú, brain, settings và cả tok
 
 ### Cập nhật trong app hoạt động thế nào?
 
-Mở **Cài đặt > Chung**, tab con **Cập nhật**; thẻ **Javis OS** hiện phiên bản đang chạy và tự kiểm tra bản mới trên GitHub. Nếu có bản mới, dòng trạng thái hiện **🆕 Có bản mới** kèm khung **Bản mới có gì**, và nút **⬆ Cập nhật ngay** xuất hiện khi môi trường hỗ trợ. Bấm nút, xác nhận, app chạy qua 6 bước hiện trên thanh tiến trình (Chuẩn bị, Tải code, Cài thư viện, Khởi động lại, Kiểm tra sức khoẻ, Xong) rồi tự tải lại trang. Nếu bản mới lỗi, Javis **tự quay về bản cũ** và báo **↩ Bản mới lỗi, đã tự quay về bản cũ**. Bên dưới thẻ là timeline nhật ký cập nhật của các bản đã ra.
+Mở **Cài đặt > Chung**, tab con **Cập nhật**; thẻ **Javis OS** hiện phiên bản đang chạy và tự kiểm tra bản mới trên GitHub. Nếu có bản mới, dòng trạng thái hiện **🆕 Có bản mới** kèm khung **Bản mới có gì**, và nút **⬆ Cập nhật ngay** xuất hiện khi môi trường hỗ trợ. Bấm nút, xác nhận, app chạy qua 6 bước hiện trên thanh tiến trình (Sao lưu và dừng máy chủ, Tải code, Cài thư viện, Khởi động lại, Kiểm tra sức khoẻ, Xong) rồi tự tải lại trang. Nếu bản mới lỗi, Javis **tự quay về bản cũ** và báo **↩ Bản mới lỗi, đã tự quay về bản cũ**. Bên dưới thẻ là timeline nhật ký cập nhật của các bản đã ra.
+
+Trước khi đổi gì, bản cài trực tiếp trên máy **sao lưu dữ liệu** (cài đặt, tài khoản, hội thoại, nhắc hẹn, trạng thái vòng lặp) vào thư mục `backup/` trong thư mục dữ liệu, mặc định là `server/backup/`, và giữ 3 bản gần nhất. Không sao lưu được, ví dụ vì ổ đĩa đầy, thì không cập nhật và nói rõ lý do. Khi đó bấm **Cập nhật** lần nữa để chọn cập nhật không sao lưu, hoặc chạy `python server/updater.py --no-backup`. Bản sao lưu chứa tài khoản và khoá truy cập của bạn, nên đừng gửi cho người khác.
+
+**Bản mới chạy được nhưng bạn muốn về bản trước:** mở cửa sổ lệnh tại thư mục ThinkOS rồi chạy `python server/updater.py --rollback`. Mã và thư viện quay về bản trước đã chạy tốt, dữ liệu giữ nguyên. Chỉ lùi được một bước. Lệnh này cũng dùng được khi máy mất điện giữa lúc cập nhật. Docker không dùng lệnh này.
 
 Bản cài trực tiếp trên máy (Windows, Linux, macOS) luôn tự cập nhật được. Bản Docker chỉ tự cập nhật tại chỗ khi container **Watchtower** đang chạy.
 

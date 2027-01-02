@@ -1,0 +1,4 @@
+# The program for Windows brings its C library along: a clean machine has none. Cargo finds this file from the folder it is
+# called in, so build inside rust/. The variable RUSTFLAGS replaces it.
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "target-feature=+crt-static"]

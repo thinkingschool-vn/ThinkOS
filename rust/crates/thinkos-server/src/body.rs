@@ -5,20 +5,23 @@ use std::{
     error::Error,
     pin::Pin,
     sync::{
-        Arc,
+        Arc, OnceLock, Weak,
         atomic::{AtomicBool, Ordering},
     },
-    task::{Context, Poll},
-    time::Duration,
+    task::{Context, Poll, ready},
 };
 
 use bytes::Bytes;
 use http_body_util::{BodyExt, Empty, Full, combinators::UnsyncBoxBody};
 use hyper::body::{Body, Frame, Incoming, SizeHint};
-use tokio::time::{Instant, Sleep, sleep};
+use tokio::time::Instant;
 
-/// Bytes a second that earn a caller more time. Slower than any real line.
-const SLOWEST: f64 = 256.0;
+use crate::{
+    caller::{Line, Uploading},
+    gate::{Arriving, Seat},
+    patience::Patience,
+    room::Room,
+};
 
 pub type ResponseBody = UnsyncBoxBody<Bytes, hyper::Error>;
 pub type RequestBody = UnsyncBoxBody<Bytes, BodyError>;
@@ -55,37 +58,29 @@ impl Broken {
 }
 
 /// A request body that ends with an error when the caller stops sending for too long, or sends so little at a time that
-/// it only serves to keep a place.
+/// it only serves to keep a place. A slow Python is no fault of the caller.
 pub struct Patient {
     body: UnsyncBoxBody<Bytes, hyper::Error>,
-    patience: Duration,
-    /// Runs only while more was asked for and nothing came: a slow Python is no fault of the caller.
-    waiting: Option<(Instant, Pin<Box<Sleep>>)>,
-    /// All the time the caller was waited for, and what came of it.
-    waited: Duration,
-    received: u64,
+    patience: Patience,
+    /// The places that its caller has.
+    seats: Vec<Weak<Seat>>,
     broken: Broken,
 }
 
 impl Patient {
-    pub fn new(body: UnsyncBoxBody<Bytes, hyper::Error>, patience: Duration) -> (Self, Broken) {
+    pub fn new(
+        body: UnsyncBoxBody<Bytes, hyper::Error>,
+        room: &Room,
+        seats: Vec<Weak<Seat>>,
+    ) -> (Self, Broken) {
         let broken = Broken::default();
         let body = Self {
             body,
-            patience,
-            waiting: None,
-            waited: Duration::ZERO,
-            received: 0,
+            patience: Patience::new(room, room.limits().upload_pause),
+            seats,
             broken: broken.clone(),
         };
         (body, broken)
-    }
-
-    fn time_left(&self) -> Duration {
-        let earned = Duration::from_secs_f64(self.received as f64 / SLOWEST);
-        (self.patience + earned)
-            .saturating_sub(self.waited)
-            .min(self.patience)
     }
 
     fn fail(&self, error: BodyError) -> Poll<Option<Result<Frame<Bytes>, BodyError>>> {
@@ -102,26 +97,83 @@ impl Body for Patient {
         mut self: Pin<&mut Self>,
         cx: &mut Context<'_>,
     ) -> Poll<Option<Result<Frame<Bytes>, BodyError>>> {
-        if let Poll::Ready(frame) = Pin::new(&mut self.body).poll_frame(cx) {
-            if let Some((since, _)) = self.waiting.take() {
-                self.waited += since.elapsed();
-            }
-            if let Some(Ok(frame)) = &frame {
-                self.received += frame.data_ref().map_or(0, |data| data.len() as u64);
-            }
-            return match frame {
-                Some(Err(error)) => self.fail(error.into()),
-                other => Poll::Ready(other.map(|frame| frame.map_err(Into::into))),
-            };
-        }
-        let left = self.time_left();
-        let (_, waiting) = self
-            .waiting
-            .get_or_insert_with(|| (Instant::now(), Box::pin(sleep(left))));
-        if waiting.as_mut().poll(cx).is_ready() {
+        let Poll::Ready(frame) = Pin::new(&mut self.body).poll_frame(cx) else {
+            let Self {
+                patience, seats, ..
+            } = &mut *self;
+            ready!(patience.poll_over(cx, || seats.clone()));
             return self.fail("the body stopped arriving".into());
+        };
+        let data = frame
+            .as_ref()
+            .and_then(|frame| frame.as_ref().ok()?.data_ref());
+        let length = data.map_or(0, Bytes::len);
+        self.patience.moved(length);
+        match frame {
+            Some(Err(error)) => self.fail(error.into()),
+            other => Poll::Ready(other.map(|frame| frame.map_err(Into::into))),
         }
-        Poll::Pending
+    }
+
+    fn is_end_stream(&self) -> bool {
+        self.body.is_end_stream()
+    }
+
+    fn size_hint(&self) -> SizeHint {
+        self.body.size_hint()
+    }
+}
+
+/// The body of a caller. It knows when it has arrived, and lets go then of what it held until that moment.
+pub struct Upload {
+    body: Incoming,
+    held: Option<(Uploading, Option<Arriving>)>,
+    arrived: Arrived,
+}
+
+/// When the whole request had arrived.
+pub type Arrived = Arc<OnceLock<Instant>>;
+
+impl Upload {
+    pub fn new(body: Incoming, line: &Arc<Line>, arrived: Arrived) -> Self {
+        let held = (!body.is_end_stream()).then(|| (line.uploading(), None));
+        let mut upload = Self {
+            body,
+            held,
+            arrived,
+        };
+        if upload.is_end_stream() {
+            upload.ended();
+        }
+        upload
+    }
+
+    pub fn holds(&mut self, arriving: Arriving) {
+        if let Some((_, place)) = &mut self.held {
+            *place = Some(arriving);
+        }
+    }
+
+    fn ended(&mut self) {
+        self.held = None;
+        // Set already when it is asked once more after its end.
+        let _ = self.arrived.set(Instant::now());
+    }
+}
+
+impl Body for Upload {
+    type Data = Bytes;
+    type Error = hyper::Error;
+
+    fn poll_frame(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+    ) -> Poll<Option<Result<Frame<Bytes>, hyper::Error>>> {
+        let frame = ready!(Pin::new(&mut self.body).poll_frame(cx));
+        if frame.is_none() || self.is_end_stream() {
+            self.ended();
+        }
+        Poll::Ready(frame)
     }
 
     fn is_end_stream(&self) -> bool {
@@ -162,11 +214,11 @@ impl Body for NoBody {
 /// A request body whose start was read ahead of time. Sends that, then the rest as it arrives.
 pub struct Replayed {
     first: Option<Bytes>,
-    rest: Incoming,
+    rest: Upload,
 }
 
 impl Replayed {
-    pub fn new(first: Bytes, rest: Incoming) -> Self {
+    pub fn new(first: Bytes, rest: Upload) -> Self {
         Self {
             first: (!first.is_empty()).then_some(first),
             rest,

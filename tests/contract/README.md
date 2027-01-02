@@ -84,6 +84,8 @@ chạy lại nhiều lần trong 15 phút trên cùng một máy chủ có thể
 | `engine_cases.py`, `engine_named_cases.py`, `engine_hard_cases.py`, `engine_random_cases.py` | Dữ liệu của các lượt; `engine_hard_cases.py`: JSON khó, proxy, TLS, câu trả lời nén, yêu cầu rất dài |
 | `tls_front.py` | TLS và proxy `CONNECT` trước nhà cung cấp giả, chứng chỉ tạo lúc chạy |
 | `engine_runner.py`, `engine_compare.py`, `engine_line.py`, `engine_variants.py` | Chạy một lượt và ghi lại; so; nối tới Rust; các bản làm sai |
+| `standstill.py`, `test_standstill.py` | Lượt so đứng yên 3 phút thì tự dừng, in ngăn xếp của mọi luồng và mọi tác vụ đang chờ |
+| `loop_sockets.py` | Trên Windows, `asyncio.run` có thể đứng mãi khi cặp cổng nó chọn vừa dùng xong; tệp này làm việc đó không bị treo |
 | `test_chat_turn.py`, `chat_world.py` | Lượt chat thật qua `/ws`: có công cụ, mức quyền, đóng trang, dừng, hai tab, chen lời, đứt mạng, máy chủ chết giữa lượt |
 | `test_mcp_sessions.py`, `mcp_sessions.py`, `mcp_servers_that_wait.py` | Phiên MCP của Python và của Rust chạy cùng kịch bản: dừng, gọi song song, số lớn, máy chủ im lặng, đóng giữa lời gọi, tiến trình tự thoát, lần xét quyền cuối |
 | `fake_provider.py`, `fake_mcp.py`, `fake_stdio_mcp.py`, `test_fakes.py` | Nhà cung cấp AI giả, máy chủ MCP giả (HTTP và stdio), và test của chúng |
