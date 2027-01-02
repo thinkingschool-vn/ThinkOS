@@ -925,7 +925,7 @@ def _merge_remote(root: str, brains_dir: str, pre_head: Optional[str], step, syn
     if step.commit is None and base:
         lost = _lost_files([p for p in sync_merge.tree(root, base) if not _backup_skip(p, sync_images)], forgotten)
         step = step._replace(refill=(*step.refill, *lost))
-    return sync_merge.merge(root, pre_head, theirs, base, step.arrived, forgotten, edited_at, guard), step.refill
+    return sync_merge.merge(root, pre_head, theirs, base, step.arrived, forgotten, edited_at, guard, step.commit), step.refill
 
 
 def _commit_id(root: str, name: str) -> str:
@@ -1432,7 +1432,8 @@ def _sync_brains_locked(brains_dir: str, mirror_dir: str, repo_url: str, token: 
     _restore_missing_brains(brains_dir, mirror_dir, protected_names, step.refill)
 
     guard = sync_brake.Guard(mirror_dir, step.waiting, answers, lambda path: not _backup_skip(path, sync_images),
-                             lambda name, files: _is_marked_deleted(name, files, brains_dir, mirror_dir, protected_names))
+                             lambda name, files: _is_marked_deleted(name, files, brains_dir, mirror_dir, protected_names),
+                             lambda name: name in step.marked and sync_brake.is_new_folder(brains_dir, name))
     guard.before_snapshot()
     not_copied: List[str] = []
     # Empty brains are a new machine, or one that lost them: then the mirror knows what there was, and sync_brake.py asks.
@@ -1453,6 +1454,8 @@ def _sync_brains_locked(brains_dir: str, mirror_dir: str, repo_url: str, token: 
         rep["committed"] = c.returncode == 0
         if not rep["committed"] and _git(mirror_dir, "diff", "--cached", "--quiet").returncode != 0:
             _must(c, token)         # not "nothing to commit": what the owner did since is not in the mirror
+        folders = {one.split("/", 1)[0] for one in not_copied if one.endswith("/")}
+        guard.unread = set(step.waiting.get("brains") or ()) if "." in folders else folders
     else:
         rep["restored"] = True   # brains trống → chỉ nhận từ remote, không ghi nhận xoá
 
@@ -1463,7 +1466,8 @@ def _sync_brains_locked(brains_dir: str, mirror_dir: str, repo_url: str, token: 
     # From here on the mirror may hold what the brains lack (sync_step.py).
     coming = _git_lines_z(mirror_dir, "ls-tree", "--name-only", "-z", pre_head) if pre_head and rep["restored"] else ()
     agreed = (pre_head, tuple(coming)) if step.commit else (None, step.refill)
-    now = sync_step.Step(*agreed, images=step.images and sync_images, arrived=step.arrived, waiting=step.waiting)
+    now = sync_step.Step(*agreed, images=step.images and sync_images, arrived=step.arrived, waiting=step.waiting,
+                         marked=step.marked)
     sync_step.write(mirror_dir, now)
     au = _auth_url(repo_url, token)
 
@@ -1526,7 +1530,11 @@ def _sync_brains_locked(brains_dir: str, mirror_dir: str, repo_url: str, token: 
                                        f"Could not copy {ab['failed'][0]} to this machine, so the sync stopped - push "
                                        "postponed, it retries next time")}
         waiting = guard.taken_over(had)
-        sync_step.in_place(mirror_dir, sync_images, waiting)
+        marked = sync_brake.mark(brains_dir, [name for name in brains_in(brains_dir) if name not in guard.stopped], step.marked)
+        # Images that were switched on just now have not come into a brain that waits: then they all count as new again.
+        images = sync_images and (step.images or not waiting)
+        sync_step.in_place(mirror_dir, images, waiting, marked)
+        guard.tidy(waiting)
         rep["waiting"] = guard.report()
         step = now = sync_step.read(mirror_dir) or now
         hv2 = _git(mirror_dir, "rev-parse", "-q", "--verify", "HEAD")
@@ -1556,7 +1564,7 @@ def _sync_brains_locked(brains_dir: str, mirror_dir: str, repo_url: str, token: 
             if not dropped:
                 return {**rep, "error": _large_file_message(err, token)}
             rep["oversized_dropped"] = dropped[:20]
-            sync_step.in_place(mirror_dir, sync_images, waiting)
+            sync_step.in_place(mirror_dir, images, waiting, marked)
             p = _git(mirror_dir, "push", au, f"HEAD:refs/heads/{branch}", timeout=BULK_GIT_TIMEOUT)
             if p.returncode == 0:
                 if not waiting:

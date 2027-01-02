@@ -34,29 +34,35 @@ class Merged(NamedTuple):
 
 
 def merge(mirror, ours: Optional[str], theirs: str, base: Optional[str], arrived: dict, forgotten: Callable[[str, bool], bool],
-          edited_at: Callable[[str], float], guard=None) -> Merged:
+          edited_at: Callable[[str], float], guard, agreed: Optional[str] = None) -> Merged:
     """`arrived`: {path: (entry both sides had, entry here, ...)} where that is not what `base` says (sync_step.py).
     `forgotten`: whether nobody knows if both had this path of `base` (the path, whether it is here).
     `edited_at`: when the file here was changed.
-    `guard` (sync_brake.py): looks at what would be deleted, and may keep brains apart. Those stay as the remote has them."""
-    if ours is None or ours == theirs and not (guard and guard.stopped):
+    `guard` (sync_brake.py): looks at what would be deleted, and may keep brains apart. Those stay as the remote has them.
+    `agreed`: the last state of this machine. It counts when the remote has another history, as after a new repository was
+    made: what is missing there was not deleted."""
+    if ours is None:
         return Merged(theirs, [])
-    mine, other = tree(mirror, ours), tree(mirror, theirs)
-    here = mine
-    if guard:
-        mine = guard.mine(mine)
+    here, there = tree(mirror, ours), tree(mirror, theirs)
+    mine, other, old = guard.mine(here), there, tree(mirror, base) if base else {}
+    if not base and agreed:
+        before = tree(mirror, agreed)
+        other = {**before, **there}
+        old = {path: entry for path, entry in guard.both_had(before).items() if path not in there}
+    else:
+        old = guard.both_had(old)
     known = {path: had[0] for path, had in arrived.items() if blob_of(mine.get(path)) == blob_of(had[1])}
-    old = tree(mirror, base) if base else {}
-    old = {**(guard.both_had(old) if guard else old), **known}
-    old = {path: entry for path, entry in old.items() if entry and not forgotten(path, path in mine)}
+    old = {path: entry for path, entry in {**old, **known}.items() if entry and not forgotten(path, path in mine)}
     moved = _moved(mirror, base, ours, known), _moved(mirror, base, theirs, known)
 
-    def merged(old: dict, apart=()) -> tuple:
-        mine_, other_ = sync_brake.without(mine, apart), sync_brake.without(other, apart)
-        plan = _Plan(mirror, mine_, other_, theirs, edited_at)
-        old = sync_brake.without(old, apart)
-        done = plan.renames(old, *({a: b for a, b in names.items() if not {sync_brake.brain_of(a), sync_brake.brain_of(b)} & set(apart)}
-                                   for names in moved))
+    def merged(old: dict) -> tuple:
+        """Without the brains that are kept apart."""
+        apart = guard.stopped.keys()
+        mine_, other_, old = (sync_brake.without(files, apart) for files in (mine, other, old))
+        here, there = ({a: b for a, b in names.items() if not {sync_brake.brain_of(a), sync_brake.brain_of(b)} & apart}
+                       for names in moved)
+        plan = _Plan(mirror, mine_, other_, theirs, edited_at, guard.github_counts)
+        done = plan.renames(old, here, there)
         for path in old.keys() | mine_.keys() | other_.keys():
             if path not in done:
                 plan.decide(path, old.get(path), mine_.get(path), other_.get(path))
@@ -64,11 +70,10 @@ def merge(mirror, ours: Optional[str], theirs: str, base: Optional[str], arrived
             conflict["saved"] = _keep_copy(plan.result, path, side, entry, mine_, other_)
         return {**_without_clashes(mirror, plan.result, mine_, other_), **sync_brake.only(other, apart)}, plan.conflicts
     result, conflicts = merged(old)
-    if guard:
-        keep, apart = guard.look(result, mine, other, old)
-        if keep or apart:
-            result, conflicts = merged({path: entry for path, entry in old.items() if path not in keep}, guard.stopped)
-    if result == other and (_is_ancestor(mirror, ours, theirs) or guard and guard.stopped):
+    keep = guard.look(result, mine, other, old)
+    if keep or guard.stopped:
+        result, conflicts = merged({path: entry for path, entry in old.items() if path not in keep})
+    if result == there and (guard.stopped or _is_ancestor(mirror, ours, theirs)):
         return Merged(theirs, [])           # for a brain that waits nothing of this machine is to be sent
     if result == here and _is_ancestor(mirror, theirs, ours):
         return Merged(ours, [])
@@ -120,8 +125,9 @@ def is_copy_of(path: str, original: str) -> bool:
 
 
 class _Plan:
-    def __init__(self, mirror, mine: dict, other: dict, theirs: str, edited_at):
+    def __init__(self, mirror, mine: dict, other: dict, theirs: str, edited_at, github_counts):
         self.mirror, self.mine, self.other, self.theirs, self.edited_at = mirror, mine, other, theirs, edited_at
+        self.github_counts = github_counts      # brains of which the files there win over the ones here
         self.result, self.conflicts = {}, []
         self.losers = []        # (path, side, entry, its conflict): each gets its copy when all other files are known
 
@@ -140,7 +146,10 @@ class _Plan:
         return done
 
     def decide(self, path: str, old, mine, other, at: str = "") -> None:
-        if mine == other or other == old:
+        if mine and other and mine != old and blob_of(mine) != blob_of(other) \
+                and sync_brake.brain_of(path) in self.github_counts:
+            entry = self._winner(path, mine, other, True)
+        elif mine == other or other == old:
             entry = mine
         elif mine == old:
             entry = other
@@ -178,7 +187,10 @@ class _Plan:
         return f"{mine.split(' ')[0]} {made.stdout.strip()}"
 
     def _later(self, path: str, mine: str, other: str, mine_at: str) -> str:
-        remote_wins = git_brain._last_commit_ts(str(self.mirror), self.theirs, path) > self.edited_at(mine_at)
+        return self._winner(path, mine, other,
+                            git_brain._last_commit_ts(str(self.mirror), self.theirs, path) > self.edited_at(mine_at))
+
+    def _winner(self, path: str, mine: str, other: str, remote_wins: bool) -> str:
         winner, loser = (other, mine) if remote_wins else (mine, other)
         self.conflicts.append({"path": path, "winner": "remote" if remote_wins else "local"})
         self.losers.append((path, "local" if remote_wins else "remote", loser, self.conflicts[-1]))

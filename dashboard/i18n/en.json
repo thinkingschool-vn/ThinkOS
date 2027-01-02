@@ -2997,6 +2997,8 @@
   "bl.wait_q_here": "Delete {n} files of the brain {brain} on GitHub?",
   "bl.wait_q_there": "Delete {n} files of the brain {brain} on this machine?",
   "bl.wait_changed": "The files have just changed, so nothing was done. Look again, then choose.",
+  "bl.wait_both": "Brain {brain}: this machine lacks {n} files, and {m} were deleted on GitHub.",
+  "bl.wait_q_both": "Delete {n} files on GitHub and {m} on this machine, of the brain {brain}?",
   "bl.info_fast": "Fastest: press Connect GitHub (the same sign-in as the Apps page), then Create a private repo or Pick an existing repo. ThinkOS syncs right away and turns automatic sync on. To use a token of your own, follow the steps below.",
   "cs.ov_eng_api": "(ThinkOS MCP)",
   "cs.ov_eng_cli": "(ThinkOS MCP + shell commands)",

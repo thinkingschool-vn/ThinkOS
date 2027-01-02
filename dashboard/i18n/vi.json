@@ -2997,6 +2997,8 @@
   "bl.wait_q_here": "Xoá {n} tệp của bộ não {brain} trên GitHub?",
   "bl.wait_q_there": "Xoá {n} tệp của bộ não {brain} trên máy này?",
   "bl.wait_changed": "Các tệp vừa thay đổi nên chưa làm gì. Xem lại rồi chọn lần nữa.",
+  "bl.wait_both": "Bộ não {brain}: máy này thiếu {n} tệp, và {m} tệp đã bị xoá trên GitHub.",
+  "bl.wait_q_both": "Xoá {n} tệp trên GitHub và {m} tệp trên máy này, của bộ não {brain}?",
   "bl.info_fast": "Nhanh nhất: bấm Kết nối GitHub (dùng chung với trang Ứng dụng), rồi Tạo repo riêng tư hoặc Chọn repo có sẵn. ThinkOS đồng bộ ngay và bật tự động. Muốn dùng token riêng thì làm theo các bước dưới.",
   "cs.ov_eng_api": "(MCP ThinkOS)",
   "cs.ov_eng_cli": "(MCP ThinkOS + lệnh máy)",

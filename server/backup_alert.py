@@ -33,6 +33,10 @@ def _waiting_key(question: dict) -> str:
 def what_is_missing(question: dict) -> str:
     """One sentence of a question of sync_brake.py."""
     name, here, there = question.get("label") or question["brain"], question["here"], question["there"]
+    if here and there:
+        return localefmt.chu(f"Bộ não {name}: máy này thiếu {here} tệp mà GitHub có, và {there} tệp đã bị xoá trên GitHub.",
+                             f"Brain {name}: this machine lacks {here} files that GitHub has, and {there} files were "
+                             "deleted on GitHub.")
     if here:
         return localefmt.chu(f"Bộ não {name}: máy này thiếu {here} tệp mà GitHub có.",
                              f"Brain {name}: this machine lacks {here} files that GitHub has.")

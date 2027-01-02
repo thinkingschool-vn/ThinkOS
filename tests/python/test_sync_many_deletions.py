@@ -1,5 +1,6 @@
 """One sync would delete very many files: it stops for that brain and asks the owner (server/sync_brake.py)."""
 from _paths import ROOT, SERVER  # noqa: E402,F401
+import json
 import os
 import random
 import shutil
@@ -55,6 +56,11 @@ def waiting(machine):
 def lose(machine, brain="Shop", keep=0):
     for path in sorted((machine.brains / brain).glob("*.md"))[keep:]:
         path.unlink()
+
+
+def shop(machine_or_files):
+    files = machine_or_files if isinstance(machine_or_files, set) else machine_or_files.files()
+    return {rel for rel in files if rel.startswith("Shop/")}
 
 
 def wipe(machine, how):
@@ -390,13 +396,14 @@ def test_edits_of_both_sides_while_it_waits(tmp_path):
         there.synced()
     assert here.files()[note("Shop", 1)] == "here\n" and "Shop/new-here.md" not in there.files()
     done = answer(here, delete=False)
-    assert len(done["conflicts"]) == 1
+    assert len(done["conflicts"]) == 2                  # the files of GitHub count, and the two edits here stay beside them
     settle(world)
     got = here.files()
-    assert got == there.files() and len([rel for rel in got if rel.startswith("Shop/")]) == 42
-    assert got[note("Shop", 1)] == "here\n" and got[note("Shop", 2)] == "there\n"
+    assert got == there.files() and len(shop(here)) == 43
+    assert got[note("Shop", 1)].startswith("Shop 1\n") and got[note("Shop", 2)] == "there\n"
+    assert got[note("Shop", 3)] == "both: there\n" and got["Shop/new-here.md"] == "n"
     assert note("Shop", 4) in got                   # deleted over there meanwhile: it was among the files that were asked about
-    assert {"both: here\n", "both: there\n"} <= set(got.values())
+    assert {"here\n", "both: here\n"} <= set(got.values())
 
 
 def test_waiting_does_not_fill_the_history(tmp_path):
@@ -479,7 +486,7 @@ def test_another_machine_sends_while_this_one_does(tmp_path, monkeypatch):
     assert asked["here"] == 35 and here.files() == {**left, "Main/y.md": "y"}
     answer(here, delete=False)
     settle(world)
-    assert here.files() == there.files() and here.files()[note("Shop", 1)] == "edited here" and len(here.files()) == 83
+    assert here.files() == there.files() and "edited here" in here.files().values() and len(here.files()) == 84
 
 
 def test_work_that_came_while_it_waited_does_not_start_by_itself(tmp_path, monkeypatch):
@@ -496,6 +503,264 @@ def test_work_that_came_while_it_waited_does_not_start_by_itself(tmp_path, monke
     here.synced()
     answer(here, delete=False)
     assert (here.brains / "Shop/Javis/loops/l.md").is_file() and told == ["Shop"]
+
+
+# ---- what hides a loss ----
+
+SEEDS = {**{f"skills/s{n}/SKILL.md": f"skill {n} of the app" for n in range(40)}, "CLAUDE.md": "rules of the app",
+         "memory/MEMORY.md": "# empty"}
+
+
+def seed(machine, brain):
+    """What the app puts into a brain that is empty or new."""
+    for rel, text in SEEDS.items():
+        if not (machine.brains / brain / rel).exists():
+            machine.write(f"{brain}/{rel}", text)
+
+
+def seeded(tmp_path, notes=4):
+    world, here, there = two(tmp_path, notes)
+    seed(here, "Shop")
+    here.write("Shop/memory/MEMORY.md", "what the owner told")
+    here.synced()
+    there.synced()
+    return world, here, there
+
+
+def test_a_lost_brain_that_the_app_has_filled_again(tmp_path):
+    """Four notes of forty-six are missing: few, but the folder is another one."""
+    world, here, there = seeded(tmp_path)
+    before = there.files()
+    shutil.rmtree(here.brains / "Shop")
+    seed(here, "Shop")
+    asked, = here.synced()["waiting"]
+    assert asked["here"] == 4 and remote_files(world) == set(before)
+    answer(here, delete=False)
+    settle(world)
+    for machine in (here, there):
+        got = machine.files()
+        assert got["Shop/memory/MEMORY.md"] == "what the owner told" and "# empty" in got.values()
+        assert set(before) <= set(got)
+
+
+def test_a_new_brain_does_not_look_like_the_lost_one_renamed(tmp_path):
+    world, here, there = seeded(tmp_path)
+    before = there.files()
+    shutil.rmtree(here.brains / "Shop")
+    seed(here, "Brand new")
+    asked, = here.synced()["waiting"]
+    assert asked["brain"] == "Shop" and asked["here"] == 46
+    answer(here, delete=False)
+    settle(world)
+    assert before.items() <= here.files().items() and here.files() == there.files()
+
+
+def test_new_notes_from_the_same_template_do_not_count_as_the_old_ones(tmp_path):
+    world, here, there = two(tmp_path, 3)
+    page = "# Diary {}\n" + "## morning\n\n## evening\n\n## thanks\n\nthe same words on every page\n" * 4
+    for n in range(30):
+        here.write(f"Shop/2026-11-{n:02}.md", page.format(n))
+    here.synced()
+    there.synced()
+    for n in range(30):
+        here.delete(f"Shop/2026-11-{n:02}.md")
+    for n in range(4):
+        here.write(f"Shop/2026-12-{n:02}.md", page.format(f"12-{n}"))
+    asked, = here.synced()["waiting"]
+    assert asked["here"] == 30
+    answer(here, delete=False)
+    settle(world)
+    assert len([rel for rel in there.files() if "/2026-" in rel]) == 34
+
+
+def test_notes_moved_into_or_out_of_a_brain_that_waits(tmp_path):
+    world, here, there = two(tmp_path)
+    texts = set(here.files().values())
+    lose(here, keep=5)
+    here.synced()
+    (here.brains / "Main").joinpath("n000.md").rename(here.brains / "Shop/from-main.md")
+    for n in range(1, 20):
+        (here.brains / note("Main", n)).rename(here.brains / f"Shop/m{n}.md")
+    there.synced()
+    (there.brains / note("Main", 30)).rename(there.brains / "Shop/from-there.md")
+    there.synced()
+    for _ in range(2):
+        here.synced()
+        there.synced()
+        assert set(there.files().values()) >= texts
+        assert {text for text in texts if text.startswith("Main")} <= set(here.files().values())
+    answer(here, delete=False)
+    settle(world)
+    assert here.files() == there.files() and texts <= set(here.files().values())
+
+
+def test_a_folder_that_cannot_be_listed_does_not_end_the_waiting(tmp_path, monkeypatch):
+    world, here, there = two(tmp_path)
+    lose(here, keep=5)
+    here.synced()
+    there.write("Shop/new.md", "new there")
+    there.write(note("Shop", 1), "edited there")
+    there.synced()
+    real = os.scandir
+
+    def scandir(path="."):
+        if str(path) == str(here.brains / "Shop"):
+            raise PermissionError(13, "denied", str(path))
+        return real(path)
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "scandir", scandir)
+        question = waiting(here)["Shop"]
+        assert here.synced()["waiting"] and answer(here, delete=True, question=question)["waiting"]
+    assert here.synced()["waiting"]
+    answer(here, delete=False)
+    settle(world)
+    got = here.files()
+    assert got == there.files() and got["Shop/new.md"] == "new there" and got[note("Shop", 1)] == "edited there"
+
+
+def test_a_note_that_another_program_holds_open(tmp_path, monkeypatch):
+    world, here, there = two(tmp_path)
+    lose(here, keep=5)
+    here.synced()
+    there.write(note("Shop", 1), "edited there")
+    there.synced()
+    here.synced()
+    real, held = sync_step.copy, str(here.brains / "Shop" / "n001.md")
+
+    def copy(source, target, **more):
+        if str(source) == held:
+            raise PermissionError(13, "in use", held)
+        return real(source, target, **more)
+    with monkeypatch.context() as patch:
+        patch.setattr(sync_step, "copy", copy)
+        answer(here, delete=False)
+    settle(world)
+    assert here.files() == there.files() and "edited there" in here.files().values()
+
+
+def test_losses_on_both_sides(tmp_path):
+    world, here, there = two(tmp_path)
+    old_version_pushes(world, tmp_path, [note("Shop", n) for n in range(20)])
+    for n in range(30, 40):
+        here.delete(note("Shop", n))
+    asked, = here.synced()["waiting"]
+    assert (asked["here"], asked["there"]) == (10, 20)
+    answer(here, delete=False)
+    assert len(shop(here)) == len(shop(remote_files(world))) == 40
+
+
+def test_files_beside_the_brains_are_no_question_of_their_own(tmp_path):
+    """The app keeps which brain is the default one there."""
+    world, here, there = two(tmp_path)
+    here.write(".javis-default-brain.json", "{}")
+    here.synced()
+    there.synced()
+    for path in list(here.brains.iterdir()):
+        shutil.rmtree(path) if path.is_dir() else path.unlink()
+    for _ in range(2):
+        assert [one["brain"] for one in here.synced()["waiting"]] == ["Main", "Shop"]
+    assert here.files() == {} and ".javis-default-brain.json" in remote_files(world)
+    for brain in ("Main", "Shop"):
+        answer(here, False, brain)
+    settle(world)
+    assert len(here.files()) == 81 and here.files() == there.files() and not waiting(here)
+
+
+def test_a_new_repository_that_has_a_file_already(tmp_path):
+    for waits_already in (False, True):
+        world, here, there = two(tmp_path / str(waits_already))
+        before = here.files()
+        lose(here, keep=5)
+        if waits_already:
+            here.synced()
+        shutil.rmtree(world / "remote.git", onerror=sync_mirror.force)
+        subprocess.run(["git", "init", "--bare", "-q", "-b", "main", str(world / "remote.git")], check=True)
+        third = Machine(world, "third")
+        third.write("Readme/README.md", "new")
+        third.synced()
+        asked, = here.synced()["waiting"]
+        assert asked["here"] == 35 and remote_files(world) == {*before, "Readme/README.md"}
+        answer(here, delete=False)
+        assert here.files() == {**before, "Readme/README.md": "new"}
+
+
+def test_images_switched_on_while_a_brain_waits(tmp_path):
+    world, here, there = two(tmp_path)
+    for n in range(20):
+        there.write(f"Shop/{n}.png", str(n))
+    there.synced(sync_images=True)
+    lose(here, keep=5)
+    here.synced()
+    for _ in range(2):
+        asked, = here.synced(sync_images=True)["waiting"]
+        assert asked["here"] == 35
+    here.synced(sync_images=True, answers={"Shop": {"id": asked["id"], "delete": True}})
+    assert len([rel for rel in remote_files(world) if rel.endswith(".png")]) == 20
+    here.synced(sync_images=True)
+    assert len([rel for rel in here.files() if rel.endswith(".png")]) == 20
+
+
+def test_a_second_try_begins_where_the_first_one_ended(tmp_path, monkeypatch):
+    """The files came back by themselves and the brain waits no more; then the push is refused once."""
+    world, here, there = two(tmp_path)
+    before = here.files()
+    lose(here, keep=5)
+    here.synced()
+    there.write(note("Shop", 1), "a mistake")
+    there.write("Shop/tmp.md", "t")
+    there.synced()
+    here.synced()
+    for rel in before:
+        if not (here.brains / rel).exists():
+            here.write(rel, before[rel])
+    real, pushed = subprocess.run, []
+
+    def run(cmd, *args, **kw):
+        if "push" in cmd and str(here.mirror) in cmd and not pushed:
+            pushed.append(1)
+            there.write(note("Shop", 1), before[note("Shop", 1)])
+            there.delete("Shop/tmp.md")
+            with monkeypatch.context() as inner:
+                inner.setattr(subprocess, "run", real)
+                inner.setattr(git_brain, "_SYNC_LOCK", __import__("threading").Lock())
+                there.synced()
+        return real(cmd, *args, **kw)
+    with monkeypatch.context() as patch:
+        patch.setattr(subprocess, "run", run)
+        done = here.synced()
+    assert pushed and not done["waiting"]
+    settle(world)
+    assert here.files() == there.files() == before
+
+
+def test_the_remembered_tree_is_gone(tmp_path):
+    world, here, there = two(tmp_path)
+    before = there.files()
+    lose(here, keep=5)
+    here.synced()
+    tree = sync_step.read(here.mirror).waiting["old"]
+    (here.mirror / ".git/objects" / tree[:2] / tree[2:]).chmod(0o700)
+    (here.mirror / ".git/objects" / tree[:2] / tree[2:]).unlink()
+    settle(world)
+    assert here.files() == there.files() == before
+
+
+def test_an_older_version_goes_on_while_a_brain_waits(tmp_path):
+    """It reads "commit": null, like in a mirror made anew, and takes the files back."""
+    world, here, there = two(tmp_path)
+    before = there.files()
+    lose(here, keep=5)
+    here.synced()
+    there.write(note("Shop", 1), "edited there")
+    there.synced()
+    here.synced()
+    state = json.loads((here.mirror / ".git" / sync_step.NAME).read_text("utf-8"))
+    assert state["commit"] is None and state["agreed"]
+    for key in ("waiting", "agreed", "apart", "marked"):        # what it does not read
+        del state[key]
+    (here.mirror / ".git" / sync_step.NAME).write_text(json.dumps(state), "utf-8")
+    settle(world)
+    assert here.files() == there.files() and {**before, note("Shop", 1): "edited there"}.items() <= here.files().items()
 
 
 # ---- a sync that ends anywhere ----
@@ -537,7 +802,7 @@ def test_cut_off_anywhere_while_a_brain_waits(waiting_world, tmp_path, monkeypat
             here.synced(answers={"Shop": {"id": question["id"], "delete": False}})
         settle(world)
         assert here.files() == there.files() and not waiting(here) and not waiting(there), f"{how} at call {point}"
-        assert set(here.files()) == remote_files(world) and len(here.files()) == 28 + bool(answers), f"{how} at call {point}"
+        assert set(here.files()) == remote_files(world) and len(here.files()) == 29 + bool(answers), f"{how} at call {point}"
         edited = {f"{what} {who} {brain}" for what in ("edited", "new") for who in ("here", "there") for brain in ("Main", "Shop")}
         assert edited <= set(here.files().values()), f"{how} at call {point}"
         point += STEP

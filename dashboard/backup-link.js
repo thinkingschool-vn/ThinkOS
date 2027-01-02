@@ -144,6 +144,7 @@
   // Brains of which the sync would delete very many files (server/sync_brake.py). It has stopped there, and the owner
   // takes the files back or confirms. `id` names the very files shown: when they have changed, the server asks again.
   function waitingLine(q) {
+    if (q.here && q.there) return tw("bl.wait_both", { brain: q.label, n: q.here, m: q.there });
     return q.here ? tw("bl.wait_here", { brain: q.label, n: q.here, total: q.total }) : tw("bl.wait_there", { brain: q.label, n: q.there, total: q.total });
   }
   function drawWaiting(host, list, opts) {
@@ -156,7 +157,8 @@
         '<button type="button" class="s-btn-ghost">' + esc(tw("bl.wait_delete")) + '</button></div><div class="lv-msg" role="status"></div>';
       var buttons = box.querySelectorAll("button"), msg = box.querySelector(".lv-msg");
       async function answer(del) {
-        if (del && !window.confirm(tw(q.here ? "bl.wait_q_here" : "bl.wait_q_there", { brain: q.label, n: q.here + q.there }))) return;
+        if (del && !window.confirm(tw(q.here && q.there ? "bl.wait_q_both" : q.here ? "bl.wait_q_here" : "bl.wait_q_there",
+          { brain: q.label, n: q.here || q.there, m: q.there }))) return;
         buttons.forEach(function (b) { b.disabled = true; });
         msg.textContent = tw("cs.bk_syncing");
         var r = await api("/backup/deletions", { brain: q.brain, id: q.id, "delete": del ? "1" : "0" });

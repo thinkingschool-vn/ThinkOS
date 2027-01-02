@@ -4,6 +4,7 @@ import subprocess
 from pathlib import Path
 
 import git_brain
+import sync_brake
 import sync_step
 
 LONG_AGO = 1_700_000_000
@@ -39,7 +40,7 @@ class Machine:
     def files(self):
         """{path: text} of the brains."""
         return {one.relative_to(self.brains).as_posix(): one.read_bytes().decode("utf-8")
-                for one in self.brains.rglob("*") if one.is_file() and not one.name.endswith(".lock")
+                for one in self.brains.rglob("*") if one.is_file() and not one.name.endswith(".lock") and one.name != sync_brake.MARK
                 and git_brain.TOMBSTONE_DIR not in one.parts}
 
 

@@ -96,6 +96,11 @@ const linked = { repo_url: "https://github.com/a/b", token_source: "github" };
   await box.buttons[0].onclick();
   check("taking back needs no second question", p.asked.length === 0 && changed === 1
     && JSON.stringify(p.sent.pop()) === JSON.stringify(["/backup/deletions", { brain: "Shop", id: "abc", delete: "0" }]));
+  const both = draw([{ ...question, here: 1, there: 30 }])[0];
+  p.win.yes = false;
+  await both.buttons[1].onclick();
+  check("losses on both sides are both named, also in the second question", /wait_both.*&quot;n&quot;:1.*&quot;m&quot;:30/.test(both.html)
+    && /wait_q_both.*"n":1.*"m":30/.test(p.asked.pop()) && p.sent.length === 0);
   p.win.yes = false;
   await box.buttons[1].onclick();
   check("no to the second question sends nothing", p.asked.length === 1 && p.sent.length === 0);

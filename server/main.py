@@ -11757,7 +11757,7 @@ def backup_status(brain: str = Query("brain")):
         "last_status": b.get("last_status", ""),
         "last_report": b.get("last_report") or {},
         # Brains of which a sync would delete very many files: the owner takes them back or confirms (sync_brake.py).
-        "waiting": b.get("waiting") or [],
+        "waiting": (b.get("waiting") or []) if b.get("repo_url") else [],
         "has_git": git_brain.has_git(),
         "brains_dir": BRAINS_DIR,
         "brains_count": n_brains,
