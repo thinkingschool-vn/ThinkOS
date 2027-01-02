@@ -67,7 +67,7 @@ def test_the_question_the_page_and_the_bell(client):
     assert "30" in text and "Shop" in text and not client.bell.read
     assert client.post("/backup/now", headers=ORIGIN).json()["waiting"]
     done = client.post("/backup/deletions", headers=ORIGIN, data={"brain": "Shop", "id": question["id"]}).json()
-    assert done["ok"] and not done["waiting"] and len(list(client.shop.iterdir())) == 30
+    assert done["ok"] and not done["waiting"] and len(list(client.shop.glob("*.md"))) == 30
     assert client.get("/backup/status").json()["waiting"] == [] and client.bell.read == [key]
 
 

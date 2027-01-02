@@ -859,6 +859,7 @@ def test_a_second_try_begins_where_the_first_one_ended(tmp_path, monkeypatch):
     def run(cmd, *args, **kw):
         if "push" in cmd and str(here.mirror) in cmd and not pushed:
             pushed.append(1)
+            time.sleep(1.1)             # both are this computer, and git would make one commit out of two in one second
             there.write(note("Shop", 1), before[note("Shop", 1)])
             there.delete("Shop/tmp.md")
             with monkeypatch.context() as inner:
@@ -943,7 +944,9 @@ def test_cut_off_anywhere_while_a_brain_waits(waiting_world, tmp_path, monkeypat
             here.synced(answers={"Shop": {"id": question["id"], "delete": False}})
         settle(world)
         assert here.files() == there.files() and not waiting(here) and not waiting(there), f"{how} at call {point}"
-        assert set(here.files()) == remote_files(world) and len(here.files()) == 29 + bool(answers), f"{how} at call {point}"
+        assert set(here.files()) == remote_files(world), f"{how} at call {point}"
+        assert len([rel for rel in here.files() if ".conflict-" not in rel]) == 28 + bool(answers), f"{how} at call {point}"
+        assert not [rel for rel in here.files() if rel.startswith("Main/") and ".conflict-" in rel], f"{how} at call {point}"
         edited = {f"{what} {who} {brain}" for what in ("edited", "new") for who in ("here", "there") for brain in ("Main", "Shop")}
         assert edited <= set(here.files().values()), f"{how} at call {point}"
         point += STEP

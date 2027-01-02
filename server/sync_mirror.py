@@ -58,8 +58,8 @@ def go_back(mirror, commit: Optional[str]) -> bool:
 
 def _try_back(mirror, commit: Optional[str]) -> subprocess.CompletedProcess:
     if commit:
-        # First git looks which files are as it left them. In a mirror that was copied it would write all of them again, and
-        # their times would say nothing any more (sync_brake.Snapshot). Its return code only says whether any is different.
+        # git looks which files are as it left them. In a mirror that was copied it would write all of them again, and their
+        # times would say nothing any more (Step.times).
         _git(mirror, "update-index", "-q", "--refresh")
         steps = [("reset", "--hard", commit), ("clean", "-ffdq")]
     else:

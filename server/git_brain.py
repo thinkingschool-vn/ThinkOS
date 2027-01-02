@@ -1440,8 +1440,8 @@ def _sync_brains_locked(brains_dir: str, mirror_dir: str, repo_url: str, token: 
     guard = sync_brake.Guard(mirror_dir, step.waiting, answers, lambda path: not _backup_skip(path, sync_images),
                              lambda name, files: _is_marked_deleted(name, files, brains_dir, mirror_dir, protected_names),
                              lambda name: name in step.marked
-                             and sync_brake.is_marked_otherwise(mirror_dir, brains_dir, name, step.commit),
-                             step.settled)
+                             and sync_brake.is_marked_otherwise(mirror_dir, brains_dir, name, step.mark),
+                             sync_step.has_times(mirror_dir, step))
     guard.before_snapshot()
     not_copied: List[str] = []
     # Empty brains are a new machine, or one that lost them: then the mirror knows what there was, and sync_brake.py asks.
@@ -1475,7 +1475,7 @@ def _sync_brains_locked(brains_dir: str, mirror_dir: str, repo_url: str, token: 
     coming = _git_lines_z(mirror_dir, "ls-tree", "--name-only", "-z", pre_head) if pre_head and rep["restored"] else ()
     agreed = (pre_head, tuple(coming)) if step.commit else (None, step.refill)
     now = sync_step.Step(*agreed, images=step.images and sync_images, arrived=step.arrived, waiting=step.waiting,
-                         marked=step.marked)
+                         marked=step.marked, mark=step.mark, times=step.times)
     sync_step.write(mirror_dir, now)
     au = _auth_url(repo_url, token)
 

@@ -42,7 +42,7 @@ MANY = 100              # asked about in a brain of any size
 SOME, SHARE = 10, 5     # from ten files on when they are a fifth of the brain
 FEW = 3                 # a small brain: more than three, and more than half
 SAME = 90               # percent of the content, from which on a file counts as moved
-SAME_TIME = 2_100_000_000           # nanoseconds. Some disks keep two seconds
+COARSE, FAR = 10_000_000, 2_100_000_000     # nanoseconds: some disks keep no finer time than that, FAT only two seconds
 SAMPLE = 5
 REFS = "refs/thinkos/waiting/"      # so that git keeps the trees
 MARK = ".thinkos-synced.tmp"        # in each brain. No version of ThinkOS sends a .tmp
@@ -85,13 +85,9 @@ def without(files: dict, names) -> dict:
 
 
 def knows_past(mirror, waiting: dict) -> bool:
-    """Whether the tree that was remembered is still there."""
-    try:
-        if waiting:
-            sync_merge.tree(mirror, waiting["old"])
-        return True
-    except RuntimeError:
-        return False
+    """Whether the tree that was remembered is still there. Asked twice before the answer is no: that ends the waiting."""
+    look = ("cat-file", "-e", waiting["old"] + "^{tree}") if waiting else ()
+    return not look or any(git_brain._git(str(mirror), *look).returncode == 0 for _ in range(2))
 
 
 def mark(mirror, brains, names, before) -> tuple:
@@ -108,7 +104,7 @@ def mark(mirror, brains, names, before) -> tuple:
     return tuple(sorted(out))
 
 
-def is_marked_otherwise(mirror, brains, name: str, commit: Optional[str]) -> bool:
+def is_marked_otherwise(mirror, brains, name: str, mark: Optional[str]) -> bool:
     """The brain has no MARK, or that of an earlier sync, like a copy that was put back. A later one is of a sync that was cut
     off."""
     try:
@@ -117,9 +113,16 @@ def is_marked_otherwise(mirror, brains, name: str, commit: Optional[str]) -> boo
         return True
     except (OSError, ValueError):
         return False
-    if not commit or not found or found == commit:
+    if not mark or not found or found == mark:
         return False
-    return git_brain._git(str(mirror), "merge-base", "--is-ancestor", found, commit).returncode == 0
+    return git_brain._git(str(mirror), "merge-base", "--is-ancestor", found, mark).returncode == 0
+
+
+def same_time(one: int, other: int) -> bool:
+    """Of a file and its copy, which can be on a disk that keeps the time less exactly."""
+    if one // 100 == other // 100:          # Windows
+        return True
+    return abs(one - other) < FAR and not (one % COARSE and other % COARSE)
 
 
 class Snapshot:
@@ -132,12 +135,12 @@ class Snapshot:
         self.pruned: dict = {}          # {path: time} of the files that are gone
 
     def compared(self, rel: str, before, now) -> None:
-        name, later = brain_of(rel), now.st_mtime_ns - before.st_mtime_ns
+        name, is_same = brain_of(rel), same_time(before.st_mtime_ns, now.st_mtime_ns)
         if not self._has_times or is_skill_of_the_app(rel):     # the app copies these with their times, which are old
             return
         self.there_before[name] += 1
-        self.untouched[name] += before.st_size == now.st_size and abs(later) < SAME_TIME
-        if later <= -SAME_TIME:
+        self.untouched[name] += before.st_size == now.st_size and is_same
+        if not is_same and now.st_mtime_ns < before.st_mtime_ns:
             self.stale.add(rel)
 
     def gone(self, rel: str, before) -> None:
@@ -159,7 +162,7 @@ class Lost(NamedTuple):
 class Guard:
     """One sync. `waiting`: what sync_step.py remembers. `answers`: {brain: {"id", "delete"}} of the owner.
     `in_scope`: whether this machine syncs a path. `is_meant`: whether a brain is deleted by its marker in these files.
-    `is_marked_otherwise`: of the folder of a brain, see above. `has_times`: see Step.settled."""
+    `is_marked_otherwise`: of the folder of a brain, see above. `has_times`: see Step.times."""
 
     def __init__(self, mirror, waiting: dict, answers: Optional[dict], in_scope: Callable[[str], bool],
                  is_meant: Callable[[str, dict], bool], is_marked_otherwise: Callable[[str], bool],
@@ -242,7 +245,7 @@ class Guard:
                     at = (Path(self._mirror) / to).stat().st_mtime_ns
                 except OSError:
                     continue
-                carried += abs(at - self.snapshot.pruned[path]) < SAME_TIME
+                carried += same_time(at, self.snapshot.pruned[path])
         return carried * 2 > len(gone)
 
     def _is_suspect(self, name: str, gone: dict, sides) -> bool:

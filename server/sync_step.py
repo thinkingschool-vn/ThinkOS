@@ -22,9 +22,10 @@ look like edits made here.
 as the remote does, and the brains here were left alone. `apart`: the same of the commit in `coming`. Meanwhile the file says
 "commit": null and has the commit in "agreed". An older version knows nothing of brains that wait; it then begins anew from
 the last commit it sent, which loses no file, instead of taking what is missing for deleted.
-`settled`: the last sync came to its end, so the files of the mirror have the times of those in the brains. git gives others
-to what it takes back.
+`times`: {path: time} of some files of the mirror at the end of the last sync. While they have them, the others have the
+times of the files in the brains too. git gives new ones to what it has to write again.
 `marked`: the brains with a mark in their folder, which tells it from one that was made again (sync_brake.py).
+`mark`: what stands in them, the commit of the last sync that came to its end. `commit` moves on before that.
 `images`: the images of the mirror are in the brains too. Without it a switch turned on just now would read them as deleted.
 """
 from __future__ import annotations
@@ -50,6 +51,7 @@ from sync_mirror import Stopped, head
 NAME = "thinkos-in-step.json"
 SENT = ".sent"          # beside the mirror, which can be lost: the last commit that the remote took from here
 TEMP_PREFIX, TEMP_SUFFIX = ".javis-sync-", ".tmp"       # .tmp is left out of the backup
+TIMES = 40              # how many files `Step.times` has
 LOCK_WAIT_S = 60        # a git process that outlived its server may still hold a lock this long
 
 
@@ -63,7 +65,8 @@ class Step(NamedTuple):
     waiting: dict = {}
     apart: tuple = ()
     marked: tuple = ()
-    settled: bool = False
+    times: dict = {}
+    mark: Optional[str] = None
 
 
 def _file(mirror) -> Path:
@@ -87,7 +90,7 @@ def read(mirror) -> Optional[Step]:
                 and all(len(had) == 3 for had in arrived.values()):
             return Step(ids[0], tuple(data["refill"]), data["images"] is True, ids[1], ids[2], arrived, waiting, apart,
                         tuple(data.get("marked") or ()),
-                        bool(data.get("settled", ids[1] is None)))
+                        dict(data.get("times") or {}), data.get("mark"))
     except (FileNotFoundError, ValueError, TypeError, KeyError, AttributeError):
         pass
     return None
@@ -111,7 +114,14 @@ def in_place(mirror, images: bool, waiting: Optional[dict] = None, marked: tuple
     """Every file of the mirror's HEAD is in the brains, or the owner has changed it since. Except for brains that wait."""
     commit = head(mirror)
     if commit:
-        write(mirror, Step(commit, (), images, waiting=waiting or {}, marked=marked, settled=True))
+        paths = sorted(sync_merge.tree(mirror, commit))
+        times = {path: _time(Path(mirror) / path) for path in paths[::len(paths) // TIMES + 1]}
+        write(mirror, Step(commit, (), images, waiting=waiting or {}, marked=marked, mark=commit, times=times))
+
+
+def has_times(mirror, step: Step) -> bool:
+    same = sum(1 for path, at in step.times.items() if at and _time(Path(mirror) / path) == at)
+    return same * 2 > len(step.times)
 
 
 def _sent_file(mirror) -> Path:
@@ -149,7 +159,7 @@ def recover(mirror, brains) -> Step:
     if not sync_brake.knows_past(mirror, step.waiting):        # then it takes back what is missing, like any mirror made anew
         sync_mirror.start_anew(mirror)
         step = Step(None)
-    write(mirror, step._replace(settled=False))
+    write(mirror, step)
     return step
 
 
