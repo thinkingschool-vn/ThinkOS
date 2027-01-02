@@ -10,7 +10,7 @@ VERSION = HERE.parents[2] / "VERSION"       # of the app: its own files are kept
 JS, CSS = "text/javascript", "text/css"
 FILES = {"page.css": CSS, **{name: JS for name in (
     "page.js", "page-theme.js", "page-words.js", "page-ui.js", "page-people.js", "page-invite.js", "page-rights.js",
-    "page-teams.js", "page-setup.js", "page-leave.js", "page-app.js")}}
+    "page-teams.js", "page-activity.js", "page-setup.js", "page-leave.js", "page-app.js")}}
 EVERYONE_FILE = "ai.js"     # drawn on the Models page of the dashboard (dashboard/ai-share-slot.js), for everybody with a record
 # Scripts and styles from this server only. The dashboard shows the page in a frame of its own site, nobody else may.
 POLICY = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; "

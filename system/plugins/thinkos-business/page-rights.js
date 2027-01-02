@@ -11,7 +11,8 @@
     return kind === "team" ? P.S.state.teams[id] : P.S.state.people.find(function (p) { return p.id === id; });
   }
 
-  function openRights(kind, id) {
+  // `at` "limit": opened for the limit, so the focus goes there.
+  function openRights(kind, id, at) {
     var place = placeOf(kind, id);
     var form = { kind: kind, id: id, place: place, rev: P.S.state.rev, base: P.draftOf(place.grants, place.spend_usd), yes: {} };
     form.draft = Object.assign({}, form.base);
@@ -28,6 +29,7 @@
         return false;
       },
     });
+    if (at === "limit") form.limitPart.querySelector("input:checked").focus();
   }
 
   function set(form, key, value) {
@@ -52,7 +54,7 @@
           return P.check(P.CHANNELS[c], !!form.draft["channel:" + c], function (on) { set(form, "channel:" + c, on || undefined); }, anywayText(form, "channel:" + c));
         })),
       ]),
-      section(w("limit"), P.limitField(form.draft.limit, form.limitText, form.kind === "team" ? w("limit_next_team") : w("limit_next_person"),
+      form.limitPart = section(w("limit"), P.limitField(form.draft.limit, form.limitText, form.kind === "team" ? w("limit_next_team") : w("limit_next_person"),
         function (value, text) { set(form, "limit", value); form.limitText = text; }, function (f) { form.limitField = f; }, form.given.limit ? w("limit_anyway", { given: form.given.limit }) : "")),
     ];
   }

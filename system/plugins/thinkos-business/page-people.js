@@ -132,6 +132,7 @@
       owner ? el("div", { class: "st-actions" },
         P.button(w("edit_info"), "", function () { P.openInfo(person); }, { "data-k": "info" }),
         P.button(w("edit_rights"), "", function () { P.openRights("person", person.id); }, { "data-k": "rights" })) : null,
+      P.activity.person(id),
       el("h3", {}, w("rights")),
       rows.length ? rightsTable(rows, true) : P.empty(w("rights_none")),
       !owner && person.elsewhere ? el("p", { class: "st-hint" }, w("elsewhere")) : null,
