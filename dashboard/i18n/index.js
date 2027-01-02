@@ -41,6 +41,8 @@
   var _da_chon = false;   // true = ngôn ngữ do người dùng chọn, không phải đoán từ trình duyệt
   var _luot = 0;          // init() gọi chồng nhau thì chỉ lượt MỚI NHẤT được ghi kết quả
   var _cache = {};        // mã -> Promise<từ điển | null>, để dò trình duyệt không tải hai lần
+  var _han = 12000;       // ms the base dictionary may take
+  var _chon;              // the language last asked for, used by a retry
   var _batDau = Date.now();
   var _hoiHen = 0;        // hẹn giờ thử lại khi từ điển gốc không về (xem _choMayChu)
   var KHOA_HOI_SUC = "javis.i18n_reload_at";
@@ -80,7 +82,9 @@
       var order = [_lang, DU_PHONG, GOC];
       for (var i = 0; val == null && i < order.length; i++) val = (_plugin[order[i]] || {})[k];
     }
-    if (val == null) return k;   // chỉ tới đây khi CẢ vi.json cũng thiếu key - đó là lỗi thật
+    // Before the first answer: nothing, so what is drawn at start-up stays blank until "javis:i18n" (2027-01-02). After
+    // it: the key, also for a dictionary that could not be read or has no such word.
+    if (val == null) return _san_sang ? k : "";
     return String(val).replace(/\{(\w+)\}/g, function (m, ten) {
       return (bien && bien[ten] != null) ? String(bien[ten]) : m;
     });
@@ -134,9 +138,14 @@
     // nên thiếu nó là trình duyệt cache theo heuristic và giữ từ điển CŨ qua cả bản cập nhật -
     // code mới gọi khoá mới, từ điển cũ không có, cả trang in nguyên mã khoá kiểu
     // `models.st_connected` (khách báo 2026-08-30, bản 0.52.1).
-    var p = fetch("/static/i18n/" + ma + ".json", { cache: "no-cache" })
+    // The base dictionary counts as failed after _han (longer each time, for a slow line) and is asked for again
+    // (_choMayChu). Nothing asks again for another one: it may come late.
+    var stop = ma === GOC && typeof AbortController === "function" ? new AbortController() : null;
+    var hen = stop && setTimeout(function () { _han = Math.min(_han * 2, 48000); stop.abort(); }, _han);
+    var p = fetch("/static/i18n/" + ma + ".json", { cache: "no-cache", signal: stop ? stop.signal : undefined })
       .then(function (r) { return r.ok ? r.json() : null; })
-      .catch(function () { return null; });
+      .catch(function () { return null; })
+      .then(function (d) { clearTimeout(hen); return d; });
     // Hỏng thì bỏ khỏi cache: lần sau (mạng đã về) còn được thử lại.
     _cache[ma] = p.then(function (d) { if (!d) delete _cache[ma]; return d; });
     return _cache[ma];
@@ -171,6 +180,13 @@
     return thu(0);
   }
 
+  function _memberLang() {
+    try {
+      var page = JSON.parse(document.getElementById("javis-fresh").textContent);
+      return page.member === true && /^[a-z]{2,3}$/.test(page.me_lang) ? page.me_lang : "";
+    } catch (e) { return ""; }
+  }
+
   /* Nạp từ điển. Gọi MỘT lần lúc khởi động, TRƯỚC khi vẽ.
    *
    * Luôn nạp `vi` kể cả khi đang chọn ngôn ngữ khác: nó là lưới an toàn của luật suy biến, và
@@ -178,11 +194,17 @@
    * khi đang chọn một thứ tiếng thứ ba (nấc suy biến giữa). */
   function init(ma) {
     var luot = ++_luot;
+    _chon = ma;
     var luu = ma || _doc_luu();
     _da_chon = !!luu;
     var chon = luu ? Promise.resolve(luu) : _doan_tu_trinh_duyet();
     return chon.then(function (lang) {
-      var cho = [_tai(GOC), lang !== GOC ? _tai(DU_PHONG) : Promise.resolve({})];
+      var goc = _tai(GOC).then(function (d) {
+        // Từ điển gốc rỗng = không tải được (vi.json không bao giờ rỗng): hỏi lại ngay, không chờ thứ tiếng kia.
+        if (luot === _luot && !Object.keys(d).length) _choMayChu(0);
+        return d;
+      });
+      var cho = [goc, lang !== GOC ? _tai(DU_PHONG) : Promise.resolve({})];
       if (lang !== GOC && lang !== DU_PHONG) cho.push(_thu(lang));   // null = no such dictionary
       return Promise.all(cho).then(function (kq) { return [lang, kq]; });
     }).then(function (x) {
@@ -192,8 +214,6 @@
       // server English too, instead of a page tagged "de" with English text. The saved choice is left alone, so a
       // dictionary that only failed to load this time comes back on the next load.
       if (lang !== GOC && lang !== DU_PHONG && !kq[2]) lang = DU_PHONG;
-      // Từ điển gốc rỗng = không tải được (vi.json không bao giờ rỗng): chờ máy chủ rồi hồi lại, xem _choMayChu.
-      if (!kq[0] || !Object.keys(kq[0]).length) _choMayChu(ma, 0);
       _lang = lang;
       _goc = kq[0] || {};
       _en = kq[1] || {};
@@ -216,14 +236,12 @@
     });
   }
 
-  /* 0.415.0: từ điển GỐC không về được (khách báo 30/10/2026, iPhone). Bấm cập nhật xong trang tải lại đúng lúc
-   * máy chủ (hay đường hầm Cloudflare trước nó) còn đang khởi động: vi.json, /version, /settings đều nhận về trang lỗi
-   * HTML thay vì JSON. Cả màn hình in mã khoá (`nav.group.bo_nao`), phiên bản kẹt ở số dự phòng v0.4.3, và Safari báo
-   * "The string did not match the expected pattern" (câu của nó khi JSON.parse gặp HTML). Không gì thử lại nên trang kẹt
-   * như vậy mãi, kể cả khi máy chủ đã lên. Giờ thử lại vi.json (1, 2, 4, 8 giây rồi đều 8 giây); về được thì:
-   * - trang vừa mở (dưới 2 phút) và ô chat còn trống: TẢI LẠI một lần, vì mọi dữ liệu khác lúc mở trang cũng đã hỏng;
-   * - còn lại (người dùng đang gõ dở): chỉ nạp lại từ điển và vẽ lại chữ, không cướp trang của họ.
-   * Mốc tải lại lưu trong sessionStorage nên không bao giờ thành vòng tải lại liên tục. */
+  /* The base dictionary did not come: the page was reloaded after an update while the server (or the tunnel before it)
+   * was still starting, and every screen showed keys for good. Asked again after 1, 2, 4, then every 8 seconds. Once it
+   * is there:
+   * - a page opened under 2 minutes ago with an empty chat box RELOADS once: its other first reads failed too;
+   * - any other only takes the words and redraws, so nothing being typed is lost.
+   * The time of the reload is kept in sessionStorage, so it never becomes a loop. */
   function _nenTaiLai() {
     if (Date.now() - _batDau > 120000) return false;
     try {
@@ -235,14 +253,14 @@
     } catch (e) { return false; }
     return true;
   }
-  function _choMayChu(ma, lan) {
+  function _choMayChu(lan) {
     if (_hoiHen) return;
     _hoiHen = setTimeout(function () {
       _hoiHen = 0;
       _thu(GOC).then(function (d) {
-        if (!d) { _choMayChu(ma, lan + 1); return; }
+        if (!d) { _choMayChu(lan + 1); return; }
         if (_nenTaiLai()) { location.reload(); return; }
-        init(ma);
+        init(_chon);
       });
     }, Math.min(1000 * Math.pow(2, lan), 8000));
   }
@@ -250,6 +268,7 @@
   function setLang(ma) {
     if (!ma) return Promise.resolve(_lang);
     _ghi_luu(ma);
+    _chon = ma;
     // Chọn ĐÚNG ngôn ngữ đang đoán theo trình duyệt vẫn là một lựa chọn: ghi lại để lần sau
     // không đoán nữa, nhưng khỏi tải lại từ điển.
     if (ma === _lang && _san_sang) { _da_chon = true; return Promise.resolve(_lang); }
@@ -273,7 +292,7 @@
     }
     if (!khoa) return goc;
     var v = t(khoa);
-    return v === khoa ? goc : v;
+    return !v || v === khoa ? goc : v;
   }
 
   /* Add a plugin's words: {language: {"plugin.<slug>.<key>": text}}. Keys outside "plugin." are ignored. */
@@ -313,5 +332,7 @@
   // Nạp NGAY, không chờ ai gọi. Script này đứng đầu danh sách trong index.html nên nó khởi
   // động sớm nhất có thể; các script sau vẫn chạy ngay (fetch là bất đồng bộ) và tự vẽ lại
   // khi nghe "javis:i18n".
-  init();
+  // A member's page carries the language of that account (main.py _page_language): this browser's saved language is the
+  // owner's on a shared device, and asking /me/prefs later raced this first init and lost. Applied, never saved here.
+  init(_memberLang());
 })();

@@ -47,6 +47,7 @@
 
   function pushStep() {
     if (step || !phone()) return;
+    if (!skip && root.history.state && root.history.state.jvmp) { step = true; return; }   // left by a reload: taken over
     try { root.history.pushState({ jvmp: 1 }, ""); step = true; } catch (e) { /* no history: Back leaves as before */ }
   }
   function dropStep() {

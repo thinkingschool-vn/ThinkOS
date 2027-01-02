@@ -356,16 +356,17 @@ Javis खोलिए और setup wizard आपको आपके browser क�
 
 ## 📖 Javis का इस्तेमाल
 
-बाईं rail pages को **6 groups** में बाँटती है। हर page की guide [docs/en/](../../../docs/en/README.md) में है।
+बाईं rail pages को **7 groups** में बाँटती है। हर page की guide [docs/en/](../../../docs/en/README.md) में है।
 
 | Group | Pages | Guides |
 |---|---|---|
-| **Brain** | Graph, Chat, Files, Self-learning | [Chat and voice](../../../docs/en/02-chat-and-voice.md) · [Knowledge graph](../../../docs/en/03-knowledge-graph.md) · [Sessions](../../../docs/en/04-sessions.md) · [File manager](../../../docs/en/05-file-manager.md) · [Self-learning](../../../docs/en/22-self-learning.md) |
-| **Code** | Terminal, Coding | [Code terminal](../../../docs/en/27-code-terminal.md) |
-| **Capabilities** | Partners (agents और workflows), Chatbot, Skills, Plugins | [Agents and workflows](../../../docs/en/07-agents-and-workflows.md) · [Chatbots](../../../docs/en/25-chatbots.md) · [Customer conversations](../../../docs/en/28-customer-conversations.md) · [Skills](../../../docs/en/06-skills.md) · [Plugins](../../../docs/en/20-plugins.md) |
-| **Work** | Tasks, Scheduled | [Tasks (Kanban)](../../../docs/en/21-kanban-work.md) · [Recurring jobs and reminders](../../../docs/en/08-recurring-jobs.md) |
-| **Connections** | Apps, Javis Store, Channels, Models | [Connections and business data](../../../docs/en/09-connections-and-business-data.md) · [Telegram](../../../docs/en/11-telegram.md) · [Zalo](../../../docs/en/12-zalo-agent-mcp.md) · [Models and engines](../../../docs/en/10-models-and-engines.md) |
-| **System** | Settings, Share links, Account | [Getting started](../../../docs/en/01-getting-started.md) · [Security and accounts](../../../docs/en/14-security-and-accounts.md) · [Usage and cost](../../../docs/en/23-usage-and-cost.md) · [Javis CLI](../../../docs/en/24-cli.md) |
+| **Today** | Today | [Getting started](../../../docs/en/01-getting-started.md) |
+| **Chat** | Chat | [Chat and voice](../../../docs/en/02-chat-and-voice.md) · [Sessions](../../../docs/en/04-sessions.md) |
+| **Work** | Tasks | [Tasks (Kanban)](../../../docs/en/21-kanban-work.md) · [Recurring jobs and reminders](../../../docs/en/08-recurring-jobs.md) |
+| **Customers** | Chatbot | [Chatbots](../../../docs/en/25-chatbots.md) · [Customer conversations](../../../docs/en/28-customer-conversations.md) |
+| **AI team** | Partners, Teams, Workflows, Skills, Plugins | [Agents and workflows](../../../docs/en/07-agents-and-workflows.md) · [Skills](../../../docs/en/06-skills.md) · [Plugins](../../../docs/en/20-plugins.md) |
+| **Knowledge** | Files, Neurons, Self-learning, Sharing | [File manager](../../../docs/en/05-file-manager.md) · [Knowledge graph](../../../docs/en/03-knowledge-graph.md) · [Self-learning](../../../docs/en/22-self-learning.md) |
+| **Settings** | General, AI, Apps, Admin channels, Store, Account, Advanced | [Models and engines](../../../docs/en/10-models-and-engines.md) · [Connections and business data](../../../docs/en/09-connections-and-business-data.md) · [Telegram](../../../docs/en/11-telegram.md) · [Zalo](../../../docs/en/12-zalo-agent-mcp.md) · [Security and accounts](../../../docs/en/14-security-and-accounts.md) · [Usage and cost](../../../docs/en/23-usage-and-cost.md) · [Code terminal](../../../docs/en/27-code-terminal.md) · [Javis CLI](../../../docs/en/24-cli.md) |
 
 और भी: [Second Brain: memory, Wiki and INGEST](../../../docs/en/13-second-brain.md) · [GitHub backup](../../../docs/en/18-github-backup.md) · [Tasks and Dataview in notes](../../../docs/en/19-tasks-and-dataview.md) · [Branding and custom domains](../../../docs/en/15-branding-and-domains.md) · [Troubleshooting](../../../docs/en/17-troubleshooting.md)
 
@@ -374,7 +375,7 @@ Javis खोलिए और setup wizard आपको आपके browser क�
 - **आंकड़े पूछिए:** *"आज का revenue कल की तुलना में कैसा है?"* Javis सही connection को call करता है और असली आंकड़ों के साथ सुझाव भी देता है।
 - **ज्ञान पचाइए:** कोई file या note डाल दीजिए। Javis उसका सार निकालता है, insight निकालता है, उसे Wiki में लिखता है और tasks सुझाता है।
 - **Background काम सौंपिए:** **Tasks** → **+ Assign goal** → *"इस हफ़्ते की sales का सार निकालो, धीमे बिकने वाला stock ढूँढो, उसे आगे बढ़ाने के लिए तीन captions का draft बनाओ"*। AI उसका spec बनाता है, उसे चलाता है और नतीजे वापस भेजता है।
-- **कुछ schedule कीजिए:** *"हर कार्यदिवस सुबह 8:30 बजे मुझे ads budget चेक करने की याद दिलाना"*, chat में या **Scheduled** page पर।
+- **कुछ schedule कीजिए:** *"हर कार्यदिवस सुबह 8:30 बजे मुझे ads budget चेक करने की याद दिलाना"*, chat में या **Work > Recurring** page पर।
 - **अपनी आवाज़ का इस्तेमाल कीजिए:** mic दबाइए (या hands-free चालू कीजिए), बोलिए, और Javis बोलकर जवाब देता है।
 
 <div align="center">

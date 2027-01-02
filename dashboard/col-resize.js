@@ -63,7 +63,7 @@
     h.setAttribute("aria-orientation", "vertical");
     h.tabIndex = 0;
     // The graph page adds its handles before the dictionary is in: i18n/index.js writes the words when it comes.
-    var word = function (attr, data, key) { h.setAttribute(data, key); if (t(key) !== key) h.setAttribute(attr, t(key)); };
+    var word = function (attr, data, key) { h.setAttribute(data, key); if (t(key) && t(key) !== key) h.setAttribute(attr, t(key)); };
     word("aria-label", "data-i18n-aria", o.label || "common.resize_col");
     word("title", "data-i18n-title", "common.resize_hint");
     col.appendChild(h);

@@ -160,12 +160,13 @@
     e.preventDefault();
   }
 
-  // A layer that holds the screen: a <dialog>, or anything fixed over all of it (setup, the forced new password, a long
-  // paste, a dimmed sheet). Found by what is at the corners and the middle, so a new dialog needs no entry anywhere.
+  // A layer that holds the screen: a <dialog>, anything that says it is modal and is in the middle of the screen or in a
+  // corner, or anything fixed over all of it (setup, the forced new password, a long paste, a dimmed sheet). Found by what is at the corners and the middle, so a new dialog needs no entry anywhere.
   function blocked() {
     if (document.querySelector("dialog[open]")) return true;
     var w = window.innerWidth, h = window.innerHeight;   // whole numbers: display scaling can round them past the layer
     var holds = function (el) {
+      if (el.getAttribute("aria-modal") === "true") return true;
       var r = el.getBoundingClientRect();
       return r.left <= 1 && r.top <= 1 && r.right >= w - 1 && r.bottom >= h - 1 && window.getComputedStyle(el).position === "fixed";
     };

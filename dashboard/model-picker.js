@@ -165,6 +165,8 @@
       return;
     }
     pendingPin = null; pendingEff = null;
+    // No row on the server yet: what its first message claimed (claimPending) is all there is to know.
+    if (!pinWrites.has(sid) && window.JavisSessions?.unsaved?.()) return;
     try {
       if (pinWrites.has(sid)) await pinWrites.get(sid);
       if (revision !== pinRevision || sid !== curSid()) return;
@@ -279,7 +281,7 @@
     // The AI warning's signal, for the model this chat shows: a red dot with words in place of the name.
     const health = window.JavisAiHealth;
     const down = !!health && health.down() && health.provider() === shown().provider
-      && window.t("cs.ai_not_connected") !== "cs.ai_not_connected";
+      && !["", "cs.ai_not_connected"].includes(window.t("cs.ai_not_connected"));
     if (mt) {
       // 0.180.0 (owner): the chip shows the model name only, like "Opus 5.5" in the Claude app. The provider moves to
       // the tooltip; the pin state shows as an icon (below).

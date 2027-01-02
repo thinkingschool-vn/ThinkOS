@@ -72,8 +72,8 @@
             P.openTeam(x.id, who.id);
           } });
         });
+        P.go({ tab: "people", id: who.id });         // first: on a phone Back closes what was opened last
         showLink(who.name, r, false, notRun);
-        P.go({ tab: "people", id: who.id });
         return P.reload();
       });
     });

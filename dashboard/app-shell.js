@@ -9,6 +9,7 @@
   var KIND = "javis_ws_loai";            // workspace.js: "agent" or "workflow"
   var FLOW = "workspace:workflow";
   var BARE = ["today", "chat"];          // sections with no header
+  var PANEL = { sectionHead: "cviewBody", homeHead: "hudCenter" };   // what the tabs of each header lead to
 
   var host = null;      // console.js: {env(): the options of nav-map build(), nav: the Alpine store}
   var actions = {};     // page id -> {html, run}: its main button, for as long as the page is open
@@ -81,7 +82,7 @@
     if (s.tabs.length > 1) {
       html += UK.tabs(s.tabs.map(function (tab) {
         return { id: tab.id, label: word(tab), locked: tab.locked, dot: tabUnread(nav, tab.id) };
-      }), at.tab, "data-tab");
+      }), at.tab, "data-tab", PANEL[nav.active === "home" ? "homeHead" : "sectionHead"], s.label);
     }
     if (M.ADVANCED.indexOf(nav.active) < 0) return html;
     return html + '<div class="sec-trail"><button type="button" class="uk-btn uk-btn-txt" data-back>' + window.ic("chevron-left") +
@@ -108,9 +109,16 @@
     document.getElementById(where === "homeHead" ? "sectionHead" : "homeHead").innerHTML = "";
     var el = document.getElementById(where);
     el.innerHTML = html;
+    // What the tabs lead to is a tabpanel named after the open tab, for as long as there are tabs.
+    Object.keys(PANEL).forEach(function (head) {
+      var panel = document.getElementById(PANEL[head]), tab = head === where && el.querySelector('[role="tab"][aria-selected="true"]');
+      if (!panel) return;
+      if (tab) { panel.setAttribute("role", "tabpanel"); panel.setAttribute("aria-labelledby", tab.id); }
+      else { panel.removeAttribute("role"); panel.removeAttribute("aria-labelledby"); }
+    });
     window.Alpine.nextTick(function () {
       UK.revealTab(el);
-      var to = back && el.querySelector(back);
+      var to = back && (el.querySelector(back) || el.querySelector('[aria-selected="true"]'));
       if (to) to.focus({ preventScroll: true });
     });
   }
@@ -289,10 +297,10 @@
   function userMenu() { return document.getElementById("userMenu"); }
   function drawUser() {
     var A = window.JavisAccount, name = (A && A.username && A.username()) || window.t("um.you"), photo = A && A.avatar ? A.avatar() : "";
-    var spoken = name + (me.unread ? ", " + window.t("um.unread", { count: me.unread }) : "");
+    var spoken = [name, me.unread ? window.t("um.unread", { count: me.unread }) : ""].filter(Boolean).join(", ");
     Array.prototype.forEach.call(document.querySelectorAll("[data-user]"), function (b) {
       var words = b.querySelector(".user-name");
-      b.querySelector(".user-av").innerHTML = photo ? '<img src="' + esc(photo) + '" alt="">' : esc(Array.from(name)[0].toUpperCase());
+      b.querySelector(".user-av").innerHTML = photo ? '<img src="' + esc(photo) + '" alt="">' : esc((Array.from(name)[0] || "").toUpperCase());
       if (words) words.innerHTML = "<b>" + esc(name) + "</b><small>" + esc(window.t(A && A.member() ? "um.member" : "um.owner")) + "</small>";
       b.setAttribute("aria-label", spoken);
       b.title = spoken;

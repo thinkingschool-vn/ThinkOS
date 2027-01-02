@@ -139,6 +139,27 @@
   // ---- dialogs ----
 
   // A modal dialog. The browser keeps the focus inside, gives it back at the end, and makes Escape ask to close.
+  // On a phone Back closes what is open here, one thing at a time, through the dashboard around this page (app-shell.js):
+  // the entries of a frame that is taken away would stay behind and do nothing. Gives what to call when the thing closes by
+  // itself, or null when nobody takes Back: a tab of its own, a page that may not look at the one around it, a computer.
+  var outs = [];
+  function backCloses(close) {
+    var out, shell;
+    try {
+      shell = root.parent !== root && root.parent.matchMedia("(max-width: 860px)").matches && root.parent.JavisShell;
+      if (!shell || typeof shell.backCloses !== "function") return null;
+      out = shell.backCloses(close);
+    } catch (e) { return null; }
+    function done() {
+      var i = outs.indexOf(done);
+      if (i >= 0) { outs.splice(i, 1); out(); }
+    }
+    outs.push(done);
+    return done;
+  }
+  // The dashboard opened another page. `persisted`: the browser put both aside and may bring them back as they are.
+  root.addEventListener("pagehide", function (e) { if (!e.persisted) outs.slice().forEach(function (done) { done(); }); });
+
   // opts: title, body (nodes), action {label, kind, run(dialog)}, cancel (label), wide, onClose(), mayClose().
   // run returns a promise: true closes the dialog, a function is called once the press is over, anything else leaves it
   // open. While it runs nothing closes it.
@@ -147,7 +168,7 @@
     if (old) old.click();           // words about the action before this one
     var title = el("h2", { id: newId(), tabindex: "-1" }, opts.title), says = el("div", { class: "st-dlg-says" });
     var body = el("div", { class: "st-dlg-body" }, opts.body), foot = el("div", { class: "st-dlg-foot" });
-    var busy = false, go = null, focused = null, from = document.activeElement && document.activeElement.getAttribute("data-k");
+    var busy = false, go = null, focused = null, out = null, from = document.activeElement && document.activeElement.getAttribute("data-k");
     var close = iconButton("x", w("close"), ask);
     var form = el("form", { novalidate: true, on: { submit: function (e) { e.preventDefault(); act(); } } },
       el("header", { class: "st-dlg-head" }, title, close), body, says, foot);
@@ -164,7 +185,18 @@
     var me = { node: node, close: shut, say: say, foot: setFoot, body: function () { fill.apply(null, [body].concat(Array.prototype.slice.call(arguments))); },
       title: function (text) { title.textContent = text; }, act: act, busy: function () { return busy; } };
 
-    function shut() { if (node.open) node.close(); }
+    function shut() {
+      if (!node.open) return;
+      node.close();
+      if (out) out();
+    }
+    // Back has used up its entry. Still open (at work, or something typed would be lost): the next Back asks again. Not
+    // at once, the dashboard is still going through what this Back closes.
+    function byBack() {
+      if (out) out();
+      ask();
+      if (node.open) setTimeout(function () { if (node.open) out = backCloses(byBack); }, 0);
+    }
     function ask() { if (!busy && (!opts.mayClose || opts.mayClose(me))) shut(); }
     function say(content) {
       fill(says, typeof content === "string" && content ? note("error", content) : content);
@@ -199,6 +231,7 @@
     setFoot(opts.action, opts.cancel);
     document.body.append(node);
     node.showModal();
+    out = backCloses(byBack);
     (body.querySelector("[autofocus]") || title).focus();
     return me;
   }
@@ -225,5 +258,5 @@
 
   Object.assign(P, { lang: lang, locale: locale, w: w, el: el, fill: fill, icon: icon, button: button, iconButton: iconButton,
     note: note, loading: loading, failed: failed, empty: empty, toast: toast, dateTime: dateTime, field: field, input: input,
-    choice: choice, radios: radios, check: check, dialog: dialog, request: request, get: get, post: post });
+    choice: choice, radios: radios, check: check, dialog: dialog, backCloses: backCloses, request: request, get: get, post: post });
 })(window);

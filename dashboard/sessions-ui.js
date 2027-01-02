@@ -520,6 +520,7 @@
     // Chưa có phiên = khung chat trống. Tin sau sẽ được JavisProjects.claim() gắn vào đúng
     // project đang lọc, nên chip báo trước điều đó là đúng chứ không phải đoán.
     if (!sid) return locThat;
+    if (window.JavisSessions?.unsaved?.()) return locThat;   // the server has no row for it yet
     if (phienProj.sid === sid) return phienProj.pid;
     var pid = "", title = "", archived = false;
     try {
@@ -530,7 +531,7 @@
         title = (d && d.title) || "";
         archived = !!(d && d.archived);
       } else {
-        // 404 = id đã mint ở client nhưng chưa gửi tin nào, hàng trong DB chưa tồn tại.
+        // 404: the chat is not (or no longer) in the DB.
         pid = locThat;
       }
     } catch (e) { return locThat; }   // mạng hỏng: đừng ghi cache một câu trả lời sai
