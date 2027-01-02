@@ -12,6 +12,7 @@ outside tool (they count what they did). No model is called.
 from _paths import ROOT, SERVER  # noqa: E402,F401
 import asyncio
 import contextlib
+import faulthandler
 import io
 import json
 import os
@@ -36,6 +37,8 @@ import workflow_runs  # noqa: E402
 import workflow_runtime  # noqa: E402
 
 fails = []
+sys.stdout.reconfigure(line_buffering=True)          # a run that is killed has printed every step it finished
+faulthandler.dump_traceback_later(300, exit=True)    # a wait without an end: says where every thread stands, and fails
 
 
 def check(name, cond, extra=""):
@@ -138,17 +141,34 @@ async def decide(one, w, headers=PAGE, **over):
     return await one.post("/workflows/approval", data=body, headers=headers)
 
 
-async def settled():
+async def settled(limit=60):
+    """Until every approved run has ended. A task leaves the set in its done callback, one pass of the event loop later,
+    and gather() of finished tasks gives the loop no pass on Python 3.12+: so this sleeps between two looks."""
+    end = time.monotonic() + limit
     while main._APPROVED_RUNS:
-        await asyncio.gather(*list(main._APPROVED_RUNS), return_exceptions=True)
+        if time.monotonic() > end:
+            raise TimeoutError(f"approved runs did not end in {limit} s: {list(main._APPROVED_RUNS)}")
+        await asyncio.sleep(0.005)
 
 
 async def until(cond):
     for _ in range(400):
         if cond():
-            return True
+            return
         await asyncio.sleep(0.01)
-    return False
+    check("the step that is waited for begins in time", False, steps[-6:])
+
+
+async def just_ended():
+    """settled() called in the very pass in which a run ends, before the callback that takes it off the set."""
+    task = asyncio.create_task(asyncio.sleep(0))
+    main._APPROVED_RUNS.add(task)
+    task.add_done_callback(main._APPROVED_RUNS.discard)
+    while not task.done():
+        await asyncio.sleep(0)
+    check("a run that has just ended is still on the set", task in main._APPROVED_RUNS)
+    await settled()
+    check("waiting for it ends", not main._APPROVED_RUNS)
 
 
 def row(run_id):
@@ -656,13 +676,15 @@ def same_moment():
             read = lambda s: (both.wait(), dec(s))[1]  # noqa: E731
             canary = workflow_runtime.WorkflowCanary(mine, settings, None, enc, read)
             got.append(canary.accept(trace.task_id, graph, "q", code)[2] if what == "approve" else canary.cancel(trace.task_id, "q", code))
-        threads = [threading.Thread(target=press, args=(what,)) for what in ("approve", decision)]
+        threads = [threading.Thread(target=press, args=(what,), daemon=True) for what in ("approve", decision)]
         [t.start() for t in threads]
-        [t.join() for t in threads]
+        [t.join(60) for t in threads]
+        check("both programs got their answer in time", not any(t.is_alive() for t in threads))
         check(f"approve and {decision} from two programs at the same moment: one is taken", sorted(got) == ["", "already_decided"], got)
 
 
 async def everything():
+    await just_ended()
     async with browser() as one:
         await main_flow(one)
         await restarts(one)
@@ -681,4 +703,5 @@ tools = "\n".join(p.read_text(encoding="utf-8") for p in (ROOT / "system").rglob
 check("no tool names the routes or the runner's approval", not [x for x in ("workflows/approval", "_claim_approval", "_resume_job_workflow") if x in tools])
 
 print("\nFAIL:" if fails else "\nOK - workflow_approval", fails or "")
+faulthandler.cancel_dump_traceback_later()
 sys.exit(1 if fails else 0)
