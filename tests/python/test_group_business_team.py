@@ -254,6 +254,11 @@ check("2. a name says nothing to the bell but itself", (told["title"], told["bod
 check("2. it is stored as one clean line, and when it is changed too", odd["name"] == ODD and in_server(
     ops.update, B, odd["team_id"], name="Mới\r\n<!-- x\u202e -->\x00" + "a" * 200)["name"] == ("Mới x " + "a" * 200)[:120])
 check("2. a name of nothing but marks is none", refused(in_server, ops.create, SHOP, B, "<!-- \x00-->", ["viet-bai"])[0] == 400)
+blank = ["\u200b", "\u3164", "\u2800 \u115f", "\u200d\ufe0f", "\u00ad\u2060", "\u200b" * 130 + "A"]
+check("2. nor is one that shows nothing", [team_store.clean_name(n) for n in blank] == [""] * len(blank),
+      [team_store.clean_name(n) for n in blank])
+check("2. signs that join a picture stay", team_store.clean_name("\U0001f468\u200d\U0001f469 \u2764\ufe0f")
+      == "\U0001f468\u200d\U0001f469 \u2764\ufe0f")
 check("2. only the owner describes a group", odd["description"] == "")
 check("2. a manager's words for a group do not steer a turn of the owner", "Nội dung" not in runner._context(
     team, team["leader_key"] or "", "member", None, None).split("\n")[0]

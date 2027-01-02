@@ -290,12 +290,16 @@ NAME_MAX = 120
 
 def clean_name(name: Any) -> str:
     """The name of a group as it is stored: one line of at most NAME_MAX characters, without control characters, signs that
-    turn the direction of the text, or the marks of a comment, which the bell and the chats read as orders of their own."""
+    turn the direction of the text, or the marks of a comment, which the bell and the chats read as orders of their own.
+    "" when nothing of it can be seen."""
     text = "".join(" " if unicodedata.category(ch) in ("Cc", "Cs", "Zl", "Zp") or ch in _TURNS else ch
                    for ch in str(name or ""))
-    return " ".join(text.replace("<!--", " ").replace("-->", " ").split())[:NAME_MAX].strip()
+    text = " ".join(text.replace("<!--", " ").replace("-->", " ").split())[:NAME_MAX].strip()
+    return text if any(unicodedata.category(ch)[0] in "LNPS" and ch not in _BLANKS for ch in text) else ""
 
 
+# Letters and signs, by their category, that are drawn as nothing.
+_BLANKS = frozenset("\u115f\u1160\u2800\u3164\uffa0")
 _TURNS = frozenset("\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069")
 
 
