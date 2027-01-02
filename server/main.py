@@ -27823,6 +27823,9 @@ async def _group_answer(ask: "group_turn.GroupAsk") -> "group_turn.GroupResult":
         return group_turn.GroupResult(False, reason="engine")
 
 
+_GROUP_CLOSE_S = 20      # how long the engine of a group answer may take to end; under group_queue.CANCEL_WAIT_S
+
+
 async def _group_run(ask) -> "group_turn.GroupResult":
     """The turn of `_group_answer`, which turns what it raises into a failed answer."""
     Result = group_turn.GroupResult
@@ -27882,7 +27885,13 @@ async def _group_run(ask) -> "group_turn.GroupResult":
             round_meter.reset(meter)        # before anything awaits, as in `_member_answer`
         try:
             if stream is not None:
-                await stream.aclose()       # ends the engine now (and removes Claude Code's config of this turn)
+                # Ends the engine now (and removes Claude Code's config of this turn). One that hangs is cancelled, so
+                # the key below ends too. A timer and not wait_for, which would close the stream in another task.
+                late = asyncio.get_running_loop().call_later(_GROUP_CLOSE_S, asyncio.current_task().cancel)
+                try:
+                    await stream.aclose()
+                finally:
+                    late.cancel()
         except Exception:  # noqa: BLE001
             pass
         finally:                            # a second Stop during that wait must not leave the key alive

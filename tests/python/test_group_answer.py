@@ -636,6 +636,25 @@ check("5. ... the open round is billed once, to the asker in this group", [(x["w
       for x in lines] == [(AN, "staff/model", TID)], lines)
 check("5. ... its key and what it used are gone", bool(seen["key_then"] and seen["used_then"])
       and turn_context.resolve_key(held.key) is None and group_turn.used("ans-stop") == [], seen)
+
+
+async def hangs():
+    """Stopped, and the engine never finishes closing."""
+    class Hanging(Held):
+        async def aclose(self):
+            await asyncio.Event().wait()
+    held, real = Hanging(), main._bot_stream_co_tool
+    main._bot_stream_co_tool = lambda *a, **kw: (fake_bot(*a, **kw), held)[1]
+    main._GROUP_CLOSE_S = 0.3
+    task = asyncio.ensure_future(main._group_answer(ask(mid=1, answer="ans-hang")))
+    await asyncio.wait_for(held.ready.wait(), 30)
+    task.cancel()
+    done, _ = await asyncio.wait([task], timeout=5)
+    main._bot_stream_co_tool = real
+    task.cancel()
+    return bool(done), turn_context.resolve_key(held.key), group_turn.used("ans-hang")
+check("5. an engine that hangs while it closes: left after a while, its key and record gone",
+      asyncio.run(hangs()) == (True, None, []))
 check("5. nothing is stored by this lane", store.team_message_count(SID) == stored)
 check("5. no turn is left bound", turn_context.current() is None and not round_meter.active())
 

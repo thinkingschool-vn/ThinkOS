@@ -26,6 +26,7 @@ os.environ["JAVIS_STATE_DIR"] = str(_TMP / "state")
 import access               # noqa: E402
 import accounts             # noqa: E402
 import config               # noqa: E402
+import group_queue          # noqa: E402
 import group_turn           # noqa: E402
 import identity             # noqa: E402
 import localefmt            # noqa: E402
@@ -78,7 +79,7 @@ class World:
         self.events, self.no, self.slugs_gone, self.private = [], {}, set(), set()
         self.calls, self.live, self.most, self.stopped = [], {}, {}, []
         self.gates, self.results, self.seen = {}, {}, {}
-        self.auto = False
+        self.auto, self.deaf = False, set()
         self.queue = self.new_queue()
         main._GROUP_QUEUE[:] = [self.queue]
         main._MEMBER_RUNNING.clear()
@@ -102,7 +103,9 @@ class World:
         self.most[ask.asker] = max(self.most.get(ask.asker, 0), self.live[ask.asker] + mine)
         present = tuple(self.present(ask.team["team_id"]))
         try:
-            if not self.auto:
+            if ask.text in self.deaf:
+                await self.deaf_wait(self.gates.setdefault(ask.text, asyncio.Event()))
+            elif not self.auto:
                 await self.gates.setdefault(ask.text, asyncio.Event()).wait()
             made = self.results.get(ask.text) or {}
             if isinstance(made, Exception):
@@ -114,6 +117,13 @@ class World:
             raise
         finally:
             self.live[ask.asker] -= 1
+
+    async def deaf_wait(self, gate):
+        while not gate.is_set():
+            try:
+                await gate.wait()
+            except asyncio.CancelledError:
+                pass
 
     def write(self, asker, text, cmid=None):
         kind, ref = ("owner", "") if asker == OWNER else ("member", asker)
@@ -572,6 +582,12 @@ check("the server stops: the rows stay open", (w.state(mid)[0], w.state(waiting)
 check("... and no place stays taken", main._MEMBER_RUNNING == {}, main._MEMBER_RUNNING)
 owner_mid, _ = w.write(OWNER, "mine")
 w.teams.queue_replies(w.tid, owner_mid, [A1])
+crash_mid, _ = w.write(HA, "crashed")
+w.teams.queue_group_replies(w.tid, crash_mid, [A1], HA)
+w.teams.claim_reply(w.tid, crash_mid, A1, asker=HA)
+crash_post, _ = w.chat.append_team_message(
+    w.sid, GROUP_ANSWER, "there", author_kind=GROUP_ANSWER, author_ref=A1, reply_to=crash_mid,
+    client_msg_id=f"group-answer:{crash_mid}:{A1}", meta={"asker": HA})
 w.calls.clear()
 time.sleep(0.05)
 runner = team_runner.TeamRunner(
@@ -580,6 +596,10 @@ runner = team_runner.TeamRunner(
 runner._recover_acceptance_decisions = lambda *a, **k: None
 runner.reconcile_ceiling = lambda *a, **k: None
 owner_resumed = runner.recover()["replies"]
+
+
+check("a crash between the post and its row: done after the restart, not cut",
+      (w.state(crash_mid), w.row(crash_mid)["result_msg_id"]) == (("done", ""), crash_post), w.row(crash_mid))
 
 
 async def after_restart(w):
@@ -698,6 +718,131 @@ async def failures():
 
 
 go(failures())
+
+
+# ═════ 8b. limits, the clock, and what goes wrong between two steps ═════
+async def limits():
+    group_queue.ANSWER_MAX_S, group_queue.CANCEL_WAIT_S = 0.4, 0.4
+    try:
+        w = World()
+        mid = w.ask(AN, "slow")
+        check("an answer has a total limit", await until(lambda: w.state(mid)[0] == "error", 3), w.state(mid))
+        check("... the asker reads why", w.state(mid)[1] == "engine" and "too long" in w.row(mid)["detail"], w.row(mid))
+        check("... and its engine is stopped", await until(lambda: w.stopped == ["slow"] and not main._MEMBER_RUNNING))
+        w.deaf = {"deaf", "deaf2"}
+        a, b = w.ask(AN, "deaf"), w.ask(AN, "deaf2")
+        await until(lambda: len(w.calls) == 3)
+        await thread(w.queue.stop, w.tid, a, A1, AN)
+        check("a lane that does not stop gives its place back", await until(lambda: not main._MEMBER_RUNNING, 4),
+              main._MEMBER_RUNNING)
+        check("... stopped, or too long", (w.state(a)[1], w.state(b)[1]) == ("stopped", "engine"))
+        group_queue.ANSWER_MAX_S = 30
+        tag = w.calls[1].tag
+        await thread(w.queue.retry, w.tid, a, A1, AN)
+        await until(lambda: len(w.calls) == 4)
+        check("asked again beside the deaf one: a tag of its own", len(w.calls) == 4 and w.calls[3].tag != tag
+              and main._MEMBER_RUNNING[turn_key(w.row(a))]["tag"] == w.calls[3].tag)
+        w.let("deaf2")
+        await calm(w)
+        check("a late result is never posted", w.posts() == [] and w.state(b)[0] == "error")
+        w.let("deaf")
+        await until(lambda: w.state(a)[0] == "done" and not w.queue._turns)
+        await calm(w)
+        check("only the new attempt is posted", len(w.posts()) == 1 and w.row(a)["attempt"] == 2)
+    finally:
+        group_queue.ANSWER_MAX_S, group_queue.CANCEL_WAIT_S = 900, 30
+
+
+async def clock_and_gaps():
+    w = World()
+    w.auto = True
+    real = team_store.time
+    team_store.time = types.SimpleNamespace(**{**vars(time), "time": lambda: time.time() - 7200})
+    try:
+        mid = w.ask(AN, "earlier")
+        await thread(w.queue.sweep)
+        ok = await until(lambda: w.state(mid)[0] == "done", 3)
+    finally:
+        team_store.time = real
+    check("the clock is set back: questions still run", ok, w.state(mid))
+
+    # stop, then retry, before the first start took the row
+    w = World()
+    claim, hold_up, waiting = w.teams.claim_reply, threading.Event(), threading.Event()
+
+    def slow_claim(*a, **k):
+        waiting.set()
+        hold_up.wait(5)
+        return claim(*a, **k)
+    w.teams.claim_reply = slow_claim
+    mid = w.ask(AN, "twice")
+    await until(waiting.is_set)
+    await thread(w.queue.stop, w.tid, mid, A1, AN)
+    check("stopped and asked again before it began", await thread(w.queue.retry, w.tid, mid, A1, AN))
+    hold_up.set()
+    w.let("twice")
+    await until(lambda: w.state(mid)[0] in ("done", "error"))
+    check("... the new attempt runs, without the old stop", w.state(mid)[0] == "done" and w.row(mid)["attempt"] == 2
+          and len(w.calls) == 1, w.state(mid))
+
+    # a drop whose writes fail
+    w = World()
+    first = w.ask(AN, "d1")
+    w.ask(AN, "d2")
+    third = w.ask(AN, "d3")
+    await until(lambda: len(w.calls) == 2)
+    settle, failed = w.teams.settle_reply, []
+
+    def fails_twice(*a, **k):
+        if len(failed) < 2:
+            failed.append(1)
+            raise sqlite3.OperationalError("database is locked")
+        return settle(*a, **k)
+    w.teams.settle_reply, w.no[AN] = fails_twice, "access"
+    await thread(w.queue.drop_person, AN)
+    await until(lambda: len(w.stopped) == 2 and not w.queue._turns)
+    await thread(w.queue.sweep)
+    await until(lambda: not w.teams.group_open())
+    check("a drop whose write fails: the engines stop, every row ends, nothing is posted",
+          failed == [1, 1] and w.state(first) == w.state(third) == ("error", "access") and w.posts() == []
+          and "d3" not in w.asked(), (w.state(first), w.state(third), w.asked()))
+
+    # one failed read
+    w = World()
+    mid = w.ask(AN, "paid")
+    await until(lambda: w.calls)
+    rule = w.queue._may_ask
+
+    def broken(*a):
+        raise sqlite3.OperationalError("database is locked")
+    w.queue._may_ask = broken
+    ended = await thread(w.queue.sweep)
+    await calm(w)
+    check("one failed read does not end a running answer", ended == 0 and w.state(mid)[0] == "running" and not w.stopped)
+    w.let("paid")
+    await until(lambda: w.state(mid)[0] == "error")
+    check("... but nothing is posted on a check that failed", w.state(mid)[1] == "access" and w.posts() == [])
+    w.queue._may_ask = rule
+    # open, run by nobody, and not from before
+    mid, _ = w.write(AN, "orphan")
+    w.teams.queue_group_replies(w.tid, mid, [A1], AN)
+    w.teams.claim_reply(w.tid, mid, A1, asker=AN)
+    await thread(w.queue.sweep)
+    check("a row this process lost is not called a restart", w.state(mid) == ("error", "engine"), w.state(mid))
+    # who is present is asked a fixed number of times
+    w = World(people=(AN,))
+    many = tuple({"id": f"c-{i}", "connector_id": "sales"} for i in range(10))
+    GRANTS.update((AN, c["id"]) for c in many)
+    w.results["many"], asked = {"used": many}, []
+    group_turn.set_present(lambda t: asked.append(1) or w.present(t))
+    mid = w.ask(AN, "many")
+    w.let("many")
+    await until(lambda: w.state(mid)[0] == "done")
+    check("ten connections, one question who is there", len(asked) == 1 and w.state(mid)[0] == "done", len(asked))
+
+
+go(limits())
+go(clock_and_gaps())
 
 
 # ═════ 9. the context, and what the socket of a person shows ═════

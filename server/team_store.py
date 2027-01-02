@@ -1574,14 +1574,15 @@ class TeamStore:
                 out.setdefault(int(r["message_id"]), []).append(dict(r))
         return out
 
-    def claim_reply(self, team_id: str, message_id: int, agent_key: str, asker: str = "") -> Optional[int]:
+    def claim_reply(self, team_id: str, message_id: int, agent_key: str, asker: str = "",
+                    attempt: Optional[int] = None) -> Optional[int]:
         """CAS queued -> running: mỗi lượt trả lời chạy tối đa một lần cho mỗi lần thử. Trả số lần thử (`attempt`) đã
         nhận, None khi không nhận được. Người gọi đưa lại số này khi ghi kết cục. `asker`: only a row of that asker, so
-        the owner's lane (empty) never runs one of the group's."""
+        the owner's lane (empty) never runs one of the group's. `attempt`: only in this attempt."""
         with self._Tx(self) as c:
             r = c.execute("SELECT attempt FROM team_replies WHERE team_id=? AND message_id=? AND agent_key=? "
                           "AND status='queued' AND asker=?", (team_id, int(message_id), agent_key, asker)).fetchone()
-            if r is None:
+            if r is None or (attempt is not None and int(r["attempt"]) != int(attempt)):
                 return None
             c.execute("UPDATE team_replies SET status='running', reason='', detail='', updated_at=? "
                       "WHERE team_id=? AND message_id=? AND agent_key=? AND status='queued'",

@@ -5757,6 +5757,8 @@ class TeamRunner:
         self._recover_acceptance_decisions()
         interrupted_tasks = set()
         cut_steps: dict = {}
+        import group_queue
+        group_queue.settle_posted(self.teams, self.sessions)
         cut_replies = self.teams.interrupt_open_replies(before=self.started_at)
         for r in cut_replies:
             self._publish_replies(r["team_id"], r["message_id"])
