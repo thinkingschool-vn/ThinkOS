@@ -125,5 +125,23 @@ check("long press: nor on a person's message", P(42, "tm-msg-agent") === '[false
 check("control: both on an assistant's message, pin on the owner's", P(60, "tm-msg-agent") === '[true,"reply,copy,pin"]'
   && P(1, "tm-msg-owner") === '[false,"reply,copy,pin"]', P(60, "tm-msg-agent") + P(1, "tm-msg-owner"));
 
+// Codes the server sends in a group with people: the owner reads words, never the code.
+const JU = require(path.join(D, "agent-judge-ui.js"));
+for (const code of ["people_joined", "limit", "stopped", "access", "not_shared", "agent_gone", "team_paused", "engine", "restart"]) {
+  const line = TM.replyStatusHtml({ id: 7, replies: [{ agent_key: "ag_1", asker: "owner", status: "error", reason: code }] }, ctx);
+  const key = "teams.reply.why." + code;
+  check("why an answer failed, in words: " + code, vi[key] && en[key] && line.includes(vi[key])
+    && !line.includes(vi["teams.reply.why.unknown"]), line);
+}
+for (const code of ["people_no_mention", "people_unknown"]) {
+  const key = "teams.note." + code;
+  check("why nobody answers, in words: " + code, TM.noteText && vi[key] && en[key] && TM.noteText([code]) === vi[key]);
+}
+check("sentences stay, other codes stay hidden", TM.noteText && TM.noteText(["Một câu", "no_leader"]) === "Một câu" && TM.noteText([]) === ""
+  && TM.noteText(undefined) === "" && TM.noteText(["daily_cap"]) === vi["teams.daily_cap"]);
+check("the send uses it", /setNote\(noteText\(r\.j\.notes\)\)/.test(teamsJs));
+check("why the judge kept quiet, in words", JU.decisionHtml({ decision_id: 1, verdict: "silent", kind: "message",
+  silence_code: "people_in_team", created_at: 1 }).includes(vi["judge.code.people_in_team"] || "?") && en["judge.code.people_in_team"]);
+
 if (fails) { console.log(fails + " FAIL"); process.exit(1); }
 console.log("ALL OK");

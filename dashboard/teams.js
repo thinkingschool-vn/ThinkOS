@@ -675,7 +675,10 @@
     leader_changed: "teams.reply.why.leader_changed", superseded: "teams.reply.why.superseded",
     lease_lost: "teams.reply.why.lease_lost",
     timeout: "teams.reply.why.timeout", auth: "teams.reply.why.auth", no_leader: "teams.reply.why.no_leader",
-    server_ceiling: "teams.reply.why.server_ceiling" };
+    server_ceiling: "teams.reply.why.server_ceiling",
+    // Answers in a group with people (server/group_queue.py).
+    people_joined: "teams.reply.why.people_joined", limit: "teams.reply.why.limit", stopped: "teams.reply.why.stopped",
+    access: "teams.reply.why.access", not_shared: "teams.reply.why.not_shared", agent_gone: "teams.reply.why.agent_gone" };
   var STUCK_QUEUED_S = 600;   // khớp team_store.STUCK_QUEUED_S: chờ lâu hơn thì cho Thử lại
   var LEADER_SLOT = "__leader__";   // khớp team_runner.LEADER_SLOT: tin thường gửi lúc nhóm chưa có điều phối
 
@@ -698,6 +701,15 @@
       return '<button type="button" class="ws-btn tm-reply-act" data-reply-act="' + esc(a.act) + '"' +
         (a.slug ? ' data-slug="' + esc(a.slug) + '"' : "") + ">" + esc(tw(a.key)) + "</button>";
     }).join("");
+  }
+
+  // What the line under the composer says after a send: the sentences of the server, and words for the codes it knows.
+  var NOTE_KEY = { daily_cap: "teams.daily_cap", people_no_mention: "teams.note.people_no_mention",
+    people_unknown: "teams.note.people_unknown" };
+  function noteText(notes) {
+    var list = notes || [];
+    for (var code in NOTE_KEY) if (list.indexOf(code) >= 0) return tw(NOTE_KEY[code]);
+    return list.filter(function (n) { return !/^[a-z_]+$/.test(n); }).join(" · ");
   }
 
   function replyStatusHtml(m, ctx) {
@@ -4944,8 +4956,7 @@
         entry.state = "sent";
         entry.mid = r.j.message_id;
         if (entry.atts.length && S.side && S.tab === "info") loadInfo();
-        setNote(r.j.notes && r.j.notes.length ? r.j.notes.filter(function (n) { return !/^[a-z_]+$/.test(n); }).join(" · ") : "");
-        if ((r.j.notes || []).indexOf("daily_cap") >= 0) setNote(tw("teams.daily_cap"));
+        setNote(noteText(r.j.notes));
         // The bubble goes only once the server's copy is on screen (`pendingEntries` hides it then); a load that failed
         // or answered late no longer takes the owner's message away with it.
         loadMsgs(false).then(function () { pruneOutbox(); drawMsgs(false); });
@@ -6757,7 +6768,7 @@
     bannersHtml: bannersHtml, reactCornerHtml: reactCornerHtml, reactBarHtml: reactBarHtml, sheetHtml: sheetHtml,
     hoverActsHtml: hoverActsHtml, bodyHtml: bodyHtml, skillSplit: skillSplit, skillCall: skillCall, listSync: listSync, pendingHtml: pendingHtml, copyTextOf: copyTextOf, fileChipHtml: fileChipHtml, uploadError: uploadError, pickFiles: pickFiles, plainPreview: plainPreview, previewText: previewText,
     nextReaction: nextReaction, REACTIONS: REACTIONS, authorityHtml: authorityHtml, readGrant: readGrant,
-    searchResultsHtml: searchResultsHtml, replyStatusHtml: replyStatusHtml, headLine: headLine,
+    searchResultsHtml: searchResultsHtml, replyStatusHtml: replyStatusHtml, noteText: noteText, headLine: headLine,
     typingHtml: typingHtml, pinsHtml: pinsHtml, markMentions: markMentions, replyRefHtml: replyRefHtml,
     allTags: allTags, filterTeams: filterTeams, tagBarHtml: tagBarHtml, tagMenuRows: tagMenuRows, tagPickRows: tagPickRows,
     lastWorkedTeam: lastWorkedTeam, TAG_NONE: TAG_NONE, unreadHtml: unreadHtml, jobReplyPayload: jobReplyPayload, canAnswer: canAnswer,
