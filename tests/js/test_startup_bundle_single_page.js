@@ -230,7 +230,8 @@ check("the partners group is first in the background load", /UU_TIEN = \["congvi
 //    2908 (2027-01-02, +2.3 KB): the groups of a staff account: console.js asks GET /me/teams once at start for a member,
 //    and the number at Groups in the menu follows what the socket says (rail-unread.js). The menu is on every screen, so
 //    this is start-up code by nature; the page and its rules are the lazy group "membergroups".
-const CEILING = 2908 * 1024;
+//    2909 (2027-01-02, merged, +1.0 KB): main grew app.js and console.js by a few hundred bytes while the groups were built.
+const CEILING = 2909 * 1024;
 const size = eager.reduce((sum, f) => sum + fs.statSync(path.join(ROOT, "dashboard", f)).size, 0);
 check("start-up JS stays under " + Math.round(CEILING / 1024) + " KB (3,572 KB before 2026-11-23, 3,208 KB after)", size <= CEILING,
   Math.round(size / 1024) + " KB in " + eager.length + " files");
