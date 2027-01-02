@@ -232,7 +232,7 @@ restart()
 with patch.object(account_activity, "open", lambda *a, **k: HalfRead(open(*a, **k)), create=True), stderr() as err:
     answer = spend.refusal("chi")
 check("a read that fails half way refuses too", answer == UNCHECKED and "chi" not in spend._totals, answer)
-check("and it says why", err.getvalue() == "[account activity] usage: OSError: disk error\n", err.getvalue())
+check("and it says what kind of error", err.getvalue() == "[account activity] usage: OSError\n", err.getvalue())
 
 audit = _STATE / "mcp_audit.jsonl"
 audit.mkdir()

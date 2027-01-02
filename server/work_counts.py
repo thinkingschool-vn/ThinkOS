@@ -14,9 +14,10 @@ import identity
 import task_store
 
 KEYS = ("running", "waiting", "failed", "asks", "stopped_loops")
-# A blocked job that goes on without anybody fixing it: the daily limit, and one handed over that its receiver reads first.
-_WAITS = frozenset({"limit", task_store.SPEND, task_store.HANDOVER})
-_ASKS = frozenset(task_store.TaskStore.OWNER_BLOCK_KINDS) - _WAITS
+# What a blocked job waits for. One blocked as `limit` never goes on alone: the limit stopped it too often, or opens too
+# far ahead. (One that goes on when the limit opens again is `ready`.) One handed over waits for its receiver to read it,
+# which is no trouble of theirs.
+_ASKS = (frozenset(task_store.TaskStore.OWNER_BLOCK_KINDS) | {"limit"}) - {task_store.HANDOVER}
 # self_improve._next_state stops a loop after this many failures in a row. A loop paused for another reason (a right taken
 # back) has fewer.
 _LOOP_FAILURES = 3
@@ -26,8 +27,9 @@ def background_counts(user_ids) -> dict:
     """{"readable": bool, "people": {user_id: {"running", "waiting", "failed", "asks", "stopped_loops"}}}, an entry for
     every account asked for (a list of ids; the owner is left out).
 
-    Jobs of the board: `running`; `waiting` in the queue, for the daily limit or, just handed over, to be read; `asks`
-    for a person (a question, a right, a result to approve); `failed`, every other blocked one. `stopped_loops`: loops
+    Jobs of the board: `running`; `waiting` in the queue (also until the daily limit opens again) or, just handed
+    over, to be read; `asks` for a person (a question, a right, a result to approve, a job the limit stopped for good);
+    `failed`, every other blocked one. `stopped_loops`: loops
     still switched on that stopped themselves after failing. Blocking: call it from a thread. Never raises: a store that
     cannot be read, or that this process does not have, gives {"readable": False, "people": {}}."""
     try:
@@ -51,7 +53,7 @@ def _state(status: str, kind: str) -> str:
         return "running"
     if status == "review" or (status == "blocked" and kind in _ASKS):
         return "asks"
-    return "failed" if status == "blocked" and kind not in _WAITS else "waiting"
+    return "failed" if status == "blocked" and kind != task_store.HANDOVER else "waiting"
 
 
 def _stopped_loops(loops, brains, want: set):

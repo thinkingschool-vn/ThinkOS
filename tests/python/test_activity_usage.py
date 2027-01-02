@@ -110,6 +110,12 @@ d = day_of(activity.usage_for(["an"]), "an", D30)
 check("1. asks on a plan, and asks with a call that has no price",
       (d.get("asks"), d.get("plan_asks"), d.get("unpriced_asks")) == (4, 2, 1), d)
 
+write(line(at(30, 9), turn="l1", provider="ollama-local"), line(at(30, 9, 1), provider="ollama-local"),
+      line(at(30, 9, 2), turn="l2", provider="ollama-local"), line(at(30, 9, 3), turn="l2"),
+      line(at(30, 9, 4), turn="l3", provider="ollama-local"), line(at(30, 9, 5), turn="l3", provider="codex"))
+d = day_of(activity.usage_for(["an"]), "an", D30)
+check("1. a local model is no plan; with calls on a plan the ask is the plan's", (d["asks"], d["plan_asks"]) == (4, 1), d)
+
 write(line(at(30, 9), turn="g1", group="tm_a"), line(at(30, 9, 1), turn="g1", group="tm_a"),
       line(at(30, 10), turn="g2", group="tm_b"), line(at(30, 11), turn="p"), line(at(29, 9), turn="q"))
 u = activity.usage_for(["an"])
@@ -176,6 +182,9 @@ check("3. a mark of 0: all of it is theirs", u["accounts"]["an"]["total"]["asks"
 u = activity.usage_for([], since={"an": made})
 check("3. nobody asked for: gone is still counted", u["accounts"] == {} and u["gone"]["total"]["asks"] == 5, u)
 
+write(line(made - 1), line(made))
+check("3. a line of the moment the account was made is its own", [x["total"]["asks"] for x in (
+    lambda u: (u["accounts"]["an"], u["gone"]))(activity.usage_for(["an"], since={"an": made}))] == [1, 1])
 write(line(at(30, 8, 59), turn="late", group="tm_a"), line(at(30, 9, 5), turn="late"), line(at(30, 9, 9), turn="mine"))
 u = activity.usage_for(["an"], since={"an": made})
 check("3. a run of the earlier person that ends after the mark is not the new one's",
@@ -199,6 +208,10 @@ activity._last_chat = _chat
 write(b'{"ts": 17', line(at(20, 9), "ha"), line(at(30, 9)))
 u = activity.usage_for(["an"])
 check("4. the log's first day", u.get("log_from") == "2026-12-20" and u.get("readable") is True, u)
+write(line(at(1, 9, month=1, year=2000)), line(at(1, 9, month=1, year=1971)), line(at(20, 9)), line(at(30, 9)))
+check("4. lines of a clock not set yet are not where the log begins", activity.usage_for(["an"])["log_from"] == "2026-12-20")
+write(line(at(1, 9, month=3)), line(at(30, 9)))
+check("4. months without use are", activity.usage_for(["an"])["log_from"] == "2026-03-01")
 LOG.unlink()
 empty = activity.usage_for(["an"], since={"an": 0})
 check("4. no log: nothing, readable", (empty.get("readable"), empty.get("log_from")) == (True, "")
@@ -207,7 +220,11 @@ LOG.write_bytes(b"")
 check("4. an empty log is the same", activity.usage_for(["an"])["log_from"] == "")
 LOG.unlink()
 LOG.mkdir()                      # there, and cannot be opened
-broken = quiet(activity.usage_for, ["an"])
+said = io.StringIO()
+with contextlib.redirect_stderr(said):
+    broken = activity.usage_for(["an"])
+check("4. only the kind of the error is logged", "Error" in said.getvalue() and LOG.name not in said.getvalue(),
+      said.getvalue())
 check("4. a log that cannot be opened says so", broken.get("readable") is False and broken["accounts"] == {}
       and broken["from"] == "", broken)
 check("4. also when nobody is asked for", quiet(activity.usage_for, []).get("readable") is False)
@@ -261,7 +278,7 @@ CLOCK["now"] = float(at(30, 12))
 # ---- 6. damaged lines, a wrong clock ----
 good = [line(at(30, 9), turn="a"), line(at(30, 10), turn="b")]
 write(good[0], b'{"ts": 1798600000, "who": {"us', b"\xff\xfe\x00", b"[]", b"null", b'{"ts": NaN, "who": {"user": "an"}}',
-      b'{"ts": 1e300, "day": "", "who": {"user": "an"}}', {**good[0], "ts": "x"}, {**good[0], "who": "an"}, good[1])
+      {**good[0], "ts": "0001-01-01T00:00:00"}, b"[" * 100000, {**good[0], "ts": 10 ** 400}, b'{"ts": 1e300, "day": "", "who": {"user": "an"}}', {**good[0], "ts": "x"}, {**good[0], "who": "an"}, good[1])
 u = activity.usage_for(["an"], since={"an": 0})
 check("6. damaged lines are left out, the others counted", u["accounts"]["an"]["total"]["asks"] == 2 and u["readable"], u)
 write({**line(at(30, 9), turn="a"), "in": "many", "out": [], "cost": "x", "event_id": ["e"]}, good[1],

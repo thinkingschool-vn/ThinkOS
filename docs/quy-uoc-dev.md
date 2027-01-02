@@ -1181,9 +1181,11 @@ Chỉ chủ máy đọc được chat của một người, mỗi lần đọc �
       `covers_from`: ngày sớm nhất còn giữ, chỉ khi nhật ký đã xoay vòng.
     - `ctx.group_activity(business_teams, days=7, owner_groups=False)`: tin nhân viên viết trong nhóm chat theo ngày và
       người; tin của tài khoản không còn (kể cả khi mã đã cấp lại) nằm dưới khoá `""`.
-    - `ctx.background_counts(user_ids)` (`server/work_counts.py`): việc trên bảng `running`, `waiting` (hàng đợi, chờ hạn
-      mức, vừa chuyển giao), `asks` (chờ người trả lời hay duyệt), `failed`; `stopped_loops`: vòng lặp tự dừng vì lỗi.
+    - `ctx.background_counts(user_ids)` (`server/work_counts.py`): việc trên bảng `running`, `waiting` (hàng đợi, kể cả
+      chờ hạn mức mở lại, và vừa chuyển giao), `asks` (chờ người trả lời hay duyệt, hoặc hạn mức đã chặn hẳn), `failed`; `stopped_loops`: vòng lặp tự dừng vì lỗi.
     Test: `tests/python/test_activity_counts.py`.
+  - Đồng hồ máy từng chạy sai thì các dòng ghi lúc đó mang ngày sai: dòng ở tương lai bị bỏ, dòng lùi về quá khứ nằm ở
+    ngày sai hoặc ngoài khung, và vài dòng đầu nhật ký cũ hơn dòng kế trên một năm không được coi là ngày bắt đầu.
   - Các phép đọc nhật ký đọc file từ cuối lên và dừng ở đầu khung giờ (`_lines_backwards`, chừa `_ORDER_SLACK_S` cho dòng ghi lệch),
     nên lịch sử dài không tốn gì. Hợp đồng plugin (`plugin_api.contract()["activity"]`) ghi các khoá này.
 - **Chủ xem như một người** (`server/view_as.py`, route ở `server/routes/view_as.py`, lớp `owner`, route tự kiểm chủ

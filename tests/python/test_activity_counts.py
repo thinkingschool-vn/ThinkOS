@@ -106,12 +106,14 @@ def counts(since=None, days=7):
 D31, D30 = "2026-12-31", "2026-12-30"
 log(AUDIT, call(at(30, 23, 59), label="Cũ"), call(at(31, 0, 0)), call(at(31, 9)), call(at(31, 9, 1), cls="write"),
     call(at(31, 9, 2), ok=False), call(at(31, 9, 3), cls="danger", ok=False), call(at(31, 9, 4), cls="", ok=False),
-    call(at(31, 9, 5), conn="mail", label="Thư", cls="danger"))
+    call(at(31, 9, 5), conn="mail", label="Thư", cls="danger"),
+    call(at(31, 9, 6), conn="old", cls=""))
 people = counts()["people"]
 day = people.get("an", {}).get(D31, {})
 check("1. reads, writes and failures apart", day.get("sales") == {"label": "Bán hàng", "reads": 2, "writes": 1, "failed": 3}, day)
 check("1. a dangerous call that went through is a write", day.get("mail") == {"label": "Thư", "reads": 0, "writes": 1,
                                                                             "failed": 0}, day)
+check("1. a call that went through without a class is a write", day.get("old", {}).get("writes") == 1, day)
 check("1. one name per connection, the newest", people["an"].get(D30, {}).get("sales", {}).get("label") == "Bán hàng")
 check("1. each call on its day", people["an"].get(D30, {}).get("sales", {}).get("reads") == 1, people)
 log(AUDIT, call(at(31, 9), cls="", ok=False))
@@ -123,10 +125,17 @@ log(AUDIT, call(at(31, 8)), call(at(31, 9), uid=""), call(at(31, 9), uid="owner"
 people = counts({"an": at(31, 9, 30), "ha": at(31, 9, 30), "owner": 0, "binh": None})["people"]
 check("1. calls of the owner, of nobody and from before the account are not there", set(people) == {"an"}
       and people["an"][D31] == {"sales": {"label": "Bán hàng", "reads": 1, "writes": 0, "failed": 0}}, people)
+log(AUDIT, call(at(31, 9)), call(at(31, 9), conn="mail", label="Thư của chủ", uid="owner"), call(at(31, 10), uid="owner",
+    label="Tên mới"))
+people = counts({"an": at(31, 9)})["people"]
+check("1. a renamed connection has its newest name, whoever called it last; one only the owner used is not there",
+      people == {"an": {D31: {"sales": {"label": "Tên mới", "reads": 1, "writes": 0, "failed": 0}}}}, people)
+check("1. a call at the moment the account was made is its own", people["an"][D31]["sales"]["reads"] == 1)
 check("1. nobody asked for: nobody there", counts({})["people"] == {})
 
 log(AUDIT, b'{"ts": "2026-12-', call(at(31, 9)), b"[]", b"\xff\xfe", {**call(at(31, 9)), "ts": "soon"},
-    {**call(at(31, 9)), "ts": None}, {**call(at(31, 9)), "label": None}, call(at(4, 9, month=1, year=2027)),
+    {**call(at(31, 9)), "ts": "0001-01-01T00:00:00"}, {**call(at(31, 9)), "ts": 10 ** 400}, b"[" * 100000,
+    b'{"ts": "2026-12-31T09:00:00", "x": ' + b"[" * 100000 + b"]" * 100000 + b"}", {**call(at(31, 9)), "ts": None}, {**call(at(31, 9)), "label": None}, call(at(4, 9, month=1, year=2027)),
     call(at(1, 9, month=1, year=2020)), call(at(20, 9)), call(at(31, 9, 5)))
 u = counts()
 check("1. damaged lines and a wrong clock cost their own lines only", u["readable"]
@@ -138,6 +147,18 @@ log(BEFORE, b'{"ts": "20', call(at(30, 9)), call(at(30, 10)))
 turned = counts()
 check("1. covers_from only after the log turned over", (fresh["covers_from"], turned["covers_from"]) == ("", D30), turned)
 check("1. and both files are counted", sum(d["sales"]["reads"] for d in turned["people"]["an"].values()) == 4, turned)
+gone_name = [call(at(31, 9), label=""), call(at(31, 9, 1), label=None)]
+for newest in gone_name:
+    log(AUDIT, newest)
+    u = counts()["people"]["an"]
+    check("1. the name of a deleted connection does not come back from the older file",
+          {d["sales"]["label"] for d in u.values()} == {""}, u)
+log(AUDIT, call(at(29, 9)), call(at(31, 9)))
+log(BEFORE, b"", b'{"ts": "20')
+check("1. an older file nobody can read: what is there begins with the newer one", counts()["covers_from"] == "2026-12-29")
+log(AUDIT, b"[]")
+check("1. nothing readable in either: nothing is covered before today", counts()["covers_from"] == D31)
+log(BEFORE, call(at(30, 9)), call(at(30, 10)))
 AUDIT.unlink()
 check("1. right after it turned over there is only the older file", counts()["people"]["an"][D30]["sales"]["reads"] == 2
       and counts()["covers_from"] == D30)
@@ -220,6 +241,10 @@ say(ga, "ag_1", kind=sessions.GROUP_ANSWER, role=sessions.GROUP_ANSWER, meta={"a
 say(ga, "", kind="system", role="system")
 g = groups(["bt_a"], 7)[0]
 check("2. only messages staff wrote", g["days"] == {DAY: {"an": 2, "ha": 1}}, g)
+teams.add_person(ga["team_id"], "binh")
+teams.remove_person(ga["team_id"], "binh")
+g = groups(["bt_a"], 7)[0]
+check("2. who was taken out is not one of its people", g["people"] == 2, g)
 check("2. what a group says of itself", {k: v for k, v in g.items() if k not in ("days", "last")}
       == {"team_id": ga["team_id"], "name": "A", "business_team": "bt_a", "brain": "Shop", "status": "active",
           "people": 2}, g)
@@ -293,7 +318,7 @@ def background(ids):
 accounts.since = _since
 job("an", "running")
 job("an", "ready")
-job("an", "blocked", "limit")
+job("an", "blocked", "handover")
 job("an", "blocked", "failed")
 job("an", "blocked", "needs_input")
 job("an", "done")
@@ -301,9 +326,10 @@ job("an", "team_blocked", "failed", lane="team")
 job("", "running")
 job("nv1", "blocked", "capability")
 job("nv1", "blocked", task_store.ACCEPTANCE_FAILED)
+job("nv1", "blocked", "limit")
 job("nv1", "review")
 job("nv2", "blocked", "handover")
-job("nv2", "blocked", "spend")
+job("nv2", "ready", "spend")
 job("nv2", "triage")
 job("nv2", "todo")
 job("nv2", "cancelled", "cancelled")
@@ -325,9 +351,9 @@ out = background(["an", "ha", "nv1", "nv2", "owner", "nobody!"])
 b = out["people"]
 check("3. blocked jobs by their reason", b["an"] == {"running": 1, "waiting": 2, "failed": 1, "asks": 1,
                                                      "stopped_loops": 1}, b)
-check("3. a question, a right, a result to approve: they wait for a person", b["nv1"] == {
-    "running": 0, "waiting": 0, "failed": 0, "asks": 3, "stopped_loops": 0}, b)
-check("3. the limit, a handover, the queue: they wait by themselves", b["nv2"] == {
+check("3. a question, a right, a result to approve, a job the limit stopped for good: they wait for a person", b["nv1"] == {
+    "running": 0, "waiting": 0, "failed": 0, "asks": 4, "stopped_loops": 0}, b)
+check("3. the queue, with or without the limit, and a handover: waiting", b["nv2"] == {
     "running": 0, "waiting": 4, "failed": 0, "asks": 0, "stopped_loops": 0}, b)
 check("3. a loop of an earlier person with this id is not theirs", b["ha"]["stopped_loops"] == 0, b)
 check("3. whoever is asked for is there, and nobody else", set(b) == {"an", "ha", "nv1", "nv2"} and out["readable"], b)

@@ -54,6 +54,7 @@ _ASK_LOOKBACK_S = 6 * 3600
 # A clock that was wrong for a while leaves a few lines with an old time: a scan that must not miss what is before them
 # stops only after more old lines than this in a row.
 _OLD_LINES = 50
+_CLOCK_GAP_S = 366 * 86400
 
 
 def _state_dir() -> Path:
@@ -92,10 +93,11 @@ def _lines_of(fh) -> Iterator[bytes]:
 
 
 def _parsed(lines: Iterable[bytes]) -> Iterator[dict]:
+    """The records among these lines; a damaged line costs itself only."""
     for raw in lines:
         try:
             rec = json.loads(raw.decode("utf-8"))
-        except (ValueError, UnicodeDecodeError):
+        except (ValueError, RecursionError):
             continue
         if isinstance(rec, dict):
             yield rec
@@ -136,13 +138,13 @@ def _epoch(value) -> Optional[float]:
         return None
     if isinstance(value, bool):
         return None
-    if isinstance(value, (int, float)):
-        return float(value) if math.isfinite(value) else None
-    if isinstance(value, datetime):
-        return value.timestamp()
     try:
+        if isinstance(value, (int, float)):
+            return float(value) if math.isfinite(value) else None
+        if isinstance(value, datetime):
+            return value.timestamp()
         return datetime.fromisoformat(str(value).strip()).timestamp()
-    except ValueError:
+    except (ValueError, OverflowError, OSError):        # no time, or one this machine cannot count (the year 1)
         return None
 
 
@@ -325,22 +327,26 @@ class _Window:
 
 
 def _first_day(path: Path, day_of) -> str:
-    """The day of the first line of a log that can be read, "" for a log without one. Raises OSError like
-    `_lines_backwards`."""
+    """The day of the first line of a log that can be read, "" for a log without one. A machine that starts with a clock
+    not set yet writes lines years too old: of the first lines, one more than a year before the next is passed over.
+    Raises OSError like `_lines_backwards`."""
+    first = None
     try:
         fh = open(path, "rb")
     except FileNotFoundError:
         return ""
     with fh:
-        for raw in iter(lambda: fh.readline(_CHUNK), b""):
-            try:
-                rec = json.loads(raw.decode("utf-8"))
-            except (ValueError, UnicodeDecodeError):
+        seen = 0
+        for rec in _parsed(iter(lambda: fh.readline(_CHUNK), b"")):
+            ts = _epoch(rec.get("ts"))
+            if ts is None or not day_of(ts):
                 continue
-            ts = _epoch(rec.get("ts")) if isinstance(rec, dict) else None
-            if ts is not None and day_of(ts):
-                return day_of(ts)
-    return ""
+            if first is None or ts < first or ts - first > _CLOCK_GAP_S:
+                first = ts
+            seen += 1
+            if seen > _OLD_LINES:
+                break
+    return "" if first is None else day_of(first)
 
 
 class _Usage:
@@ -525,7 +531,7 @@ def usage_for(user_ids=None, days: int = 7, *, last_used: bool = True, since=Non
             out["readable"] = False
         return out
     except Exception as e:  # noqa: BLE001
-        print(f"[account activity] usage: {type(e).__name__}: {e}", file=__import__("sys").stderr)
+        _say_unreadable("usage", e)
         return {"from": "", "to": "", "accounts": {}, "log_from": "", "readable": False}
 
 
@@ -568,9 +574,10 @@ def connection_counts(since, days: int = 7) -> dict:
     {"readable": bool, "covers_from": "YYYY-MM-DD" or "", "people": {user_id: {day: {connection id: {"label", "reads",
     "writes", "failed"}}}}}. `since` {user_id: time}: whose calls, and from when on they are theirs (ids are given out
     again); nobody else is in the answer, and the owner never is. A call that did not go through is in `failed` only,
-    whatever it was. `label` is the connection's newest name in the log, "" when it has none. The log keeps about the
-    last 5 to 10 MB: `covers_from` is the first day it still holds (maybe not all of it) once older calls were dropped,
-    "" before. No tool, argument or error text. Blocking: call it from a thread. Never raises: a log that cannot be
+    whatever it was. `label` is the connection's newest name in the log, whoever's call says it, "" when it has none (the
+    name of a deleted connection is taken out). The log keeps about the last 5 to 10 MB: `covers_from` is the first day
+    it still holds (maybe not all of it) once older calls were dropped, today when nothing in it can be read, "" before.
+    No tool, argument or error text. Blocking: call it from a thread. Never raises: a log that cannot be
     read, in whole or in part, gives {"readable": False, "covers_from": "", "people": {}}."""
     try:
         marks = {uid: at for uid, at in (_marks(since) or {}).items() if uid != identity.OWNER_ID}
@@ -578,6 +585,8 @@ def connection_counts(since, days: int = 7) -> dict:
         base, older = _audit_paths()
         read = calls.scan(base)
         covers_from = _first_day(older, calls.window.day_of)
+        if not covers_from and older.exists():          # it turned over, and the older file holds nothing to read
+            covers_from = _first_day(base, calls.window.day_of) or calls.window.last
         if not calls.done:
             calls.scan(older, skip=read)
         return {"readable": True, "covers_from": covers_from, "people": calls.finish()}
@@ -615,18 +624,19 @@ class _Calls:
 
     def _take(self, rec: dict) -> bool:
         """Count one line. False when the rest is older than the window."""
-        ts = _epoch(rec.get("ts"))
+        conn, ts = str(rec.get("conn_id") or ""), _epoch(rec.get("ts"))
+        # The newest line has the name of now, also when it is another person's call, and when it is "": the name of a
+        # deleted connection was taken out (mcp_hub.audit_scrub). Only connections that are counted show theirs.
+        self.labels.setdefault(conn, str(rec.get("label") or "")[:120])
         if ts is None:
             return True
         if ts < self.window.start:
             self._old += 1
             return ts >= self.window.start - _ORDER_SLACK_S or self._old <= _OLD_LINES
         self._old = 0
-        conn, uid = str(rec.get("conn_id") or ""), _audit_user(rec.get("user_id"))
+        uid = _audit_user(rec.get("user_id"))
         if not conn or conn in _NOT_CONNECTIONS or ts >= self.window.end or ts < self.marks.get(uid, math.inf):
             return True
-        if rec.get("label") and conn not in self.labels:
-            self.labels[conn] = str(rec["label"])[:120]
         entry = self.people.setdefault(uid, {}).setdefault(self.window.day_of(ts), {}).setdefault(
             conn, {"label": "", "reads": 0, "writes": 0, "failed": 0})
         entry["failed" if not rec.get("ok") else "reads" if rec.get("cls") == "read" else "writes"] += 1
