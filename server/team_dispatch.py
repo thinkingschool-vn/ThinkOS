@@ -24,12 +24,12 @@ import time
 from typing import Optional
 
 import localefmt
+import turn_context
 
 TEXT_MAX = 8000          # mục tiêu giao cho nhóm, ký tự
 RESULT_SHOWN = 1500      # phần kết quả kèm trong tin báo
 WATCH_LIMIT = 200
 SCHEDULED = ("reminder", "kanban", "pulse")   # việc nền chủ đã lên lịch hay cho phép (Auto): giao việc cho nhóm như chủ
-SELF_WOKEN = "pulse"     # a wake the assistant chose itself: it gives no job to a team with people in it
 NO_TURN_BUCKET_S = 1800  # kênh không có mã tin: gửi lại cùng mục tiêu trong 30 phút coi là cùng một lần giao
 
 
@@ -102,8 +102,12 @@ def dispatch(ops, root: str, team: dict, objective: str, turn: dict, assignee: s
     dest = report_to(turn)
     runner = ops.api.runner()
     with runner.accept_lock:   # people are added under this lock
-        if turn.get("kenh") == SELF_WOKEN and runner.people_in(team["team_id"]):
-            raise DispatchError(f"nhóm '{team['name']}' đang có người, nên chỉ chủ mới giao việc mới ở đó.")
+        # An assistant that woke by itself, or a job it made earlier, gives no job to a team with people in it.
+        held = turn_context.self_woken(turn) and runner.people_refusal(
+            team["team_id"], f"nhóm '{team['name']}' đang có người, nên chỉ chủ mới giao việc mới ở đó.",
+            f"there are people in group '{team['name']}', so only the owner gives new jobs there.")
+        if held:
+            raise DispatchError(held)
         sub = runner.submit(team["team_id"], objective, mentions=mentions, as_job=True, client_msg_id=f"core:{cid}",
                             via={"correlation_id": cid, "kenh": turn.get("kenh")})
     task_id = sub.get("task_id")

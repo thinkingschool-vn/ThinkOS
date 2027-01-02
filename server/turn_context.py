@@ -118,6 +118,13 @@ def make(kenh, sender_id="", chat_type="", chat_id="", la_chu=False, *, session_
     }
 
 
+def self_woken(turn: Optional[dict]) -> bool:
+    """Did an assistant start this by itself: its own wake (pulse), or the turn of a job such a turn made. The host
+    stamps those jobs (`self_woken`: Kanban metadata, reminder, loop) and carries the stamp into the turn they start,
+    which stamps what it makes in turn. A job without the stamp counts as the owner's."""
+    return bool(turn) and (turn.get("kenh") == "pulse" or bool(turn.get("self_woken")))
+
+
 def _int(v) -> int:
     try:
         return max(0, int(v or 0))

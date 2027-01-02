@@ -216,7 +216,7 @@ _LOOP_MODE_MAC_DINH = "full"
 
 def _create_loop_file(vault_root: str, name: str, prompt: str, schedule: str,
                       owner_chat: str = "", brain_name: str = "", mode: str = "", bot_id: str = "",
-                      agent: str = "", origin_chat: str = "", account: tuple = ()) -> str:
+                      agent: str = "", origin_chat: str = "", account: tuple = (), self_woken: bool = False) -> str:
     """Ghi 1 loop mới vào <vault_root>/Javis/loops/<slug>.md. enabled luôn false (người dùng bật
     ở trang Việc); mode mặc định full, hạ xuống auto/suggest khi model truyền. Trùng slug (việc đã có) -> báo lỗi rõ, KHÔNG
     ghi đè - self_improve.py lấy định danh loop theo TÊN FILE nên đẻ bản ascii song song sẽ để
@@ -257,6 +257,7 @@ def _create_loop_file(vault_root: str, name: str, prompt: str, schedule: str,
         f"owner_chat: {_yaml_scalar((owner_chat or '').strip())}\n"
         + (f"origin_chat: {_yaml_scalar(origin_chat)}\n" if origin_chat else "")
         + (f"bot_id: {_yaml_scalar(bot_id)}\n" if bot_id else "")
+        + ("self_woken: true\n" if self_woken else "")
         # made in a partner chat -> each round runs as that assistant (self_improve.py reads `agent`).
         + (f"agent: {_yaml_scalar(agent)}\n" if agent else "")
         # C7: made in the turn of an account that is not the owner: each round runs as that account (self_improve.py).
@@ -525,6 +526,15 @@ def _turn_bot() -> str:
     return str(t.get("bot_id") or t.get("by_bot") or "").strip()
 
 
+def _self_woken() -> bool:
+    """Does an assistant that woke by itself make this job (turn_context.self_woken). Set by the host, never the model."""
+    try:
+        import turn_context
+        return turn_context.self_woken(turn_context.current())
+    except Exception:
+        return False
+
+
 def _bot_fields() -> dict:
     """`bot_id` and `bot_chat` of the job created in a chatbot's turn, {} on every other turn. Set by the host."""
     bot = _turn_bot()
@@ -612,7 +622,7 @@ async def _create_script_job(vault_root: str, args: dict, name: str, script: str
     payload = {"text": str(args.get("prompt") or "").strip(), "label": name, "mode": "script", "script": script,
                "brain": vault_root, "chat_id": str(args.get("chat_id") or args.get("owner_chat") or origin).strip(),
                "origin_chat": _receipt_origin(origin), "agent": assistant, "bot_id": _turn_bot(),
-               "created_by": "javis_schedule"}
+               "created_by": "javis_schedule", **({"self_woken": True} if _self_woken() else {})}
     payload.update(time_payload)
     return await _post_reminder(payload, brain_name=Path(vault_root).name)
 
@@ -639,7 +649,8 @@ async def _do_create(vault_root: str, args: dict) -> str:
     if kind == "loop":
         ra = _create_loop_file(vault_root, name=name, prompt=prompt, schedule=schedule,
                                owner_chat=chat_id, brain_name=brain_name, origin_chat=_receipt_origin(origin_chat),
-                               mode=str(args.get("muc_quyen") or ""), bot_id=_turn_bot(), agent=assistant)
+                               mode=str(args.get("muc_quyen") or ""), bot_id=_turn_bot(), agent=assistant,
+                               self_woken=_self_woken())
         return ra + _origin_note(ra, chat_id if auto_chat else "", assistant)
     # I2: notify_only=True nghĩa là CHỈ nhắc bằng lời (mode "notify" - reminders.py:342 "⏰ Nhắc
     # anh: ..."), KHÔNG dựng nguyên engine Claude + MCP để "làm hộ" (mode "task" - reminders.py:
@@ -659,6 +670,8 @@ async def _do_create(vault_root: str, args: dict) -> str:
     if args.get("call"):
         payload["call"] = True
     payload.update(_bot_fields())
+    if _self_woken():
+        payload["self_woken"] = True
     if assistant:
         payload["agent"] = assistant
     payload.update(_reminder_time_payload(schedule))
@@ -720,6 +733,8 @@ def _update_loop_file(vault_root: str, slug: str, fields: dict) -> str:
         fm["name"] = str(fields["name"])
     if fields.get("prompt"):
         body = str(fields["prompt"]).strip() + "\n"
+        if _self_woken():       # no longer the words of whoever made it
+            fm["self_woken"] = True
     if fields.get("owner_chat"):
         fm["owner_chat"] = fields["owner_chat"]
     if fields.get("agent"):
@@ -811,6 +826,8 @@ async def _do_update(vault_root: str, args: dict) -> str:
         payload["label"] = fields["name"]
     if "prompt" in fields:
         payload["text"] = fields["prompt"]
+        if _self_woken():
+            payload["self_woken"] = "true"
     if "schedule" in fields:
         payload.update(_reminder_time_payload(fields["schedule"]))
     if "remember_last" in fields:

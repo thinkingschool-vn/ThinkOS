@@ -671,7 +671,7 @@ class RemindersFeature:
                 chat_id="", mode="notify", repeat_min=0, label="", cron=None, script="",
                 created_by="user", allow_no_channel=False, muc_quyen=None,
                 remember_last=False, speak=False, call=False, bot_id="", agent="", origin_chat="",
-                user_id="", user_since=0.0, bot_chat="") -> dict:
+                user_id="", user_since=0.0, bot_chat="", self_woken=False) -> dict:
         mode = mode if mode in VALID_MODE else "notify"
         mq = str(muc_quyen or "").strip().lower()
         mq = mq if mq in VALID_MUC_QUYEN else MUC_QUYEN_MAC_DINH
@@ -727,6 +727,8 @@ class RemindersFeature:
             # The chat that bot was answering: only there may the bot name this reminder again (javis-schedule op=list).
             if str(bot_chat or "").strip():
                 rem["bot_chat"] = str(bot_chat).strip()[:200]
+        if self_woken:      # made by an assistant that woke by itself (turn_context.self_woken)
+            rem["self_woken"] = True
         # made in a partner chat -> it runs as that assistant and the Tasks page files it under it.
         if origin_chat:
             rem["origin_chat"] = str(origin_chat).strip()
@@ -793,13 +795,14 @@ class RemindersFeature:
 
     def update(self, brain: str, rid: str, *, text=None, label=None, mode=None, chat_id=None,
                cron=None, at=None, delay_min=None, due_at=None, muc_quyen=None,
-               remember_last=None, speak=None, call=None, agent=None) -> dict:
+               remember_last=None, speak=None, call=None, agent=None, self_woken=None) -> dict:
         """Sửa 1 nhắc/lịch ĐANG CHỜ: nội dung, tên, kiểu, và thời điểm. Trả {"ok", "error",
         "reminder"}. Chỉ nhận tham số được truyền (None = giữ nguyên) nên gọi sửa một phần
         được. Đổi lịch thì tính lại due_at ngay để người dùng thấy lần chạy kế tiếp mới.
 
         `agent` hands the job to another Partners-page assistant (a slug from agents/<slug>.md); AGENT_CLEAR gives it
-        back to Javis itself. Whether the assistant file exists is checked by the caller, which knows the brain layout."""
+        back to Javis itself. Whether the assistant file exists is checked by the caller, which knows the brain layout.
+        `self_woken`: an assistant that woke by itself wrote this `text`, so the job is no longer the owner's words."""
         data = self._load(brain)
         cur = next((r for r in data.get("reminders", []) if r.get("id") == rid), None)
         if cur is None:
@@ -814,6 +817,8 @@ class RemindersFeature:
                 return {"ok": False, "error": too_long}
             renewed = str(text) != cur.get("text")
             cur["text"] = str(text)
+            if _truthy(self_woken):
+                cur["self_woken"] = True
         if label is not None:
             cur["label"] = str(label)[:120]
         if mode not in (None, ""):
@@ -1483,7 +1488,8 @@ class RemindersFeature:
         _turn = turn_context.make("reminder", chat_id=str(rem.get("chat_id") or ""), job=job)
         _turn["brain"] = str(brain or "")   # E4a: usage lines name the brain the work ran in
         _turn.update(assistant=extra.get("agent", ""), job_chat=_turn["chat_id"],
-                     origin_chat=rem.get("origin_chat", ""), by_bot=rem.get("bot_id", ""))
+                     origin_chat=rem.get("origin_chat", ""), by_bot=rem.get("bot_id", ""),
+                     self_woken=bool(rem.get("self_woken")))
         if account:
             # C7: runs as the account that made it, in its confined lane (`_run_task`).
             identity.stamp_turn(_turn, identity.user(account, "system"), self.deps.brain_root(brain))
@@ -2214,6 +2220,7 @@ class RemindersFeature:
                         bot_chat=str(p.get("bot_chat") or ""),
                         agent=str(p.get("agent") or ""),
                         origin_chat=p.get("origin_chat") or "",
+                        self_woken=_truthy(p.get("self_woken")),
                     )
             except NotifyNotReady as e:
                 # can_force: chỗ gọi (dashboard/chat) hỏi lại người dùng rồi tạo tiếp với
@@ -2268,6 +2275,7 @@ class RemindersFeature:
                                    delay_min: str = Form(None), due_at: str = Form(None),
                                    muc_quyen: str = Form(None), remember_last: str = Form(None),
                                    speak: str = Form(None), call: str = Form(None),
+                                   self_woken: str = Form(None),
                                    agent: str = Form(None)):
             """Sửa nhắc/lịch đang chờ (trang Việc định kỳ: nút Sửa). Bỏ trống trường nào thì giữ
             nguyên trường đó; truyền cron HOẶC at/delay_min/due_at để đổi thời điểm."""
@@ -2275,7 +2283,7 @@ class RemindersFeature:
                 done = self.update(brain, id, text=text, label=label, mode=mode, chat_id=chat_id,
                                    cron=cron, at=at, delay_min=delay_min, due_at=due_at,
                                    muc_quyen=muc_quyen, remember_last=remember_last, speak=speak, call=call,
-                                   agent=agent)
+                                   agent=agent, self_woken=self_woken)
             return {**done, **self._waits(brain)} if done["ok"] else done
 
         @router.post("/reminders/pause")
