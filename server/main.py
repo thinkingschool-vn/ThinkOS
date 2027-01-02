@@ -26987,6 +26987,11 @@ def _group_release(key) -> None:
     _MEMBER_RUNNING.pop(key, None)
 
 
+def _group_queue_made(queue) -> None:
+    """TeamApiDeps `group_made`."""
+    _GROUP_QUEUE[:] = [queue]
+
+
 def _member_turn_over(conv_sid) -> None:
     """A private chat turn gives its place back: a group answer of that person may have waited for it."""
     _MEMBER_RUNNING.pop(conv_sid, None)
@@ -27702,12 +27707,6 @@ def _member_partner(uid, conv_sid, root):
         return None
 
 
-# Engines whose own tools cannot be taken away for one turn. Grok Build and Antigravity are only watched: the turn is
-# stopped at the first step of their own, which has begun by then. Beside data of a connection that step could carry it
-# to an address, so in a group they get no connection and no file, only what was written in the chat and the prompt.
-_GROUP_TEXT_ONLY = frozenset({"grok-cli", "antigravity-cli"})
-
-
 def _group_engine(uid) -> tuple:
     """(model settings, provider, key, model, why not) of a group answer: the asker's own pick, as their private chat
     makes it. Blocking: call it in a thread."""
@@ -27731,6 +27730,13 @@ def _group_root(uid, brain) -> str:
         return _member_brain(uid, brain)[0]
     raw = str(brain or "").strip() or "brain"
     return _brain_root(raw) if raw == "brain" or _BRAIN_IS_DIR.get(raw) else ""
+
+
+def _group_member_agent(uid, brain, slug) -> bool:
+    """TeamApiDeps `member_agent`: may this person use the assistant `slug` of a group's brain. Blocking."""
+    root = _member_brain(uid, brain)[0]
+    return bool(root) and not account_agents.is_core(slug) and account_agents.allowed_in(
+        uid, account_agents.AGENT, account_agents.USE, root, slug)
 
 
 def _group_author(team, msg) -> str:
@@ -27839,7 +27845,7 @@ async def _group_run(ask) -> "group_turn.GroupResult":
     why = await asyncio.to_thread(account_spend.refusal, uid, prov, api_model)
     if why:
         return Result(False, reason="limit", detail=str(why), engine=prov, model=api_model or "")
-    root, team_id, text_only = ready["root"], ask.team["team_id"], prov in _GROUP_TEXT_ONLY
+    root, team_id, text_only = ready["root"], ask.team["team_id"], prov in group_turn.TEXT_ONLY
     # `team`: the channel whose turns start no work of their own. No session id: to the hub that means a private chat.
     turn = turn_context.make("team", chat_type="group", chat_id=team_id, la_chu=False, provider=prov)
     identity.stamp_turn(turn, identity.user(uid, "system"), root)
@@ -27885,8 +27891,10 @@ async def _group_run(ask) -> "group_turn.GroupResult":
             round_meter.reset(meter)        # before anything awaits, as in `_member_answer`
         try:
             if stream is not None:
-                # Ends the engine now (and removes Claude Code's config of this turn). One that hangs is cancelled, so
-                # the key below ends too. A timer and not wait_for, which would close the stream in another task.
+                # Ends the engine now (and removes Claude Code's config of this turn). One that hangs is cancelled after
+                # a while. Most then end, and the key below with them; one that ignores that too keeps this turn and its
+                # key until it ends by itself (GroupQueue leaves it behind). A timer and not wait_for, which would close
+                # the stream in another task.
                 late = asyncio.get_running_loop().call_later(_GROUP_CLOSE_S, asyncio.current_task().cancel)
                 try:
                     await stream.aclose()
@@ -43418,7 +43426,9 @@ _TEAM_API = team_api.register(app, team_api.TeamApiDeps(
     work_dir=lambda team: coding_store.cwd_cua_phien(team.get("session_id") or "") if team.get("session_id") else "",
     report=_notify_owner, job_done=_team_job_done, skill_block=_team_skill_block,
     member_brain=lambda uid, brain_id: _member_brain(uid, brain_id)[1],
-    member_publish=lambda uid, frame: _member_send(uid, frame), member_notify=_team_person_notify))
+    member_publish=lambda uid, frame: _member_send(uid, frame), member_notify=_team_person_notify,
+    group_running=_group_running, group_hold=_group_hold, group_release=_group_release, group_made=_group_queue_made,
+    member_agent=_group_member_agent))
 
 
 async def _team_people_fan_out(ev):

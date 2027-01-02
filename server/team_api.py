@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import contextvars
 import re
 import sys
 import threading
@@ -30,6 +31,9 @@ from fastapi import Request
 from fastapi.responses import JSONResponse
 
 import avatar_upload
+import group_queue
+import group_routes
+import group_turn
 import identity
 import localefmt
 import resonance_store as RS
@@ -175,6 +179,18 @@ class TeamApiDeps:
     member_publish: Optional[Callable[[str, dict], Any]] = None
     # (user_id, text, dedup, urgent=bool) -> awaitable: one notice in that account's own inbox.
     member_notify: Optional[Callable[..., Any]] = None
+    # Assistants that answer in a group with people (group_queue.py), all of them or none. None: they never answer
+    # there, and a message that calls one is only stored.
+    # async (GroupAsk) -> GroupResult: writes one answer (main._group_answer).
+    group_answer: Optional[Callable[[Any], Any]] = None
+    # The places of running turns, private chats and group answers together: GroupQueue's `running`, `hold`, `release`.
+    group_running: Optional[Callable[[str], int]] = None
+    group_hold: Optional[Callable[[str, dict], None]] = None
+    group_release: Optional[Callable[[str], None]] = None
+    # (GroupQueue) -> None, once, when it is made: what else has to stop or wake it.
+    group_made: Optional[Callable[[Any], None]] = None
+    # (user_id, brain_id, slug) -> may this person use this assistant.
+    member_agent: Optional[Callable[[str, str, str], bool]] = None
 
 
 async def _body(request: Request) -> dict:
@@ -212,6 +228,8 @@ class TeamApi:
         self._loop_thread = None
         self._init_lock = threading.RLock()
         self._bg: set = set()
+        self._group_queue: Optional[group_queue.GroupQueue] = None
+        self._answer_locks: dict = {}       # account id -> asyncio.Lock, see _send_answers
 
     def path(self) -> Path:
         if self.deps.store_path:
@@ -260,7 +278,10 @@ class TeamApi:
         if self._runner is None:
             def publish(ev: dict) -> None:
                 if self.deps.broadcast is not None:
-                    self._spawn(self.deps.broadcast(ev))
+                    seen = ev
+                    if ev.get("type") == "team_replies":
+                        seen = dict(ev, replies=group_routes.owner_rows(ev.get("replies"), self.owner_name()))
+                    self._spawn(self.deps.broadcast(seen))
                 self.fan_out(ev)
 
             def notify(team_id: str, text: str, ref: str = "") -> None:
@@ -304,9 +325,32 @@ class TeamApi:
                 work_dir=self.deps.work_dir, job_done=self.deps.job_done, skill_block=self.deps.skill_block,
                 router=self.deps.router)
             self._runner.notice_done = notice_done
+            self._runner.group_lane = self.group_queue
             if self._loop is not None:
                 self._runner._loop, self._runner._loop_thread = self._loop, self._loop_thread
         return self._runner
+
+    def group_queue(self) -> Optional[group_queue.GroupQueue]:
+        """The line of answers in groups with people, None when the host wired none. Made at its first use, which reads
+        the store: call it on a worker thread."""
+        d = self.deps
+        if d.group_answer is None:
+            return None
+        with self._init_lock:
+            if self._group_queue is None:
+                runner = self._make_runner()
+                queue = group_queue.GroupQueue(
+                    self.teams(), d.session_store(), answer=d.group_answer, may_ask=self.may_ask,
+                    present=group_turn.present, slug_of=self.slug_of, running=d.group_running, hold=d.group_hold,
+                    release=d.group_release, publish=runner._publish, view=runner.message_view,
+                    lock=runner.accept_lock)
+                if d.group_made is not None:
+                    d.group_made(queue)
+                self._group_queue = queue
+                # Once on the loop, so the queue knows it: an answer added from a worker then starts at once.
+                if self._loop is not None and not self._loop.is_closed():
+                    self._loop.call_soon_threadsafe(queue.pump)
+            return self._group_queue
 
     def mandates(self):
         """0.208.0: the department mandate store, in the team store's file."""
@@ -342,15 +386,100 @@ class TeamApi:
 
     # ───────────── people (G1) ─────────────
 
+    def owner_team(self, team_id: str, brain: str) -> tuple:
+        """(team, None) of a team of the brain the owner has open, else (None, the 404 answer)."""
+        root = self.deps.brain_key(brain or "")
+        if not root or not Path(root).is_dir():
+            return None, _err(404, "Không tìm thấy brain", "Brain not found")
+        team = self.teams().get(team_id) if self.exists() else None
+        if not team or team["brain_id"] != root:
+            return None, _err(404, "Không có nhóm này", "Team not found")
+        return team, None
+
+    @staticmethod
+    def caller(request: Request) -> str:
+        """The signed-in person who asks, "" for the owner."""
+        who = identity.of(request)
+        return who.user_id if who.known and not who.is_owner else ""
+
+    @staticmethod
+    def not_person() -> JSONResponse:
+        return _err(400, "Chủ máy dùng trang Team.", "The owner uses the Teams page.")
+
+    def person_team(self, uid: str, team_id: str) -> tuple:
+        """(team, person row, None) when `uid` may enter `team_id` now, else (None, None, the 404 answer)."""
+        team = self.teams().get(team_id) if self.exists() else None
+        if not team or not self.may_enter(uid, team):
+            return None, None, _err(404, "Không có nhóm này", "Team not found")
+        return team, self.teams().person(team_id, uid), None
+
     def may_enter(self, user_id: str, team: Optional[dict]) -> bool:
         """team_people.may_enter with this host's brain check. Asked on every person's call and every live frame."""
         return team_people.may_enter(user_id, team, self.teams() if self.exists() else None, self.deps.member_brain)
 
+    def slug_of(self, team: dict, agent_key: str) -> str:
+        """The assistant's slug as it is now, "" when it is gone. Raises when the register cannot be read."""
+        reg = self.deps.resonance_store().agent_by_key(team["brain_id"], agent_key) or {}
+        return str(reg.get("slug") or "") if reg.get("status") == "active" else ""
+
+    def may_ask(self, asker: str, team: dict, agent_key: str) -> str:
+        """May `asker` have this assistant answer in this group now: "", or a code of group_turn.reason_text. The owner
+        always. Raises when it cannot be told: a code ends an answer that is running (GroupQueue.sweep)."""
+        if asker == identity.OWNER_ID:
+            return ""
+        import access
+        import accounts
+        doubts, why = access.doubts(), ""
+        row = self.teams().person(team["team_id"], asker)
+        if not row or row["status"] != "active" or not self.may_enter(asker, team):
+            why = "access"
+        else:
+            slug = self.slug_of(team, agent_key)
+            if not slug or self.deps.member_agent is None or not self.deps.member_agent(asker, team["brain_id"], slug):
+                why = "agent_gone"
+        if why and (access.doubts() != doubts or not accounts.readable()):
+            raise RuntimeError("cannot tell who may ask")
+        return why
+
+    def called_agents(self, user_id: str, team: dict, asked: Any) -> tuple:
+        """([agent keys], [a line for each that cannot be called]) of the assistants a person's message names by slug,
+        the one each had when it came into the team. Raises TeamError over the most one message may call."""
+        slugs = list(dict.fromkeys(s for s in (asked if isinstance(asked, list) else []) if isinstance(s, str) and s))
+        if len(slugs) > group_queue.ASKED_MAX:
+            raise TeamError(group_queue.too_many_text())
+        members, keys, notes = self.teams().members(team["team_id"]) if slugs else [], [], []
+        for slug in slugs:
+            found = [m["agent_key"] for m in members if m["slug_at_join"] == slug]
+            if not found:
+                notes.append(localefmt.chu("Có trợ lý bạn gọi không ở trong nhóm này.",
+                                           "An assistant you called is not in this group."))
+                continue
+            key = found[0]
+            try:
+                # One deleted and made again under the same slug can be in the team twice.
+                key = next((k for k in found if self.slug_of(team, k)), key)
+                why = self.may_ask(user_id, team, key)
+            except Exception as ex:  # noqa: BLE001 - in doubt, not called
+                print(f"[team] may this assistant be called: {type(ex).__name__}", file=sys.stderr)
+                why = "unknown"
+            name = self.runner()._name(team, key)
+            if not why:
+                keys.append(key)
+            elif why == "unknown":
+                notes.append(localefmt.chu("Chưa gọi được {ten}, thử lại sau ít phút.",
+                                           "Could not call {ten}. Try again in a few minutes.", ten=name))
+            else:
+                notes.append(localefmt.chu("Bạn chưa được dùng {ten}.", "You may not use {ten} yet.", ten=name))
+        return keys, list(dict.fromkeys(notes))
+
     def fan_out(self, ev: dict) -> None:
-        """Send a team message frame to the people of its team, each a cleaned copy, each asked `may_enter` now. The
-        owner's frame is not changed. Nothing at all on an install with no other account."""
-        if (self.deps.member_publish is None or not isinstance(ev, dict) or ev.get("type") != "team_message"
-                or not ev.get("message") or not self.exists()):
+        """Send what a team frame holds for its people: a message as a cleaned copy, the state of the answers it asked
+        for as `team_answers`, each person asked `may_enter` now. The owner's frame is not changed. Nothing at all on an
+        install with no other account."""
+        if self.deps.member_publish is None or not isinstance(ev, dict) or not self.exists():
+            return
+        if not (ev.get("type") == "team_message" and ev.get("message")
+                or ev.get("type") == "team_replies" and any(r.get("asker") for r in ev.get("replies") or [])):
             return
         try:
             import accounts
@@ -370,13 +499,51 @@ class TeamApi:
             uid = row["user_id"]
             if float(msg.get("ts") or 0) < float(row["joined_at"] or 0) or not self.may_enter(uid, team):
                 continue
-            clean = self.person_message(team, msg, uid)
+            clean = self._read_as(uid, self.person_message, team, msg, uid)
             if clean:
                 out.append((uid, {"type": "team_message", "team_id": team["team_id"], "message": clean}))
         return out
 
+    @staticmethod
+    def _read_as(uid: str, fn: Callable, *args) -> Any:
+        """`fn` in the language this person reads: a frame is made while somebody else's request, or nobody's, runs."""
+        ctx = contextvars.copy_context()
+        try:
+            ctx.run(localefmt.dat_ngon_ngu_yeu_cau, localefmt.job_languages(uid)["interface"])
+        except Exception:  # noqa: BLE001 - the language of the moment then
+            pass
+        return ctx.run(fn, *args)
+
+    def _answers_frame(self, team_id: str, message_id: int, uid: str) -> Optional[dict]:
+        """The answers of one message for one person, as the store has them now; None when they may not know of it."""
+        team, person = self.teams().get(team_id), self.teams().person(team_id, uid)
+        if not team or not person or not self.may_enter(uid, team):
+            return None
+        msg = self.deps.session_store().team_message(team["session_id"], message_id)
+        if not msg or float(msg.get("ts") or 0) < float(person["joined_at"] or 0):
+            return None
+        rows = self._read_as(uid, self.person_answers, team, self.teams().replies_of(team_id, message_id), uid)
+        return {"type": "team_answers", "team_id": team_id, "message_id": message_id, "answers": rows}
+
+    async def _send_answers(self, team_id: str, message_id: int, uid: str) -> None:
+        """One at a time per person, each read anew: the last frame they get always holds the latest state."""
+        async with self._answer_locks.setdefault(uid, asyncio.Lock()):
+            try:
+                frame = await asyncio.to_thread(self._answers_frame, team_id, message_id, uid)
+                if frame:
+                    res = self.deps.member_publish(uid, frame)
+                    if asyncio.iscoroutine(res):
+                        await res
+            except Exception as ex:  # noqa: BLE001 - people's live view must never break the owner's
+                print(f"[team] answers frame: {type(ex).__name__}", file=sys.stderr)
+
     async def _fan_out(self, ev: dict) -> None:
         try:
+            if ev["type"] == "team_replies":
+                people = await asyncio.to_thread(self.teams().people, ev["team_id"])
+                await asyncio.gather(*(self._send_answers(ev["team_id"], int(ev["message_id"]), p["user_id"])
+                                       for p in people))
+                return
             frames = await asyncio.to_thread(self._person_frames, ev)
         except Exception as ex:  # noqa: BLE001 - people's live view must never break the owner's
             print(f"[team] people frames: {type(ex).__name__}: {ex}", file=sys.stderr)
@@ -389,14 +556,17 @@ class TeamApi:
             except Exception as ex:  # noqa: BLE001
                 print(f"[team] people frame to {uid}: {type(ex).__name__}: {ex}", file=sys.stderr)
 
+    def owner_name(self) -> str:
+        try:
+            return str(self.deps.owner_name() or "")[:80] if self.deps.owner_name is not None else ""
+        except Exception:  # noqa: BLE001 - a name is decoration
+            return ""
+
     def person_message(self, team: dict, msg: Optional[dict], viewer: str) -> Optional[dict]:
-        owner = ""
-        if self.deps.owner_name is not None:
-            try:
-                owner = str(self.deps.owner_name() or "")[:80]
-            except Exception:  # noqa: BLE001
-                owner = ""
-        return team_people.clean_message(msg, viewer, lambda key: self.runner()._name(team, key), owner)
+        return team_people.clean_message(msg, viewer, lambda key: self.runner()._name(team, key), self.owner_name())
+
+    def person_answers(self, team: dict, rows: list, viewer: str) -> list:
+        return group_routes.answers(rows, viewer, lambda key: self.runner()._name(team, key), self.owner_name())
 
     def person_unread(self, team: dict, person: dict) -> dict:
         return self.deps.session_store().team_unread_for(team["session_id"], person.get("read_msg_id") or 0,
@@ -445,7 +615,7 @@ class TeamApi:
             return 0
         preview = " ".join(str(text or "").split())[:160]
         body = localefmt.chu("{ten} nhắc bạn trong nhóm \"{nhom}\": {xem}", "{ten} mentioned you in team \"{nhom}\": {xem}",
-                             ten=team_people.display_name(author), nhom=team.get("name") or "", xem=preview)
+                             ten=team_people.asker_name({"meta": {"asker": author}}, self.owner_name()), nhom=team.get("name") or "", xem=preview)
         sent = 0
         recent = self.__dict__.setdefault("_mention_at", {})
         now = time.monotonic()
@@ -640,6 +810,7 @@ class TeamApi:
                 self._spawn(r.retry_cut_replies(rep["replies"]))
             for tid in rep.get("rechecks") or []:
                 self._spawn(r.recheck(tid))
+        await self._group_tick(r)
         # 0.207.0: approval requests past their deadline close before dispatch, so their jobs stay stopped with the reason.
         await r._io(r.expire_approvals)
         # 0.208.0: department mandates observe their granted sources when due (code only, no model).
@@ -675,6 +846,16 @@ class TeamApi:
             self._last_remind = now
             await r._io(r.remind_blocked)
         await self.core_reports()
+
+    async def _group_tick(self, r: TeamRunner) -> None:
+        """Answers in groups with people: end those that may not run any more, start what has a place."""
+        try:
+            queue = await r._io(self.group_queue)
+            if queue is not None:
+                await r._io(queue.sweep)
+                queue.pump()
+        except Exception as ex:  # noqa: BLE001 - it must not stop the team loop; the next tick asks again
+            print(f"[group queue] tick: {type(ex).__name__}", file=sys.stderr)
 
     async def core_reports(self) -> int:
         """0.357.0 (issue #826): jobs Javis Core gave a team report back to the chat that asked, once per state worth
@@ -1405,7 +1586,7 @@ def register(app, deps: TeamApiDeps) -> TeamApi:
                 m["reaction"] = got.get(int(m["id"]))
                 m["agent_reactions"] = api.runner().agent_reactions_view(team, agents.get(int(m["id"])))
                 if replies.get(int(m["id"])):
-                    m["replies"] = replies[int(m["id"])]
+                    m["replies"] = group_routes.owner_rows(replies[int(m["id"])], api.owner_name())
             return dict(page, ok=True)
         return await api.io(_do)
 
@@ -1454,6 +1635,14 @@ def register(app, deps: TeamApiDeps) -> TeamApi:
                 runner.quote_source(team_id, quote_of, bool(body.get("as_job")), str(body.get("client_msg_id") or ""))
             except team_store.QuoteHeld as ex:
                 return _team_err(ex, 409)
+            calls = {"mentions": list(body.get("mentions") or []), "mention_all": bool(body.get("mention_all")),
+                     "as_job": bool(body.get("as_job")), "client_msg_id": str(body.get("client_msg_id") or "")}
+            try:
+                runner.group_refusal(team_id, **calls)      # before the files too
+            except group_queue.GroupFull as ex:
+                return _team_err(ex, 429)
+            except TeamError as ex:
+                return _team_err(ex)
             text = str(body.get("text") or "").strip()
             files, left_out = [], 0
             if body.get("attachments") and api.deps.attach is not None:
@@ -1468,14 +1657,15 @@ def register(app, deps: TeamApiDeps) -> TeamApi:
                     # Nothing to send at all: say why instead of "the message is empty".
                     return _err(400, _left_out_note(team, left_out)[0], _left_out_note(team, left_out)[1])
             try:
-                sub = runner.submit(team_id, text, mentions=list(body.get("mentions") or []),
-                                    as_job=bool(body.get("as_job")),
-                                    client_msg_id=str(body.get("client_msg_id") or ""), files=files,
-                                    mention_all=bool(body.get("mention_all")), quote_of=quote_of)
+                sub = runner.submit(team_id, text, files=files, quote_of=quote_of, people=body.get("people"), **calls)
             except team_store.QuoteHeld as ex:
                 return _team_err(ex, 409)
+            except group_queue.GroupFull as ex:
+                return _team_err(ex, 429)
             except TeamError as ex:
                 return _team_err(ex)
+            if sub["created"] and sub.get("people"):
+                api.notify_people(team, identity.OWNER_ID, sub["message_id"], text, sub["people"])
             if body.get("approval_id"):
                 # 18/11/2026: a Reply (Ask) on an approval card: the owner has seen the request, its notice stops ringing.
                 runner.approval_answered(team_id, str(body.get("approval_id") or "")[:80])
@@ -1528,12 +1718,21 @@ def register(app, deps: TeamApiDeps) -> TeamApi:
                 return err
             runner = api.runner()
             try:
-                sub = runner.retry_reply(team_id, message_id, agent_key)
+                done = group_routes.owner_retry(api, team, message_id, agent_key)
+                if done is None:
+                    sub = runner.retry_reply(team_id, message_id, agent_key)
+                    done = sub is not None
+                    if sub is not None:
+                        runner._on_loop(lambda: api._spawn(runner.run_replies(sub)))
+            except PermissionError:
+                return _err(403, "Câu hỏi này của người khác, chỉ người hỏi mới thử lại được.",
+                            "Somebody else asked this, so only they can try again.")
+            except group_queue.GroupFull as ex:
+                return _team_err(ex, 429)
             except TeamError as ex:
                 return _team_err(ex, 409)
-            if sub is not None:
-                runner._on_loop(lambda: api._spawn(runner.run_replies(sub)))
-            return {"ok": True, "retried": sub is not None, "replies": api.teams().replies_of(team_id, message_id)}
+            return {"ok": True, "retried": done,
+                    "replies": group_routes.owner_rows(api.teams().replies_of(team_id, message_id), api.owner_name())}
         return await api.io(_do)
 
     @app.post("/teams/{team_id}/messages/{message_id}/accept")
@@ -2041,6 +2240,7 @@ def register(app, deps: TeamApiDeps) -> TeamApi:
         return await api.io(_do)
 
     _register_people(app, api)
+    group_routes.register(app, api)
     return api
 
 
@@ -2052,33 +2252,7 @@ def _register_people(app, api: "TeamApi") -> None:
     POST /me/teams/{id}/read, POST /me/teams/{id}/mute. Every one asks `api.may_enter` first, and a team the caller may
     not enter is answered exactly like one that does not exist (404). A person's post only stores and publishes."""
     deps = api.deps
-
-    def _root(brain: str) -> Optional[str]:
-        root = deps.brain_key(brain or "")
-        return root if root and Path(root).is_dir() else None
-
-    def _owner_team(team_id: str, brain: str):
-        root = _root(brain)
-        if root is None:
-            return None, _err(404, "Không tìm thấy brain", "Brain not found")
-        team = api.teams().get(team_id) if api.exists() else None
-        if not team or team["brain_id"] != root:
-            return None, _err(404, "Không có nhóm này", "Team not found")
-        return team, None
-
-    def _caller(request: Request) -> str:
-        who = identity.of(request)
-        return who.user_id if who.known and not who.is_owner else ""
-
-    def _not_person() -> JSONResponse:
-        return _err(400, "Chủ máy dùng trang Team.", "The owner uses the Teams page.")
-
-    def _person_team(uid: str, team_id: str):
-        """(team, person row) when `uid` may enter `team_id` now, else (None, the 404 answer)."""
-        team = api.teams().get(team_id) if api.exists() else None
-        if not team or not api.may_enter(uid, team):
-            return None, None, _err(404, "Không có nhóm này", "Team not found")
-        return team, api.teams().person(team_id, uid), None
+    _owner_team, _person_team, _caller, _not_person = api.owner_team, api.person_team, api.caller, api.not_person
 
     @app.get("/teams/{team_id}/people")
     async def teams_people(team_id: str, brain: str = "brain"):
@@ -2119,6 +2293,9 @@ def _register_people(app, api: "TeamApi") -> None:
                 return err
             with api.runner().people_lock(team_id):
                 gone = api.teams().remove_person(team_id, user_id)
+            lane = api.group_queue() if gone else None
+            if lane is not None:
+                lane.drop_person(user_id, team_id)
             if not gone:
                 return _err(404, "Người này không ở trong nhóm", "This person is not in the team")
             api.runner()._publish({"type": "team_state", "team_id": team_id})
@@ -2165,6 +2342,11 @@ def _register_people(app, api: "TeamApi") -> None:
             page = deps.session_store().get_team_messages_page(team["session_id"], limit, before,
                                                                since_ts=person["joined_at"])
             msgs = [api.person_message(team, m, uid) for m in page["messages"]]
+            asked = api.teams().replies_for(team_id, [m["id"] for m in page["messages"]])
+            for m in msgs:
+                answers = api.person_answers(team, asked.get((m or {}).get("id")) or [], uid)
+                if answers:
+                    m["answers"] = answers
             return {"ok": True, "messages": [m for m in msgs if m], "has_more": page["has_more"],
                     "read_msg_id": person["read_msg_id"], "team": {"team_id": team_id, "name": team["name"],
                                                                    "status": team["status"]}}
@@ -2183,13 +2365,19 @@ def _register_people(app, api: "TeamApi") -> None:
                 return err
             people = body.get("people") if isinstance(body.get("people"), list) else []
             try:
+                agents, notes = (api.called_agents(uid, team, body.get("agents")) if api.group_queue() is not None
+                                 else ([], []))
                 sub = api.runner().post_member(team_id, uid, str(body.get("text") or ""),
-                                               client_msg_id=str(body.get("client_msg_id") or ""), people=people)
+                                               client_msg_id=str(body.get("client_msg_id") or ""), people=people,
+                                               agents=agents)
+            except group_queue.GroupFull as ex:
+                return _team_err(ex, 429)
             except TeamError as ex:
                 return _team_err(ex)
             if sub["created"] and sub["people"]:
                 api.notify_people(team, uid, sub["message_id"], str(body.get("text") or ""), sub["people"])
-            return {"ok": True, "message_id": sub["message_id"], "created": sub["created"]}
+            return {"ok": True, "message_id": sub["message_id"], "created": sub["created"],
+                    "notes": notes if sub["created"] else []}
         return await api.io(_do)
 
     @app.post("/me/teams/{team_id}/read")

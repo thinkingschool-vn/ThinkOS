@@ -30,6 +30,7 @@ import time
 import unicodedata
 from typing import Any, Awaitable, Callable, Optional
 
+import identity
 import localefmt
 import once_ledger
 import reaction_values as RV
@@ -651,6 +652,8 @@ class TeamRunner:
         self.accept_lock = threading.RLock()
         # 18/11/2026: host hook, ref -> mark the owner's notices filed under it as read (team_api sets it).
         self.notice_done: Optional[Callable[[str], Any]] = None
+        # () -> the GroupQueue that answers while people are in a team, None when the host has none (team_api sets it).
+        self.group_lane: Callable[[], Any] = lambda: None
 
     # ───────────── tiện ích ─────────────
 
@@ -1013,9 +1016,60 @@ class TeamRunner:
                 "Remove the quote and say it in your own words."))
         return int(quote_of)
 
+    def _called(self, team: dict, mentions: Optional[list], mention_all: bool) -> list:
+        """The agent keys an owner's message calls, each once; with `mention_all` every member, the leader first."""
+        if not mention_all:
+            return list(dict.fromkeys(str(m) for m in (mentions or []) if str(m or "").strip()))
+        lead = team.get("leader_key") or ""
+        everyone = [m["agent_key"] for m in self.teams.members(team["team_id"])]
+        return list(dict.fromkeys(([lead] if lead in everyone else []) + everyone))
+
+    def group_refusal(self, team_id: str, *, mentions: Optional[list] = None, mention_all: bool = False,
+                      as_job: bool = False, client_msg_id: str = "") -> Any:
+        """Raise when an owner's message calls too many assistants for a group with people (TeamError) or finds no room
+        there (group_queue.GroupFull). Else the GroupQueue it goes to, None when it goes to none: a job, nobody called, or
+        no people. A message that is stored already is never refused."""
+        team = self._team(team_id)
+        cmid = str(client_msg_id or "").strip()
+        called = [] if as_job else self._called(team, mentions, mention_all)
+        if not called or not self.people_in(team_id):
+            return None
+        import group_queue
+        lane = self.group_lane()
+        if lane is None or (cmid and self.sessions.message_by_client_id(team["session_id"], cmid) is not None):
+            return lane
+        if len(called) > group_queue.ASKED_MAX:
+            raise TeamError(group_queue.too_many_text())
+        if not lane.room(team_id, len(called)):
+            raise group_queue.GroupFull(group_queue.full_text())
+        return lane
+
+    def _named_people(self, team_id: str, people: Any, but: str) -> list:
+        """The ids of `people` who are active in the team, without `but`, the writer."""
+        import team_people
+        named: list = []
+        for uid in (people if isinstance(people, list) else [])[:team_people.PEOPLE_MAX]:
+            uid = str(uid or "").strip()
+            if uid and uid != but and uid not in named:
+                row = self.teams.person(team_id, uid)
+                if row and row["status"] == "active":
+                    named.append(uid)
+        return named
+
+    def _ask_lost(self, lane: Any, team: dict, msg: dict, asker: str) -> None:
+        """A message sent again whose call was lost, because the server stopped between storing it and queueing it: ask
+        now what it called. Costs nothing when it was asked already."""
+        called = (msg.get("meta") or {}).get("mentions") or []
+        if lane is None or not called or self.teams.replies_of(team["team_id"], msg["id"]):
+            return
+        import group_queue
+        with self.accept_lock:
+            if len(called) <= group_queue.ASKED_MAX and lane.room(team["team_id"], len(called)):
+                lane.add(team, msg["id"], asker, called)
+
     def submit(self, team_id: str, text: str, *, mentions: Optional[list] = None, as_job: bool = False,
                client_msg_id: str = "", files: Optional[list] = None, mention_all: bool = False,
-               via: Optional[dict] = None, quote_of: Optional[int] = None) -> dict:
+               via: Optional[dict] = None, quote_of: Optional[int] = None, people: Optional[list] = None) -> dict:
         """Ghi tin của chủ nhóm rồi định tuyến (spec 7.1 tới 7.3). Không gọi model ở đây.
 
         `via` (0.357.0): tin do Javis Core gửi thay chủ khi chủ giao việc cho nhóm từ chat (`javis_team` op=dispatch):
@@ -1024,7 +1078,10 @@ class TeamRunner:
         `mention_all` (0.192.0, chủ gõ @all): gọi MỌI thành viên đang hoạt động, không tính vào trần @ mỗi tin; chủ cố ý
         gọi cả team cùng phối hợp.
 
-        `quote_of`: the id of the message quoted on top of `text` (see `quote_source`)."""
+        `quote_of`: the id of the message quoted on top of `text` (see `quote_source`). `people`: as in `post_member`.
+
+        With people in the team a message that calls assistants goes to the group's own lane (group_queue.py), at most
+        ASKED_MAX of them, and raises GroupFull with no room; one that calls nobody is only stored."""
         team = self._team(team_id)
         if team["status"] == "archived":
             raise TeamError("nhóm đã lưu trữ, không gửi tin được")
@@ -1048,13 +1105,11 @@ class TeamRunner:
             out.update(message_id=old["id"], created=False)
             if (old.get("meta") or {}).get("as_job"):
                 out["task_id"] = self._enqueue_for(team, old["id"], old["content"], old["meta"].get("mentions") or [])[0]
+            elif self.people_in(team_id):
+                self._ask_lost(self.group_lane(), team, old, identity.OWNER_ID)
             return out
         held = self.quote_source(team_id, quote_of, as_job)
-        wanted = list(dict.fromkeys(str(m) for m in (mentions or []) if str(m or "").strip()))
-        if mention_all:
-            lead = team.get("leader_key") or ""
-            everyone = [m["agent_key"] for m in self.teams.members(team_id)]
-            wanted = list(dict.fromkeys(([lead] if lead in everyone else []) + everyone))
+        wanted = self._called(team, mentions, mention_all)
         cap = int(team["caps"]["mentions"])
         if len(wanted) > cap and not mention_all:
             raise TeamError(f"Mỗi tin gắn tối đa {cap} người (@)")
@@ -1078,24 +1133,40 @@ class TeamRunner:
             # 0.191.0: the attached files (already team documents) for the bubble to show as chips.
             meta["files"] = [{"name": str(f.get("name") or ""), "path": str(f.get("path") or ""),
                               "image": bool(f.get("image"))} for f in files][:10]
-        people = "none" if as_job else self.people_state(team_id)
-        quiet = people != "none"
+        named = self._named_people(team_id, people, identity.OWNER_ID)
+        if named:
+            meta["people"] = named
+        state = "none" if as_job else self.people_state(team_id)
+        quiet = state != "none"
         hint = None if quiet else self._judge_hint(team, text, valid)
         if hint:
             # "Sao em không trả lời?": chỉ GỢI Ý quyết định im gần nhất (thiết kế 7.6); chủ xác nhận trong lịch sử quyết định.
             meta["judge_hint"] = hint
-        mid, created = self.sessions.append_team_message(
-            sid, "user", text, author_kind="owner", client_msg_id=cmid, meta=meta)
-        self.teams.touch(team_id)
-        out.update(message_id=mid, created=created)
-        if created:
+        lane = self.group_refusal(team_id, mentions=mentions, mention_all=mention_all,
+                                  client_msg_id=cmid) if state == "in" and valid else None
+        with self.accept_lock if lane is not None else contextlib.nullcontext():
+            if lane is not None:        # once more under the lock: two messages never both take the last place
+                self.group_refusal(team_id, mentions=valid, client_msg_id=cmid)
+            mid, created = self.sessions.append_team_message(
+                sid, "user", text, author_kind="owner", client_msg_id=cmid, meta=meta)
+            self.teams.touch(team_id)
+            out.update(message_id=mid, created=created)
+            if named:
+                out["people"] = named
+            if created and lane is None:
+                self._judge_release(team_id, {"kind": "owner_message", "message_id": int(mid)})
+            self._publish({"type": "team_message", "team_id": team_id, "message": self.sessions.team_message(sid, mid)})
+            if created and lane is not None:
+                lane.add(team, mid, identity.OWNER_ID, valid)
+        if created and lane is not None:
             self._judge_release(team_id, {"kind": "owner_message", "message_id": int(mid)})
-        self._publish({"type": "team_message", "team_id": team_id, "message": self.sessions.team_message(sid, mid)})
         if quiet:
             # With people in the team the leader, the router and the judge stay silent: only an assistant called by name
             # answers, in the group's own lane.
-            out["notes"].extend(["people_unknown"] if people == "unknown" else
-                                ["people_no_mention"] if not wanted else ["people_wait"] if valid else [])
+            if state == "unknown":
+                out["notes"].append("people_unknown")
+            elif lane is None and (valid or not wanted):
+                out["notes"].append("people_no_mention")
             return out
         if created:
             for key in valid:
@@ -1139,11 +1210,13 @@ class TeamRunner:
         return out
 
     def post_member(self, team_id: str, user_id: str, text: str, *, client_msg_id: str = "",
-                    people: Optional[list] = None) -> dict:
-        """Store a signed-in person's message and publish it (G1). Nothing else: no agent reply, no judge, no job, no
-        attachment, no pulse wake. Who may post is checked by the caller (team_people.may_enter); this checks the team
-        and the message. `people`: account ids the message names, kept only for active people of the team other than
-        the sender; the caller notifies them. A resend with the same `client_msg_id` returns the stored message."""
+                    people: Optional[list] = None, agents: Optional[list] = None) -> dict:
+        """Store a signed-in person's message and publish it (G1). Nothing of the owner's runs for it: no agent reply, no
+        judge, no job, no attachment, no pulse wake. Who may post is checked by the caller (team_people.may_enter); this
+        checks the team and the message. `people`: account ids the message names, kept only for active people of the team
+        other than the sender; the caller notifies them. `agents`: the keys of the assistants it calls, which this person
+        may use (TeamApi.called_agents); they answer in the group's own lane (group_queue.py), and with no room there the
+        message is refused (GroupFull). A resend with the same `client_msg_id` returns the stored message."""
         import team_people
         team = self._team(team_id)
         # Every refusal here is read by the person: words of the moment's language, never an internal error.
@@ -1168,22 +1241,37 @@ class TeamRunner:
             if old.get("author_kind") != "member" or old.get("author_ref") != user_id:
                 raise TeamError(_not_sent_text())
             out.update(message_id=int(old["id"]), created=False)
+            self._ask_lost(self.group_lane(), team, old, user_id)
             return out
-        named = []
-        for uid in list(people or [])[:team_people.PEOPLE_MAX]:
-            uid = str(uid or "").strip()
-            if uid and uid != user_id and uid not in named:
-                row = self.teams.person(team_id, uid)
-                if row and row["status"] == "active":
-                    named.append(uid)
+        named, lane = self._named_people(team_id, people, user_id), self.group_lane() if agents else None
+        if lane is not None:
+            return self._post_and_ask(lane, team, user_id, text, cmid, named, list(agents), out)
+        return self._post_member(team, user_id, text, cmid, named, [], out)
+
+    def _post_and_ask(self, lane: Any, team: dict, user_id: str, text: str, cmid: str, named: list, agents: list,
+                      out: dict) -> dict:
+        """Room, message and questions in one hold of the lock: two messages never both take the last place."""
+        import group_queue
+        with self.accept_lock:
+            stored = self.sessions.message_by_client_id(team["session_id"], cmid) is not None
+            if not stored and not lane.room(team["team_id"], len(agents)):
+                raise group_queue.GroupFull(group_queue.full_text())
+            self._post_member(team, user_id, text, cmid, named, agents, out)
+            if out["created"]:
+                lane.add(team, out["message_id"], user_id, agents)
+        return out
+
+    def _post_member(self, team: dict, user_id: str, text: str, cmid: str, named: list, agents: list, out: dict) -> dict:
+        import team_people
+        team_id, sid = team["team_id"], team["session_id"]
+        meta = {**({"people": named} if named else {}), **({"mentions": agents} if agents else {})}
         try:
             # Role "member", not "user": every path that reads a chat's messages for a model, learning, recall, a PR
             # description or an export takes only "user" and "assistant" rows, so a person's message never passes for the
             # owner's there. The owner's own message can still quote one: a reader that feeds a prompt or leaves the
             # machine takes `team_messages_after(people=False)` or `sessions.owner_words`.
             mid, created = self.sessions.append_team_message(sid, "member", text, author_kind="member",
-                                                             author_ref=user_id, client_msg_id=cmid,
-                                                             meta={"people": named} if named else None)
+                                                             author_ref=user_id, client_msg_id=cmid, meta=meta or None)
         except ValueError as ex:
             log.warning("team post_member refused: %s", ex)
             raise TeamError(_not_sent_text())
@@ -5781,7 +5869,8 @@ class TeamRunner:
         interrupted_tasks = set()
         cut_steps: dict = {}
         import group_queue
-        group_queue.settle_posted(self.teams, self.sessions)
+        for settled in group_queue.settle_posted(self.teams, self.sessions):
+            self._publish_replies(*settled)
         cut_replies = self.teams.interrupt_open_replies(before=self.started_at)
         for r in cut_replies:
             self._publish_replies(r["team_id"], r["message_id"])

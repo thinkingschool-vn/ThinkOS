@@ -132,8 +132,41 @@ s = w.send(ALL)
 check("2. the owner asks nobody: stored, no model call, told why", (models(w), s["notes"]) == (0, ["people_no_mention"])
       and w.messages()[-1]["content"] == ALL and s["created"] and not s["replies"] and not s.get("judge"), (models(w), s))
 s = w.send("Minh ơi?", mentions=["minh"])
-check("2. a called assistant waits for the group lane", (models(w), s["notes"], s["replies"]) == (0, ["people_wait"], [])
-      and w.tm.replies_of(w.team_id, s["message_id"]) == [], s)
+check("2. a host with no lane for groups: stored, nobody answers", (models(w), s["notes"], s["replies"])
+      == (0, ["people_no_mention"], []) and w.tm.replies_of(w.team_id, s["message_id"]) == [], s)
+
+
+class Lane:
+    """Stands for GroupQueue: what it is asked, and whether the message was stored by then, under the lock."""
+    places = 10
+
+    def __init__(self, w):
+        self.w, self.asked = w, []
+
+    def room(self, team_id, n):
+        return n <= self.places
+
+    def add(self, team, mid, asker, keys):
+        taken = []
+        t = threading.Thread(target=lambda: taken.append(self.w.runner.accept_lock.acquire(blocking=False)))
+        t.start()
+        t.join()
+        self.w.tm.queue_group_replies(team["team_id"], mid, keys, asker)
+        self.asked.append((asker, [self.w.slug_of[k] for k in keys], self.w.messages()[-1]["id"] == mid, taken == [False]))
+
+
+lane = Lane(w)
+w.runner.group_lane = lambda: lane
+s = w.send("Minh ơi?", mentions=["minh"])
+check("2. the owner asks with @: the group lane, in the same hold of the lock as the message", (
+    models(w), s["notes"], s["replies"], lane.asked) == (0, [], [], [("owner", ["minh"], True, True)]), (s, lane.asked))
+lane.places, n = 0, len(w.messages())
+try:
+    w.send("Lan ơi?", mentions=["lan"])
+    said = ""
+except TR.TeamError as ex:
+    said = type(ex).__name__
+check("2. no room: refused, nothing stored", (said, len(w.messages())) == ("GroupFull", n), said)
 s = submit(w, "Viết bài tuần", as_job=True)
 go(w, lambda: w.runner.dispatch_once())
 check("2. the owner's job runs as before and is posted", w.ts.get_task(s["task_id"])["status"] == "done"
