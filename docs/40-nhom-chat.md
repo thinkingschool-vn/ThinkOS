@@ -24,7 +24,7 @@ Người được thêm nhận một thông báo. Chủ máy cũng nhận thông
 **Chủ máy** thêm người vào bất kỳ team nào trên trang Team:
 
 1. Mở team, chọn tab **Thông tin**, tới mục **Người trong nhóm**.
-2. Bấm **Thêm người** và chọn. Danh sách chỉ có người đã được cấp bộ não của nhóm. Trống thì cấp bộ não cho họ ở **Cài đặt > Nhân viên**.
+2. Bấm **Thêm người** và chọn. Danh sách chỉ có người đã được cấp bộ não của nhóm. Trống thì cấp bộ não cho họ ở **Cài đặt > Nhân viên**. Nhóm do quản lý lập thì chỉ nhận người của team đó.
 3. Đọc những gì sẽ dừng (xem mục 6) rồi bấm **Thêm vào nhóm**.
 
 Hai người trùng tên thì ThinkOS ghi thêm mã của họ để phân biệt. Mã này cũng là mã đăng nhập.
@@ -95,7 +95,7 @@ Bớt người cuối cùng ra thì nhóm trở lại như trước. Riêng mụ
 - **Bớt khỏi nhóm, khóa hay cho nghỉ:** người đó không vào được nhóm nữa và câu trả lời họ đang chờ dừng lại. Tin cũ của họ vẫn còn.
 - **Rời team:** không vào được các nhóm của team đó nữa. Trang đang mở của họ có thể còn hiện tin cũ cho tới lần bấm kế tiếp, nhưng không nhận tin mới.
 - **Xóa team:** chỉ chủ máy còn vào được nhóm của team. Mở nhóm, chọn tab **Thông tin**, rồi **Lưu trữ nhóm** hoặc **Gỡ khỏi team**. Gỡ rồi thì nhóm là của chủ máy và không gắn lại được. Ai còn trong danh sách và mở được bộ não của nhóm sẽ **vào lại được, kể cả người đã rời team**. Không muốn vậy thì bớt họ ra trước.
-- **Không tìm thấy team:** dòng này cũng hiện khi ThinkOS chưa kiểm tra được, ví dụ lúc ThinkOS Business đang tắt. Team còn ở trang Nhân viên thì chưa cần làm gì.
+- **Không tìm thấy team:** dòng này cũng hiện khi ThinkOS chưa kiểm tra được, ví dụ lúc ThinkOS Business đang tắt. Khi đó không có trang Nhân viên: bật lại ở **Đội AI > Công cụ** trước, rồi mở **Cài đặt > Nhân viên**. Team còn ở đó thì không cần làm gì.
 - **Lưu trữ nhóm:** mọi người đọc lại được nhưng không nhắn thêm. Câu đang trả lời dừng ngay. Chỉ chủ máy mở lại được.
 
 **Nếu bạn quay lại một bản ThinkOS cũ hơn:** bản cũ không biết nhóm thuộc team nào. Khi đó ai còn trong danh sách của nhóm và mở được bộ não là vào được, kể cả người đã rời team. Hãy bớt họ khỏi nhóm trước khi quay lại.

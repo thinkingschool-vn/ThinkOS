@@ -17,14 +17,14 @@ A **manager** makes groups for a team they run:
 
 1. Open **Groups**, press **New group** and give it a name.
 2. Pick the team and the brain. Assistants in the group read only this brain, and it cannot be changed later.
-3. Pick people of the team and assistants, then make the group. A group without any assistant is fine too.
+3. Pick people of the team and assistants, then press **New group**. A group without any assistant is fine too.
 
 Everybody who was added gets a notice. The owner gets one too when a manager makes a group. Later the manager presses the info button at the top of the group to rename it, add or take out people and assistants, or archive it.
 
 The **owner** can add people to any team on the Teams page:
 
 1. Open the team, choose the **Info** tab and go to **People in the group**.
-2. Press **Add a person** and pick one. The list holds only people who were granted the group's brain. If it is empty, grant it to them in **Settings > Staff**.
+2. Press **Add a person** and pick one. The list holds only people who were granted the group's brain. If it is empty, grant it to them in **Settings > Staff**. A group made by a manager takes only people of that team.
 3. Read what will stop (section 6), then press **Add to the group**.
 
 When two people have the same name, ThinkOS shows their id next to it. That id is also their sign-in name.
@@ -95,7 +95,7 @@ When the last person is taken out, the group is as it was before. Only the depar
 - **Taken out of the group, locked or let go:** that person can no longer open the group, and answers they were waiting for stop. Their old messages stay.
 - **Left the team:** they can no longer open the groups of that team. A page they have open may still show old messages until their next click, but gets no new ones.
 - **Team deleted:** only the owner can still open its groups. Open the group, choose the **Info** tab, then **Archive the group** or **Take off the team**. Once taken off, the group is the owner's and cannot be put back. Everybody still listed who can open the group's brain **gets back in, also people who left the team**. If you do not want that, take them out first.
-- **The team cannot be found:** you also read this when ThinkOS cannot check right now, for example while ThinkOS Business is off. If the team is still on the Staff page, there is nothing to do yet.
+- **The team cannot be found:** you also read this when ThinkOS cannot check right now, for example while ThinkOS Business is off. There is no Staff page then: turn it on again in **AI team > Plugins** first, then open **Settings > Staff**. If the team is still there, there is nothing to do.
 - **Archived group:** everybody can still read it, nobody can write in it. Running answers stop at once. Only the owner can open it again.
 
 **If you go back to an older ThinkOS version:** the old version does not know which team a group belongs to. Everybody still listed in the group who can open its brain then gets in, also people who left the team. Take them out of the group before you go back.
