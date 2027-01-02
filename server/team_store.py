@@ -201,6 +201,10 @@ class TeamError(Exception):
     """Thao tác không hợp lệ với trạng thái hiện tại của nhóm (route trả 409 hay 400)."""
 
 
+# Why an owner-rights reply of a chat ended without an answer: somebody came into the team.
+PEOPLE_JOINED = "people_joined"
+
+
 class QuoteHeld(TeamError):
     """The quoted message holds a person's words, which a turn with the owner's rights must not read (409)."""
 
@@ -1588,16 +1592,20 @@ class TeamStore:
                      reason: str = "", detail: str = "", turn_id: Optional[str] = None,
                      result_msg_id: Optional[int] = None, engine: str = "", model: str = "") -> bool:
         """Ghi kết cục của ĐÚNG lần thử `attempt` khi lượt còn mở (review 0.142.0, #3): một lượt cũ về muộn (đã bị coi là
-        dở lúc khởi động lại, rồi chủ bấm Thử lại) không ghi đè kết cục của lần thử mới. Trả True khi đã ghi."""
+        dở lúc khởi động lại, rồi chủ bấm Thử lại) không ghi đè kết cục của lần thử mới. Trả True khi đã ghi.
+
+        One exception: an answer posted (`result_msg_id`) just before `drop_open_replies` closed its row is done."""
         if status not in REPLY_STATUS:
             raise ValueError(status)
         with self._Tx(self) as c:
             n = c.execute("UPDATE team_replies SET status=?, reason=?, detail=?, turn_id=COALESCE(?,turn_id), "
                       "result_msg_id=COALESCE(?,result_msg_id), engine=CASE WHEN ?='' THEN engine ELSE ? END, "
                       "model=CASE WHEN ?='' THEN model ELSE ? END, updated_at=? "
-                      "WHERE team_id=? AND message_id=? AND agent_key=? AND attempt=? AND status IN ('queued','running')",
+                      "WHERE team_id=? AND message_id=? AND agent_key=? AND attempt=? AND (status IN ('queued','running') "
+                      "OR (?='done' AND ? IS NOT NULL AND status='error' AND reason=?))",
                       (status, str(reason or "")[:60], str(detail or "")[:500], turn_id, result_msg_id, engine,
-                       engine, model, model, time.time(), team_id, int(message_id), agent_key, int(attempt))).rowcount
+                       engine, model, model, time.time(), team_id, int(message_id), agent_key, int(attempt),
+                       status, result_msg_id, PEOPLE_JOINED)).rowcount
         return n == 1
 
     def retry_reply(self, team_id: str, message_id: int, agent_key: str, stuck_after_s: float = STUCK_QUEUED_S
@@ -1626,6 +1634,22 @@ class TeamStore:
             c.execute("UPDATE team_replies SET status='error', reason='restart', updated_at=? "
                       "WHERE status IN ('queued','running') AND updated_at<?", (time.time(), cut))
         return rows
+
+    def open_replies(self, team_id: str) -> int:
+        """How many replies of the owner's lane wait or are being written in the team."""
+        with closing(self._conn()) as c:
+            return int(c.execute("SELECT COUNT(*) FROM team_replies WHERE team_id=? AND asker='' AND "
+                                 "status IN ('queued','running')", (team_id,)).fetchone()[0])
+
+    def drop_open_replies(self, team_id: str, reason: str) -> list:
+        """Close every reply of the owner's lane in the team that waits or is being written as `error` with `reason`.
+        The group's lane (`asker`) keeps its own. Returns their message ids. An answer that was already posted still gets its `done` (settle_reply with its message)."""
+        with self._Tx(self) as c:
+            ids = [int(r[0]) for r in c.execute("SELECT DISTINCT message_id FROM team_replies WHERE team_id=? AND "
+                                                "asker='' AND status IN ('queued','running')", (team_id,)).fetchall()]
+            c.execute("UPDATE team_replies SET status='error', reason=?, detail='', updated_at=? WHERE team_id=? AND "
+                      "asker='' AND status IN ('queued','running')", (str(reason)[:60], time.time(), team_id))
+        return ids
 
     def teams_of_agent(self, agent_key: str) -> list:
         """Mọi nhóm (chưa lưu trữ) mà `agent_key` từng là thành viên, kể cả đã rời: việc cũ của họ vẫn hiện ở tab Công
@@ -1761,7 +1785,18 @@ class TeamStore:
             return c.execute("SELECT 1 FROM team_people WHERE team_id=? LIMIT 1",
                              (str(team_id or ""),)).fetchone() is not None
 
-    def has_people(self) -> bool:
-        """Any active person in any team. False on a single-user install: the people paths then do nothing."""
+    def has_people(self, team_id: Optional[str] = None) -> bool:
+        """Is anybody in this team: an active row, whether or not the account is locked right now. With no team named:
+        in any team at all. Raises when the store cannot be read; TeamRunner.people_in turns that into a yes."""
+        q, args = "SELECT 1 FROM team_people WHERE status='active'", ()
+        if team_id is not None:
+            q, args = q + " AND team_id=?", (str(team_id),)
         with closing(self._conn()) as c:
-            return c.execute("SELECT 1 FROM team_people WHERE status='active' LIMIT 1").fetchone() is not None
+            return c.execute(q + " LIMIT 1", args).fetchone() is not None
+
+    def latest_join(self, team_id: str) -> float:
+        """When the newest of the people now in the team joined, 0.0 when nobody is in it."""
+        with closing(self._conn()) as c:
+            r = c.execute("SELECT MAX(joined_at) FROM team_people WHERE team_id=? AND status='active'",
+                          (str(team_id or ""),)).fetchone()
+        return float(r[0] or 0.0)

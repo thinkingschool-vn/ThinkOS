@@ -1195,7 +1195,7 @@ class SessionStore:
         too (ValueError), so one person cannot claim or replay another's message.
 
         GROUP_ANSWER is taken only as role and author kind together, with the assistant's key: half of it would read as
-        an ordinary message somewhere."""
+        an ordinary message somewhere. Its meta names who asked (`asker`): without it nobody could say whose it is."""
         if author_kind not in TEAM_AUTHOR_KINDS:
             raise ValueError("author_kind không hợp lệ")
         if author_kind == "member":
@@ -1204,6 +1204,8 @@ class SessionStore:
                 raise ValueError("a member message needs the account id of a person who is not the owner")
         if GROUP_ANSWER in (role, author_kind) and (role != author_kind or not str(author_ref or "").strip()):
             raise ValueError("a group answer needs its own role, its own author kind and the key of its assistant")
+        if author_kind == GROUP_ANSWER and not str((meta or {}).get("asker") or "").strip():
+            raise ValueError("a group answer needs the id of who asked")
         now = time.time()
         meta_json = json.dumps(meta, ensure_ascii=False) if meta else None
 

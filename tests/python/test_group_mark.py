@@ -110,6 +110,9 @@ def _engine_for(team_, key, role):
 
 
 runner.engine_for = _engine_for
+# With people in, no turn of the owner's runs at all (test_group_switch.py). What these checks ask is what such a turn
+# would read: the turns after the last person left read the same history. So here the runner sees nobody.
+runner.people_in = lambda _team_id: False
 
 GROUP = sessions.GROUP_ANSWER if hasattr(sessions, "GROUP_ANSWER") else "group_answer"
 
@@ -133,7 +136,8 @@ STAFF_WORDS = ("HA-SAYS", "GROUP-SAYS")
 for role, kind, ref in (("assistant", GROUP, KEY), (GROUP, "agent", KEY), (GROUP, GROUP, "")):
     check(f"the store refuses role {role!r}, kind {kind!r}, author {bool(ref)}",
           refused(lambda: ss.append_team_message(SID, role, "x", author_kind=kind, author_ref=ref)))
-idem, _ = ss.append_team_message(SID, GROUP, "GROUP-SAYS", author_kind=GROUP, author_ref=KEY, client_msg_id="g2")
+idem, _ = ss.append_team_message(SID, GROUP, "GROUP-SAYS", author_kind=GROUP, author_ref=KEY, client_msg_id="g2",
+                                 meta={"asker": AN})
 check("a stored group answer's client id cannot be claimed by another author",
       refused(lambda: ss.append_team_message(SID, "user", "x", author_kind="owner", client_msg_id="g2")))
 check("the owner's send never resolves to a group answer",
