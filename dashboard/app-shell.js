@@ -387,8 +387,9 @@
   // The count of GET /attention for the brain in use. The Today page reads that list itself and hands over what it shows
   // (set), so the list is not asked for twice and the two numbers are one. On every other page it is asked for once a
   // minute and when something changed. A count that is not known is null and draws no number; a member never asks.
-  var WAIT_MS = 60000, NEWS_MS = 800;   // NEWS_MS: events that come in a burst are answered by one request
-  var wait = { answer: null, brain: "", asked: 0, timer: null, due: 0 };
+  // News in a burst is answered by one request, and by no more than one in NEWS_MS; a decision at once.
+  var WAIT_MS = 60000, BURST_MS = 800, NEWS_MS = 5000;
+  var wait = { answer: null, brain: "", asked: 0, askedAt: 0, timer: null, due: 0 };
 
   function held(brain) { return wait.brain === brain ? wait.answer : null; }
   function count() {
@@ -414,11 +415,12 @@
     clearTimeout(wait.timer);
     wait.timer = null;
     var A = window.JavisAccount;
-    if (document.hidden || A.member()) return Promise.resolve();   // hidden: asked again when it is looked at
+    if (document.hidden || A.member()) return;   // hidden: asked again when it is looked at
     askIn(WAIT_MS);
-    if (!A.user() || host.nav.active === "today") return Promise.resolve();
+    if (!A.user() || host.nav.active === "today") return;
+    wait.askedAt = Date.now();
     var mine = ++wait.asked, brain = window.currentBrainPath();
-    return fetch("/attention?brain=" + encodeURIComponent(brain), { cache: "no-store" })
+    fetch("/attention?brain=" + encodeURIComponent(brain), { cache: "no-store" })
       .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
       .then(function (j) { if (mine === wait.asked) setWait(j && j.ok ? j : null, brain); });
   }
@@ -427,7 +429,7 @@
     ["javis:team-event", "javis:resonance-agents-changed", "javis:sessions-changed"].forEach(function (name) {
       window.addEventListener(name, function (e) {
         var d = e.detail || {};
-        if (d.reason !== "open" && d.type !== "team_typing" && d.type !== "team_read") askIn(NEWS_MS);
+        if (d.reason !== "open" && d.type !== "team_typing" && d.type !== "team_read") askIn(Math.max(BURST_MS, wait.askedAt + NEWS_MS - Date.now()));
       });
     });
     document.addEventListener("visibilitychange", ask);
@@ -447,5 +449,5 @@
     canOpen: function (id) { return !!host && host.env().canOpen(id); },
     relocate: relocate, renderAdvanced: renderAdvanced, phoneItems: phoneItems, closeMore: closeMore, backCloses: backCloses, afterBack: afterBack,
     openUserMenu: openUserMenu, closeUserMenu: closeUserMenu, setUnread: setUnread, focusUser: focusUser, menuOpen: menuOpen };
-  window.JavisAttention = { count: count, refresh: ask, set: setWait, held: held };
+  window.JavisAttention = { set: setWait, held: held };   // today.js
 })();

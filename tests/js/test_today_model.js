@@ -97,6 +97,17 @@ check("a loop that ran many times is one line, with its own name", T.build(fiveM
 // ───────────── self-driving off, errors, new user ─────────────
 const off = (mode) => T.build({ ...b, tasks: tasks({ kanban: board({ queue: [card("q", "ready"), card("q2", "todo")] }, { orchestration: mode }) }) }).boardOff;
 check("self-driving off: how many jobs only wait", off("off") === 2 && off("auto") === 0);
+// The loop log carries no status: what the server writes when a round fails (server/self_improve.py) tells.
+const round = (body, head = "x · loop (g/full) - due") => T.build({ ...b, tasks: tasks({ viec: viec([loop("x")]), loopLog: { entries: ["## [2027-01-06 11:05] " + head + "\n" + body] } }) }).done.length;
+for (const [what, body] of [["an error", "Lỗi: Claude Code dừng với mã thoát 1"], ["a check that failed", "Đã viết bài.\n\n**Kiểm chứng:** ✗ Chưa đạt: thiếu nguồn"],
+  ["the round that paused the loop", "Xong nửa chừng\n\n⚠ **Tự tạm dừng 06/01 11:05: 3 lần lỗi/kiểm chứng không đạt liên tiếp** - bật lại"],
+  ["a round cut off by the limit", "Đang làm\n\n(Vòng này dừng giữa chừng vì hết hạn mức.)"], ["the same in English", "Working\n\n(This round stopped mid-way: the daily limit ran out.)"]]) {
+  check("not finished work: " + what, round(body) === 0);
+}
+for (const [what, body, head] of [["a good round that talks about errors", "Đã sửa 3 lỗi chính tả.\nLỗi: không còn."], ["a good check", "Xong\n\n**Kiểm chứng:** ✓ Đạt: đủ, không lỗi"], ["a loop named after errors", "Không có gì mới", "error-report · loop (g/full) - lỗi"]]) {
+  check("finished work: " + what, round(body, head) === 1);
+}
+
 const broken = T.build({ ...b, errors: { kanban: "x", calendar: "y", loopLog: "z" } }).errors;
 check("each part names its own failed sources", broken.need.join() === "" && broken.schedule.join() === "calendar,kanban" && broken.running.join() === "kanban"
   && broken.done.join() === "kanban,loopLog", broken);

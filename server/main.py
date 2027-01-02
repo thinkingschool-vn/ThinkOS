@@ -31590,6 +31590,8 @@ async def _chat_socket(ws):
                                            "dup": True, "running": bool(_CHAT_RUNTIME.get_job(conv_sid))})
                         continue
                     _user_mid = store.append_message(conv_sid, "user", user_message, client_msg_id=_cmid or None)
+                    # Named now, not once the answer is saved: a turn that fails never gets there.
+                    await asyncio.to_thread(store.auto_title, conv_sid, chat_recall.strip_block(user_message))
                     if _cmid:
                         await send_client({"type": "chat_ack", "session_id": conv_sid, "client_msg_id": _cmid,
                                            "dup": False})

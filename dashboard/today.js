@@ -14,7 +14,8 @@
 
   var TM = window.JavisTaskModel, MODEL = window.JavisTodayModel, AJ = window.JavisAgentJobs, UK = window.JavisUiKit;
   var BUSY_MS = 5000, QUIET_MS = 30000, CALENDAR_MS = 300000;
-  var GATHER_MS = 800;        // events that come in a burst are answered by one refresh
+  var GATHER_MS = 800;        // events that come in a burst are answered by one refresh,
+  var NEWS_MS = 5000;         // and news (not a decision) by no more than one in this time
   var NEED_SHOWN = 10;
   var CORE = "javis-core";
 
@@ -154,7 +155,10 @@
     clearTimeout(st.timer);
     clearTimeout(st.soon);
     st.soon = null;
-    Promise.all([loadNeed(st), loadTasks(st), loadCalendar(st), loadStart(st)]).then(function () { if (S === st) rhythm(st); });
+    st.askedAt = Date.now();
+    loadCalendar(st);   // a calendar may take minutes to answer: nothing waits for it
+    loadStart(st);
+    Promise.all([loadNeed(st), loadTasks(st)]).then(function () { if (S === st) rhythm(st); });
   }
   // The rhythm of the Tasks page. A hidden browser tab asks nothing; it refreshes when it is looked at again.
   function rhythm(st) {
@@ -295,7 +299,7 @@
     else go(inc.source === "loop" && to.page === "tasks" ? "selfimprove" : to.page);
   }
   function seeAllDone() {
-    try { localStorage.setItem("javis.nv.view.ai", "done"); } catch (e) { /* it opens on the list used last */ }
+    try { localStorage.setItem("javis.nv.view", "done"); } catch (e) { /* it opens on the list used last */ }   // once: tasks.js mount
     go("tasks");
   }
   // A new chat with exactly these words (app.js). They leave this page only once the chat has taken them.
@@ -602,7 +606,7 @@
 
   function onVisible() { if (!document.hidden) refresh(); }
   function onChanged() { soon(0); }
-  function onNews(e) { if (!(e.detail && e.detail.reason === "open")) soon(GATHER_MS); }   // "open": only which chat is on screen changed
+  function onNews(e) { if (S && !S.soon && !(e.detail && e.detail.reason === "open")) soon(Math.max(GATHER_MS, S.askedAt + NEWS_MS - Date.now())); }   // "open": only which chat is on screen changed
   function onLanguage() { if (S) { frame(S); model(S); draw(); } }
   var WINDOW = { "javis:agent-jobs-changed": onChanged, "javis:team-event": onNews, "javis:resonance-agents-changed": onNews, "javis:sessions-changed": onNews,
     "javis:ai-health": draw, "javis:i18n": onLanguage };
@@ -613,7 +617,7 @@
     host.innerHTML = '<div class="today uk-page"></div>';
     var brain = window.currentBrainPath(), el = host.firstElementChild;
     S = { el: el, brain: brain, desk: desk(brain), attention: window.JavisAttention.held(brain), attentionClock: 0, tasks: null, mine: null, chats: null, aiSeen: false, startRead: false, data: {}, errors: {}, asked: {}, taken: {},
-      drawn: {}, cards: {}, ticked: {}, items: [], shown: [], kept: [], all: false, composing: false, calendarAt: 0, timer: null, soon: null };
+      drawn: {}, cards: {}, ticked: {}, items: [], shown: [], kept: [], all: false, composing: false, calendarAt: 0, askedAt: 0, timer: null, soon: null };
     S.desk.decided = {};
     frame(S);
     el.addEventListener("click", onClick);

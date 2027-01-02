@@ -286,6 +286,17 @@ async function open({ routes = {}, brain = "B", hidden = false, aiDown = false, 
   check("no failure known is no proof that an AI works: step 1 is not ticked", !p.$$(".td-step")[0].classList.contains("is-done") && !!p.$$(".td-step")[0].querySelector("button"));
   p = await open({ routes: { "/sessions": { sessions: [] }, "/connect/health": { engines: { claude: { ok: true } } } } });
   check("the AI was seen to answer: ticked, and the next step is the solid one", p.$$(".td-step")[0].classList.contains("is-done") && !!p.$$(".td-step")[2].querySelector(".primary"));
+  // A calendar connector may take minutes: the rest of the page goes on.
+  p = await open({ routes: { "/my-tasks/calendar": () => new Promise(() => {}), "/sessions": () => new Promise(() => {}), "/attention": answer([asking("1", "review")]) } });
+  check("a calendar that never answers does not stop the refresh", p.rhythm().length === 1 && p.head() === t("today.h_count", { n: 1 }), p.rhythm());
+  p.r["/attention"] = answer([asking("1", "review"), asking("2", "review")]); await p.run(30000);
+  check("... the next one comes, and the one after that is set", p.gets("/attention") === 2 && p.head() === t("today.h_count", { n: 2 }) && p.rhythm().length === 1, [p.gets("/attention"), p.rhythm()]);
+  p = await open(); for (let i = 0; i < 5; i++) p.box.dispatchEvent({ type: "javis:team-event", detail: {} });
+  const news = p.timers.filter((x) => !x.off && x.ms < 30000).map((x) => x.ms);
+  check("news waits until 5 seconds after the last question, once", news.length === 1 && news[0] > 4000 && news[0] <= 5000, news);
+  p.box.dispatchEvent({ type: "javis:agent-jobs-changed" });
+  check("a decision does not wait", p.timers.some((x) => !x.off && x.ms === 0), p.timers.map((x) => x.ms));
+
   // An AI the health signal does not cover is never "seen": that is no reason to ask at every refresh.
   p = await open(); await p.emit("javis:agent-jobs-changed"); await p.emit("javis:agent-jobs-changed");
   check("what the steps need is asked once per visit", p.gets("/sessions") === 1 && p.gets("/connect/health") === 1 && p.gets("/attention") === 3, [p.gets("/sessions"), p.gets("/connect/health"), p.gets("/attention")]);

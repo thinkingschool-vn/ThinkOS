@@ -78,7 +78,7 @@ async function open({ attention = list([]), active = "chat", member = false, use
   const nav = stores.nav;
   const p = { box, nav, env, calls, doc, host,
     asked: () => calls.filter((u) => u.startsWith("/attention")).length,
-    badge: () => box.JavisAttention.count(),
+    badge: () => (nav.waits ? nav.waits.n : null),
     drawn: () => nav.waitsAt(nav.sections[0]),
     spoken: () => nav.spoken(nav.sections[0]),
     headline: () => { const m = /\d+/.exec(host.querySelector("h1").textContent); return m ? Number(m[0]) : null; },
@@ -142,7 +142,7 @@ async function open({ attention = list([]), active = "chat", member = false, use
   before = p.asked();
   for (let i = 0; i < 5; i++) await p.emit("javis:team-event", { type: "x" });
   await p.emit("javis:sessions-changed", { reason: "" });
-  await p.pass(2);
+  await p.pass(5);
   check("news in a burst is one call", p.asked() === before + 1, p.asked() - before);
   before = p.asked();
   await p.emit("javis:sessions-changed", { reason: "open" }); await p.emit("javis:team-event", { type: "team_typing" }); await p.pass(2);
@@ -150,7 +150,10 @@ async function open({ attention = list([]), active = "chat", member = false, use
 
   before = p.asked();
   for (let i = 0; i < 20; i++) { await p.emit("javis:team-event", { type: "team_message" }); await p.pass(0.5); }
-  check("news that never stops does not put the question off", p.asked() - before >= 5, p.asked() - before);
+  check("news that never stops asks about every 5 seconds: never more often, and not put off", p.asked() - before === 2, p.asked() - before);
+  await p.pass(5); before = p.asked();
+  await p.emit("javis:team-event", { type: "team_message" }); await p.emit("javis:agent-jobs-changed"); await p.pass(0.1);
+  check("a decision is never held back", p.asked() === before + 1, p.asked() - before);
 
   // ───────────── two requests, two brains ─────────────
   const gates = [];
