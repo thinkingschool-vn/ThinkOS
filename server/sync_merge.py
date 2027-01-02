@@ -1,0 +1,252 @@
+"""The merge of the GitHub sync (git_brain.py): what this machine has, what the remote has, and what both had before.
+
+It works on the lists of files of three commits and gives one commit back. No file on the disk is touched, so a merge that
+fails has changed nothing. For each path:
+
+- only one side changed it: that side counts, also when it deleted the file;
+- both changed it: the texts are merged like git does it. Where they collide the later edit wins, and the other one is
+  kept beside it as `<name>.conflict-<local|remote>-<time>-<id>`;
+- one side deleted it and the other edited it: the edit stays;
+- one side renamed it and the other edited it: the edit goes to the new name.
+
+`git merge` is not used because it takes a conflict copy for the renamed original, and then writes the next edit into it.
+"""
+from __future__ import annotations
+
+import itertools
+import os
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+from typing import Callable, NamedTuple, Optional
+
+import git_brain
+
+CONFLICT_MARK = git_brain.CONFLICT_MARK
+NAME_MAX = 200          # bytes of the name of a conflict copy. Disks take 255, programs add endings of their own
+
+
+class Merged(NamedTuple):
+    commit: str
+    conflicts: list
+
+
+def merge(mirror, ours: Optional[str], theirs: str, base: Optional[str], arrived: dict, forgotten: Callable[[str, bool], bool],
+          edited_at: Callable[[str], float]) -> Merged:
+    """`arrived`: {path: (entry both sides had, entry here, ...)} where that is not what `base` says (sync_step.py).
+    `forgotten`: whether nobody knows if both had this path of `base` (the path, whether it is here).
+    `edited_at`: when the file here was changed."""
+    if ours is None or ours == theirs:
+        return Merged(theirs, [])
+    mine, other = tree(mirror, ours), tree(mirror, theirs)
+    known = {path: had[0] for path, had in arrived.items() if blob_of(mine.get(path)) == blob_of(had[1])}
+    old = {**(tree(mirror, base) if base else {}), **known}
+    old = {path: entry for path, entry in old.items() if entry and not forgotten(path, path in mine)}
+    plan = _Plan(mirror, mine, other, theirs, edited_at)
+    done = plan.renames(old, _moved(mirror, base, ours, known), _moved(mirror, base, theirs, known))
+    for path in old.keys() | mine.keys() | other.keys():
+        if path not in done:
+            plan.decide(path, old.get(path), mine.get(path), other.get(path))
+    for path, side, entry, conflict in plan.losers:
+        conflict["saved"] = _keep_copy(plan.result, path, side, entry, mine, other)
+    result = _without_clashes(mirror, plan.result, mine, other)
+    if result == other and _is_ancestor(mirror, ours, theirs):
+        return Merged(theirs, [])
+    if result == mine and _is_ancestor(mirror, theirs, ours):
+        return Merged(ours, [])
+    return Merged(_commit(mirror, result, ours, theirs), plan.conflicts)
+
+
+def tree(mirror, commit: str) -> dict:
+    """{path: "<mode> <blob id>"}"""
+    out = {}
+    for line in git_brain._git_lines_z(str(mirror), "ls-tree", "-r", "-z", commit):
+        about, _, path = line.partition("\t")
+        mode, _, blob = about.split(" ")
+        out[path] = f"{mode} {blob}"
+    return out
+
+
+def blob_of(entry: Optional[str]) -> Optional[str]:
+    return entry.split(" ")[1] if entry else None
+
+
+def merge_base(mirror, ours: str, theirs: str, sent: Optional[str]) -> Optional[str]:
+    """The last state that both sides had. A mirror made anew has no past; then it is what this machine `sent` last, as
+    long as the remote goes back to that."""
+    found = _ask(mirror, ours, theirs)
+    if found.returncode == 0:
+        return found.stdout.split()[0]
+    return sent if sent and _is_ancestor(mirror, sent, theirs) else None
+
+
+def conflict_name(path: str, side: str, blob: str, is_taken: Callable[[str], bool] = lambda _name: False) -> str:
+    """A name that is not taken. A copy of a loop ends in .txt: no version of ThinkOS runs it."""
+    folder, _, name = path.rpartition("/")
+    stem, ext = os.path.splitext(name)
+    ext = ext or ".md"
+    if f"/{folder}/".endswith("/Javis/loops/"):
+        ext += ".txt"
+    made = f"{CONFLICT_MARK}{side}-{time.strftime('%Y%m%d-%H%M%S')}-{blob[:8]}"
+    for more in itertools.chain([""], (f"-{n}" for n in itertools.count(2))):
+        ending = made + more + ext
+        short = stem.encode("utf-8")[:NAME_MAX - len(ending.encode("utf-8"))].decode("utf-8", "ignore")
+        name = (folder + "/" if folder else "") + short + ending
+        if not is_taken(name):
+            return name
+
+
+def is_copy_of(path: str, original: str) -> bool:
+    stem, ext = os.path.splitext(original)
+    return path.startswith(stem + CONFLICT_MARK) and path.endswith((ext or ".md", ext + ".txt"))
+
+
+class _Plan:
+    def __init__(self, mirror, mine: dict, other: dict, theirs: str, edited_at):
+        self.mirror, self.mine, self.other, self.theirs, self.edited_at = mirror, mine, other, theirs, edited_at
+        self.result, self.conflicts = {}, []
+        self.losers = []        # (path, side, entry, its conflict): each gets its copy when all other files are known
+
+    def renames(self, old: dict, here: dict, there: dict) -> set:
+        """Edits follow a file to its new name. The paths that are settled with that."""
+        done = set()
+        for path in here.keys() | there.keys():
+            mine_at, other_at = here.get(path, path), there.get(path, path)
+            if mine_at == other_at or path not in old or mine_at not in self.mine or other_at not in self.other:
+                continue
+            if mine_at in self.other or other_at in self.mine:      # the new name is taken on the other side
+                continue
+            target = other_at if other_at != path else mine_at
+            self.decide(target, old[path], self.mine[mine_at], self.other[other_at], at=mine_at)
+            done |= {path, mine_at, other_at}
+        return done
+
+    def decide(self, path: str, old, mine, other, at: str = "") -> None:
+        if mine == other or other == old:
+            entry = mine
+        elif mine == old:
+            entry = other
+        elif mine is None or other is None:
+            entry = mine or other
+            self.conflicts.append({"path": path, "winner": "local" if mine else "remote",
+                                   "note": git_brain._c("một bên xoá - giữ bản sửa",
+                                                        "deleted on one side - kept the edited copy")})
+        elif blob_of(mine) == blob_of(other):
+            entry = mine
+        else:
+            entry = (old and self._texts(old, mine, other)) or self._later(path, mine, other, at or path)
+        if entry:
+            self.result[path] = entry
+
+    def _texts(self, old: str, mine: str, other: str) -> Optional[str]:
+        """Both edits in one text, None when they touch the same lines or git cannot tell."""
+        with tempfile.TemporaryDirectory(dir=Path(self.mirror) / ".git") as folder:
+            files = []
+            for name, entry in (("mine", mine), ("old", old), ("other", other)):
+                got = git_brain._git_bytes(str(self.mirror), "cat-file", "blob", blob_of(entry))
+                if got.returncode and name != "old":
+                    raise RuntimeError("git cat-file: " + got.stderr.decode("utf-8", "replace").strip()[:200])
+                if got.returncode:
+                    return None
+                files.append(Path(folder) / name)
+                files[-1].write_bytes(got.stdout)
+            merged = git_brain._git_bytes(str(self.mirror), "merge-file", "-p", "-q", *map(str, files))
+            if merged.returncode:
+                return None
+            files[0].write_bytes(merged.stdout)
+            made = _git(self.mirror, "hash-object", "-w", "--no-filters", str(files[0]))
+        if made.returncode:
+            raise RuntimeError("git hash-object: " + made.stderr.strip()[:200])
+        return f"{mine.split(' ')[0]} {made.stdout.strip()}"
+
+    def _later(self, path: str, mine: str, other: str, mine_at: str) -> str:
+        remote_wins = git_brain._last_commit_ts(str(self.mirror), self.theirs, path) > self.edited_at(mine_at)
+        winner, loser = (other, mine) if remote_wins else (mine, other)
+        self.conflicts.append({"path": path, "winner": "remote" if remote_wins else "local"})
+        self.losers.append((path, "local" if remote_wins else "remote", loser, self.conflicts[-1]))
+        return winner
+
+
+# ---- git ----
+
+def _git(mirror, *args) -> subprocess.CompletedProcess:
+    return git_brain._git(str(mirror), *args, timeout=git_brain.BULK_GIT_TIMEOUT)
+
+
+def _ask(mirror, *args) -> subprocess.CompletedProcess:
+    """git merge-base: 1 is its no, anything above is a failure."""
+    done = _git(mirror, "merge-base", *args)
+    if done.returncode > 1:
+        raise RuntimeError("git merge-base: " + done.stderr.strip()[:200])
+    return done
+
+
+def _is_ancestor(mirror, old: str, new: str) -> bool:
+    return _ask(mirror, "--is-ancestor", old, new).returncode == 0
+
+
+def _moved(mirror, base: Optional[str], side: str, known: dict) -> dict:
+    """{old name: new name} of the files that one side has renamed."""
+    if not base:
+        return {}
+    parts = git_brain._git_lines_z(str(mirror), "diff-tree", "-r", "-M", "-z", "--diff-filter=R", "--name-status", base, side,
+                                   "--", ".", f":(exclude,glob)**/*{CONFLICT_MARK}*", timeout=git_brain.BULK_GIT_TIMEOUT)
+    return {old: new for old, new in zip(parts[1::3], parts[2::3]) if old not in known and new not in known}
+
+
+def _commit(mirror, files: dict, *parents: str) -> str:
+    """A commit with exactly these files."""
+    index = Path(mirror) / ".git" / "thinkos-merge-index"
+    env = {**git_brain._git_env(), "GIT_INDEX_FILE": str(index)}
+
+    def git(*args, text: str = ""):
+        done = subprocess.run(["git", "-C", str(mirror), *args], input=text.encode("utf-8"), capture_output=True, env=env,
+                              timeout=git_brain.BULK_GIT_TIMEOUT, creationflags=git_brain._no_window())
+        if done.returncode:
+            raise RuntimeError(f"git {args[0]}: " + done.stderr.decode("utf-8", "replace").strip()[:200])
+        return done.stdout.decode("utf-8").strip()
+    index.unlink(missing_ok=True)
+    try:
+        git("update-index", "-z", "--index-info", text="".join(f"{entry}\t{path}\0" for path, entry in files.items()))
+        made = git("write-tree")
+    finally:
+        index.unlink(missing_ok=True)
+    missing = sorted(files.keys() - tree(mirror, made).keys())
+    if missing:             # git leaves out a name that this system cannot have, and that would delete it for everybody
+        raise RuntimeError(git_brain._c(f"máy này không lưu được tên tệp {missing[0]}",
+                                        f"this system cannot have a file named {missing[0]}"))
+    return git("commit-tree", made, *(arg for parent in parents for arg in ("-p", parent)), "-m",
+               f"sync: merge ({git_brain._host_tag()})")
+
+
+def _keep_copy(files: dict, path: str, side: str, entry: str, *there: dict) -> str:
+    """Add the conflict copy of this version of `path` to the files and return its name. An earlier try of the same merge
+    may have made it already. `there`: what has a name of its own besides."""
+    for name, had in files.items():
+        if blob_of(had) == blob_of(entry) and is_copy_of(name, path):
+            return name
+    taken = {name.casefold() for names in (files, *there) for name in names}
+    name = conflict_name(path, side, blob_of(entry), lambda one: one.casefold() in taken)
+    files[name] = entry
+    return name
+
+
+def _without_clashes(mirror, files: dict, mine: dict, other: dict) -> dict:
+    """Two files cannot have one place: a file where the other side has a folder, and on Windows and macOS two names that
+    differ only in case. The one that is not from here becomes a conflict copy."""
+    one_case = (Path(mirror) / ".GIT").exists()
+    out, taken, folders, moved = {}, {}, set(), []
+    for path in files:
+        parts = path.split("/")
+        folders.update("/".join(parts[:n]) for n in range(1, len(parts)))
+    for path in sorted(files, key=lambda one: one not in mine):
+        place = path.casefold() if one_case else path
+        if path in folders or place in taken and blob_of(files[path]) != blob_of(files[taken[place]]):
+            moved.append(path)
+        elif place not in taken:
+            taken[place] = path
+            out[path] = files[path]
+    for path in moved:
+        _keep_copy(out, path, "local" if path in mine else "remote", files[path], mine, other)
+    return out

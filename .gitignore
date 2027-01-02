@@ -22,6 +22,7 @@ server/watchdog-off
 server/loop_config.json
 server/accepted_brains.json*
 server/accepted_brains.made
+server/brains-backup.sent*
 server/learn_config.json
 server/usage.json
 server/usage-events.jsonl*
@@ -162,6 +163,11 @@ server/team.sqlite3*
 server/tg_brain.json
 server/telegram_reply_buttons.json*
 server/update_state.json
+# update_backup.py: copies of the data, secrets included, and the lock of a running updater.
+server/backup/
+server/update.lock
+# firings.sqlite3: every start of a reminder or loop, written by the Rust server.
+server/firings.sqlite3*
 server/logs/
 server/brain-trash/
 server/tmp/
@@ -269,3 +275,71 @@ packaging/windows/Vietnamese.isl
 
 # Rust build output (rust/)
 /rust/target/
+# thinkos-server for this machine, downloaded or built (server/rust_binary.py)
+/rust-bin/
+
+# More files of the data folder (STATE_DIR, server/ by default).
+server/.agent_approvals.json
+server/.agent_authors.json
+server/.channel-links.json
+server/.own_sub_brains.json
+server/.user-prefs.json
+server/account_rest.json
+server/accounts.json
+server/agy_bot_cwd/
+server/agy_scratch/
+server/api_maps/
+server/auto_learning.sqlite3*
+server/avatars/
+server/background_prompt_stats.json
+server/bot-image-cache/
+server/branding/
+server/browser-removed
+server/browsers/
+server/cache/
+server/chat_jobs.json
+server/checkpoints/
+server/claude_sub_cwd/
+server/codex_log_janitor.json
+server/coding-terminal/
+server/coding.json
+server/dictation_claude/
+server/gate-jobs.json
+server/gate-notes.json
+server/gate-transcripts.json
+server/git-no-hooks/
+server/github.json
+server/github_work.db*
+server/javis_core.json
+server/job_marks.sqlite3*
+server/local-ear/
+server/machine-resources.sqlite3*
+server/news_read.json
+server/pack-update-notices.json
+server/paid-packs-latest.json
+server/plan_limits.json
+server/plugin-authoring.json
+server/plugins-staging/
+server/pylibs/
+server/release-feed/
+server/repos/
+server/resonance/
+server/scorecard.sqlite3*
+server/section_learning.json
+server/self_upgrade/
+server/share_links.json
+server/share_stats.json
+server/staff_requests.sqlite3*
+server/tg_agent.json
+server/tg_sid.json
+server/tien_trinh_nen.json
+server/tool-pins.json
+server/tool_result_sizes.jsonl*
+server/tool_results.sqlite3*
+server/webhook_events.sqlite3*
+server/webhooks.json
+server/wiki_recall.db*
+server/worktree_janitor.json
+server/worktrees/
+server/zalo-personal-self-ids.json
+server/zalo_voice_transcripts.json
