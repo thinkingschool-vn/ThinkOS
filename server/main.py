@@ -43954,7 +43954,7 @@ async def agent_jobs_assign(slug: str, request: Request, brain: str = "brain"):
         # Ưu tiên phiên chưa lưu trữ và đã có tin (review trước phát hành 0.142.0).
         sid = agent_jobs.report_session(key, slug, _brain_keys(brain), ss, _resonance_store())
         if not sid:
-            sid = ss.create_session(brain=brain, channel=f"agent:{slug}", title=name[:120])
+            sid = ss.create_session(brain=_brain_key(brain), channel=f"agent:{slug}", title=name[:120])
         tid = tasks_feature.enqueue(brain, agent_jobs.assign_title(name, text), prep["content"], chat_id=f"web:{sid}",
                                     idempotency_key=agent_jobs.assign_key(key, slug, nonce, kind, link),
                                     dedupe_title=False)
@@ -44225,7 +44225,7 @@ def _pulse_dm_session(key):
     ss = get_store()
     sid = agent_jobs.report_session(key, slug, _brain_keys(root), ss, _resonance_store())
     if not sid:
-        sid = ss.create_session(brain=root, channel=f"agent:{slug}", title=slug[:120])
+        sid = ss.create_session(brain=_brain_key(root), channel=f"agent:{slug}", title=slug[:120])
     return sid, slug
 
 

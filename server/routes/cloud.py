@@ -90,6 +90,14 @@ def register(app, brain_key, resolve, ready, busy, codex_model, publish, partner
     @r.get("/github/session/{sid}/execution")
     def read(sid: str, brain: str, after: int = 0, run_id: str = "", cursor: str = ""):
         db = cs.Execution(get_store(), sid, brain_key(brain))
+        chat = db.store.get_session(sid) or {}
+        if chat.get("brain") == "brain" and brain_key("brain") == db.brain:
+            db.brain = "brain"      # an older chat of the default brain is saved under its short name
+        if (chat.get("brain") == db.brain and db.store.session_user(sid) == db.owner
+                and not cs.supported_channel(chat["channel"])):
+            # A workflow, team or phone chat never has a project. Opening one is no conflict.
+            return dict(ok=True, partner=False, binding={}, run={}, stop=False, effort=True, stopping=False,
+                        gate=False, events=[])
         try:
             b = db.get()
             run = db.recent() if b else {}
