@@ -2283,7 +2283,7 @@ class RemindersFeature:
                 done = self.update(brain, id, text=text, label=label, mode=mode, chat_id=chat_id,
                                    cron=cron, at=at, delay_min=delay_min, due_at=due_at,
                                    muc_quyen=muc_quyen, remember_last=remember_last, speak=speak, call=call,
-                                   agent=agent, self_woken=self_woken)
+                                   self_woken=self_woken, agent=agent)
             return {**done, **self._waits(brain)} if done["ok"] else done
 
         @router.post("/reminders/pause")
