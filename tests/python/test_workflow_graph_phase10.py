@@ -187,8 +187,8 @@ def test_resume_does_not_rerun_completed_nodes(tmp_path):
                              state_encryptor=crypto[0], state_decryptor=crypto[1])
     trace2 = runtime2.resume_trace(task_id)
     second_calls = []
-    second = asyncio.run(canary2.resume(
-        trace2, task_id, graph, _executor(second_calls)))
+    second = asyncio.run(canary2.run(
+        trace2, graph, "x", "sid-res", _executor(second_calls), resume_state=canary2.load_state(task_id)))
     assert second.status == "COMPLETED"
     assert [x["node"] for x in second_calls] == ["c"], "chỉ node chưa xong mới chạy lại"
     assert set(second.reused_nodes) == {"a", "b"}
@@ -213,8 +213,8 @@ def test_resume_refuses_when_workflow_definition_changed(tmp_path):
     edited["steps"][1]["task"] = "Viết KHÁC HẲN từ {{prev}}"
     new_graph = wg.compile_workflow(edited, "demo")
     calls = []
-    result = asyncio.run(canary.resume(
-        runtime.resume_trace(task_id), task_id, new_graph, _executor(calls)))
+    result = asyncio.run(canary.run(
+        runtime.resume_trace(task_id), new_graph, "x", "sid-chg", _executor(calls), resume_state=canary.load_state(task_id)))
     assert result.status == "FAILED"
     assert result.stop_reason == "workflow_revision_mismatch"
     assert not calls, "định nghĩa đã đổi thì không được chạy tiếp node nào"
@@ -259,27 +259,29 @@ def test_pending_write_stays_put_without_matching_confirmation(tmp_path):
     canary.prepare(trace, graph, "sid-wait")
     first = asyncio.run(canary.run(trace, graph, "x", "sid-wait", _executor([])))
     assert first.status == "WAITING_USER" and first.pending_node_id == "q"
-    code = [e for e in first.events if e["type"] == "wait_user"][0]["code"]
-    assert code and len(code) == 6
+    assert "code" not in [e for e in first.events if e["type"] == "wait_user"][0]
+    code = canary.load_state(trace.task_id)["pending_code"]
+    assert len(code) >= 32
     task_id = trace.task_id
 
     calls = []
     # Sai node thì đứng yên.
     stuck = asyncio.run(canary.resume(
-        runtime.resume_trace(task_id), task_id, graph, _executor(calls),
+        task_id, graph, _executor(calls),
         confirmed_node_id="sai-node", confirmation_code=code))
-    assert stuck.status == "WAITING_USER" and not calls
+    assert stuck.status == "REFUSED" and not calls
 
     # Đúng node nhưng SAI MÃ cũng đứng yên - duyệt phải gắn với đúng ý định.
     wrong_code = asyncio.run(canary.resume(
-        runtime.resume_trace(task_id), task_id, graph, _executor(calls),
+        task_id, graph, _executor(calls),
         confirmed_node_id="q", confirmation_code="XXXXXX"))
-    assert wrong_code.status == "WAITING_USER"
+    assert wrong_code.status == "REFUSED"
+    assert canary.load_state(task_id)["status"] == "WAITING_USER"
     assert wrong_code.stop_reason == "confirmation_code_mismatch"
     assert not calls
 
     went = asyncio.run(canary.resume(
-        runtime.resume_trace(task_id), task_id, graph, _executor(calls),
+        task_id, graph, _executor(calls),
         confirmed_node_id="q", confirmation_code=code))
     assert went.status == "COMPLETED"
     assert [x["node"] for x in calls] == ["b"]
@@ -400,41 +402,40 @@ def test_a_write_node_runs_only_after_the_right_code_is_confirmed(tmp_path):
                                    capability_runner=capability_runner))
     assert first.status == "WAITING_USER" and first.pending_node_id == "w"
     assert not written, "chưa duyệt thì tuyệt đối không chạy"
-    code = [e for e in first.events if e["type"] == "wait_user"][0]["code"]
+    code = canary.load_state(trace.task_id)["pending_code"]
 
     # Sai mã: vẫn không chạy.
     wrong = asyncio.run(canary.resume(
-        runtime.resume_trace(trace.task_id), trace.task_id, graph, _executor([]),
+        trace.task_id, graph, _executor([]),
         confirmed_node_id="w", confirmation_code="XXXXXX",
         capability_runner=capability_runner))
     assert wrong.stop_reason == "confirmation_code_mismatch" and not written
 
     # Đúng mã: chạy đúng một lần.
     ok = asyncio.run(canary.resume(
-        runtime.resume_trace(trace.task_id), trace.task_id, graph, _executor([]),
+        trace.task_id, graph, _executor([]),
         confirmed_node_id="w", confirmation_code=code,
         capability_runner=capability_runner))
     assert ok.status == "COMPLETED"
     assert written == ["w"]
 
 
-def test_the_confirmation_code_is_derived_not_random(tmp_path):
-    """Mã suy ra từ task + node + arguments nên restart vẫn tính lại được đúng mã,
-    và mã của node này không dùng được cho node khác."""
-    from workflow_runtime import _pending_code
+def test_every_wait_has_a_random_code_of_its_own():
+    from workflow_runtime import new_code
 
-    node_a = wg.compile_workflow({"name": "x", "nodes": [
-        {"id": "w", "kind": "capability", "capability": "mail_send", "effect": "write",
-         "arguments": {"to": "a@b.c"}}]}, "demo").nodes[0]
-    node_b = wg.compile_workflow({"name": "x", "nodes": [
-        {"id": "w", "kind": "capability", "capability": "mail_send", "effect": "write",
-         "arguments": {"to": "KHAC@b.c"}}]}, "demo").nodes[0]
+    codes = {new_code() for _ in range(200)}
+    assert len(codes) == 200 and min(map(len, codes)) >= 32
 
-    assert _pending_code("task-1", node_a) == _pending_code("task-1", node_a)
-    assert _pending_code("task-1", node_a) != _pending_code("task-2", node_a)
-    assert _pending_code("task-1", node_a) != _pending_code("task-1", node_b), (
-        "đổi tham số phải đổi mã, nếu không mã cũ duyệt được việc mới")
 
+def test_a_run_that_waits_for_nothing_is_not_taken_up(tmp_path):
+    graph = wg.compile_workflow({"name": "x", "nodes": [{"id": "a", "kind": "model_step", "agent": "x", "task": "A"}]}, "demo")
+    runtime, canary, *_ = _stack(tmp_path)
+    trace = runtime.start_turn("sid-none", str(tmp_path), "dashboard")
+    canary.prepare(trace, graph, "sid-none")
+    asyncio.run(canary.run(trace, graph, "x", "sid-none", _executor([], fail_on=("a",))))
+    calls = []
+    got = asyncio.run(canary.resume(trace.task_id, graph, _executor(calls), confirmed_node_id="a", confirmation_code=""))
+    assert got.status == "REFUSED" and not calls
 
 
 # ------------------------------------------- tích hợp qua main.execute_workflow
@@ -735,21 +736,17 @@ def test_kanban_surfaces_an_agent_escalation_too(tmp_path):
     assert needs_input is True and "repeated_failure_signature" in result
 
 
-def test_studio_offers_an_approve_button_carrying_the_code():
-    """Cùng nguyên tắc với đường write trong chat: nhãn nút mang mã của đúng node.
-
-    Nếu nút chỉ là "Duyệt" trơn thì nó duyệt được bất cứ thứ gì đang chờ.
-    """
+def test_studio_asks_for_the_code_of_the_run_it_shows():
+    """The drawer's button approves the one wait of the one run it was drawn for: the page reads it by run id."""
     from pathlib import Path
 
     studio = (Path(__file__).resolve().parents[2] / "dashboard" / "studio.js").read_text(
         encoding="utf-8")
     block = studio.split('d.type === "wait_user"', 1)[1].split("} else if", 1)[0]
-    assert "wf-approve" in block
-    assert '${esc(t("studio.approve"))} ${esc(d.code)}' in block, "nhãn nút phải mang mã"
+    assert "JavisWorkflowApproval.load" in block and "d.run_id" in block
+    assert "d.code" not in studio
     assert 't("studio.wait_warn")' in block, "phải cảnh báo trước khi bấm"
-    # Và cú bấm gửi đủ ba thứ định danh, không đoán bên server.
-    handler = studio.split("wf-approve", 2)[2]
+    handler = studio.split("/workflows/resume", 1)[0][-600:]
     for field in ("task_id", "node", "code"):
         assert field in handler, field
 
@@ -816,7 +813,8 @@ def test_main_capability_runner_refuses_a_write_before_approval(tmp_path, monkey
     waits = [x for x in events if x["type"] == "wait_user"]
     assert waits, "phải dừng hỏi trước node ghi"
     assert not sent, "tool ghi tuyệt đối không được gọi khi chưa duyệt"
-    assert waits[0].get("code"), "phải kèm mã để duyệt"
+    assert "code" not in waits[0], "the code is asked for by the owner's page, never sent along"
+    assert main._get_workflow_canary("brain").load_state(waits[0]["task_id"])["pending_code"]
 
 
 def test_the_second_layer_write_guard_is_testable_and_works():

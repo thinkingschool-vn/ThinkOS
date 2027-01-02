@@ -200,6 +200,21 @@ class SupersedeError(ValueError):
         super().__init__("not a blocked job of this account in this brain: " + ", ".join(self.ids))
 
 
+def wait_id(wait: Any) -> str:
+    """One wait of one workflow run, as the cards name it. Not a secret: the code of the wait is kept elsewhere."""
+    wait = wait if isinstance(wait, dict) else {}
+    return f"{wait.get('task_id') or ''}:{wait['node']}" if wait.get("node") else ""
+
+
+def workflow_wait(task: Optional[dict]) -> str:
+    """The `wait_id` of the workflow wait a job asks the owner about now, "" when it asks something else or nothing."""
+    task = task or {}
+    if task.get("status") != "blocked" or task.get("block_kind") != "needs_input":
+        return ""
+    qa = [x for x in ((task.get("metadata") or {}).get("qa") or []) if isinstance(x, dict)]
+    return wait_id(qa[-1].get("wf_wait")) if qa and not qa[-1].get("a") else ""
+
+
 class TaskStore:
     """Small transactional task database.
 
@@ -1868,12 +1883,16 @@ class TaskStore:
             metadata=meta, artifacts=task.get("artifacts") or [],
         )
 
-    def answer(self, task_id: str, text: str, by: str = "owner") -> tuple[Optional[dict], str]:
+    def answer(self, task_id: str, text: str, by: str = "owner", approved_wait: str = "") -> tuple[Optional[dict], str]:
         """Chủ trả lời việc đang chờ ở `needs_input`: điền câu trả lời rồi đưa việc về `ready`.
 
         Trả (task, "") khi xong, (None, mã lỗi) khi không: "not_found", "empty", "not_waiting".
         TRẢ LẠI lượt thử mà lần chạy vừa hỏi đã tiêu: hỏi người không phải là việc hỏng, tính
-        nó thì việc hỏi ba câu là chết vì hết lượt dù chưa hỏng lần nào."""
+        nó thì việc hỏi ba câu là chết vì hết lượt dù chưa hỏng lần nào.
+
+        `approved_wait`: the owner's page approved this wait of a workflow (`wait_id`). Recorded as an approval only when
+        the job still asks about that same wait, else (None, "other_wait"). Without it an answer is never an approval of
+        a workflow step, whatever it says."""
         text = (text or "").strip()
         if not text:
             return None, "empty"
@@ -1895,7 +1914,10 @@ class TaskStore:
                     # Việc kẹt từ trước bản này: câu hỏi chỉ còn trong block_reason.
                     qa.append({"q": str(row["block_reason"] or "")[:QA_TEXT_MAX],
                                "asked_at": float(row["updated_at"] or now())})
-                qa[-1].update({"a": text[:QA_TEXT_MAX], "answered_at": now(), "by": by})
+                if approved_wait and (qa[-1].get("a") or wait_id(qa[-1].get("wf_wait")) != approved_wait):
+                    self._db.rollback()
+                    return None, "other_wait"
+                qa[-1].update({"a": text[:QA_TEXT_MAX], "answered_at": now(), "by": by, "approved": bool(approved_wait)})
                 meta["qa"] = qa[-QA_KEEP:]
                 meta.pop("once_pending", None)     # câu hỏi "đã gửi chưa" (0.238.0) đã có lời đáp
                 self._db.execute(

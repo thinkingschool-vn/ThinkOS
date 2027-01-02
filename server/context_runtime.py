@@ -2010,6 +2010,8 @@ class ObserveRuntime:
                error_code: str = "") -> bool:
         if not trace:
             return False
+        if status == "WAITING_USER":
+            return True     # a pause, not an end: the task stays open for the owner's decision (WorkflowCanary.accept)
         safe_status = status if status in {
             "COMPLETED", "COMPLETED_WITH_ERROR", "FAILED", "CANCELLED"
         } else "FAILED"

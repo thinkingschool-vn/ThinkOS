@@ -35,9 +35,9 @@ check("tin_xong rong", "không có nội dung" in wc.tin_xong(1, 1, 0, ""))
 check("tin_loi", wc.tin_loi(1, "Người viết", "engine chết") == "Quy trình dừng ở bước 2 (Người viết): engine chết")
 check("tin_loi khong ro buoc", wc.tin_loi(None, "", "hỏng") == "Quy trình dừng vì lỗi: hỏng")
 check("tin_cho_duyet", wc.tin_cho_duyet("dang", "đăng bài?") ==
-      "Quy trình đang chờ duyệt bước \"dang\": đăng bài?. Bấm Duyệt ở cột phải để chạy tiếp.")
+      "Quy trình đang chờ duyệt bước \"dang\": đăng bài?. Bấm Duyệt ở cột phải, hoặc ở trang Hôm nay, để chạy tiếp.")
 check("tin_cho_duyet khong prompt", wc.tin_cho_duyet("dang", "") ==
-      "Quy trình đang chờ duyệt bước \"dang\". Bấm Duyệt ở cột phải để chạy tiếp.")
+      "Quy trình đang chờ duyệt bước \"dang\". Bấm Duyệt ở cột phải, hoặc ở trang Hôm nay, để chạy tiếp.")
 
 
 # chay(): tiêu thụ sự kiện, emit đúng khung

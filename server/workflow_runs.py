@@ -23,9 +23,9 @@ from typing import Any, Dict, List, Optional
 from config import STATE_DIR
 import localefmt
 
-TRANG_THAI = ("running", "done", "error", "waiting")
-NHAN_TRANG_THAI = {"running": "đang chạy", "done": "xong", "error": "lỗi", "waiting": "chờ duyệt"}
-NHAN_TRANG_THAI_EN = {"running": "running", "done": "done", "error": "error", "waiting": "awaiting review"}
+TRANG_THAI = ("running", "done", "error", "waiting", "cancelled")
+NHAN_TRANG_THAI = {"running": "đang chạy", "done": "xong", "error": "lỗi", "waiting": "chờ duyệt", "cancelled": "đã dừng"}
+NHAN_TRANG_THAI_EN = {"running": "running", "done": "done", "error": "error", "waiting": "awaiting review", "cancelled": "stopped"}
 
 # Trần ký tự. Kết quả tool đi thẳng vào ngữ cảnh chat (engine API cắt 8000), nên kho giữ đủ
 # để đọc lại chứ không giữ nguyên bản: đầu vào 4000, việc mỗi bước 2000, kết quả mỗi bước
@@ -143,6 +143,19 @@ class WorkflowRunStore:
             self._db.commit()
         return cur.rowcount > 0
 
+    def waiting_runs(self) -> List[Dict[str, Any]]:
+        """Every run of every brain that waits for an approval, oldest first."""
+        with self._lock:
+            return [self._row(r, True) for r in self._db.execute("SELECT * FROM workflow_runs WHERE status='waiting' ORDER BY started_at").fetchall()]
+
+    def close_waiting(self, run_id: str, status: str, error: str) -> bool:
+        """End a run that waits, as `status`. False, and nothing changed, when it does not wait."""
+        with self._lock:
+            cur = self._db.execute("UPDATE workflow_runs SET status=?, finished_at=?, error=? WHERE id=? AND status='waiting'",
+                                   (status if status in TRANG_THAI else "error", time.time(), _cat(error, TRAN_OUT_BUOC), run_id))
+            self._db.commit()
+        return cur.rowcount > 0
+
     def close_cut(self, before: float, error: str) -> List[Dict[str, Any]]:
         """Runs still `running` that started before `before` (this process's start): the process that ran them is
         gone, so they are closed as `error` with the reason instead of showing "running" for ever. Returns the rows
@@ -209,7 +222,7 @@ class WorkflowRunStore:
     def runs_of_agent(self, brain: str, agent_slug: str, *, finished_limit: int = 30,
                       open_limit: int = 50) -> List[Dict[str, Any]]:
         """Runs where `agent_slug` ran at least one step, full steps, newest first: every open run (running, waiting) up
-        to `open_limit`, then at most `finished_limit` finished ones (done, error). For the assistant's Jobs tab."""
+        to `open_limit`, then at most `finished_limit` finished ones (done, error, cancelled). For the assistant's Jobs tab."""
         slug = str(agent_slug or "")
         if not slug:
             return []
@@ -217,13 +230,13 @@ class WorkflowRunStore:
         pat = '%"agent_slug": "' + esc + '"%'
         out: List[Dict[str, Any]] = []
         with self._lock:
-            for statuses, lim in ((("running", "waiting"), open_limit), (("done", "error"), finished_limit)):
+            for statuses, lim in ((("running", "waiting"), open_limit), (("done", "error", "cancelled"), finished_limit)):
                 if lim <= 0:
                     continue
                 rows = self._db.execute(
-                    "SELECT * FROM workflow_runs WHERE brain=? AND status IN (?,?) AND steps_json LIKE ? ESCAPE '\\' "
+                    f"SELECT * FROM workflow_runs WHERE brain=? AND status IN ({','.join('?' * len(statuses))}) AND steps_json LIKE ? ESCAPE '\\' "
                     "ORDER BY started_at DESC, rowid DESC LIMIT ?",
-                    (str(brain), statuses[0], statuses[1], pat, int(lim))).fetchall()
+                    (str(brain), *statuses, pat, int(lim))).fetchall()
                 out += [self._row(r, True) for r in rows]
         return out
 

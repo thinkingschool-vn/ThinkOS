@@ -39,6 +39,7 @@ import time
 from typing import Any, Optional
 
 import localefmt
+import task_store
 
 # Auto goals blocked by the background engine, and the dead-end blocks that close by themselves. Copies of
 # resonance.ENGINE_BLOCKS and GoalStore.STUCK_REASONS / STUCK_CLOSE_S (kept light: this module does not import the
@@ -68,7 +69,7 @@ _TEAM_BUCKET = {"team_running": "running", "team_queued": "waiting", "team_block
 _KANBAN_BUCKET = {"running": "running", "triage": "waiting", "todo": "waiting", "ready": "waiting",
                   "review": "needs_you", "blocked": "needs_you", "done": "done", "cancelled": "done"}
 _ORDER = {b: i for i, b in enumerate(("needs_you", "running", "waiting", "done"))}
-_RUN_BUCKET = {"running": "running", "waiting": "needs_you", "done": "done", "error": "done"}
+_RUN_BUCKET = {"running": "running", "waiting": "needs_you", "done": "done", "error": "done", "cancelled": "done"}
 # A run still "running" this long after it started was cut off (the server stopped mid-run, so nothing closed it): the
 # tab says so under Needs you instead of showing it In progress for ever. No workflow step runs anywhere near this long.
 STALE_RUN = 6 * 3600
@@ -459,6 +460,10 @@ def ask_of(task: dict) -> dict:
         question = from_result if len(from_result) > len(open_q) else open_q
         out.update(kind="question", via="answer", text=_excerpt(question or reason, ASK_CHARS),
                    did=plain_did(did))
+        # Which wait of a workflow this question is, so an approval is taken for that one only.
+        wait = qa[-1].get("wf_wait") if qa and not qa[-1].get("a") else None
+        if isinstance(wait, dict) and wait.get("node"):
+            out["wait"] = task_store.wait_id(wait)
     elif st == "blocked" and block == ACCEPTANCE_FAILED:
         out.update(kind="check", points=check_points(meta, reason), did=plain_did(result),
                    retried=int(meta.get("acceptance_fixes") or 0) > 0)
@@ -781,7 +786,7 @@ def _workflow_record(r: dict, mine: list, slug: str, agent_key: str, steps_of, n
         "my_steps": [{"kind": "work", "i": int(s.get("i", 0)) + 1, "status": _step_state(s)} for s in mine],
         "result": _excerpt(last.get("output")) if st in ("done", "waiting") and last.get("output") else "",
         "reason": _excerpt(r.get("error") or last.get("error"), 200) if st == "error" else "",
-        "next": nxt, "queue_pos": None, "cancelled": False, "failed": st == "error",
+        "next": nxt, "queue_pos": None, "cancelled": st == "cancelled", "failed": st == "error",
         "updated_at": float(r.get("finished_at") or r.get("started_at") or 0),
         "open": {"kind": "workflow", "slug": r.get("slug") or "", "session_id": r.get("session_id") or "",
                  "run_id": r["id"]},
@@ -798,7 +803,7 @@ def _workflow_jobs(agent_key: str, slug: str, root: str, runs, window: int = GOA
     if runs is None or not slug:
         return out
     rows = runs.runs_of_agent(root, slug, finished_limit=max(0, window) + 1)
-    finished = [r for r in rows if r.get("status") in ("done", "error")]
+    finished = [r for r in rows if r.get("status") in ("done", "error", "cancelled")]
     if len(finished) > window:
         cut = set(r["id"] for r in finished[window:])
         rows = [r for r in rows if r["id"] not in cut]

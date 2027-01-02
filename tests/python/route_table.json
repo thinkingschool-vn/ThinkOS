@@ -10630,6 +10630,26 @@
  {
   "order": 1067,
   "type": "APIRoute",
+  "path": "/workflows/approval",
+  "name": "workflow_approvals",
+  "methods": [
+   "GET"
+  ],
+  "trong": null
+ },
+ {
+  "order": 1068,
+  "type": "APIRoute",
+  "path": "/workflows/approval",
+  "name": "workflow_decide",
+  "methods": [
+   "POST"
+  ],
+  "trong": null
+ },
+ {
+  "order": 1069,
+  "type": "APIRoute",
   "path": "/batch",
   "name": "batch_reads",
   "methods": [
