@@ -43,13 +43,13 @@ JAVIS_APP_ID = "8F3C2A51-5D7E-4C0B-9E61-6A2D4B7C9E10"
 JAVIS_STOP_PATTERN = r"*server\main.py*"          # stop-javis.ps1 of Javis OS 0.817.0
 INSTALL_FILES = [
     "install.ps1", "install.sh", "setup.bat", "update.sh", "watchdog.sh", "javis.service",
-    "start-javis.bat", "start-javis.vbs", "stop-javis.bat", "stop-javis.ps1", "open-javis.vbs",
+    "start-javis.bat", "start-javis.vbs", "stop-javis.bat", "stop-javis.ps1", "open-javis.vbs", "server/open_app.py",
     "javis-autostart.bat", "javis-autostart.ps1", "javis-watchdog.bat", "javis-watchdog.ps1", "javis-watchdog.vbs",
     "ThinkOS.bat", "ThinkOS.app/Contents/Info.plist", "ThinkOS.app/Contents/MacOS/javis",
     "Start ThinkOS.command", "Stop ThinkOS.command",
     "bin/javis-start.sh", "bin/javis-stop.sh", "bin/javis-autostart.sh",
     "packaging/publish-desktop.sh", "packaging/windows/bootstrap.ps1", "packaging/windows/get-javis.ps1",
-    "packaging/windows/javis-setup.iss", "packaging/windows/before-install.en.txt",
+    "packaging/windows/javis-setup.iss", "packaging/windows/open-thinkos.pyw", "packaging/windows/before-install.en.txt",
     "packaging/windows/before-install.vi.txt", "packaging/macos/bootstrap.sh", "packaging/macos/launcher.sh",
     "packaging/macos/build-dmg.sh", "packaging/macos/build-zip.sh", "packaging/macos/get-javis.sh",
 ]
@@ -133,6 +133,9 @@ check("the launcher starts main.py with that full path, and no stop script of Ja
       and not fnmatch.fnmatchcase(r'.venv\Scripts\python.exe "C:\Users\me\ThinkOS\server/main.py"', JAVIS_STOP_PATTERN))
 check("CANARY: the stop script of Javis OS does not match a running ThinkOS",
       bool(ours) and not fnmatch.fnmatchcase(ours, JAVIS_STOP_PATTERN), ours)
+opener = read("server/open_app.py")
+check("the launcher of the shortcuts passes the same full path", r'f"{ROOT}\\server/launch.py"' in opener)
+check("it looks for ThinkOS on the port of ThinkOS", '"JAVIS_PORT", "7787"' in opener)
 bat = read("setup.bat")
 check("setup.bat starts the server the same way", r'"%~dp0server/launch.py"' in bat and "main.py" not in bat)
 check("no ThinkOS window carries a title Javis OS closes", not any(

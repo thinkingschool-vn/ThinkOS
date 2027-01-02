@@ -312,6 +312,7 @@ def text(name):
     ("start-javis.vbs", '.venv\\Scripts\\python.exe """ & root & "\\server/launch.py""'),
     ("setup.bat", 'python "%~dp0server/launch.py"'),
     ("install.ps1", 'server/launch.py'),
+    ("server/open_app.py", r'f"{ROOT}\\server/launch.py"'),
     ("bin/javis-start.sh", '"${APP_DIR}/server/launch.py" --host 127.0.0.1 --port "${PORT}"'),
     ("bin/javis-autostart.sh", "<string>${APP_DIR}/server/launch.py</string>")])
 def test_every_start_script_goes_through_the_launcher(name, call):
@@ -321,7 +322,8 @@ def test_every_start_script_goes_through_the_launcher(name, call):
     assert "main.py" not in code and "main:app" not in code
 
 
-@pytest.mark.parametrize("name", ["ThinkOS.bat", "open-javis.vbs", "bin/javis-start.sh"])
+# The shortcuts of Windows do the same in server/open_app.py: test_open_app.py.
+@pytest.mark.parametrize("name", ["ThinkOS.bat", "bin/javis-start.sh"])
 def test_open_scripts_ask_healthz_and_then_health(name):
     """While the Rust server starts Python again, /health says 503. Starting ThinkOS once more would end it."""
     code = "\n".join(line for line in text(name).splitlines() if not line.lstrip().startswith(("#", "'", "REM")))

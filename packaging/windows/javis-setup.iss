@@ -92,6 +92,7 @@ en.StepLibs=Step 4 of 5: installing Python libraries (the longest step)
 en.StepBrains=Step 5 of 5: installing the AI brains (Claude Code, Codex, Antigravity, Grok)
 en.StepFinish=Almost done: finishing up
 en.BootstrapFailed=Setup did not finish:%n%n%1%n%nFix it, then run ThinkOS-Setup.exe again: steps already done are skipped.%n%nFull log: %2
+en.OldCopyKept=Setup kept the ThinkOS that is already on this computer, and it is an older version. Open ThinkOS and press Update to get the new one.
 en.BootstrapNoDetail=One of the install steps reported an error.
 en.NotFinishedTitle=ThinkOS is not installed yet
 en.NotFinishedText=One install step did not finish. Run ThinkOS-Setup.exe again: steps already done are skipped.%n%nLog: %1
@@ -110,6 +111,7 @@ vi.StepLibs=Bước 4/5: cài thư viện Python (bước lâu nhất)
 vi.StepBrains=Bước 5/5: cài các bộ não AI (Claude Code, Codex, Antigravity, Grok)
 vi.StepFinish=Sắp xong: hoàn tất cài đặt
 vi.BootstrapFailed=Cài đặt chưa xong:%n%n%1%n%nSửa xong thì chạy lại ThinkOS-Setup.exe, các bước đã xong sẽ được bỏ qua.%n%nNhật ký đầy đủ: %2
+vi.OldCopyKept=Máy đã có ThinkOS bản cũ hơn và bộ cài giữ nguyên bản đó. Hãy mở ThinkOS rồi bấm Cập nhật để lên bản mới.
 vi.BootstrapNoDetail=Một bước cài đặt báo lỗi.
 vi.NotFinishedTitle=ThinkOS chưa cài xong
 vi.NotFinishedText=Có một bước cài chưa xong. Chạy lại ThinkOS-Setup.exe, các bước đã xong sẽ được bỏ qua.%n%nNhật ký: %1
@@ -124,17 +126,19 @@ Name: "brains"; Description: "{cm:BrainsTask}"
 
 [Files]
 Source: "bootstrap.ps1"; DestDir: "{app}"; Flags: ignoreversion
+Source: "open-thinkos.pyw"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\assets\javis.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-; wscript + open-javis.vbs: no console window, and a second click only reopens the window
-; instead of restarting the server (see the header of open-javis.vbs).
-Name: "{autoprograms}\ThinkOS"; Filename: "{sys}\wscript.exe"; Parameters: "//nologo ""{code:CodeDir}\open-javis.vbs"""; WorkingDir: "{code:CodeDir}"; IconFilename: "{app}\javis.ico"
-Name: "{autodesktop}\ThinkOS"; Filename: "{sys}\wscript.exe"; Parameters: "//nologo ""{code:CodeDir}\open-javis.vbs"""; WorkingDir: "{code:CodeDir}"; IconFilename: "{app}\javis.ico"; Tasks: desktopicon
+; The Python of ThinkOS itself, without a console window. A second click only reopens the window instead of
+; restarting the server (see the header of server\open_app.py). No script for wscript: antivirus programs deleted it.
+; open-thinkos.pyw opens an older ThinkOS folder too, which has no server\open_app.py (see its header).
+Name: "{autoprograms}\ThinkOS"; Filename: "{code:CodeDir}\.venv\Scripts\pythonw.exe"; Parameters: """{app}\open-thinkos.pyw"" ""{code:CodeDir}"""; WorkingDir: "{code:CodeDir}"; IconFilename: "{app}\javis.ico"
+Name: "{autodesktop}\ThinkOS"; Filename: "{code:CodeDir}\.venv\Scripts\pythonw.exe"; Parameters: """{app}\open-thinkos.pyw"" ""{code:CodeDir}"""; WorkingDir: "{code:CodeDir}"; IconFilename: "{app}\javis.ico"; Tasks: desktopicon
 Name: "{autoprograms}\{cm:StopApp}"; Filename: "{code:CodeDir}\stop-javis.bat"; WorkingDir: "{code:CodeDir}"; IconFilename: "{app}\javis.ico"
 
 [Run]
-Filename: "{sys}\wscript.exe"; Parameters: "//nologo ""{code:CodeDir}\open-javis.vbs"""; Description: "{cm:LaunchNow}"; Flags: postinstall nowait skipifsilent; Check: BootstrapOk
+Filename: "{code:CodeDir}\.venv\Scripts\pythonw.exe"; Parameters: """{app}\open-thinkos.pyw"" ""{code:CodeDir}"""; WorkingDir: "{code:CodeDir}"; Description: "{cm:LaunchNow}"; Flags: postinstall nowait skipifsilent; Check: BootstrapOk
 
 [UninstallDelete]
 Type: files; Name: "{app}\install.log"
@@ -268,6 +272,9 @@ begin
         why := CustomMessage('BootstrapNoDetail');
       SuppressibleMsgBox(FmtMessage(CustomMessage('BootstrapFailed'), [why, BootLogFile]), mbError, MB_OK, IDOK);
     end;
+    { bootstrap.ps1 leaves an existing clone alone, so it can be older than this Setup. The icons open it all the same. }
+    if BootOk and not FileExists(CodeDir('') + '\server\open_app.py') then
+      SuppressibleMsgBox(CustomMessage('OldCopyKept'), mbInformation, MB_OK, IDOK);
   end;
 end;
 

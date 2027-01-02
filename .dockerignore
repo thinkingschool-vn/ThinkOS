@@ -52,6 +52,7 @@ server/.settings.json.*.tmp
 server/..auth_stamp.json.*.tmp
 server/.sessions.json
 server/server.lock
+server/open-app.lock
 server/.secret_key
 server/.hub_token
 server/.api_tokens.json
