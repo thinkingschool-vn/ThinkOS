@@ -2050,6 +2050,10 @@ và chạy **full quyền**. Đã chốt bằng `web_security.navigation_decisio
 (curl/Claude CLI/Codex không gửi header này nên không bị khoá nhầm). Đổi `samesite="strict"`
 đã được cân nhắc và loại: nó sẽ giết luôn redirect OAuth ở `/connect/oauth/callback`.
 
+Duyệt một bước đang chờ đi qua `POST /workflows/approval`: mỗi lần chờ có một mã ngẫu nhiên chỉ nằm trong checkpoint đã mã hoá,
+trang của chủ máy đọc nó ở `GET /workflows/approval`, và trạng thái đổi bằng một lần ghi nguyên tử trước khi chạy gì. Xem
+`server/workflow_approval.py`. `/workflows/resume` không còn.
+
 Bài học chung: mỗi lần thêm endpoint, hỏi "lớp phòng thủ hiện có phủ đúng method này chưa",
 đừng giả định vì hàng xóm của nó được phủ.
 

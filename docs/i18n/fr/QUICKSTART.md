@@ -1,39 +1,29 @@
 <!-- translated-from: QUICKSTART.en.md sha256:785c8eed7bc0 -->
-# Javis OS - Démarrage rapide
+# ThinkOS - Démarrage rapide
 
 *[English](../../../QUICKSTART.en.md) · [Tiếng Việt](../../../QUICKSTART.md) · [简体中文](../zh/QUICKSTART.md) · [Español](../es/QUICKSTART.md) · [日本語](../ja/QUICKSTART.md) · [हिन्दी](../hi/QUICKSTART.md) · [Português](../pt-BR/QUICKSTART.md) · [한국어](../ko/QUICKSTART.md) · [Русский](../ru/QUICKSTART.md) · [Deutsch](../de/QUICKSTART.md) · **Français** · [Bahasa Indonesia](../id/QUICKSTART.md) · [Türkçe](../tr/QUICKSTART.md)*
 
 > Ceci est une traduction automatique du guide de démarrage rapide anglais.
 
-Faites tourner Javis OS en quelques minutes. Guides complets : [docs/en/](../../../docs/en/README.md).
+Faites tourner ThinkOS en quelques minutes. Guides complets : [docs/en/](../../../docs/en/README.md).
 
-## Ordinateur personnel (Windows, macOS) - télécharger l'installeur
+## Ordinateur personnel (Windows, macOS)
 
-Installez Javis comme n'importe quelle application : téléchargez un fichier, ouvrez-le, et vous avez une icône JAVIS OS à cliquer chaque jour. L'installeur vérifie ce qui manque à l'ordinateur (Git, Python, Node, les cerveaux IA) et n'installe que cela.
+Les installateurs ThinkOS en un seul fichier pour Windows et macOS ne sont pas encore publiés. En attendant :
 
-- **Windows 10/11 :** téléchargez [JavisOS-Setup.exe](https://git.javisos.com/dl/desktop/JavisOS-Setup.exe), double-cliquez et appuyez sur Next jusqu'au bout. La progression s'affiche dans la fenêtre Setup elle-même, étape par étape (quelques minutes), sans fenêtre noire séparée. À la fin, une icône JAVIS OS apparaît sur le Bureau et dans le menu Démarrer.
-- **macOS 11 ou plus récent :** téléchargez [JavisOS-macOS.zip](https://git.javisos.com/dl/desktop/JavisOS-macOS.zip), ouvrez-le, glissez **JAVIS OS** dans **Applications**, puis ouvrez-le depuis le Launchpad. L'application n'est pas encore signée avec un Apple Developer ID, macOS bloque donc la première ouverture : la marche à suivre se trouve plus bas, dans la partie sur les téléchargements bloqués. À la première ouverture, JAVIS OS affiche une fenêtre qui installe ce qui manque (quelques minutes ; il peut demander une fois de créer un compte administrateur Javis et le mot de passe du Mac).
+- **Windows 10/11:** suivez l'**Option 3** ci-dessous ou lancez `install.ps1` dans le dossier source. Le script vérifie ce qui manque à l'ordinateur (Git, Python, Node, les cerveaux IA) et n'installe que cela.
+- **macOS, Linux:** lancez `install.sh` dans le dossier source.
 
-Un clic sur l'icône ouvre Javis dans sa propre fenêtre (sans barre d'adresse), Javis démarre avec l'ordinateur et le bouton **Update** de l'application fonctionne comme d'habitude. Vos données sont dans le dossier `JavisOS` de votre dossier utilisateur ; désinstaller l'application conserve ce dossier.
+Ouvrez ensuite http://localhost:7787 dans Chrome ou Edge et cliquez sur **Open as app** pour donner à ThinkOS sa propre fenêtre.
 
-**Voir un écran d'avertissement la première fois est normal.** L'installeur Windows est signé (éditeur : SignPath Foundation), mais un fichier tout juste publié a encore peu de téléchargements, le navigateur ou Windows peuvent donc encore l'arrêter la première fois. Les étapes ci-dessous le laissent passer en quelques clics.
-
-Ce que les installeurs modifient sur votre ordinateur, qui les signe et ce que Javis envoie et où : [Code signing policy](../../../docs/code-signing-policy.md) · [Privacy policy](../../../PRIVACY.md) (en anglais).
-
-Si le téléchargement ou la première ouverture est bloqué :
-- Edge ou Chrome indique "JavisOS-Setup.exe isn't commonly downloaded" et n'enregistre pas le fichier : dans la zone Téléchargements, survolez cette ligne, cliquez sur les trois points, choisissez **Keep**, puis **Show more** et **Keep anyway**.
-- Windows affiche "Windows protected your PC" : cliquez sur **More info**, vérifiez que l'éditeur indiqué est **SignPath Foundation**, puis cliquez sur **Run anyway**.
-- Votre antivirus supprime le fichier : restaurez-le depuis la quarantaine de l'antivirus (ou autorisez-le à cet endroit), puis ouvrez-le à nouveau.
-- macOS indique qu'il ne peut pas ouvrir l'application : allez dans **System Settings → Privacy & Security**, faites défiler, cliquez sur **Open Anyway**, puis rouvrez JAVIS OS.
+Ce que ThinkOS envoie et où : [Privacy policy](../../../PRIVACY.md) (en anglais).
 
 ## Option 1 - VPS Hostinger (Docker Manager, en un clic)
-
-> 🛒 **Pas encore de VPS ?** [Prenez un VPS Hostinger ici](https://www.hostinger.com?REFERRALCODE=JAVISOS). Docker Manager est intégré, donc Javis s'installe en un clic. Une fois prêt, revenez aux étapes ci-dessous.
 
 1. hPanel → VPS → **Docker Manager** → **Compose** → **Compose from URL**.
 2. Collez cette URL :
    ```
-   https://raw.githubusercontent.com/blogminhquy/javis-os/main/docker-compose.hostinger.yml
+   https://raw.githubusercontent.com/thinkingschool-vn/ThinkOS/main/docker-compose.hostinger.yml
    ```
 3. (Facultatif, pour le HTTPS + un domaine) définissez ceci dans le champ **Environment** :
    ```
@@ -43,23 +33,21 @@ Si le téléchargement ou la première ouverture est bloqué :
 4. **Deploy**. Attendez 1-3 minutes. Ouvrez l'application avec le bouton **Open** (ou via `https://<DOMAIN_NAME>`).
 5. Au premier lancement, l'écran vous demande de créer un compte administrateur. Ensuite, connectez-vous une fois à Claude Code depuis le terminal du conteneur : `claude auth login --claudeai`.
 
-Pour mettre à jour : cliquez sur **Redeploy** dans Docker Manager (image `:latest`, `pull_policy: always`). Les données du Brain restent dans le volume.
+Pour mettre à jour : cliquez sur **⬆ Update now** dans l'application (page Updates) ou sur **Redeploy** dans Docker Manager ; le VPS reconstruit l'image à partir du code source le plus récent. Les données du cerveau restent dans le volume.
 
 ## Option 2 - Docker sur n'importe quelle machine ou VPS
-
-> 🛒 **Besoin d'un VPS ?** Un [VPS Hostinger](https://www.hostinger.com?REFERRALCODE=JAVISOS) convient aussi à cette option.
 
 ```
 docker compose -f docker-compose.yml up -d
 ```
-Ouvrez http://localhost:7777. Pour le HTTPS via Caddy, ajoutez `-f docker-compose.https.yml`.
+Ouvrez http://localhost:7787. Pour le HTTPS via Caddy, ajoutez `-f docker-compose.https.yml`.
 
 ## Option 3 - Lancement direct (Windows, sans Docker)
 
 1. Installez Python 3.12 + Node 22.
 2. Dans le dossier du projet, lancez `setup.bat` une fois : il crée .venv, installe les dépendances et installe pour vous les deux moteurs CLI (Claude Code, Codex).
 3. `start-javis.bat` pour le lancer en arrière-plan (`stop-javis.bat` pour l'arrêter).
-4. Ouvrez http://localhost:7777.
+4. Ouvrez http://localhost:7787.
 
 ## Une fois lancé
 
@@ -74,6 +62,6 @@ Voir [docs/en/README.md](../../../docs/en/README.md) : un guide par fonctionnali
 
 ## Problèmes courants
 
-- **Le bouton de mise à jour de l'application ne fait rien sur Hostinger** : c'est voulu. Sur Hostinger, utilisez **Redeploy** dans Docker Manager. Le bouton de l'application a besoin de Watchtower, et Hostinger bloque généralement le socket Docker.
+- **Le bouton de mise à jour de l'application ne fonctionne pas sur Hostinger** : il a besoin du conteneur fourni `javis-watchtower`. Si la stack affiche "Partially running", ouvrez le journal de ce conteneur ; si rien n'y fait, mettez à jour avec **Redeploy** dans Docker Manager.
 - **ChatGPT/Codex indique "model not supported"** : choisissez un modèle Codex valide sur la page Models (par ex. `gpt-5.5`). N'utilisez pas `gpt-5-mini` ni `gpt-4o` : ce sont des modèles d'API, et un compte Codex ne peut pas les exécuter.
 - Plus d'informations : [docs/17 - Dépannage](../../../docs/en/17-troubleshooting.md).

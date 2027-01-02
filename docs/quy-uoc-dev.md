@@ -1,8 +1,8 @@
 # Quy ước dev (phiên Claude Code làm việc trên repo này)
 
 File này tách khỏi `CLAUDE.md` ngày 2026-09-22. Lý do: `CLAUDE.md` là system prompt đi vào
-MỌI lượt chat của Javis, có trần ngân sách (`tests/python/test_prompt_budget.py`), mà quy ước
-dev thì người dùng Javis không bao giờ cần. Để ở đây thì viết bao nhiêu cũng được, không đánh
+MỌI lượt chat của ThinkOS, có trần ngân sách (`tests/python/test_prompt_budget.py`), mà quy ước
+dev thì người dùng ThinkOS không bao giờ cần. Để ở đây thì viết bao nhiêu cũng được, không đánh
 thuế lên lượt chat nào cả.
 
 ## ThinkOS: những điều thay thế quy ước gốc (từ 2026-12-31)
@@ -31,7 +31,7 @@ thì để nguyên. Không có tool `set_session_title` (phiên chạy trên má
 
 Không làm bằng hook SessionStart: hook phải nằm trong `.claude/settings.json`, mà
 `tests/python/test_ignore_files.py` cấm track mọi file tên `settings.json` (chặn lộ bí mật), và
-Javis trên máy người dùng cũng chạy `claude` với cwd là repo này.
+ThinkOS trên máy người dùng cũng chạy `claude` với cwd là repo này.
 
 ## Không trích lời chủ repo (từ 2026-11-30)
 
@@ -144,7 +144,7 @@ cách sửa là giới hạn quyền của CHÍNH bộ não đó trên đúng đ
 - **Làm:** tìm lớp chặn có thật của chính bộ não đó và dựng rào ở đó. Thứ tự nên thử:
   1. Cấu hình riêng cho từng lượt mà engine nhận (cờ, file cấu hình riêng, tham số phiên như `mcpServers` của
      `agy acp`), thay vì file dùng chung của máy.
-  2. Cổng duyệt từng lần gọi công cụ do Javis trả lời (`can_use_tool` của Claude, `session/request_permission` của
+  2. Cổng duyệt từng lần gọi công cụ do ThinkOS trả lời (`can_use_tool` của Claude, `session/request_permission` của
      ACP), từ chối mọi thứ ngoài mức quyền.
   3. Thư mục làm việc trống riêng, HOME riêng, môi trường không mang bí mật.
   4. Lưới cuối (tripwire): thấy công cụ ngoài phạm vi trong luồng sự kiện thì cắt lượt ngay, bỏ chữ đã sinh, báo
@@ -222,7 +222,7 @@ không được là tiếng Việt trần:
   chạy mà không nằm trong danh sách ngoại lệ dữ liệu.
 - **Server:** chữ trả về cho màn hình (lỗi, thông báo, nhãn) viết `localefmt.chu("tiếng Việt",
   "English")`. Không có request (Telegram, việc nền) thì nó theo `ui_lang` của máy.
-- **Prompt gửi cho model viết tiếng Anh, MỘT bản cho mọi ngôn ngữ** (chủ repo chốt 15/11/2026, lõi Javis
+- **Prompt gửi cho model viết tiếng Anh, MỘT bản cho mọi ngôn ngữ** (chủ repo chốt 15/11/2026, lõi ThinkOS
   chuyển hẳn sang tiếng Anh). Không đi qua i18n, không dịch ra từng thứ tiếng: model trả lời theo ngôn
   ngữ người dùng nhờ khối `# === NGÔN NGỮ ===`. Luật mới, mô tả tool mới viết tiếng Anh; phần cũ còn
   tiếng Việt thì dịch khi PR đụng tới. Giữ nguyên tiêu đề `# === ... ===` (mốc đo token) và tên mà
@@ -233,7 +233,7 @@ không được là tiếng Việt trần:
 
 ## Tên trong mã viết bằng tiếng Anh (từ 2026-11-06)
 
-Chủ repo chốt 06/11/2026: không đặt tên trong mã bằng tiếng Việt, vì đây là dự án quốc tế. Javis có người dùng và người đóng góp
+Chủ repo chốt 06/11/2026: không đặt tên trong mã bằng tiếng Việt, vì đây là dự án quốc tế. ThinkOS có người dùng và người đóng góp
 ngoài Việt Nam, họ phải đọc được mã mà không cần biết tiếng Việt.
 
 - **Mọi tên MỚI viết bằng tiếng Anh:** biến, hàm, lớp, hằng số, tham số, tên file và module, tên test. Ví dụ
@@ -279,7 +279,7 @@ không lặp lại tiêu đề vì tốn chỗ, 14/12/2026 bỏ thanh tiêu đ�
 
 - Nút chính của trang đưa lên dòng tên nhóm bằng `JavisShell.setAction(id trang, JavisShell.mainButton(icon, chữ), hàm bấm)`,
   không vẽ thêm nút nổi cùng việc.
-- **Thân trang không vẽ lại tên trang**, kể cả khi kèm một câu khẩu hiệu ("Webhook: sự kiện bên ngoài gọi Javis làm
+- **Thân trang không vẽ lại tên trang**, kể cả khi kèm một câu khẩu hiệu ("Webhook: sự kiện bên ngoài gọi ThinkOS làm
   việc" ngay dưới tiêu đề "Webhook" là sai). Mở trang là vào thẳng thứ cần nhìn: số liệu, danh sách, nút bấm.
 - Nút (i) từng đứng cạnh cái tiêu đề thừa thì dời sang cạnh nút hành động chính, hoặc dùng `JavisInfo.pair(html, nhãn)`
   với một nhãn nói đúng nội dung bên trong ("Cách lấy cookie").
@@ -357,7 +357,7 @@ Luật ở `server/pack_signing.py` (đầu file viết đủ), việc giữ và
 - **Thẻ chỉ có một hàng hai nút:** nút chính (Cài đặt, Cập nhật, Gỡ, Bật, Mua) và "Xem chi tiết" (`packs.js`, `theKho`).
   Thêm việc mới cho gói thì đặt trong cửa sổ, không thêm hàng nút vào thẻ: thẻ có thêm hàng sẽ cao lệch với thẻ bên cạnh.
 - **Đã cài thì đọc từ máy:** `GET /packs/details?id=` (chỉ chủ) trả quyền, công cụ theo mức, kết nối, kênh và những gì gói
-  đặt vào brain, lấy từ thứ Javis đã nạp (`server/pack_details.py`). Dịch vụ có sẵn trong Javis thì thêm `app=1`.
+  đặt vào brain, lấy từ thứ ThinkOS đã nạp (`server/pack_details.py`). Dịch vụ có sẵn trong ThinkOS thì thêm `app=1`.
 - **Chưa cài thì chỉ nói điều kho công bố** (có chạy mã không, kết nối, kênh). Không đoán quyền: màn đồng ý cài vẫn là chỗ
   liệt kê đầy đủ trước khi cài.
 - Phần vẽ nằm ở `dashboard/pack-details.js`, không đụng DOM nên thử được bằng Node.
@@ -427,6 +427,11 @@ trước khi có loại đó trả "không" cho thứ nó không biết, hỏi n
   lượt của tài khoản, kể cả model mặc định của máy và thẻ dự phòng, chỉ chạy model được cấp (câu hỏi `model`). Tên gọi tắt
   của một dòng model (như `opus`) được hỏi đúng theo tên đó: cấp tên gọi tắt là cấp luôn model nó trỏ tới, tức bản mới
   nhất của dòng.
+- `team_chat` (2027-01-02): ai quản lý nhóm chat của một team. Trường `what` (`access.TEAM_CHAT_WHATS`) chọn câu hỏi: `manage`
+  (thêm `business_team`, `brain`) và `member` (thêm `business_team`) trả có/không; `teams` trả danh sách team người đó quản lý;
+  `team` (hỏi dưới tên chủ) trả `{"name"}`. Hỏi qua `access.team_chat_manage`, `team_chat_member`, `team_chat_teams`,
+  `team_chat_team`. Không khai, lỗi hay câu trả lời sai khuôn: không, `[]`, `None`. `business_team` là mã ngẫu nhiên của team,
+  không phải mã hiện ở trang Nhân viên, vì mã đó được dùng lại khi xóa rồi lập team trùng tên.
 - Mọi câu hỏi mang đủ khoá chung (`version`, `user_id`, `via`, `need: "member"`, `kind`); thêm loại, thêm khoá nên
   `QUESTION_VERSION` giữ nguyên. Cấp bậc hỏi từ trên xuống như `connection_level`; chỉ `True` mới là được.
 - `who` là mã tài khoản hoặc `identity.Principal`. Chủ luôn được tối đa (`"reply"`, `"loop"`, có, `None`). `NOBODY`,
@@ -537,7 +542,7 @@ Một chỗ hỏi: `server/account_inbox.py` (`levels`, `accounts`, `conversatio
   hỏi lại mỗi lần gọi: `inbox_find` chỉ thấy tài khoản kênh được cho (không áp thêm bộ lọc brain, vì quyền đã nêu đích
   danh tài khoản kênh), `inbox_reply` cần `reply`, chỉ gửi chữ và ghi `by_user`.
 - Ai đã gửi: tin của tài khoản mang `metadata.by_user` và tên hiển thị của nó. `conversations.inbox_message` không đổi tin
-  gửi bằng công cụ của tài khoản thành "Javis" (`sent_by_account`); hộp thư của chủ hiện tên người đó
+  gửi bằng công cụ của tài khoản thành "ThinkOS" (`sent_by_account`); hộp thư của chủ hiện tên người đó
   (`conversations.js` `senderName`). Trang của tài khoản ghi "Bạn" cho tin của chính nó, tên cho tài khoản khác, "Chủ
   máy" cho tin người không có dấu tài khoản.
 - Chi phí: danh sách hỏi một lượt qua `access.inbox_levels` (kiểm tài khoản một lần) và chỉ về tài khoản kênh có hội
@@ -614,7 +619,7 @@ trả về (`server/invite_delivery.py`):
 ## Thư mục làm brain (từ 2026-12-14)
 
 Brain là thư mục nằm thẳng trong `BRAINS_DIR`, kể cả một liên kết (symlink, junction) đặt ở đó. Brain liên kết được
-nhận ở cả hai dạng: tên liên kết và thư mục nó trỏ tới (Javis chuyển brain đi ở dạng đã phân giải: header hub tự ghi,
+nhận ở cả hai dạng: tên liên kết và thư mục nó trỏ tới (ThinkOS chuyển brain đi ở dạng đã phân giải: header hub tự ghi,
 brain của phiên, của việc Kanban). `server/brain_scope.py` giữ luật này ở hai cửa: `main._brain_root` (lượt chat, bộ
 nhớ `_brain_memory_dir` và mọi route nhận tên brain) và `mcp_hub.resolve_vault` (header `X-Javis-Vault`).
 
@@ -635,7 +640,7 @@ Chủ repo chốt 2026-12-23: mặc định việc của một brain không đ�
 brain cần mở, và chỉ được đọc. Luật và cách chặn nằm ở `server/brain_wall.py`.
 
 - **Ai bị giữ** (`brain_wall.walled`): lượt mang `assistant`, `coworker` hoặc `bot_id`, và các kênh việc nền
-  (`background`, `reminder`, `kanban`, `loop`, `team`, `pulse`, `scout`). Lượt của chủ với Javis Core thì không. Tài khoản
+  (`background`, `reminder`, `kanban`, `loop`, `team`, `pulse`, `scout`). Lượt của chủ với ThinkOS Core thì không. Tài khoản
   không phải chủ có luật riêng, chặt hơn. Thêm một đường chạy cộng sự mới mà lượt mang kênh của chủ thì đặt khoá
   `coworker` vào lượt trước khi `turn_context.bind`; không có lượt nào thì bọc bằng `brain_wall.coworker(root)`.
 - **Thêm chỗ mở tiến trình engine hay chạy lệnh máy:** argv phải đi qua `brain_wall.command(...)`, gọi ở chỗ còn biết
@@ -653,10 +658,10 @@ brain cần mở, và chỉ được đọc. Luật và cách chặn nằm ở `
   Kênh nào của brain nào là do ba file trong `owner_files()` nói, nên tiến trình sau tường chỉ được đọc ba file đó. Thêm nguồn
   khác vào `channel_accounts.brain_owners` thì khai thêm ở đây.
 - **Điều chủ quyết nằm ngoài brain**, ở `brain-wall/brains.json` trong thư mục trạng thái: ô cho đọc chung (route của chủ,
-  `POST /brains/share`) và brain chính của từng brain như Javis thấy lần đầu. Đừng dời vào `Javis/brain.json`: việc của brain
-  ghi được file đó qua lệnh máy, nên khoá `parent` sửa tay ở đó không mở thêm gì (`parent_ok`). Mã của Javis đổi `parent`
+  `POST /brains/share`) và brain chính của từng brain như ThinkOS thấy lần đầu. Đừng dời vào `Javis/brain.json`: việc của brain
+  ghi được file đó qua lệnh máy, nên khoá `parent` sửa tay ở đó không mở thêm gì (`parent_ok`). Mã của ThinkOS đổi `parent`
   thì gọi `accept_parent`; xoá brain thì gọi `forget`.
-- **File Javis lưu lại trong lúc cộng sự đang chạy** (`server/steady_file.py`, 2026-12-25). Tường mở từng file nằm thẳng trong
+- **File ThinkOS lưu lại trong lúc cộng sự đang chạy** (`server/steady_file.py`, 2026-12-25). Tường mở từng file nằm thẳng trong
   thư mục trạng thái theo chính file đó (inode), nên thay file bằng `os.replace` là lượt đang chạy mất quyền đọc tới hết lượt.
   File nào script của cộng sự cần đọc thì khai vào `brain_wall._STEADY` và lưu qua `steady_file.publish` (`config` và
   `json_store.save` đã gọi sẵn), trả False thì mới tự thay file. Tiến trình sau tường chỉ được đọc các file này. Đừng khai file
@@ -814,9 +819,9 @@ Tài khoản đã đăng nhập mà không phải chủ chat trong một làn b�
   (`agy_acp.BOT_POLICY`; `native_step` vẫn chạy để nhớ id bước "javis"), đúng số đo D9. Quyền hỏi lại mỗi lần engine
   báo một sự kiện, cách nhau ít nhất `RECHECK_SECONDS`: bị rút là dừng, bỏ chữ. Bước cấm được xét trước lần hỏi lại.
   Đổi câu trả lời thì ghi nhật ký bảo mật (`engine_granted`, `engine_revoked`). Câu cảnh báo và nhãn trên dòng thành
-  viên nằm ở `engine_grants.WARNINGS` để Javis Team dùng lại. Grok chưa đo trên CLI thật: tên công cụ lấy từ dòng
+  viên nằm ở `engine_grants.WARNINGS` để ThinkOS Team dùng lại. Grok chưa đo trên CLI thật: tên công cụ lấy từ dòng
   `available_commands`, tên lạ thì dừng lượt và in ra nhật ký máy chủ. Bộ test cách ly D10 không tính hai đường này.
-  Công cụ đọc của Grok chạm được cả khoá của Javis (2026-12-17): `STATE_DIR/.hub_token` mở `POST /hub/mcp` với toàn
+  Công cụ đọc của Grok chạm được cả khoá của ThinkOS (2026-12-17): `STATE_DIR/.hub_token` mở `POST /hub/mcp` với toàn
   quyền của chủ. Nên lượt được cấp còn xét THAM SỐ từng bước (`engine_grants.grok_args_refusal`, sự kiện mang `input`
   nhờ `_cli_sub_doc(with_input=True)`, rồi bỏ trước khi chuyển đi): bước đọc chỉ vào thư mục trạng thái hay thư mục
   phía trên nó, file bí mật (`secret_guard`), file khoá (`.env`, khoá SSH, `.pem`...), thư mục khoá trong HOME
@@ -846,7 +851,7 @@ Tài khoản đã đăng nhập mà không phải chủ chat trong một làn b�
   `main._owner_bot_identity`) để nút "Mở Telegram" mở đúng `t.me/<username>`; Zalo chỉ có tên. Kênh chưa được bật là
   thẻ xám, nút tắt. Bỏ gắn một chat là bỏ ngay, "Bỏ gắn mọi chat" hỏi một lần tại chỗ. Mã hiện khi còn sống thì trang
   hỏi lại danh sách mỗi 4 giây để chat mới tự hiện. `GET /me/prefs` trả thêm `name` cho đầu trang.
-  Còn để sau: Javis Team phải trả lời câu hỏi `kind: "channel"`.
+  Còn để sau: ThinkOS Team phải trả lời câu hỏi `kind: "channel"`.
 - Tuỳ chọn riêng của tài khoản (D7, 2026-12-15, `user_prefs.py`): thứ tự menu, giọng nói, Brain mặc định, bộ não
   chính, lưu ở `STATE_DIR/.user-prefs.json` (không phải `STATE_DIR/accounts/`, chỗ đó của tài khoản nhà cung cấp).
   Chủ không có mục ở đây: lựa chọn của chủ vẫn nằm ở settings và con trỏ Brain mặc định. Route `GET/POST /me/prefs`
@@ -901,7 +906,7 @@ Tài khoản đã đăng nhập mà không phải chủ chat trong một làn b�
     `session_users`), của tài khoản khác và của tài khoản đã xoá (`removed-...`) trả 404 như không tồn tại. Chủ gọi các
     route này nhận 400 (danh sách: rỗng).
     - Lịch sử: `GET /me/sessions` (của chính nó, mới nhất trước, trang theo con trỏ `next`, lọc theo `brain` nó mở
-      được; `SessionStore.user_sessions_page`), `GET /me/sessions/{id}` và `/messages` (chỉ chữ của người và của Javis,
+      được; `SessionStore.user_sessions_page`), `GET /me/sessions/{id}` và `/messages` (chỉ chữ của người và của ThinkOS,
       không tool, reaction, ghim, dữ liệu giọng), `POST /me/sessions/new` (cuộc mới trên brain nó mở được; cuộc trống
       sẵn có thì trả lại), `POST /me/sessions/{id}/rename`, `POST /me/sessions/{id}/delete` (không xoá khi đang trả lời;
       dùng chung `main._delete_chat` với chủ). Cột lịch sử là `sessions-ui.js` ở chế độ gọn (`member()`, `sessUrl`):
@@ -1013,7 +1018,7 @@ không tạo gì (như trước). Luật nằm ở `server/account_background.py
   Kết quả việc của tài khoản chỉ đi tới khung chat của CHÍNH nó (`main._account_report_route`): `web:<phiên của nó>`,
   hoặc chat Telegram/Zalo nó đã gắn với bot của chủ (`channel_links`, không nằm trong danh sách của chủ, tài khoản còn
   được bật kênh đó). Nơi nhận khác (chủ sửa `chat_id`, chat của người khác, id lạ) thì chỉ vào chuông của tài khoản,
-  kèm một dòng ghi chú lý do ở cuối thư; không gửi đi đâu, không vào chuông hay Javis Core của chủ.
+  kèm một dòng ghi chú lý do ở cuối thư; không gửi đi đâu, không vào chuông hay ThinkOS Core của chủ.
   Gửi tới chat đã gắn đi bằng `main._account_chat_send` (C11), không bằng `_gui_qua_kenh` hay `_zalo_send_to`: hai
   đường đó chỉ tới chat trong danh sách của chủ, mà chat đã gắn không bao giờ nằm trong đó. Lúc gửi hỏi lại chat còn
   gắn với đúng tài khoản (`_channel_member`), kênh còn được bật, bot còn bật; gửi chữ thường (bản `ngan`), cắt vừa một
@@ -1048,7 +1053,7 @@ plugin, hay plugin không khai loại câu hỏi mới, thì mọi thứ như tr
   `access.channel_account_allowed`. Chủ luôn có; nhà cấp quyền lỗi thì không.
 - Một chỗ cho cộng sự: `server/account_agents.py`. Hub cho tài khoản ghi đúng `agents/<slug>.md` và
   `workflows/<slug>.md` (phẳng, của brain đang chat) khi được `edit`, không cần `brain_write`; tên file chỉ dẫn
-  (`AGENTS.md`...), file Javis Core (mọi cách viết hoa, rộng, Unicode) và mọi thư mục khác giữ luật chỉ đọc cũ.
+  (`AGENTS.md`...), file ThinkOS Core (mọi cách viết hoa, rộng, Unicode) và mọi thư mục khác giữ luật chỉ đọc cũ.
 - Tài khoản chỉ sửa, xoá mục **do chính nó tạo**. Người tạo ghi ngoài brain (`STATE_DIR/.agent_authors.json`, dạng
   `{"version": 2, "items": [{brain, what, slug, id, since, ts}]}`, khoá là trường, không ghép chuỗi), ghi **sau** khi ghi
   file thành công (`account_agents.wrote`). Sổ hỏng thì từ chối ghi, không đoán. Slug không có `|`, ký tự định dạng
@@ -1151,7 +1156,7 @@ Chỉ chủ máy đọc được chat của một người, mỗi lần đọc �
   - `ctx.usage_for(user_ids=None, days=7)`: từ `usage-events.jsonl` (khoá `who.user`, E4a), mỗi người mỗi ngày
     `USAGE_KEYS`: `turns` (lần gọi model đã ghi; engine API ghi một lần mỗi vòng tool), `tokens_in`, `tokens_out`,
     `cost_usd`, `estimated`, `plan_turns`, `unpriced_turns`; cộng `total` và `last_used` (dòng mức dùng mới nhất trong
-    khung, hay cuộc chat mới nhất của người đó). Chi phí: model API là Javis tự ước theo bảng giá (`estimated`); gói đăng
+    khung, hay cuộc chat mới nhất của người đó). Chi phí: model API là ThinkOS tự ước theo bảng giá (`estimated`); gói đăng
     ký tính 0 (`plan_turns`), không lấy con số "tương đương" Claude Code báo; model không có trong bảng giá đếm vào
     `unpriced_turns`. Một yêu cầu ghi lại hai lần (cùng `event_id`) chỉ đếm một; dòng `cli_detail`, `execution` và dòng
     không nêu người bị bỏ. Ngày theo múi giờ đã đặt, tối đa 90 ngày.
@@ -1159,14 +1164,14 @@ Chỉ chủ máy đọc được chat của một người, mỗi lần đọc �
     nên lịch sử dài không tốn gì. Hợp đồng plugin (`plugin_api.contract()["activity"]`) ghi các khoá này.
 - **Chủ xem như một người** (`server/view_as.py`, route ở `server/routes/view_as.py`, lớp `owner`, route tự kiểm chủ
   lần nữa): `GET /accounts/{id}/sessions` (danh sách chat của người đó, trang theo `next`) và
-  `GET /accounts/{id}/sessions/{session_id}/messages` (chữ của người và của Javis, không dòng tool; trang cũ hơn theo
+  `GET /accounts/{id}/sessions/{session_id}/messages` (chữ của người và của ThinkOS, không dòng tool; trang cũ hơn theo
   con trỏ `before` mà trang trước trả, vì một trang có thể toàn dòng bị bỏ). Lọc tin dùng chung
   `member_chat.visible_messages` với trang của chính người đó (`/me/sessions`), để hai bên không lệch nhau. Đọc thẳng kho phiên, không dùng
   `Principal.acting_as`: người đọc vẫn là chủ. Tài khoản không có, mã của chủ, chat không phải của người đó: 404. Tài
   khoản bị khoá vẫn xem được; không cần nhà cấp quyền (D12 chỉ đóng cửa của tài khoản).
   - Đọc có tác dụng phụ mà cookie phiên là SameSite=lax, nên cả ba route từ chối yêu cầu do trang khác khởi xướng
     (`Sec-Fetch-Site` là `cross-site` hay `same-site`, `web_security.started_elsewhere`): hai route dữ liệu trả 403,
-    không ghi gì, không báo ai; `/view-as` trả một trang ngắn có một nút mở lại trang xem từ chính Javis. Thiếu header
+    không ghi gì, không báo ai; `/view-as` trả một trang ngắn có một nút mở lại trang xem từ chính ThinkOS. Thiếu header
     (curl, CLI), `none` (gõ địa chỉ) và `same-origin` vẫn qua. `SIDE_EFFECT_GET` chỉ so đường dẫn cố định nên không dùng.
   - Mỗi lần đọc (danh sách hay một trang tin) ghi `viewed_as` vào nhật ký bảo mật (`user` là người bị xem, `detail` là
     `owner read list` hay `owner read chat:<id>`). Lần bị từ chối không ghi.
@@ -1209,6 +1214,10 @@ Nhóm chat team trước chỉ có chủ và agent. Giờ chủ thêm được n
   `POST /me/teams/{id}/mute`. Trang tin chỉ từ lúc người đó vào nhóm, đã làm sạch (`team_people.clean_message`: không
   đường dẫn file, không reaction, kết cục trả lời, tên việc, gợi ý phán xử, ghi chú). Route của chủ:
   `GET/POST /teams/{id}/people`, `DELETE /teams/{id}/people/{user_id}`.
+- Quản lý lập và sửa nhóm của team mình (`group_manage.py`, 2027-01-02): `GET /me/teams/options`, `POST /me/teams`,
+  `GET /me/teams/{id}`, `POST /me/teams/{id}/update|people|agents`. Hỏi `access.team_chat_manage` ở MỖI lần gọi và hỏi lại
+  trong khoá lúc ghi; danh sách plugin đưa chỉ để gợi ý, lõi kiểm lại từng người và từng trợ lý. Trần ở
+  `team_store.STAFF_LIMITS`, kiểm trong cùng giao dịch với việc ghi.
 - Đã đọc: người dùng con trỏ `team_people.read_msg_id` (`sessions.team_unread_for` bỏ tin của chính họ); `teams.read_at`
   của chủ không bao giờ bị route của người chạm tới. Sự kiện đọc chỉ gửi về socket của chính người đó.
 - Thông báo: chỉ người được nêu trong `people` của tin, một lần mỗi (nhóm, tin, người), bỏ qua khi họ tắt thông báo,
@@ -1236,13 +1245,14 @@ cho người dùng ở [39 - ThinkOS Business](39-thinkos-business.md). Mã ở 
 | `plugin.py`, `live.py` | Đăng ký với lõi; một sổ và một nhà cấp quyền cho cả tiến trình; gỡ quyền khi bộ não hay tài khoản AI mất |
 | `store.py` | Sổ `.business_people.json` trong `ctx.data_dir`: ghi nguyên tử, giữ 5 bản cũ, có `rev` |
 | `grants.py`, `provider.py` | Gộp quyền riêng với quyền các team; trả lời câu hỏi của lõi |
+| `team_chat.py` | Câu trả lời về nhóm chat của team, và `uid` của mỗi team |
 | `rules.py`, `checks.py`, `errors.py` | Ai được làm gì với ai; kiểm đầu vào; câu báo lỗi và mã lỗi |
 | `people.py`, `offboard.py`, `own_ai.py` | Mời, khóa, cấp quyền, team; cho nghỉ; gói AI của chính người đó |
 | `known.py`, `views.py`, `sign_ins.py` | Những gì đang có trên máy; dữ liệu cho trang; ai đã đăng nhập gói của mình |
 | `routes.py`, `pages.py`, `page*.js`, `page.css`, `page.html` | Route `/ext/thinkos-business/` và trang Nhân viên, không có bước build |
 | `ai.js` | `window.JBAI` cho trang Models (khuôn ở `dashboard/ai-share-slot.js`) |
 
-**Trả lời câu hỏi nào.** Khai `background`, `spend`, `agent`, `ai_account`, `model_limit`. Trả lời thêm các loại cũ `route`,
+**Trả lời câu hỏi nào.** Khai `background`, `spend`, `agent`, `ai_account`, `model_limit`, `team_chat`. Trả lời thêm các loại cũ `route`,
 `socket`, `brain`, `brain_write`, `connection`, `model`, `channel`. Không khai `inbox`, `share`, `channel_account`,
 `brain_admin`, nên lõi tự trả "không". Chỉ `True` mới là được; không chắc thì "không". Sổ hỏng thì mọi người trừ chủ đều bị
 từ chối, riêng `model_limit` vẫn là có, vì "không" ở đó nghĩa là bỏ giới hạn. Thêm một loại câu hỏi thì thêm vào `KINDS`

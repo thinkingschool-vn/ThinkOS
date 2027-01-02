@@ -902,22 +902,34 @@ class ObserveRuntime:
     def load_orchestrator_checkpoint(self, task_id: str) -> Optional[dict]:
         """Trả ciphertext và metadata pinning; caller có quyền mới được decrypt."""
         try:
-            with self._lock:
-                db = self._conn()
-                task = db.execute(
-                    "SELECT * FROM runtime_tasks WHERE id=? "
-                    "AND execution_path IN ('orchestrator','workflow')",
-                    (str(task_id),),
-                ).fetchone()
-                checkpoint = db.execute(
-                    "SELECT * FROM runtime_checkpoints WHERE task_id=? "
-                    "ORDER BY sequence DESC LIMIT 1", (str(task_id),),
-                ).fetchone()
-                if not task or not checkpoint:
-                    return None
-                return {"task": dict(task), "checkpoint": dict(checkpoint)}
+            return self.read_orchestrator_checkpoint(task_id)
         except Exception:
             return None
+
+    def read_orchestrator_checkpoint(self, task_id: str) -> Optional[dict]:
+        """The same, and raises when the store cannot be read: None then means that nothing is saved."""
+        with self._lock:
+            db = self._conn()
+            task = db.execute(
+                "SELECT * FROM runtime_tasks WHERE id=? "
+                "AND execution_path IN ('orchestrator','workflow')",
+                (str(task_id),),
+            ).fetchone()
+            checkpoint = db.execute(
+                "SELECT * FROM runtime_checkpoints WHERE task_id=? "
+                "ORDER BY sequence DESC LIMIT 1", (str(task_id),),
+            ).fetchone()
+            if not task or not checkpoint:
+                return None
+            return {"task": dict(task), "checkpoint": dict(checkpoint)}
+
+    @staticmethod
+    def can_go_on(snapshot: dict) -> bool:
+        """Whether the saved task is still open, for this version of the runtime."""
+        task, checkpoint = snapshot["task"], snapshot["checkpoint"]
+        return (task.get("status") == "RUNNING" and task.get("runtime_version") == RUNTIME_VERSION
+                and checkpoint.get("runtime_version") == RUNTIME_VERSION
+                and checkpoint.get("registry_revision") == task.get("registry_revision"))
 
     def resume_trace(self, task_id: str) -> Optional[TurnTrace]:
         """Khôi phục trace đúng runtime/revision đã pin; không tự migrate task giữa chừng."""
@@ -925,11 +937,7 @@ class ObserveRuntime:
         if not snapshot:
             return None
         task = snapshot["task"]
-        checkpoint = snapshot["checkpoint"]
-        if (task.get("status") != "RUNNING" or
-                task.get("runtime_version") != RUNTIME_VERSION or
-                checkpoint.get("runtime_version") != RUNTIME_VERSION or
-                checkpoint.get("registry_revision") != task.get("registry_revision")):
+        if not self.can_go_on(snapshot):
             return None
         try:
             with self._lock:
@@ -2010,6 +2018,8 @@ class ObserveRuntime:
                error_code: str = "") -> bool:
         if not trace:
             return False
+        if status == "WAITING_USER":
+            return True     # a pause, not an end: the task stays open for the owner's decision (WorkflowCanary.accept)
         safe_status = status if status in {
             "COMPLETED", "COMPLETED_WITH_ERROR", "FAILED", "CANCELLED"
         } else "FAILED"

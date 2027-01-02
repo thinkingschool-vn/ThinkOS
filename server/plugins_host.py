@@ -678,7 +678,9 @@ class PluginContext:
         access.DECLARED_KINDS itself, or a later core's new kinds would be declared for a provider that cannot answer
         them. The spend question wants a number (USD a day; 1 is one dollar) or True (no limit) rather than a yes; see
         access.spend_limit. "model_limit" is answered True when the account's model grants are a hard limit
-        (access.model_limited). A pack that must also load on a core without `kinds` calls it as
+        (access.model_limited). "team_chat" asks four things, told apart by `what` (access.TEAM_CHAT_WHATS): "manage"
+        and "member" want True, "teams" a list and "team" a dict (access.team_chat_teams, team_chat_team).
+        A pack that must also load on a core without `kinds` calls it as
         `try: ctx.register_permission_provider(fn, kinds=[...])` / `except TypeError: ctx.register_permission_provider(fn)`.
 
         One plugin holds this at a time, and only a plugin that ships with Javis or came in an installed pack: a

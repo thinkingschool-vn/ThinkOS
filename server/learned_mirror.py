@@ -51,6 +51,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import brain_ident
 import config as cfgmod
+import team_store
 
 VERSION = 1
 PRIVATE_SUFFIX = ".private.json"
@@ -231,7 +232,7 @@ def _teams() -> List[dict]:
             c.row_factory = sqlite3.Row
             if not _has_table(c, "teams"):
                 return []
-            return [dict(r) for r in c.execute("SELECT team_id, brain_id, name, status FROM teams")]
+            return [dict(r) for r in c.execute("SELECT * FROM teams")]
     except sqlite3.Error as e:
         _log(f"teams unreadable: {e}")
         return []
@@ -241,7 +242,8 @@ class _TeamMap:
     """team_id <-> team name within one brain. A name shared by two live teams maps to nothing."""
 
     def __init__(self, root: str, teams: List[dict]):
-        mine = [t for t in teams if brain_ident.same_brain(t.get("brain_id"), root)]
+        # The mirror is a file of the brain, which the AI reads: a group that staff named is left out of it.
+        mine = [t for t in teams if brain_ident.same_brain(t.get("brain_id"), root) and not team_store.staff_made(t)]
         self.name_of = {t["team_id"]: str(t.get("name") or "").strip() for t in mine}
         by_name: Dict[str, List[str]] = {}
         for t in mine:

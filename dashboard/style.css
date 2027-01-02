@@ -4680,8 +4680,8 @@ div.cb-quyen > svg { flex: none; margin-top: 2px; }
 .msg-viec.viec-blocked .bubble, .msg-viec.viec-timeout .bubble, .msg-viec.viec-unverified .bubble { border-left-color: var(--warn-line); }
 .msg-viec.viec-failed .bubble { border-left-color: var(--red); }
 .msg-viec.viec-cancelled .bubble { border-left-color: var(--hairline); }
-.msg-viec.viec-hoi .bubble { border-left-color: var(--link-ink); }
-.viec-hoi .viec-head .viec-ico { color: var(--link-ink); }
+.msg-viec.viec-hoi .bubble, .msg-viec.viec-duyet .bubble { border-left-color: var(--link-ink); }
+.viec-hoi .viec-head .viec-ico, .viec-duyet .viec-head .viec-ico { color: var(--link-ink); }
 /* Cookies page, once Kho dang nhap / Login vault (0.252.0, login-vault.js). Text is 16px or larger: the owner reads it on a phone. */
 .lv-page { max-width: 760px; }
 .lv-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;

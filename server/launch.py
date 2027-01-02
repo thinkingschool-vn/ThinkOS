@@ -59,7 +59,7 @@ def main(argv=None) -> int:
     if args.fetch:
         return 0 if not rust or rust_binary.fetch(ROOT) or rust_binary.compile_again(ROOT) else 1
     state_folder.settle(quiet=True)   # the server says it itself
-    _clear_stop_marks(settings)
+    clear_stop_marks(settings)
     host = args.host or settings.get("JAVIS_HOST", "127.0.0.1")
     port = args.port or settings.get("JAVIS_PORT", "7787")
     env = {**os.environ, **_sign_in(settings, host)}
@@ -127,7 +127,7 @@ def _engine_parts(chosen: str) -> str | None:
     return parts
 
 
-def _clear_stop_marks(settings: Settings) -> None:
+def clear_stop_marks(settings: Settings) -> None:
     """The stop script tells the watchdog to leave ThinkOS down with a file in the data folder, which .env may name. This is
     a start: without it a server that fails would never be started again."""
     for folder in {str(SERVER), os.environ.get("JAVIS_STATE_DIR") or str(SERVER), settings.get("JAVIS_STATE_DIR", str(SERVER))}:

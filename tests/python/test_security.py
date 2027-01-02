@@ -186,8 +186,6 @@ check("external_base: CHỈ dùng cho redirect_uri - không được lẫn vào 
 # javis_session là SameSite=lax nên VẪN đi kèm → csrf_decision cho qua sạch.
 check("cross-site điều hướng vào /workflows/run → chặn 403",
       (web_security.navigation_decision("/workflows/run", "cross-site") or (0,))[0] == 403)
-check("cross-site điều hướng vào /workflows/resume (duyệt ghi) → chặn 403",
-      (web_security.navigation_decision("/workflows/resume", "cross-site") or (0,))[0] == 403)
 check("same-site (khác cổng, vẫn là trang khác) → chặn 403",
       (web_security.navigation_decision("/workflows/run", "same-site") or (0,))[0] == 403)
 check("dashboard tự gọi (same-origin) → cho qua",

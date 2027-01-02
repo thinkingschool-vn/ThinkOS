@@ -34,9 +34,8 @@ _spec.loader.exec_module(ct)
 LINK = re.compile(r"\]\(([^)\s]+)\)|<img[^>]*\bsrc=\"([^\"]+)\"")
 CODE = re.compile(r"```.*?```|`[^`\n]*`", re.DOTALL)
 HEADING = re.compile(r"^#{1,6}\s+(.+?)\s*#*\s*$", re.M)
-# README.md left this list with the move to ThinkOS: it is a short Vietnamese page with README.en.md beside it, and the
-# translated READMEs under docs/i18n/ still describe Javis OS.
-PAIRS = {"QUICKSTART.md": "QUICKSTART.en.md"}
+# The root README.md is Vietnamese, so the translations start from README.en.md.
+PAIRS = {"README.md": "README.en.md", "QUICKSTART.md": "QUICKSTART.en.md"}
 
 
 def slug(h: str) -> str:
@@ -98,7 +97,7 @@ for code in langs:
         check(f"{rel}: every in-page anchor matches a heading", not bad, ", ".join(bad[:5]))
 
         check(f"{rel}: links back to the English original",
-              f"({os.path.relpath(R / source, p.parent)})" in text)
+              f"({os.path.relpath(R / source, p.parent).replace(os.sep, '/')})" in text)
         dashes = text.count("—") + text.count("–") + text.count("―")
         check(f"{rel}: no em or en dash", dashes == 0, f"{dashes} found")
 

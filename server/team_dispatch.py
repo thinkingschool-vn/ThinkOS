@@ -25,6 +25,7 @@ from typing import Optional
 
 import localefmt
 import self_woken_turn
+import team_store
 import turn_context
 
 TEXT_MAX = 8000          # mục tiêu giao cho nhóm, ký tự
@@ -88,16 +89,17 @@ def dispatch(ops, root: str, team: dict, objective: str, turn: dict, assignee: s
         raise DispatchError("thiếu objective (việc cần nhóm làm).")
     if len(objective) > TEXT_MAX:
         raise DispatchError(f"objective dài quá {TEXT_MAX} ký tự; tóm lại, phần chi tiết để trong file của brain.")
+    called = team_store.prompt_ref(team)
     if team["status"] == "archived":
-        raise DispatchError(f"nhóm '{team['name']}' đã lưu trữ. Chỉ khi chủ muốn thì mở lại (op=unarchive) rồi giao.")
+        raise DispatchError(f"nhóm '{called}' đã lưu trữ. Chỉ khi chủ muốn thì mở lại (op=unarchive) rồi giao.")
     mentions = []
     if _s(assignee):
         key = ops.member_key(team, assignee)
         if not ops.api.teams().is_active_member(team["team_id"], key):
-            raise DispatchError(f"'{assignee}' không còn trong nhóm '{team['name']}'. Dùng op=get để xem thành viên.")
+            raise DispatchError(f"'{assignee}' không còn trong nhóm '{called}'. Dùng op=get để xem thành viên.")
         mentions = [key]
     elif not team.get("leader_key"):
-        raise DispatchError(f"nhóm '{team['name']}' chưa có trưởng nhóm để nhận việc. Truyền assignee (slug một thành "
+        raise DispatchError(f"nhóm '{called}' chưa có trưởng nhóm để nhận việc. Truyền assignee (slug một thành "
                             "viên), hoặc đặt trưởng nhóm trước (op=set_leader).")
     cid = correlation(turn, team["team_id"], objective, request_id)
     dest = report_to(turn)
@@ -105,8 +107,8 @@ def dispatch(ops, root: str, team: dict, objective: str, turn: dict, assignee: s
     with runner.accept_lock:   # people are added under this lock
         # An assistant that woke by itself, or a job it made earlier, gives no job to a team with people in it.
         held = self_woken_turn.self_woken(turn) and runner.people_refusal(
-            team["team_id"], f"nhóm '{team['name']}' đang có người, nên chỉ chủ mới giao việc mới ở đó.",
-            f"there are people in group '{team['name']}', so only the owner gives new jobs there.")
+            team["team_id"], f"nhóm '{called}' đang có người, nên chỉ chủ mới giao việc mới ở đó.",
+            f"there are people in group '{called}', so only the owner gives new jobs there.")
         if held:
             raise DispatchError(held)
         sub = runner.submit(team["team_id"], objective, mentions=mentions, as_job=True, client_msg_id=f"core:{cid}",
@@ -136,7 +138,7 @@ def find(ops, team: dict, ref: str) -> dict:
     if not task:
         task = store.team_core_find(team["team_id"], ref)
     if not task or task.get("lane") != "team" or task.get("team_id") != team["team_id"]:
-        raise DispatchError(f"không có việc '{ref}' trong nhóm '{team['name']}'.")
+        raise DispatchError(f"không có việc '{ref}' trong nhóm '{team_store.prompt_ref(team)}'.")
     return task
 
 
@@ -207,17 +209,18 @@ def view(ops, team: dict, task: dict) -> dict:
             "block_kind": task.get("block_kind") or "", "phase": code, "line": line,
             "verdict": verdict(acc), "acceptance_status": (acc or {}).get("status") or "",
             "correlation_id": core.get("correlation_id") or "", "result": _s(task.get("result")),
-            "steps": steps, "team": team["name"]}
+            "steps": steps, "team": team_store.prompt_ref(team)}
 
 
 def report_text(team: dict, task: dict, line: str) -> tuple:
     """(bản đủ cho khung chat web và hòm thư, bản gọn cho Telegram/Zalo)."""
     cid = ((task.get("metadata") or {}).get("core") or {}).get("correlation_id") or ""
+    called = team_store.prompt_ref(team)
     head = localefmt.chu('Nhóm {n} báo về việc "{t}" (mã {i}):', 'Team {n} on the job "{t}" ({i}):',
-                         n=team["name"], t=task.get("title") or "", i=task["id"])
+                         n=called, t=task.get("title") or "", i=task["id"])
     result = _s(task.get("result"))
     tail = localefmt.chu("Xem đủ ở trang Nhóm, nhóm {n}, tab Việc. Mã đối chiếu: {c}.",
-                         "Full detail on the Teams page, team {n}, Jobs tab. Correlation id: {c}.", n=team["name"], c=cid)
+                         "Full detail on the Teams page, team {n}, Jobs tab. Correlation id: {c}.", n=called, c=cid)
     full = "\n".join([head, line] + ([""] + [result[:RESULT_SHOWN] + ("…" if len(result) > RESULT_SHOWN else "")]
                                      if result and task.get("status") == "done" else []) + ["", tail])
     short = "\n".join([head, line] + ([result[:400] + ("…" if len(result) > 400 else "")]

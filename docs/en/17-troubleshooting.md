@@ -2,9 +2,9 @@
 
 *[Tiếng Việt](../17-khac-phuc-su-co.md) · **English***
 
-This page gathers the problems people hit most often with Javis OS and how to work through each one. Most of them need only one of two actions: restart the server, or reload the browser with Ctrl+Shift+R. A short FAQ closes the page.
+This page gathers the problems people hit most often with ThinkOS and how to work through each one. Most of them need only one of two actions: restart the server, or reload the browser with Ctrl+Shift+R. A short FAQ closes the page.
 
-If you have just installed Javis for the first time, read [Getting started and first setup](01-getting-started.md) first. If you are editing environment variables, see [.env configuration](16-env-configuration.md).
+If you have just installed ThinkOS for the first time, read [Getting started and first setup](01-getting-started.md) first. If you are editing environment variables, see [.env configuration](16-env-configuration.md).
 
 ## Before you read on: the two rescue actions used most
 
@@ -24,23 +24,24 @@ A great many errors disappear after one of these, so try them before worrying:
 |---|---|
 | You edited code (or just updated) and **nothing changed** | If a `.py` file changed: **restart the server** (Windows: `stop-javis.bat` then `start-javis.vbs`; Docker: `docker compose restart`). If only the interface changed: press **Ctrl+Shift+R**. |
 | **Port 7787 is held** and the new build will not come up | Kill the old process FIRST, then start again. Windows: run `stop-javis.bat`, or `taskkill /F /PID <pid>` with the PID holding the port. Docker: `docker compose down` then `docker compose up -d`. |
-| **Hostinger cannot pull the image** | Set the GHCR package to **Public** (GitHub, the repo, Packages, choose `javis-os`, Package settings, Visibility = Public). Then wait for the GitHub Action build to finish (the repo's Actions tab) and Deploy again. |
+| The **ThinkOS icon** on the Desktop opens nothing, or Windows reports a threat in `open-javis.vbs` | Windows Defender mistook a file of an older version that opens the app for malware, and removed it. No data is lost. Open `ThinkOS.bat` in the ThinkOS folder, then update. The new version replaces that file and the old icon works again. See the section below. |
+| **Hostinger cannot pull the image** | ThinkOS has no prebuilt image: the VPS builds it from the source, and the first Deploy takes several minutes. Read the build log in Docker Manager, then Deploy again. |
 | Opening the app shows the **create-admin screen** on a public server | No admin exists yet, so whoever opens the link first can create it. Create the account now (password at least 8 characters), or next time preset the env vars `JAVIS_ADMIN_USER` and `JAVIS_ADMIN_PASSWORD` at deploy time and sign straight in. Once inside, turn on 2FA. |
-| **Claude reports it is not signed in** (Javis cannot answer) | Connect the Claude "brain" once. In the app: open **Settings > AI**, on the Claude Code card click **Connect Claude**, open the link, paste the code if the page shows one and click **Confirm code**. Fallback by command: `claude auth login --claudeai` (on Docker, run it in the App terminal), though that kind of sign-in can run out midway. |
+| **Claude reports it is not signed in** (ThinkOS cannot answer) | Connect the Claude "brain" once. In the app: open **Settings > AI**, on the Claude Code card click **Connect Claude**, open the link, paste the code if the page shows one and click **Confirm code**. Fallback by command: `claude auth login --claudeai` (on Docker, run it in the App terminal), though that kind of sign-in can run out midway. |
 | **The Claude token expires soon / has expired** | The long-lived Claude token lasts a year. Open **Settings > AI**, on the Claude Code card click **Get a new token** and sign in to claude.ai once more for another year. |
 | **The Files page errors at "Loading..."** | The server has no Files endpoint yet (a 404). **Restart the server** to load the new endpoint, then press **Ctrl+Shift+R**. |
 | Images in old conversations show a grey **Image expired** box | By design: `attachments/` and `inbox/` are a cache, and files over 30 days (or when the 300MB ceiling is passed) are cleared. See "Old images and files disappear" below for how to keep them or turn clearing off. |
 | Voice / microphone will not turn on | Browsers only grant microphone permission over **HTTPS** (or on localhost). Opening `http://<ip>:7787` is always blocked. Use an `https://` URL (Hostinger `*.hstgr.cloud`, Cloudflare Tunnel, or a custom domain with SSL). See [Branding and custom domains](15-branding-and-domains.md). |
 | You updated in the app but **the version did not change** | Wait a little longer; if it still reports the old build, check the update log: `update.log` in the state folder (`server/update.log` locally, `/data/state/update.log` on Docker), or `docker compose logs`. |
-| **`javis` reports 401** or "invalid token" | The token is wrong or was revoked. Create a new one at **Webhook & API > API tokens** then run `javis login <address>` again. See [The Javis CLI](24-cli.md). |
+| **`javis` reports 401** or "invalid token" | The token is wrong or was revoked. Create a new one at **Webhook & API > API tokens** then run `javis login <address>` again. See [The ThinkOS CLI](24-cli.md). |
 | **`javis task add` / `javis brain ls` report 403** | Your token is the **chat only** kind. These commands need a **full power** token, so create one at Webhook & API > API tokens. |
-| **`javis up` reports it cannot find a Javis install** | Exactly as it says: the CLI package does NOT contain the server. Point `THINKOS_HOME` at the Javis folder, run the command from inside that folder, or use `javis login <address>` to connect to a Javis running elsewhere. |
+| **`javis up` reports it cannot find a ThinkOS install** | Exactly as it says: the CLI package does NOT contain the server. Point `THINKOS_HOME` at the ThinkOS folder, run the command from inside that folder, or use `javis login <address>` to connect to a ThinkOS running elsewhere. |
 
 The sections below explain each row in more detail.
 
 ## You edited code and nothing changed
 
-Javis has two parts that run differently, so refreshing them differs too:
+ThinkOS has two parts that run differently, so refreshing them differs too:
 
 1. **Changing the core (Python `.py` files in `server/`)**: the running server still holds the old build in memory. You must **stop and start the server**:
    - Windows: run `stop-javis.bat`, wait a few seconds, then run `start-javis.vbs`.
@@ -52,23 +53,37 @@ If neither helps, check that you are on the right port and the right brain.
 
 ## Port 7787 is held and the new build will not come up
 
-Javis's default port is **7787**. When an old process has not fully stopped and you start a new build, the new one errors because the port is busy. Work through it in order:
+ThinkOS's default port is **7787**. When an old process has not fully stopped and you start a new build, the new one errors because the port is busy. Work through it in order:
 
 1. Stop the old process first. Windows: run `stop-javis.bat`. If it persists, find the PID holding the port then `taskkill /F /PID <pid>`. Docker: `docker compose down`.
 2. Start again. Windows: `start-javis.vbs`. Docker: `docker compose up -d`.
 
 To move to another port (when 7787 collides with other software), set `JAVIS_PORT` in the `.env` file; see [.env configuration](16-env-configuration.md).
 
+## The ThinkOS icon opens nothing, Defender removed `open-javis.vbs`
+
+In older versions the Desktop icon runs the file `open-javis.vbs`. Windows Defender wrongly guesses that it is malware and removes it. The new version opens the app with the Python of ThinkOS itself, and the old file is only a few lines for icons that already exist.
+
+1. Open the ThinkOS folder and double-click `ThinkOS.bat` to keep working.
+2. Update ThinkOS. The removed file is created again and the old icon works.
+3. If that update says that **local changes could not be restored** and you never changed the code of ThinkOS, it only means the removed file. The new version is installed. If you did change code, your changes are still in `git stash`.
+4. If the update stops because **the git tree is not clean**, Defender has just removed the file once more. Update again.
+
+5. Running `ThinkOS-Setup.exe` again works too: the new icon opens an older and a newer ThinkOS. Setup keeps the ThinkOS you have, so you still need to press **Update** inside ThinkOS.
+6. If you go back to an older version, an icon made by the new Setup still works. An older icon uses the old `open-javis.vbs` again, which may be removed once more: open `ThinkOS.bat` instead.
+
+There is no need to turn Defender off or to add an exclusion.
+
 ## Hostinger cannot pull the image
 
-When deploying through Hostinger Docker Manager and it cannot download the image, there are usually two causes:
+ThinkOS has no prebuilt image to download. The VPS builds the image from the source, so when a Deploy fails check two things:
 
-1. **The image is Private.** Go to GitHub, open the repo, choose **Packages**, choose `javis-os`, go to **Package settings** and set **Visibility = Public**. Only then can Hostinger pull without a registry login.
-2. **The image has not finished building.** Every push to the `main` branch starts a new GitHub Action build. Open the repo's **Actions** tab, wait for the latest build to finish (a green tick), then Deploy again on Hostinger.
+1. **An old compose file.** Paste the ThinkOS `docker-compose.hostinger.yml` again (see [QUICKSTART.en.md](../../QUICKSTART.en.md)). The old file still points at the image of the original project.
+2. **The image is not built yet, or the build failed.** The first build takes several minutes. Open the project's log in Docker Manager, wait for it to finish or read the last error, then Deploy again.
 
 ## Opening the app shows the create-admin screen on a public server
 
-When Javis runs public (Docker/VPS/Hostinger) with no admin yet, opening the app the first time shows the create-account screen, which only asks for a username and password. That means **whoever opens the link first can create the admin** (and the engine runs with full power on the machine), so:
+When ThinkOS runs public (Docker/VPS/Hostinger) with no admin yet, opening the app the first time shows the create-account screen, which only asks for a username and password. That means **whoever opens the link first can create the admin** (and the engine runs with full power on the machine), so:
 
 1. **Preset the admin at deploy time (recommended)**: the two env vars `JAVIS_ADMIN_USER` and `JAVIS_ADMIN_PASSWORD` in the compose file or `.env`. Then opening the app takes you straight to sign-in.
 2. **Without the env vars**: create the account right after deploying, with a password of at least 8 characters.
@@ -78,19 +93,19 @@ Security details and how to set a password: [Security and accounts](14-security-
 
 ## Claude reports it is not signed in
 
-When you run the Claude engine, Javis runs Claude Code on a **long-lived token** taken from the Claude Code card: connect once and it lasts a year, survives every restart and update, and is never signed out midway. If Javis does not answer or reports it is not signed in:
+When you run the Claude engine, ThinkOS runs Claude Code on a **long-lived token** taken from the Claude Code card: connect once and it lasts a year, survives every restart and update, and is never signed out midway. If ThinkOS does not answer or reports it is not signed in:
 
 1. **In the interface:** open **Settings > AI**. On the Claude Code card, the status line reads **○ Not signed in**. Click **Connect Claude**, the app shows a link; open it to sign in to claude.ai; if the page shows a code, paste it into the box and click **Confirm code** (on a machine with a browser there may be no code, and the card finishes by itself in a few seconds). When it finishes, the status changes to **● Connected**. There is a **↻ Check again** button to refresh the status.
 2. **A token made elsewhere:** run `claude setup-token` on any machine (on Windows this is how to get a long-lived token, in PowerShell), then on the Claude Code card click **Paste a token**, paste the token (it starts with `sk-ant-oat01-`) and click **Save token**.
 3. **Fallback by command:** run `claude auth login --claudeai` once (on Docker, run it in the **App terminal**), open the link, paste the code. This is the old kind of sign-in, which can run out midway.
 
-**Connect Claude answers "This machine cannot get the token automatically"** (a Windows machine, before 30/11/2026): update Javis. Since the fix this button does the full claude.ai sign-in on Windows instead of running `setup-token`.
+**Connect Claude answers "This machine cannot get the token automatically"** (a Windows machine, before 30/11/2026): update ThinkOS. Since the fix this button does the full claude.ai sign-in on Windows instead of running `setup-token`.
 
-**The card shows "Claude Code ... is too old"**, or the sign-in never finishes although the code was right: Claude Code on the machine is older than 2.1.126. Click **Connect Claude** and Javis updates it before giving the link (1 to 2 minutes). If the card says it could not update, open a terminal on the machine running Javis (Windows: PowerShell), run `claude update` (installed with npm: `npm install -g @anthropic-ai/claude-code@latest`), then click **Connect Claude** again. Docker build: update Javis.
+**The card shows "Claude Code ... is too old"**, or the sign-in never finishes although the code was right: Claude Code on the machine is older than 2.1.126. Click **Connect Claude** and ThinkOS updates it before giving the link (1 to 2 minutes). If the card says it could not update, open a terminal on the machine running ThinkOS (Windows: PowerShell), run `claude update` (installed with npm: `npm install -g @anthropic-ai/claude-code@latest`), then click **Connect Claude** again. Docker build: update ThinkOS.
 
-A machine still on the old sign-in shows a **Switch to a long-lived token** button on the card: click it so work is not stopped midway. Javis keeps the token (encrypted) in its own settings, so it survives updates. See also [Models and engines](10-models-and-engines.md).
+A machine still on the old sign-in shows a **Switch to a long-lived token** button on the card: click it so work is not stopped midway. ThinkOS keeps the token (encrypted) in its own settings, so it survives updates. See also [Models and engines](10-models-and-engines.md).
 
-**The token expires soon or has expired.** Anthropic lets each token run for a year. The Claude Code card always shows the expiry date and turns amber in the last two weeks; from a week before, Javis puts one notice a day in the bell. Click **Get a new token** on the card and sign in to claude.ai once more for another year.
+**The token expires soon or has expired.** Anthropic lets each token run for a year. The Claude Code card always shows the expiry date and turns amber in the last two weeks; from a week before, ThinkOS puts one notice a day in the bell. Click **Get a new token** on the card and sign in to claude.ai once more for another year.
 
 ## The Files page errors at "Loading..."
 
@@ -102,7 +117,7 @@ If it reports an expired session (a 401), just reload the page and sign in again
 
 Scrolling back through an old conversation and finding only a grey box reading **Image expired**, or a file you once uploaded no longer opening: this is deliberate behaviour, not a bug.
 
-A brain's `attachments/` and `inbox/` folders (images Javis generated, files you sent through chat or Telegram) are treated as a **cache**, not as knowledge. Knowledge is the `.md` files. Javis clears them under two rules:
+A brain's `attachments/` and `inbox/` folders (images ThinkOS generated, files you sent through chat or Telegram) are treated as a **cache**, not as knowledge. Knowledge is the `.md` files. ThinkOS clears them under two rules:
 
 | Rule | Default | Meaning |
 |---|---|---|
@@ -126,34 +141,34 @@ A note if you have GitHub sync on: `attachments/` and `inbox/` ARE within the sy
 
 ## The provider reports a rate limit
 
-The free tiers of API providers (Groq most visibly) tighten **four things in parallel**, and each demands a completely different response. Javis reads the error message and classifies it, so reading the notice in chat tells you which one you hit:
+The free tiers of API providers (Groq most visibly) tighten **four things in parallel**, and each demands a completely different response. ThinkOS reads the error message and classifies it, so reading the notice in chat tells you which one you hit:
 
-- **Tokens per minute, this turn is too large.** Javis shortens the context itself and resends. If it still does not fit, turn on the **Optimised** level at the top of the Usage page, or ask a shorter question.
-- **Tokens per minute, the window is full.** Earlier turns have not aged out. Javis waits exactly the number of seconds the provider states then resends. Shortening the question does not help.
+- **Tokens per minute, this turn is too large.** ThinkOS shortens the context itself and resends. If it still does not fit, turn on the **Optimised** level at the top of the Usage page, or ask a shorter question.
+- **Tokens per minute, the window is full.** Earlier turns have not aged out. ThinkOS waits exactly the number of seconds the provider states then resends. Shortening the question does not help.
 - **Requests per minute.** Calls came too thick and fast. Wait a moment then ask again.
 - **A DAILY limit** (tokens or requests). The day's quota is spent. Shortening the question does not help at all. You have to wait for the new day, switch temporarily to another brain in **Settings > AI**, or upgrade your plan with the provider.
 
-If Javis cannot classify it, it shows the **provider's error message verbatim** rather than guessing. Sending that exact sentence in a bug report makes it far easier to trace.
+If ThinkOS cannot classify it, it shows the **provider's error message verbatim** rather than guessing. Sending that exact sentence in a bug report makes it far easier to trace.
 
-To hit this far less often: choose the **Optimised** or **Ultra-saving** level at the top of the **Usage** page (since 0.24.7 new machines default to Ultra-saving). After the first refusal, Javis remembers that account's real limits (as stated by the provider itself) and keeps the context under the threshold on later turns, with nothing to declare.
+To hit this far less often: choose the **Optimised** or **Ultra-saving** level at the top of the **Usage** page (since 0.24.7 new machines default to Ultra-saving). After the first refusal, ThinkOS remembers that account's real limits (as stated by the provider itself) and keeps the context under the threshold on later turns, with nothing to declare.
 
-### When the provider stumbles once, Javis re-asks by itself
+### When the provider stumbles once, ThinkOS re-asks by itself
 
-Since version 0.24.4, a model call that fails on a **transient** error (429 too many calls, 5xx overload, a network blip) is retried automatically up to three times, seconds apart. If the provider sends `Retry-After`, Javis obeys that exact number of seconds. You usually see nothing at all, only an answer arriving a second or two later.
+Since version 0.24.4, a model call that fails on a **transient** error (429 too many calls, 5xx overload, a network blip) is retried automatically up to three times, seconds apart. If the provider sends `Retry-After`, ThinkOS obeys that exact number of seconds. You usually see nothing at all, only an answer arriving a second or two later.
 
-Two cases where Javis **deliberately does not** retry:
+Two cases where ThinkOS **deliberately does not** retry:
 
 - **The answer already started appearing.** Retrying would make you read the answer twice.
 - **The turn already ran tools** (sent a message, wrote a file, scheduled something). Retrying the whole round would do those things a second time. Better to report the error.
 
-If all three attempts fail, Javis reports the provider's error verbatim with the note *(retried 3 times)* so you know it was not a momentary blip. **Non**-transient errors (a wrong key, a wrong model name, a spent daily quota, exceeding the context size) are reported on the first attempt, because retrying identically only burns another call to receive the same error.
+If all three attempts fail, ThinkOS reports the provider's error verbatim with the note *(retried 3 times)* so you know it was not a momentary blip. **Non**-transient errors (a wrong key, a wrong model name, a spent daily quota, exceeding the context size) are reported on the first attempt, because retrying identically only burns another call to receive the same error.
 
 ## Where to see the logs
 
 There are several places, depending on what you want to see:
 
-1. **The log of Javis running in the background**: open **Work**, choose **ThinkOS's tasks** then **Recurring**, and scroll to **Recent log**. This is where turns of Javis waking to do a job are recorded, filterable per loop. See [Recurring jobs and reminders](08-recurring-jobs.md).
-2. **The self-learning log**: the **Knowledge > Self-learning** page has two separate panels, **What Javis taught itself (latest commit)** and **Learning log**. See [Self-learning](22-self-learning.md).
+1. **The log of ThinkOS running in the background**: open **Work**, choose **ThinkOS's tasks** then **Recurring**, and scroll to **Recent log**. This is where turns of ThinkOS waking to do a job are recorded, filterable per loop. See [Recurring jobs and reminders](08-recurring-jobs.md).
+2. **The self-learning log**: the **Knowledge > Self-learning** page has two separate panels, **What ThinkOS taught itself (latest commit)** and **Learning log**. See [Self-learning](22-self-learning.md).
 3. **Settings > General**, inner tab **Updates**: this is where you see the running version and the feature history per release. There is no separate "Logs" or "Activity log" page any more.
 4. **The server's technical log** (when you need to dig into an error):
    - Windows running in the background through `start-javis.vbs`: the log is at `server\javis.log`.
@@ -169,7 +184,7 @@ No, if you run Docker. Every note, brain, setting and even the Claude login toke
 
 ### How does in-app updating work?
 
-Open **Settings > General**, inner tab **Updates**; the **Javis OS** card shows the running version and checks GitHub for a newer one. If there is one, the status line reads **🆕 New version available** with a **What's new** panel, and the **⬆ Update now** button appears when the environment supports it. Click it, confirm, and the app runs through the 6 steps shown on the progress bar (Back up and stop the server, Download code, Install libraries, Restart, Health check, Done) then reloads the page. If the new build is broken, Javis **rolls back by itself** and reports **↩ The new build failed, rolled back**. Below the card is the update-log timeline of released versions.
+Open **Settings > General**, inner tab **Updates**; the **ThinkOS** card shows the running version and checks GitHub for a newer one. If there is one, the status line reads **🆕 New version available** with a **What's new** panel, and the **⬆ Update now** button appears when the environment supports it. Click it, confirm, and the app runs through the 6 steps shown on the progress bar (Back up and stop the server, Download code, Install libraries, Restart, Health check, Done) then reloads the page. If the new build is broken, ThinkOS **rolls back by itself** and reports **↩ The new build failed, rolled back**. Below the card is the update-log timeline of released versions.
 
 Before it changes anything, an install that runs directly on your machine **backs up your data** (settings, accounts, chats, reminders, loop state) to the `backup/` folder inside the data folder, `server/backup/` by default, and keeps the last 3 copies. If the backup fails, for example because the disk is full, nothing is updated and the reason is shown. Press **Update** again then to choose an update without a backup, or run `python server/updater.py --no-backup`. A backup holds your accounts and access keys, so do not send it to anyone.
 
@@ -177,25 +192,25 @@ Before it changes anything, an install that runs directly on your machine **back
 
 An install directly on the machine (Windows, Linux, macOS) can always update itself. The Docker build only updates in place when the **Watchtower** container is running.
 
-Since 0.55.56 Watchtower **ships by default** in both the VPS compose and the Hostinger compose, so a fresh install has the button. Still missing it means the stack is running from an older compose file: Watchtower used to sit under `profiles: ["update"]` (which `docker compose up -d` does not start) and the Hostinger stack shipped without it. The way out is to fetch the new compose and bring it up again - on a VPS run `curl -fsSLO https://git.javisos.com/javis-os/raw/docker-compose.yml` then `docker compose up -d --pull always`; on Hostinger hit **Redeploy** in Docker Manager. Not ready to swap the file? `docker compose --profile update up -d` starts it on its own. The Updates panel tells you which case your machine is in.
+Since 0.55.56 Watchtower **ships by default** in both the VPS compose and the Hostinger compose, so a fresh install has the button. Still missing it means the stack is running from an older compose file: Watchtower used to sit under `profiles: ["update"]` (which `docker compose up -d` does not start) and the Hostinger stack shipped without it. The way out is to fetch the new compose and bring it up again - on a VPS run `git pull` then `docker compose up -d --build` in the source folder; on Hostinger hit **Redeploy** in Docker Manager. Not ready to swap the file? `docker compose --profile update up -d` starts it on its own. The Updates panel tells you which case your machine is in.
 
-**The stack reports "Partially running" after updating the compose file**: almost always the `<name>-watchtower` container failing to reach the host's Docker socket (Hostinger has hit exactly this). The Javis app is unaffected - it is a separate container and keeps running; you simply lose the "Update now" button and fall back to Redeploy. The real reason is in the log: `docker logs javis-watchtower`.
+**The stack reports "Partially running" after updating the compose file**: almost always the `<name>-watchtower` container failing to reach the host's Docker socket (Hostinger has hit exactly this). The ThinkOS app is unaffected - it is a separate container and keeps running; you simply lose the "Update now" button and fall back to Redeploy. The real reason is in the log: `docker logs javis-watchtower`.
 
-**After an update the domain answers 404 and the Javis container is gone from Docker**: Watchtower stops Javis, removes the old container, and only then creates the new one. On a VPS with a slow disk the removal can run past Watchtower's time limit (the `javis-watchtower` log shows `Failed to remove container ... context deadline exceeded`): Watchtower gives up without creating the new one, while Docker still finishes removing the old one. Since the release that added the `javis-guard` container this heals itself: when Javis has been gone or stopped halfway for 2 minutes, `javis-guard` creates it again (on the new version) or starts it again; see what it did with `docker logs javis-guard`. A machine without `javis-guard` needs one **Redeploy** (VPS: fetch the new compose file as above, then `docker compose up -d --pull always`), which brings Javis back together with `javis-guard` for next time. Data lives in volumes, so nothing is lost.
+**After an update the domain answers 404 and the ThinkOS container is gone from Docker**: Watchtower stops ThinkOS, removes the old container, and only then creates the new one. On a VPS with a slow disk the removal can run past Watchtower's time limit (the `javis-watchtower` log shows `Failed to remove container ... context deadline exceeded`): Watchtower gives up without creating the new one, while Docker still finishes removing the old one. Since the release that added the `javis-guard` container this heals itself: when ThinkOS has been gone or stopped halfway for 2 minutes, `javis-guard` creates it again (on the new version) or starts it again; see what it did with `docker logs javis-guard`. A machine without `javis-guard` needs one **Redeploy** (VPS: fetch the new compose file as above, then `docker compose up -d --pull always`), which brings ThinkOS back together with `javis-guard` for next time. Data lives in volumes, so nothing is lost.
 
-**The container still runs but Docker says `unhealthy` and the site does not answer**: the Javis server hung (the process is alive but answers nothing, not even a stop request). Docker never restarts an unhealthy container by itself. From this release `javis-guard` does: after 2 minutes of unhealthy in a row it restarts Javis (at most once every 15 minutes, so it never loops), see `docker logs javis-guard`. The guard ships inside the compose file, so a machine installed earlier needs one **Redeploy** with the new compose (VPS: fetch the new file, then `docker compose up -d --pull always`). Until then, `docker restart javis` brings it back.
+**The container still runs but Docker says `unhealthy` and the site does not answer**: the ThinkOS server hung (the process is alive but answers nothing, not even a stop request). Docker never restarts an unhealthy container by itself. From this release `javis-guard` does: after 2 minutes of unhealthy in a row it restarts ThinkOS (at most once every 15 minutes, so it never loops), see `docker logs javis-guard`. The guard ships inside the compose file, so a machine installed earlier needs one **Redeploy** with the new compose (VPS: fetch the new file, then `docker compose up -d --pull always`). Until then, `docker restart javis` brings it back.
 
 **A compose command reporting `not found`** comes in three shapes with three entirely different causes:
 
 | Error | Cause | What to do |
 |---|---|---|
-| `no configuration file provided: not found` | You are in the wrong folder. The folder name depends on how you cloned: `javis` if you followed the command in DEPLOY.md, `javis-os` if you cloned straight without renaming | `cd` into the folder holding `docker-compose.yml`. If you cannot remember where it is, ask Docker: `docker ps --format '{{.Names}}\t{{.Label "com.docker.compose.project.working_dir"}}'` |
-| `docker: command not found` | You are typing **inside** the Javis container (the app's terminal) rather than on the host | SSH into the VPS and type it there |
+| `no configuration file provided: not found` | You are in the wrong folder. The folder name depends on how you cloned: `javis` if you followed the command in DEPLOY.md, `ThinkOS` if you cloned straight without renaming | `cd` into the folder holding `docker-compose.yml`. If you cannot remember where it is, ask Docker: `docker ps --format '{{.Names}}\t{{.Label "com.docker.compose.project.working_dir"}}'` |
+| `docker: command not found` | You are typing **inside** the ThinkOS container (the app's terminal) rather than on the host | SSH into the VPS and type it there |
 | `docker: 'compose' is not a docker command` | An old Compose (v1) | Write it hyphenated: `docker-compose --profile update up -d` |
 
 ### Can I run several brains (second brains)?
 
-Yes. Javis manages several brains in the `brains/` folder. From the brain dropdown in the interface you can:
+Yes. ThinkOS manages several brains in the `brains/` folder. From the brain dropdown in the interface you can:
 
 1. Create a new brain: click the add-brain button and give it a name when asked.
 2. Switch brain: pick another one in the dropdown; the Files page, the graph and the memory all follow the selected brain.
@@ -205,15 +220,15 @@ Details in [Second Brain: memory, Wiki, INGEST](13-second-brain.md).
 
 ### Can a deleted brain be recovered?
 
-Yes, within 30 days. Deleting a brain is not permanent: Javis moves the whole brain folder to a **local trash** at `brain-trash` inside the state folder (`server/brain-trash` locally, `/data/state/brain-trash` on Docker), named `<brain name>__<date time>`. That copy is kept 30 days before being cleared, and it does **not** go to the sync repo. To recover, copy the folder back into `brains/` and reload the page.
+Yes, within 30 days. Deleting a brain is not permanent: ThinkOS moves the whole brain folder to a **local trash** at `brain-trash` inside the state folder (`server/brain-trash` locally, `/data/state/brain-trash` on Docker), named `<brain name>__<date time>`. That copy is kept 30 days before being cleared, and it does **not** go to the sync repo. To recover, copy the folder back into `brains/` and reload the page.
 
-Conversely, the deletion **propagates to other machines** syncing the same repo (Javis writes a "tombstone" so the other machine does not resurrect the deleted brain). So if you want to recover, do it soon and do it on the machine that still holds the trash copy.
+Conversely, the deletion **propagates to other machines** syncing the same repo (ThinkOS writes a "tombstone" so the other machine does not resurrect the deleted brain). So if you want to recover, do it soon and do it on the machine that still holds the trash copy.
 
 ### Are uploaded images and files kept forever?
 
 No. `attachments/` and `inbox/` are a cache: by default files over **30 days** old, or the excess above the **300 MB** ceiling, are cleared, and the temporary stage folder after **3 days**. A cleared image shows as a grey **Image expired** box in the old conversation. How to keep them or turn clearing off is in "Old images and files disappear" above.
 
-### How do I change Javis's voice?
+### How do I change ThinkOS's voice?
 
 The default voice is `en-US-EmmaMultilingualNeural` (multilingual Edge TTS) at `+5%` speed. To change the voice or speed, set two variables in `.env` and restart the server:
 

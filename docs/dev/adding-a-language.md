@@ -1,4 +1,4 @@
-# Adding a language to Javis
+# Adding a language to ThinkOS
 
 *[Tiếng Việt](them-mot-ngon-ngu.md) · **English***
 
@@ -15,7 +15,7 @@ Running example throughout: adding **Thai (`th`)**.
 
 ---
 
-## READ FIRST: Javis already answers in Thai
+## READ FIRST: ThinkOS already answers in Thai
 
 Without registering anything, a user who types in Thai gets an answer in Thai. Since 0.35.0
 the REPLY language is handled by the **model**: the prompt tells it to follow the language the
@@ -31,7 +31,7 @@ in the loop**:
 | A matching number format (`number_locale`) | numbers formatted the Vietnamese way. Time zone and currency are NOT derived from the language either way: they stay at the Vietnamese defaults until the user changes them (see "What you do **not** need to do") |
 | The token-saving shortcut can switch on | still works, only costs more |
 
-In other words this is work you **should** do, not work you **must** do before Javis can speak
+In other words this is work you **should** do, not work you **must** do before ThinkOS can speak
 that language. Do not make anyone wait for all four steps below before inviting Thai users in.
 
 ---
@@ -113,7 +113,7 @@ This is the easiest place to go wrong in the whole multilingual layer, so here i
 
 - **No `th.py`**: `lexicon.get("th")` returns `None`, the gates know they are blind, the
   token-saving shortcut turns itself off, and the guard rails fall back to the secondary-model
-  layer. Javis runs **correctly**, it just costs more.
+  layer. ThinkOS runs **correctly**, it just costs more.
 - **A `th.py` whose sets exist but are thin**, `DENY` above all: the gate believes it can read
   Thai. A sentence that matches `ALLOW` goes straight through, and nothing stops it. **A leak,
   and a silent one.** (This is the real bug that created the layer: English `DENY` had no
@@ -225,10 +225,10 @@ Listed here because this is where people tend to overdo it:
 
 - **Do not** translate the system prompt or `CLAUDE.md` into each language. There is one copy
   of each, written in English; the `# === NGÔN NGỮ ===` (language) block is what decides which
-  language Javis answers in. The model reads English instructions and answers in Thai, which is
+  language ThinkOS answers in. The model reads English instructions and answers in Thai, which is
   perfectly normal, and one prompt set per language is one more set to drift out of sync.
   (On 2026-11-15 the language block, then the rest of the core, moved to English: the channel
-  rules, the token-saving capsule, the agentic paths, the skill router and the Javis Core role. A
+  rules, the token-saving capsule, the agentic paths, the skill router and the ThinkOS Core role. A
   prompt that was a quarter Vietnamese pulled an English speaker's replies into Vietnamese. The
   language block says the language of the rules is no hint about the reply language. The server
   does NOT read "English pls" to pin anything: the owner decided on 2026-11-15 to "let the model
@@ -251,14 +251,14 @@ Listed here because this is where people tend to overdo it:
 
 ## The reply language is NOT a setting (since 2026-11-15)
 
-The owner decided on 2026-11-15: "Javis must work and talk in any language, like Claude or ChatGPT",
+The owner decided on 2026-11-15: "ThinkOS must work and talk in any language, like Claude or ChatGPT",
 "let the model handle it", and "the language setting only sets the interface". So:
 
-- The language box in Settings only changes the interface. The "Javis replies in" box and the
+- The language box in Settings only changes the interface. The "ThinkOS replies in" box and the
   chatbot language box are gone. `locale.reply_lang` stays in settings.json and is always `"auto"`
   (the improvement trials read that key); a pin saved before moves into the person's profile at
   startup (`main.migrate_reply_lang_to_profile`).
-- To always get one language: tell Javis once; the model saves it as a `preference` memory.
+- To always get one language: tell ThinkOS once; the model saves it as a `preference` memory.
 - `_CATALOG` in `server/lang_registry.py` (35 languages) only serves the few places that MUST name a
   language: a voice call (the brain only sees the voice model's handoff), a direct command in the
   message, and the voice list. Adding a language is one `ReplyLang` line (code, English name, native
@@ -267,7 +267,7 @@ The owner decided on 2026-11-15: "Javis must work and talk in any language, like
 
 ## REGISTERED languages
 
-Again: this is NOT the list of languages Javis can speak. Javis can answer in any language.
+Again: this is NOT the list of languages ThinkOS can speak. ThinkOS can answer in any language.
 This is the list of languages that have their own interface, voice and safety gates.
 
 | Code | Name | Interface dictionary | Gate vocabulary | Skill descriptions |

@@ -60,6 +60,7 @@ check("tin tra loi co dong dau + ket qua", text.startswith("Lần chạy #1 · 1
 check("emit status, wf_event, stream (khong turn_done: closure lo)",
       [f["type"] for f in fr].count("status") == 1 and any(f["type"] == "wf_event" for f in fr)
       and fr[-1]["type"] == "stream" and fr[-1]["content"] == text)
+check("the page is told that this is the whole answer", fr[-1].get("whole") is True)
 msgs = store.get_messages(sid)
 check("phien luu tin assistant", msgs[-1]["role"] == "assistant" and msgs[-1]["content"] == text)
 check("lan dau khong noi ket qua truoc", goi[0]["input"] == "viết về A" and goi[0]["source"] == "web"
@@ -130,25 +131,24 @@ check("loi van thanh tin trong chat", text3 == "Quy trình dừng ở bước 1 
 
 async def gia_cho(brain, slug, input="", tools=None, session_id="", source="other", input_luu=None):
     yield {"type": "start", "workflow": "Viết bài", "steps": 2}
-    yield {"type": "wait_user", "node": "dang", "prompt": "đăng?", "task_id": "tk9", "code": "ZZ"}
+    yield {"type": "wait_user", "node": "dang", "prompt": "đăng?", "task_id": "tk9", "run_id": "r9"}
 
 main.execute_workflow = gia_cho
 text4, fr4 = run("đăng bài")
-check("cho duyet thanh tin + wf_event mang code", "chờ duyệt bước \"dang\"" in text4
-      and any(f["type"] == "wf_event" and f["event"].get("code") == "ZZ" for f in fr4))
+check("cho duyet thanh tin + wf_event mang ma lan chay", "chờ duyệt bước \"dang\"" in text4
+      and any(f["type"] == "wf_event" and f["event"].get("run_id") == "r9" for f in fr4))
 
 
-async def gia_resume(brain, slug, task_id, node_id, code, tools=None, session_id="", source="other"):
-    goi.append({"resume": (task_id, node_id, code)})
-    yield {"type": "start", "workflow": "Viết bài", "steps": 2}
+async def gia_resume():
+    yield {"type": "resume", "reused": 1, "steps": 2}
     yield {"type": "step_start", "i": 1, "agent": "Người đăng", "task": "đăng"}
     yield {"type": "step_done", "i": 1, "agent": "Người đăng", "output": "ĐÃ ĐĂNG"}
     yield {"type": "done", "result": "ĐÃ ĐĂNG"}
 
-main.execute_workflow_resume = gia_resume
-text5, _ = run("Đã duyệt bước dang.", resume={"task_id": "tk9", "node": "dang", "code": "ZZ"})
-check("resume goi execute_workflow_resume dung tham so", goi[-1].get("resume") == ("tk9", "dang", "ZZ")
-      and text5.endswith("ĐÃ ĐĂNG"))
+so_goi = len(goi)
+text5, _ = run("Đã duyệt bước dang.", resume=gia_resume())
+check("duyet xong: chay tiep dung luong da duyet, khong mo lan chay moi", len(goi) == so_goi
+      and " 2 bước " in text5 and text5.endswith("ĐÃ ĐĂNG"))
 
 # Canh mã vòng nhận tin. @app.get("/tts/voices") nằm TRƯỚC websocket_endpoint trong file này
 # (đã kiểm bằng grep), nên dùng mốc chắc chắn nằm SAU: dòng chú thích mở khối phiên hội thoại.
@@ -156,7 +156,7 @@ src = (SERVER / "main.py").read_text(encoding="utf-8")
 _mo = "async def websocket_endpoint("
 _dong = "# Phiên hội thoại - list / view / search"
 ws = src[src.index(_mo):src.index(_dong)] if _dong in src else src[src.index(_mo):]
-check("vong nhan tin re nhanh workflow", "run_workflow_turn(" in ws and 'action == "wf_resume"' in ws)
+check("vong nhan tin re nhanh workflow", "run_workflow_turn(" in ws)
 
 
 # ============================================================

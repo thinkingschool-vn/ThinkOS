@@ -24,6 +24,7 @@ import uuid
 from typing import Any, Dict, List, Optional
 
 from config import STATE_DIR
+import inbox
 
 STORE = STATE_DIR / "notify_policy.json"
 _LOCK = threading.RLock()
@@ -320,7 +321,7 @@ def react(item: dict, value: str = "", axis: str = "") -> List[dict]:
     sig = str(item.get("sig") or signature(item.get("title") or ""))
     filtered = bool(item.get("filtered"))
     pts = score_of(value, axis)
-    label = str(item.get("title") or sig)[:120]
+    label = str(inbox.title_in_chat(item) or sig)[:120]
     changes: List[dict] = []
     with _LOCK:
         d = _load()

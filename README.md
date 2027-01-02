@@ -35,7 +35,7 @@ Các cách cài khác: [QUICKSTART.md](QUICKSTART.md). Biến môi trường: [d
 - [Kiến trúc](ARCHITECTURE.md) · [Bảo mật](SECURITY.md) · [Quyền riêng tư](PRIVACY.md) · [Code signing policy](docs/code-signing-policy.md)
 - [Quy ước phát triển](docs/quy-uoc-dev.md)
 
-Một số trang trong `docs/` vẫn dùng tên cũ Javis OS. Tên lệnh, biến môi trường và công cụ (`javis`, `JAVIS_*`, `javis_*`) được giữ nguyên để tương thích.
+Các đặc tả và nhật ký cũ trong `docs/dev/`, `docs/superpowers/` vẫn dùng tên Javis OS của dự án gốc. Tên lệnh, biến môi trường và công cụ (`javis`, `JAVIS_*`, `javis_*`) được giữ nguyên để tương thích.
 
 ## Nguồn gốc và giấy phép
 

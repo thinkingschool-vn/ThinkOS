@@ -98,10 +98,11 @@ def _chay(args, ctx) -> str:
         g = it.get("group") if it.get("group") in NP.GROUPS else NP.group_of(source=it.get("source") or "",
                                                                                 kind=it.get("kind") or "")
         sig = it.get("sig") or NP.signature(it.get("title") or "")
-        c = NP.set_rule(g, sig, "mute", set_by="owner", label=it.get("title") or sig, reason="Bạn nói trong chat.")
-        return (f"Đã lọc các thông báo kiểu \"{it.get('title')}\" ({NP.group_name(g)}): vẫn giữ trong ngăn Đã lọc "
+        title = inbox.title_in_chat(it) or sig
+        c = NP.set_rule(g, sig, "mute", set_by="owner", label=title, reason="Bạn nói trong chat.")
+        return (f"Đã lọc các thông báo kiểu \"{title}\" ({NP.group_name(g)}): vẫn giữ trong ngăn Đã lọc "
                 f"của chuông, không báo nữa. Mã hoàn tác: {c['id']}." if c else
-                f"Các thông báo kiểu \"{it.get('title')}\" đã đang bị lọc.")
+                f"Các thông báo kiểu \"{title}\" đã đang bị lọc.")
     if op == "undo":
         c = NP.undo(str(a.get("id") or "").strip())
         return ("Đã hoàn tác: " + NP.describe(c, hint=False)) if c else \
