@@ -1,6 +1,6 @@
 # Local AI storage
 
-Open System > Machine resources > Storage to see the measured groups on the Javis data disk.
+Open System > Machine resources > Storage to see the measured groups on the ThinkOS data disk.
 Codex figures cover session logs, SQLite files including sidecars, generated images, cache and any
 rollback copy. Claude Code and Grok Build show their local account directories. Antigravity reports
 the CLI-specific directory under .gemini. API-only providers have no separate local CLI home.
@@ -23,7 +23,7 @@ the page shows a combined size. The overall disk view keeps its existing units.
 
 The 3.8 GB sum of Codex targets is a planning figure. The existing daily janitor refreshes usage,
 then removes the oldest rollout logs first. Files written during the last hour stay. A removed log
-cannot resume in Codex. Javis can seed a new thread from its own chat history, which may omit tool
+cannot resume in Codex. ThinkOS can seed a new thread from its own chat history, which may omit tool
 outputs. The other warnings protect caches, pictures and backups from automatic deletion.
 A text-only one-shot call records usage totals by model and hour, without its messages.
 Set JAVIS_CODEX_EPHEMERAL=0 for older Codex versions without the flag.
@@ -39,7 +39,7 @@ container or external client. A container cannot detect clients on other hosts.
 
 After the daily log sweep, the server checks each over-budget account. It waits for
 Codex to exit and for five minutes without database activity. Busy accounts retry
-every 30 minutes until the next daily pass. A new Javis Codex launch cancels the
+every 30 minutes until the next daily pass. A new ThinkOS Codex launch cancels the
 pending swap. Long-running clients and nonempty WAL files can defer maintenance
 indefinitely. Allow Codex to close cleanly. Never delete a sidecar by hand.
 Look for `[codex storage]` in the server log for deferrals, skips, removed sessions
@@ -48,7 +48,7 @@ and the sizes of the original pair, compacted pair and recovery archive.
 Mode 1 retains the startup-only behavior and needs enough health check time for the
 entire copy. For an explicit offline operation use the commands below.
 
-Run as the owner of the files. The first command only inspects. For a rebuild or restore, stop Javis
+Run as the owner of the files. The first command only inspects. For a rebuild or restore, stop ThinkOS
 and all Codex clients first and leave them stopped throughout the operation. Use the actual account
 directory in place of the example.
 

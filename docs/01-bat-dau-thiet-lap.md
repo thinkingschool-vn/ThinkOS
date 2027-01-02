@@ -2,13 +2,13 @@
 
 ***Tiếng Việt** · [English](en/01-getting-started.md)*
 
-Trang này hướng dẫn bạn từ lúc mở Javis lần đầu tiên cho tới khi Javis sẵn sàng trò chuyện: tạo tài khoản admin, chọn nhà cung cấp AI làm "bộ não", chọn model, và kiểm tra trạng thái hệ thống ở trang Cài đặt.
+Trang này hướng dẫn bạn từ lúc mở ThinkOS lần đầu tiên cho tới khi ThinkOS sẵn sàng trò chuyện: tạo tài khoản admin, chọn nhà cung cấp AI làm "bộ não", chọn model, và kiểm tra trạng thái hệ thống ở trang Cài đặt.
 
 ## Tính năng này là gì
 
-Javis OS chạy trên máy cá nhân hoặc VPS. Bạn có thể kết nối AI ngay khi thiết lập hoặc chọn nhà cung cấp sau trong **Cài đặt > AI**.
+ThinkOS chạy trên máy cá nhân hoặc VPS. Bạn có thể kết nối AI ngay khi thiết lập hoặc chọn nhà cung cấp sau trong **Cài đặt > AI**.
 
-Trước khi dùng được, Javis cần 3 thứ:
+Trước khi dùng được, ThinkOS cần 3 thứ:
 
 1. Một tài khoản admin (để chặn người lạ, bắt buộc khi chạy công khai trên VPS).
 2. Một nhà cung cấp AI đã đăng nhập hoặc đã dán API key.
@@ -16,7 +16,7 @@ Trước khi dùng được, Javis cần 3 thứ:
 
 Bộ thiết lập gồm bốn bước. Sau khi tạo tài khoản, bạn có thể tải lại trang và tiếp tục bước còn dang dở.
 
-## Mở ở đâu trong Javis
+## Mở ở đâu trong ThinkOS
 
 - Trên máy cá nhân, mở trình duyệt và vào `http://localhost:7787` (cổng mặc định là 7787).
 - Trên VPS hoặc Docker, dùng địa chỉ mà nhà cung cấp cấp cho bạn, ví dụ `http://<ip-vps>:7787` hoặc link HTTPS dạng `https://<app>.<vps>.hstgr.cloud`.
@@ -60,23 +60,23 @@ Tải lại trang thì bạn vẫn ở trang đang xem. Mở ThinkOS ở một t
 
 ### Bước 1. Cá nhân hóa
 
-Chọn ngôn ngữ giao diện, múi giờ, cách xưng hô và tên trợ lý. Chọn ngôn ngữ xong là cả màn cài đặt đổi ngay sang ngôn ngữ đó. Khi hoàn tất, Javis thêm cách xưng hô vào hồ sơ. Chọn **Bỏ qua** để giữ cài đặt hiện tại.
+Chọn ngôn ngữ giao diện, múi giờ, cách xưng hô và tên trợ lý. Chọn ngôn ngữ xong là cả màn cài đặt đổi ngay sang ngôn ngữ đó. Khi hoàn tất, ThinkOS thêm cách xưng hô vào hồ sơ. Chọn **Bỏ qua** để giữ cài đặt hiện tại.
 
 ### Bước 2. Tài khoản
 
-Trên máy chạy Javis, mở `http://localhost:7787` để xác nhận tự động. Nếu đã đặt `JAVIS_ADMIN_PASSWORD`, hãy đăng nhập bằng tài khoản có sẵn.
+Trên máy chạy ThinkOS, mở `http://localhost:7787` để xác nhận tự động. Nếu đã đặt `JAVIS_ADMIN_PASSWORD`, hãy đăng nhập bằng tài khoản có sẵn.
 
-Từ bản này, lần cài đầu không cần mã kích hoạt: ai mở link Javis trước khi có tài khoản sẽ tạo được tài khoản chủ, nên hãy mở link và tạo tài khoản ngay sau khi cài (hoặc đặt sẵn `JAVIS_ADMIN_PASSWORD`). Lỡ người lạ tạo trước: điền `JAVIS_ADMIN_PASSWORD` và `JAVIS_RESET_2FA=1` trong cấu hình deploy (Hostinger: ô Environment) rồi Redeploy, Javis đặt lại tài khoản theo mật khẩu của bạn và đăng xuất mọi phiên. Khởi động lại thôi thì chưa đủ. Người đó đã có toàn quyền trên Javis, nên máy mới cài, chưa có dữ liệu gì thì chắc nhất là xoá cả dữ liệu (volume) rồi cài lại; máy đã có dữ liệu thì xem lại danh sách tài khoản, kết nối, plugin và việc hẹn giờ. Muốn bắt buộc mã như trước: đặt `JAVIS_REQUIRE_SETUP_CODE=1`. Khi đó Javis in mã vào nhật ký (Logs) ở dòng `JAVIS ACTIVATION CODE` mỗi lần khởi động (dùng được 24 giờ), hoặc chạy `docker compose exec javis python server/admin_setup.py` để lấy mã 15 phút.
+Từ bản này, lần cài đầu không cần mã kích hoạt: ai mở link ThinkOS trước khi có tài khoản sẽ tạo được tài khoản chủ, nên hãy mở link và tạo tài khoản ngay sau khi cài (hoặc đặt sẵn `JAVIS_ADMIN_PASSWORD`). Lỡ người lạ tạo trước: điền `JAVIS_ADMIN_PASSWORD` và `JAVIS_RESET_2FA=1` trong cấu hình deploy (Hostinger: ô Environment) rồi Redeploy, ThinkOS đặt lại tài khoản theo mật khẩu của bạn và đăng xuất mọi phiên. Khởi động lại thôi thì chưa đủ. Người đó đã có toàn quyền trên ThinkOS, nên máy mới cài, chưa có dữ liệu gì thì chắc nhất là xoá cả dữ liệu (volume) rồi cài lại; máy đã có dữ liệu thì xem lại danh sách tài khoản, kết nối, plugin và việc hẹn giờ. Muốn bắt buộc mã như trước: đặt `JAVIS_REQUIRE_SETUP_CODE=1`. Khi đó ThinkOS in mã vào nhật ký (Logs) ở dòng `ThinkOS ACTIVATION CODE` mỗi lần khởi động (dùng được 24 giờ), hoặc chạy `docker compose exec javis python server/admin_setup.py` để lấy mã 15 phút.
 
 Chọn tên đăng nhập, nhập mật khẩu ít nhất 8 ký tự rồi nhập lại. Bạn cũng có thể chọn **Tạo mật khẩu mạnh** và lưu mật khẩu vào trình quản lý mật khẩu trước khi bấm **Tiếp tục**.
 
 ### Bước 3. Kết nối AI
 
-Chọn ChatGPT hoặc Claude để đăng nhập, OpenRouter để lưu khóa API hoặc Ollama để chọn một mô hình có sẵn trên máy chạy Javis. Chọn cái nào cũng ra một Javis đủ chức năng. Bạn có thể **Bỏ qua** và kết nối sau trong **Cài đặt > AI**.
+Chọn ChatGPT hoặc Claude để đăng nhập, OpenRouter để lưu khóa API hoặc Ollama để chọn một mô hình có sẵn trên máy chạy ThinkOS. Chọn cái nào cũng ra một ThinkOS đủ chức năng. Bạn có thể **Bỏ qua** và kết nối sau trong **Cài đặt > AI**.
 
 ### Bước 4. Hoàn tất
 
-Kiểm tra lại thông tin. Chọn **Bắt đầu sử dụng** để vào Javis hoặc **Bật 2FA** để kết thúc thiết lập và mở trang **Cài đặt > Tài khoản**, tab **Bảo mật**. Làm theo hướng dẫn trên trang đó để bật xác thực hai lớp.
+Kiểm tra lại thông tin. Chọn **Bắt đầu sử dụng** để vào ThinkOS hoặc **Bật 2FA** để kết thúc thiết lập và mở trang **Cài đặt > Tài khoản**, tab **Bảo mật**. Làm theo hướng dẫn trên trang đó để bật xác thực hai lớp.
 
 ### Bước 5: Kết nối Claude làm bộ não
 
@@ -84,18 +84,18 @@ Nếu chưa kết nối Claude ở bước 3, bạn có thể làm sau trong **C
 
 1. Mở **Cài đặt > AI**.
 2. Tìm thẻ **Claude Code**. Trạng thái ban đầu là "○ Chưa đăng nhập".
-3. Gõ một cái tên vào ô **Tên tài khoản** cho khỏi lẫn về sau, rồi bấm nút **Kết nối Claude**. Javis tự chạy lệnh `claude setup-token`.
-4. Javis hiện một đường link. Bấm mở link đó (mở trong tab mới) để đăng nhập tại claude.ai.
-5. Nếu sau khi đăng nhập trang hiện một mã code, dán mã đó vào ô **Dán mã vào đây** rồi bấm **Xác nhận mã**. Trên máy có trình duyệt, trang có thể không hiện mã nào: cứ quay lại Javis, thẻ tự xong sau vài giây.
-6. Khi xong, Javis lưu token (đã mã hoá) và trạng thái thẻ đổi thành "● Đã kết nối".
+3. Gõ một cái tên vào ô **Tên tài khoản** cho khỏi lẫn về sau, rồi bấm nút **Kết nối Claude**. ThinkOS tự chạy lệnh `claude setup-token`.
+4. ThinkOS hiện một đường link. Bấm mở link đó (mở trong tab mới) để đăng nhập tại claude.ai.
+5. Nếu sau khi đăng nhập trang hiện một mã code, dán mã đó vào ô **Dán mã vào đây** rồi bấm **Xác nhận mã**. Trên máy có trình duyệt, trang có thể không hiện mã nào: cứ quay lại ThinkOS, thẻ tự xong sau vài giây.
+6. Khi xong, ThinkOS lưu token (đã mã hoá) và trạng thái thẻ đổi thành "● Đã kết nối".
 
-Bạn không cần nhập API key. Token này dùng được **1 năm** (Anthropic đặt hạn đó) và không bao giờ bị đăng xuất giữa chừng như kiểu đăng nhập cũ. Gần hết hạn, Javis nhắc trong chuông; bấm **Lấy token mới** trên thẻ và đăng nhập thêm một lần là có thêm một năm. Cách này chạy được cả trên VPS không có màn hình.
+Bạn không cần nhập API key. Token này dùng được **1 năm** (Anthropic đặt hạn đó) và không bao giờ bị đăng xuất giữa chừng như kiểu đăng nhập cũ. Gần hết hạn, ThinkOS nhắc trong chuông; bấm **Lấy token mới** trên thẻ và đăng nhập thêm một lần là có thêm một năm. Cách này chạy được cả trên VPS không có màn hình.
 
 Đã có token làm ở máy khác bằng lệnh `claude setup-token` (bắt đầu bằng `sk-ant-oat01-`)? Bấm nút nhỏ **Dán token**, dán vào rồi bấm **Lưu token**. Trên **Windows** không có bước tự động: mở terminal, gõ `claude setup-token`, rồi dán token vào thẻ theo cách này.
 
-Nút **↻ Kiểm tra lại** trên thẻ dùng để nạp lại trạng thái khi chưa kết nối. Nút **Ngắt** dùng để ngắt Claude khỏi Javis, Javis quên luôn token. Lệnh `claude auth login --claudeai` trong terminal của server vẫn dùng được như đường lui, nhưng đó là kiểu đăng nhập cũ, có thể hết hạn giữa chừng.
+Nút **↻ Kiểm tra lại** trên thẻ dùng để nạp lại trạng thái khi chưa kết nối. Nút **Ngắt** dùng để ngắt Claude khỏi ThinkOS, ThinkOS quên luôn token. Lệnh `claude auth login --claudeai` trong terminal của server vẫn dùng được như đường lui, nhưng đó là kiểu đăng nhập cũ, có thể hết hạn giữa chừng.
 
-Engine Claude của Javis chạy qua **Claude Agent SDK**, nhưng SDK vẫn gọi tới `claude` CLI trên máy, nên máy chạy Javis phải cài sẵn `claude` thì đăng nhập và MCP native mới hoạt động.
+Engine Claude của ThinkOS chạy qua **Claude Agent SDK**, nhưng SDK vẫn gọi tới `claude` CLI trên máy, nên máy chạy ThinkOS phải cài sẵn `claude` thì đăng nhập và MCP native mới hoạt động.
 
 ### Bước 6: Chọn model chính và model việc nền
 
@@ -106,7 +106,7 @@ Sau khi đã đăng nhập, kiểm tra và chọn model ở **Cài đặt > AI**
 - Phần **◆ Model việc nền** (phụ đề "loop · việc Kanban · nhắc hẹn · tự học · tiêu hoá nguồn") cho phép chọn một model rẻ cho các việc chạy nền để đỡ hạn mức. Chưa đổi thì dòng trạng thái ghi "Mặc định của Claude Code". Bấm **Đổi model ▾** để chọn, bấm **Về mặc định** để trả lại. Nếu bạn chọn nhà cung cấp chưa kết nối, thẻ cảnh báo "⚠ nhà cung cấp này chưa kết nối - việc nền sẽ tự dùng lại Claude".
 - Phần **◆ Suy nghĩ** (reasoning) đặt độ sâu suy nghĩ khi trả lời: **Tắt**, **Thấp**, **Vừa**, **Cao**. Mặc định là Tắt (trả lời nhanh).
 
-Việc nền chạy được bằng cả nhà cung cấp API, không riêng Claude. Khác biệt thật nằm ở chỗ khác: Claude Code và Codex đọc/ghi file trực tiếp trong brain và chạy được lệnh máy, còn các model API đọc/ghi qua công cụ vault của Javis và không chạy lệnh máy, nên hợp với việc đọc, tổng hợp và ghi ghi chú.
+Việc nền chạy được bằng cả nhà cung cấp API, không riêng Claude. Khác biệt thật nằm ở chỗ khác: Claude Code và Codex đọc/ghi file trực tiếp trong brain và chạy được lệnh máy, còn các model API đọc/ghi qua công cụ vault của ThinkOS và không chạy lệnh máy, nên hợp với việc đọc, tổng hợp và ghi ghi chú.
 
 Chi tiết đầy đủ về từng nhà cung cấp và model xem [Models & engine](10-models-va-engine.md).
 
@@ -136,30 +136,30 @@ Phụ đề: "Hiệu năng đồ thị và cấu trúc dữ liệu". Gồm ba th
 **Thẻ Đồ thị não** cho biết đồ thị tri thức đang bật hay tắt.
 
 - Bấm **Tắt đồ thị** để giảm tải tối đa; khi đang tắt, nút đổi thành **Bật đồ thị**.
-- Nếu màn hình hẹp (dưới 860px, tức điện thoại), Javis tự vào chế độ nhẹ: đồ thị dừng chạy dù công tắc đang bật. Trang Nơ-ron vẫn mở được, chỉ khác là không vẽ đồ thị.
+- Nếu màn hình hẹp (dưới 860px, tức điện thoại), ThinkOS tự vào chế độ nhẹ: đồ thị dừng chạy dù công tắc đang bật. Trang Nơ-ron vẫn mở được, chỉ khác là không vẽ đồ thị.
 
 Chi tiết về đồ thị xem [Đồ thị tri thức](03-do-thi-tri-thuc.md).
 
 **Thẻ Chuẩn hóa brain** gom các thư mục `agents`, `workflows`, `memory`, `skills` của brain đang chọn về cấu trúc phẳng đồng nhất. Bấm **Chuẩn hóa brain đang chọn** để chạy.
 
-Thao tác này an toàn: chỉ di chuyển khi thư mục đích chưa có, không ghi đè, chạy lại nhiều lần cũng vô hại (ví dụ chuyển `Javis/agents` sang `agents`, `Memory` sang `memory`). Sau khi chạy, Javis báo đã di chuyển gì hoặc "Không có gì cần di chuyển (đã chuẩn)".
+Thao tác này an toàn: chỉ di chuyển khi thư mục đích chưa có, không ghi đè, chạy lại nhiều lần cũng vô hại (ví dụ chuyển `Javis/agents` sang `agents`, `Memory` sang `memory`). Sau khi chạy, ThinkOS báo đã di chuyển gì hoặc "Không có gì cần di chuyển (đã chuẩn)".
 
-**Thẻ Dấu nguồn gốc ảnh AI** quyết định ảnh Javis tạo ra có mang dấu nguồn gốc (Content Credentials, chuẩn C2PA) hay không. Nhãn góc phải là "Đang giữ" hoặc "Đang gỡ".
+**Thẻ Dấu nguồn gốc ảnh AI** quyết định ảnh ThinkOS tạo ra có mang dấu nguồn gốc (Content Credentials, chuẩn C2PA) hay không. Nhãn góc phải là "Đang giữ" hoặc "Đang gỡ".
 
 - Mặc định là **Giữ dấu**: ảnh mang sẵn dấu ghi rằng ảnh do AI sinh ra. Facebook đọc dấu này để gắn nhãn "Nội dung do AI tạo" lên bài.
 - Bấm **Gỡ dấu** thì ảnh mới tạo không còn dấu, nhãn trên nền tảng thường không hiện nữa. Ảnh đã tạo trước đó không đổi.
-- Dù bật hay tắt, nhãn tác giả `javisos.com` vẫn được giữ, và bạn vẫn phải tự chịu trách nhiệm công bố nội dung AI theo luật và điều khoản của nền tảng nơi bạn đăng.
+- Dù bật hay tắt, nhãn phần mềm `ThinkOS` (nguồn `thinkingschool.vn`) vẫn được giữ, và bạn vẫn phải tự chịu trách nhiệm công bố nội dung AI theo luật và điều khoản của nền tảng nơi bạn đăng.
 
 ### Tab Chung: Ngôn ngữ và múi giờ
 
-Khối **Ngôn ngữ và múi giờ** có hai ô: ngôn ngữ giao diện và **Múi giờ** (từ 0.443.0). Ô ngôn ngữ chỉ đổi chữ trên màn hình: Javis luôn trả lời bằng đúng thứ tiếng bạn viết, muốn luôn nhận một thứ tiếng thì dặn Javis một lần là nó nhớ (từ 15/11/2026 không còn ô "Javis trả lời bằng"). Đổi múi giờ là lưu ngay, Javis dùng giờ mới từ lượt chat kế tiếp cho hôm nay, hôm qua, ngày mai, nhắc hẹn và báo cáo. Ô múi giờ có nhóm **Gợi ý** ở đầu (múi đang chọn, múi của máy bạn và vài múi hay dùng), bên dưới là toàn bộ danh sách xếp theo độ lệch UTC. Một nhắc hẹn lặp lại đã lên lịch trước khi đổi có thể chạy theo giờ cũ đúng một lần rồi mới theo giờ mới.
+Khối **Ngôn ngữ và múi giờ** có hai ô: ngôn ngữ giao diện và **Múi giờ** (từ 0.443.0). Ô ngôn ngữ chỉ đổi chữ trên màn hình: ThinkOS luôn trả lời bằng đúng thứ tiếng bạn viết, muốn luôn nhận một thứ tiếng thì dặn ThinkOS một lần là nó nhớ (từ 15/11/2026 không còn ô "ThinkOS trả lời bằng"). Đổi múi giờ là lưu ngay, ThinkOS dùng giờ mới từ lượt chat kế tiếp cho hôm nay, hôm qua, ngày mai, nhắc hẹn và báo cáo. Ô múi giờ có nhóm **Gợi ý** ở đầu (múi đang chọn, múi của máy bạn và vài múi hay dùng), bên dưới là toàn bộ danh sách xếp theo độ lệch UTC. Một nhắc hẹn lặp lại đã lên lịch trước khi đổi có thể chạy theo giờ cũ đúng một lần rồi mới theo giờ mới.
 
 ### Tab Giọng nói và phần thương hiệu trong tab Chung
 
 Tab **Giọng nói** chỉ còn một thẻ cho cuộc gọi bằng giọng, ô nào cũng tự lưu ngay, không có nút Lưu. Ngôn ngữ giao diện, ảnh đại diện và tên miền nằm trong tab **Chung**:
 
-- Dòng **Đang dùng**: đường gọi đang chạy (ChatGPT Live, Live qua API key hoặc Cơ bản), kèm lý do và việc cần làm nếu Javis phải lùi xuống đường thấp hơn.
-- **Giọng Javis**: danh sách giọng theo đường gọi, chọn giọng là chọn luôn nhà cung cấp (Edge, OpenAI hay ElevenLabs), nút **▶ Nghe thử**. Giọng OpenAI cần OpenAI API key ở trang **Cài đặt > AI**.
+- Dòng **Đang dùng**: đường gọi đang chạy (ChatGPT Live, Live qua API key hoặc Cơ bản), kèm lý do và việc cần làm nếu ThinkOS phải lùi xuống đường thấp hơn.
+- **Giọng ThinkOS**: danh sách giọng theo đường gọi, chọn giọng là chọn luôn nhà cung cấp (Edge, OpenAI hay ElevenLabs), nút **▶ Nghe thử**. Giọng OpenAI cần OpenAI API key ở trang **Cài đặt > AI**.
 - Mục **Nâng cao** chứa **Đường gọi**, **Bộ não trả lời nhanh** và **Model** của nó (chỉ ở đường Cơ bản), **Tốc độ đọc** (chỉ ở đường Cơ bản), API key và Voice ID ElevenLabs (chỉ khi chọn giọng ElevenLabs). Ngôn ngữ nghe tự theo ngôn ngữ giao diện.
 - **ẢNH ĐẠI DIỆN**: **Tải ảnh lên** hoặc **Khôi phục mặc định**.
 - **TÊN MIỀN & SSL**: nhập tên miền, bấm **Lưu & kiểm tra**, xem hai nhãn `DNS:` và `SSL:`, rồi **Bật SSL** hoặc **Kiểm tra lại**.
@@ -168,13 +168,13 @@ Chi tiết xem [Trò chuyện & giọng nói](02-tro-chuyen-va-giong-noi.md) và
 
 ### Tab Chung: Khởi động cùng Windows
 
-Nhóm này **chỉ hiện trên bản chạy Windows**; bản Docker/Linux ẩn hẳn. Thẻ **Tự bật Javis** cho biết trạng thái ("Bật" hoặc "Tắt") và có một nút duy nhất: **Bật tự khởi động** hoặc **Tắt tự khởi động**. Khi bật, Javis tự chạy nền lúc bạn đăng nhập Windows, mở `localhost:7787` là dùng được.
+Nhóm này **chỉ hiện trên bản chạy Windows**; bản Docker/Linux ẩn hẳn. Thẻ **Tự bật ThinkOS** cho biết trạng thái ("Bật" hoặc "Tắt") và có một nút duy nhất: **Bật tự khởi động** hoặc **Tắt tự khởi động**. Khi bật, ThinkOS tự chạy nền lúc bạn đăng nhập Windows, mở `localhost:7787` là dùng được.
 
 #### Khi thẻ ghi "Bật nhưng không chạy"
 
-Mở máy lên mà `localhost:7787` báo **ERR_CONNECTION_REFUSED** thì mở lại trang này. Javis tự kiểm ba nguyên nhân và ghi thẳng nguyên nhân dưới thẻ, vì cả ba đều **không để lại lỗi ở đâu**:
+Mở máy lên mà `localhost:7787` báo **ERR_CONNECTION_REFUSED** thì mở lại trang này. ThinkOS tự kiểm ba nguyên nhân và ghi thẳng nguyên nhân dưới thẻ, vì cả ba đều **không để lại lỗi ở đâu**:
 
-- **Windows đang chặn mục khởi động này.** Task Manager, thẻ **Startup**, khi bạn bấm Disable thì nó không xoá gì cả, chỉ ghi một cờ để Windows bỏ qua. Nhiều phần mềm "dọn máy, tăng tốc khởi động" cũng tắt bằng đúng cờ đó mà không hỏi. Bấm **Bật tự khởi động** lại là Javis tự gỡ cờ.
+- **Windows đang chặn mục khởi động này.** Task Manager, thẻ **Startup**, khi bạn bấm Disable thì nó không xoá gì cả, chỉ ghi một cờ để Windows bỏ qua. Nhiều phần mềm "dọn máy, tăng tốc khởi động" cũng tắt bằng đúng cờ đó mà không hỏi. Bấm **Bật tự khởi động** lại là ThinkOS tự gỡ cờ.
 - **Thư mục cài đặt đã đổi chỗ**, lệnh khởi động còn trỏ đường dẫn cũ. Bấm bật lại để cập nhật.
 - **Thiếu `start-javis.vbs` hoặc `.venv\Scripts\python.exe`.** Chạy lại `setup.bat` để dựng lại phần thiếu.
 
@@ -184,7 +184,7 @@ Về Second Brain (bộ nhớ, Wiki, cấu trúc vault), xem [Second Brain: bộ
 
 ## Cập nhật phiên bản
 
-Phần này nằm ở **Cài đặt > Chung**, tab con **Cập nhật**. Khung Javis OS trên cùng hiển thị phiên bản đang chạy và cho biết có bản mới trên GitHub hay không.
+Phần này nằm ở **Cài đặt > Chung**, tab con **Cập nhật**. Khung ThinkOS trên cùng hiển thị phiên bản đang chạy và cho biết có bản mới trên GitHub hay không.
 
 - Có bản mới: "🆕 Có bản mới **v...** (đang chạy v...)" kèm nhãn môi trường (`Windows`, `Linux`, `macOS` hoặc `Docker / VPS`), và khối "Bản mới có gì" liệt kê tối đa 2 bản gần nhất.
 - Đang mới nhất: "✅ Đang dùng bản mới nhất (v...)".
@@ -192,7 +192,7 @@ Phần này nằm ở **Cài đặt > Chung**, tab con **Cập nhật**. Khung J
 
 ### Nút "⬆ Cập nhật ngay" hiện khi nào
 
-Nút **⬆ Cập nhật ngay** chỉ hiện khi Javis tự cập nhật tại chỗ được. Javis không đoán theo tên nhà cung cấp: nó **dò thật** xem có container Watchtower đang lắng nghe không.
+Nút **⬆ Cập nhật ngay** chỉ hiện khi ThinkOS tự cập nhật tại chỗ được. ThinkOS không đoán theo tên nhà cung cấp: nó **dò thật** xem có container Watchtower đang lắng nghe không.
 
 | Kiểu chạy | Cập nhật một chạm? |
 |---|---|
@@ -203,65 +203,65 @@ Nút **⬆ Cập nhật ngay** chỉ hiện khi Javis tự cập nhật tại ch
 
 **Từ 0.55.56, Watchtower đi kèm sẵn** trong cả `docker-compose.yml` lẫn `docker-compose.hostinger.yml`. Cài mới là có nút ngay, không phải nhớ thêm lệnh nào.
 
-**Vì sao máy này có nút mà máy kia không.** Trước 0.55.56 Watchtower nằm trong `profiles: ["update"]`, nên lệnh `docker compose up -d` quen tay **không bật nó**; còn stack Hostinger thì không kèm nó. Máy nào vẫn thiếu nút là đang chạy bằng file compose cũ đó. Lấy bản mới rồi dựng lại, ở thư mục chứa file compose:
+**Vì sao máy này có nút mà máy kia không.** Trước 0.55.56 Watchtower nằm trong `profiles: ["update"]`, nên lệnh `docker compose up -d` quen tay **không bật nó**; còn stack Hostinger thì không kèm nó. Máy nào vẫn thiếu nút là đang chạy bằng file compose cũ đó. Lấy bản mới rồi dựng lại, ở thư mục mã nguồn ThinkOS:
 
 ```bash
-curl -fsSLO https://git.javisos.com/javis-os/raw/docker-compose.yml
-docker compose up -d --pull always
+git pull
+docker compose up -d --build
 ```
 
 Hostinger thì vào Docker Manager bấm **Redeploy** (stack đọc lại compose từ URL). Chưa muốn đổi file compose thì bật riêng Watchtower cũng được: `docker compose --profile update up -d`.
 
-Tải lại trang là nút hiện ra. Không muốn có Watchtower thì cập nhật tay vẫn được: `docker compose up -d --pull always`.
+Tải lại trang là nút hiện ra. Không muốn có Watchtower thì cập nhật tay vẫn được: `git pull && docker compose up -d --build`.
 
-**Muốn Javis TỰ cập nhật, khỏi bấm nút**: thêm `JAVIS_AUTO_UPDATE=true` vào `.env` (Hostinger: ô Environment) rồi dựng lại. Mặc định tắt có chủ ý, vì tự cập nhật là app tự khởi động lại bất cứ lúc nào có bản mới, cắt ngang việc nền đang chạy. Chu kỳ mặc định 24 giờ, đổi bằng `JAVIS_AUTO_UPDATE_INTERVAL` (giây).
+**Muốn ThinkOS TỰ cập nhật, khỏi bấm nút**: thêm `JAVIS_AUTO_UPDATE=true` vào `.env` (Hostinger: ô Environment) rồi dựng lại. Mặc định tắt có chủ ý, vì tự cập nhật là app tự khởi động lại bất cứ lúc nào có bản mới, cắt ngang việc nền đang chạy. Chu kỳ mặc định 24 giờ, đổi bằng `JAVIS_AUTO_UPDATE_INTERVAL` (giây).
 
 Khung Cập nhật tự phân biệt các trường hợp này và ghi đúng cách xử lý cho máy bạn.
 
 ### Thanh tiến trình 6 bước
 
-Bấm **⬆ Cập nhật ngay**, Javis hỏi xác nhận ("Cập nhật Javis lên bản mới nhất? App sẽ tự khởi động lại; nếu lỗi hệ thống sẽ thử quay về bản cũ."). Đồng ý xong, một thanh tiến trình hiện ra và sáng dần qua 6 bước:
+Bấm **⬆ Cập nhật ngay**, ThinkOS hỏi xác nhận ("Cập nhật ThinkOS lên bản mới nhất? App sẽ tự khởi động lại; nếu lỗi hệ thống sẽ thử quay về bản cũ."). Đồng ý xong, một thanh tiến trình hiện ra và sáng dần qua 6 bước:
 
 **Chuẩn bị → Tải code → Cài thư viện → Khởi động lại → Kiểm tra sức khoẻ → Xong**
 
-Bước đang chạy có dấu ⏳, bước đã qua có ✅. Trong lúc chạy, dòng trạng thái ghi "⏳ Đang cập nhật… đừng tắt trang." Nếu mã nguồn trên máy có sửa đổi cục bộ, Javis báo "📦 Sửa đổi cục bộ đã được cất vào git stash." (cất đi chứ không xoá). Xong xuôi thì hiện "✅ Đã cập nhật xong. Đang tải lại trang…" và app tự tải lại sau khoảng 1,5 giây.
+Bước đang chạy có dấu ⏳, bước đã qua có ✅. Trong lúc chạy, dòng trạng thái ghi "⏳ Đang cập nhật… đừng tắt trang." Nếu mã nguồn trên máy có sửa đổi cục bộ, ThinkOS báo "📦 Sửa đổi cục bộ đã được cất vào git stash." (cất đi chứ không xoá). Xong xuôi thì hiện "✅ Đã cập nhật xong. Đang tải lại trang…" và app tự tải lại sau khoảng 1,5 giây.
 
 ### Khi bản mới hỏng: lùi bản
 
-Javis có sẵn đường lùi, không bỏ bạn kẹt ở bản lỗi:
+ThinkOS có sẵn đường lùi, không bỏ bạn kẹt ở bản lỗi:
 
-- **Tự lùi:** nếu bản mới không qua được bước Kiểm tra sức khoẻ, Javis tự quay về bản cũ. Thanh tiến trình hiện "↩ Bản mới lỗi, đang tự quay về bản cũ…", xong thì báo "↩ Bản mới lỗi, đã **tự quay về bản cũ**."
-- **Lùi tay trên Docker:** nếu sau một lúc phiên bản vẫn chưa đổi, Javis báo "⚠ Bản mới chưa lên sau một lúc - có thể lỗi." rồi hiện khối **Cách lùi bản Docker** với lệnh `docker compose pull && docker compose up -d`, kèm gợi ý pin image `git.javisos.com/javis-os:<phiên-bản-cũ>` rồi Redeploy.
+- **Tự lùi:** nếu bản mới không qua được bước Kiểm tra sức khoẻ, ThinkOS tự quay về bản cũ. Thanh tiến trình hiện "↩ Bản mới lỗi, đang tự quay về bản cũ…", xong thì báo "↩ Bản mới lỗi, đã **tự quay về bản cũ**."
+- **Lùi tay trên Docker:** nếu sau một lúc phiên bản vẫn chưa đổi, ThinkOS báo "⚠ Bản mới chưa lên sau một lúc - có thể lỗi." rồi hiện khối **Cách lùi bản Docker** với lệnh `docker compose pull && docker compose up -d`, kèm gợi ý pin image theo số phiên bản cũ rồi Redeploy.
 - **Lỗi khác:** khung báo lỗi cụ thể và nhắc xem file `update.log`. Nếu server không lên lại sau khoảng 3 phút, khung ghi "Server chưa lên lại sau khoảng 3 phút - thử tải lại trang."
 
 Bên dưới khung cập nhật là nhật ký phiên bản: từng bản có gì mới, chia trang, bản đang cài được đánh dấu.
 
 ## Server công khai: tạo admin sớm và bật 2FA
 
-Từ bản này, lần cài đầu không cần mã kích hoạt: ai mở link Javis trước khi có tài khoản sẽ tạo được tài khoản chủ, nên hãy mở link và tạo tài khoản ngay sau khi cài (hoặc đặt sẵn `JAVIS_ADMIN_PASSWORD`). Lỡ người lạ tạo trước: điền `JAVIS_ADMIN_PASSWORD` và `JAVIS_RESET_2FA=1` trong cấu hình deploy (Hostinger: ô Environment) rồi Redeploy, Javis đặt lại tài khoản theo mật khẩu của bạn và đăng xuất mọi phiên. Khởi động lại thôi thì chưa đủ. Người đó đã có toàn quyền trên Javis, nên máy mới cài, chưa có dữ liệu gì thì chắc nhất là xoá cả dữ liệu (volume) rồi cài lại; máy đã có dữ liệu thì xem lại danh sách tài khoản, kết nối, plugin và việc hẹn giờ.
+Từ bản này, lần cài đầu không cần mã kích hoạt: ai mở link ThinkOS trước khi có tài khoản sẽ tạo được tài khoản chủ, nên hãy mở link và tạo tài khoản ngay sau khi cài (hoặc đặt sẵn `JAVIS_ADMIN_PASSWORD`). Lỡ người lạ tạo trước: điền `JAVIS_ADMIN_PASSWORD` và `JAVIS_RESET_2FA=1` trong cấu hình deploy (Hostinger: ô Environment) rồi Redeploy, ThinkOS đặt lại tài khoản theo mật khẩu của bạn và đăng xuất mọi phiên. Khởi động lại thôi thì chưa đủ. Người đó đã có toàn quyền trên ThinkOS, nên máy mới cài, chưa có dữ liệu gì thì chắc nhất là xoá cả dữ liệu (volume) rồi cài lại; máy đã có dữ liệu thì xem lại danh sách tài khoản, kết nối, plugin và việc hẹn giờ.
 
-- **Cách khuyến nghị:** khi deploy, đặt sẵn hai biến môi trường `JAVIS_ADMIN_USER` và `JAVIS_ADMIN_PASSWORD` (`install.sh` đã hỏi sẵn hai giá trị này). Javis tự tạo tài khoản admin lúc khởi động, mở app ra là màn đăng nhập luôn, không có khoảng trống nào. Chi tiết biến môi trường xem [Cấu hình .env](16-cau-hinh-env.md).
-- Không đặt sẵn thì mở link và tạo tài khoản ngay sau khi cài. Muốn bắt buộc mã như trước: đặt `JAVIS_REQUIRE_SETUP_CODE=1`. Khi đó Javis in mã vào nhật ký (Logs) ở dòng `JAVIS ACTIVATION CODE` mỗi lần khởi động (dùng được 24 giờ), hoặc chạy `docker compose exec javis python server/admin_setup.py` để lấy mã 15 phút.
+- **Cách khuyến nghị:** khi deploy, đặt sẵn hai biến môi trường `JAVIS_ADMIN_USER` và `JAVIS_ADMIN_PASSWORD` (`install.sh` đã hỏi sẵn hai giá trị này). ThinkOS tự tạo tài khoản admin lúc khởi động, mở app ra là màn đăng nhập luôn, không có khoảng trống nào. Chi tiết biến môi trường xem [Cấu hình .env](16-cau-hinh-env.md).
+- Không đặt sẵn thì mở link và tạo tài khoản ngay sau khi cài. Muốn bắt buộc mã như trước: đặt `JAVIS_REQUIRE_SETUP_CODE=1`. Khi đó ThinkOS in mã vào nhật ký (Logs) ở dòng `ThinkOS ACTIVATION CODE` mỗi lần khởi động (dùng được 24 giờ), hoặc chạy `docker compose exec javis python server/admin_setup.py` để lấy mã 15 phút.
 - **Sau lần đăng nhập đầu:** bật xác thực 2 lớp (2FA) ở **Cài đặt > Tài khoản**. Xem [Bảo mật & tài khoản](14-bao-mat-tai-khoan.md).
 
 ## Bảng tra nhanh nút và trạng thái
 
 | Nút / dòng chữ | Ở đâu | Làm gì |
 |---|---|---|
-| **Bắt đầu sử dụng** | Bộ thiết lập | Hoàn tất thiết lập và mở Javis |
-| **Kết nối Claude** | Cài đặt > AI, thẻ Claude Code | Javis chạy `claude setup-token`, hiện link claude.ai để lấy token dài hạn |
+| **Bắt đầu sử dụng** | Bộ thiết lập | Hoàn tất thiết lập và mở ThinkOS |
+| **Kết nối Claude** | Cài đặt > AI, thẻ Claude Code | ThinkOS chạy `claude setup-token`, hiện link claude.ai để lấy token dài hạn |
 | **Xác nhận mã** | Cài đặt > AI, sau khi bấm Kết nối Claude | Gửi mã code lấy từ trang claude.ai |
 | **Dán token** | Cài đặt > AI, thẻ Claude Code | Dán token làm ở nơi khác bằng `claude setup-token` |
 | **Lấy token mới** | Cài đặt > AI, thẻ Claude Code (đã kết nối) | Đăng nhập claude.ai thêm một lần để có token dùng thêm 1 năm |
 | **↻ Kiểm tra lại** | Cài đặt > AI, thẻ Claude Code | Nạp lại trạng thái khi chưa kết nối |
-| **Ngắt** | Cài đặt > AI | Đăng xuất nhà cung cấp khỏi Javis |
+| **Ngắt** | Cài đặt > AI | Đăng xuất nhà cung cấp khỏi ThinkOS |
 | **Đổi model ▾** | Cài đặt > AI, mục Main Model và Model việc nền | Mở bảng chọn model |
 | **Về mặc định** | Cài đặt > AI, mục Model việc nền | Trả việc nền về model mặc định của Claude Code |
 | "○ Chưa đăng nhập" / "● Đã kết nối" | Cài đặt > AI | Trạng thái nhà cung cấp |
 | **Bật đồ thị** / **Tắt đồ thị** | Cài đặt, thẻ Đồ thị não | Bật hoặc tắt đồ thị tri thức |
 | **Chuẩn hóa brain đang chọn** | Cài đặt, thẻ Chuẩn hóa brain | Gom thư mục brain về cấu trúc phẳng |
-| **Giữ dấu** / **Gỡ dấu** | Cài đặt, thẻ Dấu nguồn gốc ảnh AI | Bật/tắt dấu C2PA trên ảnh Javis tạo |
-| **Bật tự khởi động** / **Tắt tự khởi động** | Cài đặt, nhóm Khởi động cùng Windows | Cho Javis chạy nền khi đăng nhập Windows |
+| **Giữ dấu** / **Gỡ dấu** | Cài đặt, thẻ Dấu nguồn gốc ảnh AI | Bật/tắt dấu C2PA trên ảnh ThinkOS tạo |
+| **Bật tự khởi động** / **Tắt tự khởi động** | Cài đặt, nhóm Khởi động cùng Windows | Cho ThinkOS chạy nền khi đăng nhập Windows |
 | **Kiểm tra lại** | Cập nhật | So phiên bản với GitHub |
 | **⬆ Cập nhật ngay** | Cập nhật (chỉ hiện khi tự cập nhật được) | Chạy cập nhật 6 bước rồi tự tải lại trang |
 
@@ -279,8 +279,8 @@ Từ bản này, lần cài đầu không cần mã kích hoạt: ai mở link J
 - **Báo "Đã có tài khoản - hãy đăng nhập":** admin đã được tạo trước đó (ví dụ qua env). Dùng màn đăng nhập với tài khoản/mật khẩu đã đặt.
 - **Claude báo chưa đăng nhập:** vào **Cài đặt > AI**, ở thẻ Claude Code bấm **Kết nối Claude**, mở link, dán mã nếu trang hiện mã rồi bấm **Xác nhận mã**. Máy còn chạy kiểu đăng nhập cũ thì bấm **Chuyển sang token dài hạn**. Đường lui: chạy `claude auth login --claudeai` trong terminal server.
 - **Claude báo token sắp hết hạn hoặc đã hết hạn:** vào **Cài đặt > AI**, thẻ Claude Code, bấm **Lấy token mới** rồi đăng nhập claude.ai thêm một lần.
-- **Quên mật khẩu admin:** ở màn đăng nhập bấm "Quên mật khẩu?" để xem hướng dẫn. Trên Windows bấm đúp `reset-auth.bat` trong thư mục cài Javis (Mac: `reset-auth.command`): mật khẩu cũ bị xoá, mở lại Javis rồi vào Tài khoản đặt mật khẩu mới. Trên máy chủ thì đổi `JAVIS_ADMIN_PASSWORD` rồi khởi động lại. Xem thêm [Bảo mật & tài khoản](14-bao-mat-tai-khoan.md).
-- **Sai quá nhiều lần khi đăng nhập, bị báo "Quá nhiều lần sai":** Javis khóa tạm để chống dò mật khẩu. Đợi ít phút rồi thử lại.
+- **Quên mật khẩu admin:** ở màn đăng nhập bấm "Quên mật khẩu?" để xem hướng dẫn. Trên Windows bấm đúp `reset-auth.bat` trong thư mục cài ThinkOS (Mac: `reset-auth.command`): mật khẩu cũ bị xoá, mở lại ThinkOS rồi vào Tài khoản đặt mật khẩu mới. Trên máy chủ thì đổi `JAVIS_ADMIN_PASSWORD` rồi khởi động lại. Xem thêm [Bảo mật & tài khoản](14-bao-mat-tai-khoan.md).
+- **Sai quá nhiều lần khi đăng nhập, bị báo "Quá nhiều lần sai":** ThinkOS khóa tạm để chống dò mật khẩu. Đợi ít phút rồi thử lại.
 - **Bấm cập nhật nhưng báo "Đang cập nhật rồi, chờ chút.":** một lần cập nhật khác đang chạy. Chờ tiến trình chạy xong rồi thử lại.
 - **Docker/VPS báo "image Docker còn đang đóng gói":** bản mới vừa phát hành, image Docker thường xong sau 2 đến 5 phút. Thử lại sau ít phút. Nếu Watchtower chạy xong mà không thay được bản mới, trang báo lý do và nút bấm lại được ngay.
 - **Không thấy nút "⬆ Cập nhật ngay":** bạn đang chạy Docker mà Watchtower chưa chạy. Khung Cập nhật nói rõ máy bạn thiếu gì. Trên VPS tự quản, chạy `docker compose --profile update up -d` một lần rồi tải lại trang - `docker compose up -d` thường lệ KHÔNG bật Watchtower vì nó nằm trong profile riêng. Trên Hostinger thì không bật được, dùng Redeploy.

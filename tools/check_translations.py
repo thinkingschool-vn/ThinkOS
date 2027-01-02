@@ -3,7 +3,7 @@
 Each translated file under docs/i18n/<code>/ (other than the hand-kept Vietnamese one) starts
 with a marker naming its source and a hash of the source at the time it was translated:
 
-    <!-- translated-from: README.md sha256:1a2b3c4d5e6f -->
+    <!-- translated-from: README.en.md sha256:1a2b3c4d5e6f -->
 
 When the source changes, the hash no longer matches and this script lists the translation as
 stale. It never fails the build: an outdated translation is still useful, and blocking every
@@ -101,7 +101,7 @@ def stamp(path: Path) -> None:
 def target(code: str, doc: str) -> Path:
     """Where `doc` ("README" or "QUICKSTART") lives for language `code`."""
     if doc == "README":
-        return ROOT / "README.md" if code == "en" else I18N / code / "README.md"
+        return ROOT / "README.en.md" if code == "en" else I18N / code / "README.md"
     if code == "en":
         return ROOT / "QUICKSTART.en.md"
     return ROOT / "QUICKSTART.md" if code == "vi" else I18N / code / "QUICKSTART.md"

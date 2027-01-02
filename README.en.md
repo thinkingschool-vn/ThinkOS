@@ -33,7 +33,7 @@ Other ways to install: [QUICKSTART.en.md](QUICKSTART.en.md). Environment variabl
 
 [Guides for every page](docs/en/README.md) · [Architecture](ARCHITECTURE.md) · [Security](SECURITY.md) · [Privacy](PRIVACY.md)
 
-Some pages under `docs/` still use the old name, Javis OS. Command, environment variable and tool names (`javis`, `JAVIS_*`, `javis_*`) are kept for compatibility.
+Older specs and logs in `docs/dev/` and `docs/superpowers/` keep the name of the original project, Javis OS. Command, environment variable and tool names (`javis`, `JAVIS_*`, `javis_*`) are kept for compatibility.
 
 ## Origin and licence
 

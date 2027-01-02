@@ -1,8 +1,8 @@
-# Phong cách thiết kế Javis: đọc trước khi làm giao diện
+# Phong cách thiết kế ThinkOS: đọc trước khi làm giao diện
 
 Chủ dự án chốt 15/11/2026: gom các luật thiết kế đã chốt vào một file để phiên sau làm theo, không phải nhắc lại. File
 này gom các luật rút từ 2.028 commit (28/06 đến 15/11/2026), `CHANGELOG.md`, chú thích trong mã và các lần sửa giao
-diện tháng 10-11/2026. Phần chung áp cho mọi thứ làm ngoài Javis (trang web, giao diện khác).
+diện tháng 10-11/2026. Phần chung áp cho mọi thứ làm ngoài ThinkOS (trang web, giao diện khác).
 
 Luật mới ghi vào đúng mục, kèm ngày, viết bằng lời của mình. Không trích lời chủ (`docs/quy-uoc-dev.md`, mục "Không
 trích lời chủ repo").
@@ -18,7 +18,7 @@ Gặp hai luật ngược nhau: cái có ngày mới hơn thắng (xem mục 11)
 
 Chạy hết danh sách này trước khi báo xong một việc có giao diện:
 
-1. **Màn mới hoặc thiết kế lại:** đã có bản HTML cho chủ duyệt chưa? Bản đó dựng từ HTML đang có của Javis, không vẽ
+1. **Màn mới hoặc thiết kế lại:** đã có bản HTML cho chủ duyệt chưa? Bản đó dựng từ HTML đang có của ThinkOS, không vẽ
    lại từ đầu. Chỉ bỏ bước này khi chủ bảo làm thẳng.
 2. **Chụp ảnh thật:** khổ điện thoại 390px và máy tính, giao diện sáng và tối. Không tràn ngang, không chữ nào bị cắt,
    bị đè, hay nằm chồng lên ảnh.
@@ -46,7 +46,7 @@ Chạy hết danh sách này trước khi báo xong một việc có giao diện
   - Facebook: bình luận mở popup, ảnh bìa;
   - Skool: phần đầu trang cộng đồng;
   - mặt đồng hồ gốc của Garmin: độ mượt.
-- **Trong Javis, trang Nhiệm vụ là mẫu phong cách.** Webhook, Link chia sẻ, GitHub, Models đều được làm lại theo phong
+- **Trong ThinkOS, trang Nhiệm vụ là mẫu phong cách.** Webhook, Link chia sẻ, GitHub, Models đều được làm lại theo phong
   cách trang Nhiệm vụ.
 - **Đẹp, hiện đại, mượt.** Font hiện đại, nét không răng cưa, icon không méo. Icon nào đang đẹp thì giữ khi sửa chỗ
   khác (09/11).
@@ -56,7 +56,7 @@ Chạy hết danh sách này trước khi báo xong một việc có giao diện
 ## 2. Chữ
 
 - **Font:** dashboard dùng Be Vietnam Pro, tự host ở `dashboard/fonts/`, khai trong `--font` của `style.css`. Montserrat
-  chỉ dùng cho chữ thương hiệu "JAVIS OS". Mọi nút, ô nhập dùng font của app, không để trình duyệt tự chọn.
+  chỉ dùng cho chữ thương hiệu "ThinkOS". Mọi nút, ô nhập dùng font của app, không để trình duyệt tự chọn.
 - **Cỡ để đọc:** 16px là mức dưới (chữ chat, thẻ, nút, mọi thứ trên điện thoại). Khung chat 16px, giãn dòng 1.75. Trang
   của gói dùng 17px cho thân bài.
 - **Ngoại lệ, chữ phụ ở chỗ hẹp được nhỏ hơn:** thanh bên, menu thư mục, cột việc, nhãn Node/Link được 12-14px. 16px ở mấy
@@ -105,7 +105,7 @@ Chủ thử trên iPhone, iPad và app thêm vào màn hình chính, thường g
   các nút, chip thư mục nằm ở mép phải; hàng dưới bên trái là tên (tên đoạn chat, hoặc ảnh và tên cộng sự), bên phải là
   nút mục lục. Trước đó trang Trò chuyện dồn hết vào một hàng nên ở màn 360px tên chỉ còn chừng 40px. Kiểu nút nằm một
   chỗ trong `console.css` ("Phone chat top bar").
-- **Nút mục lục "≡ n/m" không đè lên tin nhắn** (30/11, sửa 27/12): trên điện thoại nó đứng cuối hàng tên, ở màn Javis
+- **Nút mục lục "≡ n/m" không đè lên tin nhắn** (30/11, sửa 27/12): trên điện thoại nó đứng cuối hàng tên, ở màn ThinkOS
   thì cạnh nút phóng to, và có từ câu hỏi đầu tiên. Màn có khung chat mới thì chừa chỗ cho nó ở hàng tên
   (`chat-marks.js`, `choNut`).
 - **Nút cài app:** luôn có nút "Cài lên điện thoại" trong menu; đã cài thì ẩn đi.
@@ -134,7 +134,7 @@ Chủ thử trên iPhone, iPad và app thêm vào màn hình chính, thường g
 - **Trạng thái cộng sự là vòng quanh ảnh** (02/12, chỉnh 03/12): vòng báo khung CHAT nào đang bận, không báo việc chạy
   ngầm. Xanh dương quay khi cộng sự đang trả lời trong chat (đứng yên khi máy tắt hiệu ứng), xanh lá khi đã trả lời mà
   chủ chưa xem, đỏ khi cần duyệt. Việc nền đang chạy, đang chờ hay đã xong không tô màu. Cộng sự đang trả lời lên khối
-  "Đang chạy" ngay dưới Javis Core. Màu đã nói thì không ghi lại bằng chữ: thẻ không còn "Đang làm n", chỉ giữ "Cần bạn
+  "Đang chạy" ngay dưới ThinkOS Core. Màu đã nói thì không ghi lại bằng chữ: thẻ không còn "Đang làm n", chỉ giữ "Cần bạn
   n" vì đó là việc phải bấm vào xem.
 - **Nền nhạt để tách nhóm:** trắng tinh toàn bộ thì các nhóm lẫn vào nhau (04/11).
 - **Thẻ đặc, không trong suốt** (16/10).
@@ -203,7 +203,7 @@ Chủ thử trên iPhone, iPad và app thêm vào màn hình chính, thường g
   dòng trạng thái, nhãn và mũi tên; việc cần xử lý ngay hiện một dòng vàng kèm một nút. Mọi cài đặt nằm trong cửa sổ
   giữa màn hình trên máy tính, tấm kéo lên trên điện thoại. Các khối trên cùng một trang rộng bằng nhau (760px). Mẫu ở
   `dashboard/models-panel.js` và `models-panel.css`.
-- **Thẻ trong lưới cao bằng nhau, mỗi thẻ một hàng nút** (28/12, Javis Store). Ngoài thẻ chỉ có nút chính và nút "Xem chi
+- **Thẻ trong lưới cao bằng nhau, mỗi thẻ một hàng nút** (28/12, ThinkOS Store). Ngoài thẻ chỉ có nút chính và nút "Xem chi
   tiết", rộng bằng nhau; gói nào có thêm việc riêng (mã kích hoạt, bản trước, quyền, công cụ) thì đặt hết trong cửa sổ
   chi tiết. Trong cửa sổ, việc hiếm và việc nguy hiểm nằm cuối, nút xoá chữ đỏ có icon thùng rác và vẫn hỏi lại. Mẫu ở
   `dashboard/pack-details.js`.
@@ -214,12 +214,12 @@ Chủ thử trên iPhone, iPad và app thêm vào màn hình chính, thường g
 - **Icon thay chữ** khi icon đủ nghĩa; không thêm chữ giải thích icon: icon lửa kèm số 12 là đủ (04/11).
 - **Tới 3 hành động thì hiện thẳng 3 icon,** không gom vào "...". Nhiều hơn thì một nút "..." cho cả hàng; hàng
   trong danh sách hội thoại cũng dùng một nút "..." như app Claude.
-- **Nút hành động trong khung chat chỉ để icon** (27/11, khung chat Chatbot: nút Javis soạn và nút Gửi chỉ
+- **Nút hành động trong khung chat chỉ để icon** (27/11, khung chat Chatbot: nút ThinkOS soạn và nút Gửi chỉ
   còn icon). Tên nằm ở `title` (hiện khi rê chuột) và `aria-label`, mọi
   cỡ màn hình. Khung chat chính và trang Nhóm vốn đã như vậy.
 - **Số đứng bên phải icon của nó.**
-- **Bộ icon:** Lucide (`dashboard/icons.js`), cộng hai icon riêng của Javis (ngôi sao linh vật, mạng nơ-ron). Biểu tượng
-  của Javis là ngôi sao.
+- **Bộ icon:** Lucide (`dashboard/icons.js`), cộng hai icon riêng của ThinkOS (ngôi sao linh vật, mạng nơ-ron). Biểu tượng
+  của ThinkOS là ngôi sao.
 - **Danh sách:**
   - nút X để bỏ một mục;
   - kéo để đổi chỗ;
@@ -228,9 +228,9 @@ Chủ thử trên iPhone, iPad và app thêm vào màn hình chính, thường g
     thoại; ngoại lệ 21/12: trang Models, thẻ nhà cung cấp và dòng tài khoản có hai mũi tên nhỏ để đổi thứ tự ngay ở
     ngoài, vẫn kéo được);
   - không có nút mắt ẩn hiện.
-- **Thứ đã cài thì đang bật, không có nút bật tắt** (20/12, thẻ gói trên Javis Store). Cài xong là chạy, không dùng
+- **Thứ đã cài thì đang bật, không có nút bật tắt** (20/12, thẻ gói trên ThinkOS Store). Cài xong là chạy, không dùng
   thì gỡ. Màn đồng ý cài không có công tắc "bật ngay sau khi cài"; cảnh báo mã trên màn đó là lời đồng ý. Gói nào lỡ
-  đang tắt sẵn (tắt từ trước, bản Javis không hỗ trợ) chỉ có nút Bật để khỏi kẹt, không bao giờ có nút Tắt.
+  đang tắt sẵn (tắt từ trước, bản ThinkOS không hỗ trợ) chỉ có nút Bật để khỏi kẹt, không bao giờ có nút Tắt.
 - **Quyền ghi rõ trên từng dòng, bằng chữ có màu cảnh báo, không đóng khung** (14/12, trang Ứng dụng). Mỗi tài khoản
   hiện mức quyền của nó là chữ kèm icon khiên, không phải một viên có viền. Màu theo mức rủi ro: Toàn quyền đỏ,
   Ghi nháp cam, Chỉ đọc xanh dương. Không giấu quyền vào menu, kể cả trên điện thoại.
@@ -298,10 +298,10 @@ Chủ thử trên iPhone, iPad và app thêm vào màn hình chính, thường g
   - Nơ-ron (không gọi đồ thị; trước 13/12 là "Mạng nơ-ron");
   - Node, Link;
   - Tags;
-  - "Của Javis" và "Của tôi";
+  - "Của ThinkOS" và "Của tôi";
   - Claude, Codex, Grok (không viết CLI hay tên nội bộ);
   - Tài khoản bot;
-  - **Javis soạn** cho nút và chế độ để Javis viết sẵn câu trả lời khách (không gọi "A.I. soạn", 19/11).
+  - **ThinkOS soạn** cho nút và chế độ để ThinkOS viết sẵn câu trả lời khách (không gọi "A.I. soạn", 19/11).
 - **Đặt tên theo lợi ích người dùng thấy** ("Tiết kiệm token", không gọi "Chẩn đoán").
 - **Xưng hô theo người dùng.** Chủ là "anh", đừng gọi "chị".
 - **Ngôn ngữ giao diện:** chỉ tiếng Việt và tiếng Anh, qua i18n (`docs/quy-uoc-dev.md`, mục "Chữ hiện lên màn hình").
@@ -313,7 +313,7 @@ Chủ thử trên iPhone, iPad và app thêm vào màn hình chính, thường g
 - **Không im lặng:** nút bị ẩn phải nói vì sao; lỗi không tự biến mất sau vài giây.
 - **Thẻ "Cần bạn" phải nói việc cần làm và có nút làm việc đó** (30/11/2026). Ghi cách gỡ, không ghi tình trạng máy;
   nút mở đúng chỗ sửa và nút Thử lại chạy thật. Nút chỉ hiện khi bấm có nghĩa, gọi tên theo việc người dùng nhờ ("Nhờ
-  kiểm tra lại", chỉ trên việc đã xong). Việc kẹt ở chỗ Javis không tự gỡ được thì tự đóng sau vài ngày kèm tin báo,
+  kiểm tra lại", chỉ trên việc đã xong). Việc kẹt ở chỗ ThinkOS không tự gỡ được thì tự đóng sau vài ngày kèm tin báo,
   không nằm mãi trên màn hình.
 - **Thẻ "Cần bạn" mở đầu bằng quyết định** (09/12/2026, tab Công việc của cộng sự). Dòng đầu gọi tên việc phải làm
   ("Trả lời để chạy tiếp", "Nhận kết quả hay sửa lại", "Duyệt kết quả", "Cho phép làm thật") kèm đã chờ bao lâu; thân thẻ
@@ -365,7 +365,7 @@ Chủ thử trên iPhone, iPad và app thêm vào màn hình chính, thường g
   ("Em kiểm tra..."), dòng dưới không lặp lại tiêu đề.
 - **Thông báo điện thoại: hai dòng phải có ích** (chủ chốt
   23/11/2026). Dòng 1 là kết quả kèm con số, dòng 2 là việc chủ cần làm, không có thì để trống; câu trả lời chat
-  lấy tên cuộc chat làm dòng 1, không dùng chữ "Javis". Chỉ rung khi chủ phải làm gì, việc đó gấp và chủ chưa biết;
+  lấy tên cuộc chat làm dòng 1, không dùng chữ "ThinkOS". Chỉ rung khi chủ phải làm gì, việc đó gấp và chủ chưa biết;
   tin đáng xem mà không gấp vào bản tin gộp; có trần số lần rung mỗi ngày (`server/push_policy.py`).
 - **Tin mới và lịch sắp tới là thông báo nổi, tự ẩn** (thiết kế 2027-01-01, mục 4; thay dòng trạng thái trên thanh trên
   cùng, thanh đó không còn). `dashboard/status-line.js` quyết định tin nào, `JavisUiKit.toast` vẽ:
@@ -390,16 +390,16 @@ Chủ thử trên iPhone, iPad và app thêm vào màn hình chính, thường g
 - **Chuông: một danh sách, một nút lọc** (chủ chốt 29/11/2026: một danh sách có nút lọc, đẹp,
   đơn giản, trên điện thoại hiện được nhiều chữ hơn; thay luật hai tab và "Đọc tất cả theo tab" cùng ngày). Tin chia theo
   Hôm nay, Hôm qua, Trước đó. Bốn loại, mỗi loại một chấm màu nhỏ: đỏ cần bạn, xanh lá kết quả, xanh dương nhắc hẹn, tím
-  tin từ Javis (thẻ nền tím nhạt riêng). Mỗi tin MỘT cột: dòng nhỏ (chấm, loại, giờ, chấm cam chưa đọc, nút ⋯), rồi tiêu
+  tin từ ThinkOS (thẻ nền tím nhạt riêng). Mỗi tin MỘT cột: dòng nhỏ (chấm, loại, giờ, chấm cam chưa đọc, nút ⋯), rồi tiêu
   đề và mô tả, mỗi phần tới hai dòng, chạy hết bề ngang; không ô icon to, không cột giờ bên phải. Việc phụ (đã đọc, có
-  ích, không cần báo, xoá) nằm trong nút ⋯; tin cần bạn có nút chính trên thẻ. Tin Javis Core lọc bớt và cài đặt bộ lọc
+  ích, không cần báo, xoá) nằm trong nút ⋯; tin cần bạn có nút chính trên thẻ. Tin ThinkOS Core lọc bớt và cài đặt bộ lọc
   ở cuối menu lọc. "Đọc hết" đọc đúng loại đang xem. Mẫu ở `dashboard/bell-panel.js`.
 - **Thông báo đẩy trong chuông là một dòng có công tắc** (chủ chốt 30/11/2026: gọn, ít nút, bỏ
   được ô tích nào thì bỏ, chiếm ít chỗ). Gửi thử và báo mỗi câu trả lời nằm trong "Cài đặt bộ lọc" (tuỳ chọn ẩn nội dung bị bỏ, chỉ còn hiện cho ai đang bật để tắt đi); làm mới là biểu tượng cạnh nút đóng,
   nhật ký cập nhật ở cuối menu lọc. Đáy chuông không còn hàng nút nào khác.
 - **Tạo động lực:** trang Nhiệm vụ có chuỗi ngày, sao, gợi ý việc khi trống (kiểu trò chơi, 04/11).
 
-## 9. Trang HTML của gói trong Javis Store
+## 9. Trang HTML của gói trong ThinkOS Store
 
 Mẫu là trang của gói `javis.gate` 2.2.2 (`packs/javis.gate/plugins/javis-gate/plugin.py`, hàm `_trang_cai_dat`). Thứ
 tự trên trang:
@@ -428,7 +428,7 @@ Mọi giải thích nằm sau nút (i), đóng sẵn.
 - **Đọc kỹ ảnh chụp chủ gửi:** đó là bản mô tả lỗi.
 - **Tự phản biện trước:** liệt kê chỗ chưa ổn của màn hiện tại, rồi mới đề xuất. Việc thiết kế lại luôn bắt
   đầu bằng bước tự phản biện.
-- **Duyệt trước, code sau:** màn mới hoặc thiết kế lại thì làm bản HTML cho chủ duyệt trước (05/11). Dựng từ HTML hiện có của Javis, không vẽ lại từ đầu.
+- **Duyệt trước, code sau:** màn mới hoặc thiết kế lại thì làm bản HTML cho chủ duyệt trước (05/11). Dựng từ HTML hiện có của ThinkOS, không vẽ lại từ đầu.
 - **Gửi ảnh trước và sau** ở khổ điện thoại, kèm danh sách ngắn những gì đã đổi.
 - **Không thiết kế lại thứ đã có** (ví dụ khung chọn mức suy nghĩ). Cái gì có rồi thì
   dùng lại, đừng bê nguyên một bản sao.
@@ -465,7 +465,7 @@ Mọi giải thích nằm sau nút (i), đóng sẵn.
 | Tài khoản đã nối ở trang Ứng dụng | mỗi tài khoản một chip kèm nhãn quyền, xếp tràn theo hàng | **danh sách dòng một khuôn, 5 dòng đầu rồi "Xem tất cả", ô tích từ hai tài khoản, quyền là chữ màu cảnh báo** (14/12) |
 | Thẻ "máy kiểm chưa đạt" | dòng đầu hỏi "Nhận kết quả hay sửa lại", viền đỏ, "Sửa lại" là nút chính (09/12) | **"Xong, còn N chỗ chưa đạt", viền cam, mỗi chỗ một dòng có ô tích, "Dùng kết quả" là nút chính tới khi tích chỗ cần làm lại; lỗi nhỏ tự nhận** (15/12) |
 | Quyết việc "chưa đạt" từ khung chat | chữ kèm nút trả lời, bấm là gửi tin cho AI đọc rồi mới làm; ô tích chỉ có ở tab Công việc | **thẻ đầy đủ ngay trong khung chat, nút chạy thẳng, khung chat và tab Công việc luôn khớp nhau** (15/12) |
-| Gói đã cài trên Javis Store | nút Tắt/Bật cạnh Gỡ cài đặt; gói có mã cài xong mặc định tắt | **cài là bật, không có nút Tắt; không dùng thì gỡ** (20/12) |
+| Gói đã cài trên ThinkOS Store | nút Tắt/Bật cạnh Gỡ cài đặt; gói có mã cài xong mặc định tắt | **cài là bật, không có nút Tắt; không dùng thì gỡ** (20/12) |
 | Thẻ mục tiêu trong khung chat | thẻ dài: cách hiểu, tiêu chí, giả định, nút "Đúng ý / Chưa đúng ý", xin phép ghi file (0.175.0 tự thu gọn sau khi xác nhận) | **một dòng trạng thái, mũi tên mở chi tiết, không còn nút duyệt nào**; thẻ cũ của cùng việc ẩn hẳn (14/12) |
 
 ## 12. Luật thiết kế theo ngày
@@ -502,10 +502,10 @@ Mọi giải thích nằm sau nút (i), đóng sẵn.
   - kéo rộng để tận dụng màn hình;
   - điện thoại làm giống bản máy tính;
   - giữ icon đẹp đang có.
-- **10/11 (trang web làm ngoài Javis):**
+- **10/11 (trang web làm ngoài ThinkOS):**
   - nhấn giữ rồi kéo thả thay cho nhiều nút;
   - trang giới thiệu: một ảnh lớn, slide ảnh đặt ở cuối.
-- **11/11 (trang web làm ngoài Javis):** bản điện thoại gọn hơn; trang quản trị phải tự phản biện rồi thiết kế lại.
+- **11/11 (trang web làm ngoài ThinkOS):** bản điện thoại gọn hơn; trang quản trị phải tự phản biện rồi thiết kế lại.
 - **13/11:**
   - bỏ chữ trên tab, giữ lại các nút khác;
   - mũi tên gợi ý chỉ là ">" nhỏ.
@@ -526,10 +526,10 @@ Mọi giải thích nằm sau nút (i), đóng sẵn.
 - **22/11:** chữ gợi ý ô chat trên điện thoại lên dòng riêng; thông báo có link dài không tràn viền.
 - **22/11:** khung Effort thẳng hàng; điện thoại có 3 nút riêng như máy tính.
 - **22/11:** thư mục và repo GitHub lên khay phía trên khung chat.
-- **27/11:** nút "Javis soạn" và "Gửi" ở khung chat Chatbot chỉ còn icon, tên hiện khi rê chuột.
+- **27/11:** nút "ThinkOS soạn" và "Gửi" ở khung chat Chatbot chỉ còn icon, tên hiện khi rê chuột.
 - **09/12:** thẻ "Cần bạn" mở đầu bằng quyết định, giải quyết ngay trên thẻ; thẻ "Đang chờ" nói chờ cái gì, gỡ được khi AI tự vận hành tắt.
 - **15/12:** thẻ "máy kiểm chưa đạt" gọn, dễ đọc: nói kết quả trước, tích chỗ cần làm lại thay vì gõ chữ, lỗi nhỏ không làm phiền chủ, tin báo bấm nút được. Cùng ngày: quyết được ngay trong khung chat, nút chạy thẳng không qua AI, quyết ở đâu thì nơi kia tự cập nhật.
-- **14/12 (việc Javis tự theo đuổi ở nền):**
+- **14/12 (việc ThinkOS tự theo đuổi ở nền):**
   - trong khung chat chỉ hiện một dòng: việc gì, đang ở trạng thái nào; chi tiết mở tại chỗ bằng mũi tên;
   - không bắt chủ duyệt: không nút xác nhận cách hiểu, không xin phép ghi file, không chờ nghiệm thu; chủ hủy sau nếu chưa đúng ý;
   - lỗi do máy gây ra thì máy tự sửa, không đẩy sang "Cần bạn";
@@ -546,7 +546,7 @@ Mọi giải thích nằm sau nút (i), đóng sẵn.
   - không chia nhóm tài khoản;
   - nút sửa lỗi và nhãn quyền trên điện thoại phải nhẹ, không đóng khung;
   - quyền phải thấy rõ trên từng dòng, màu chữ theo đúng mức cảnh báo.
-- **20/12 (Javis Store):**
+- **20/12 (ThinkOS Store):**
   - thẻ gói đã cài chỉ còn nút Gỡ cài đặt, không có nút Tắt;
   - cài gói nào cũng bật luôn, kể cả gói có chạy mã; màn đồng ý vẫn hiện đủ cảnh báo mã.
 - **28/12 (chat chạy trên cloud):**

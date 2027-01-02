@@ -1,25 +1,25 @@
-# Self-learning: Javis getting smarter over time
+# Self-learning: ThinkOS getting smarter over time
 
 *[Tiếng Việt](../22-tu-hoc.md) · **English***
 
-Every conversation with Javis lets something worth keeping slip past: a fact about your work, a concept just explained, a procedure just completed. The **Self-learning** page turns on the loop that picks those up and writes them into the brain, so next time Javis does not have to ask again.
+Every conversation with ThinkOS lets something worth keeping slip past: a fact about your work, a concept just explained, a procedure just completed. The **Self-learning** page turns on the loop that picks those up and writes them into the brain, so next time ThinkOS does not have to ask again.
 
 This page covers turning self-learning on, choosing how assertive it is, understanding what it learns and what it blocks, and undoing it when it learns something wrong.
 
 ## What this feature is
 
-After a few chat turns, Javis opens a **separate learning process** to re-read the recent conversation and extract knowledge. That process is locked down tightly:
+After a few chat turns, ThinkOS opens a **separate learning process** to re-read the recent conversation and extract knowledge. That process is locked down tightly:
 
 - **Read only.** It may only use `Read`, `Glob`, `Grep`, `LS`. The `Bash`, `WebFetch`, `WebSearch` and `Task` tools are blocked outright.
-- **Isolated, no MCP.** It runs with an empty MCP configuration file in strict mode, so it cannot touch the POS, ads, Zalo or any data source you attached. If the empty MCP file cannot be created, Javis refuses to run at all rather than running temporarily with the machine's MCPs.
+- **Isolated, no MCP.** It runs with an empty MCP configuration file in strict mode, so it cannot touch the POS, ads, Zalo or any data source you attached. If the empty MCP file cannot be created, ThinkOS refuses to run at all rather than running temporarily with the machine's MCPs.
 - **Pinned inside the brain**, with a 240-second time ceiling per learning pass.
-- **It does NOT write files.** The only thing it returns is a JSON block describing "what should be learned". The writer is Javis's Python code. That way there is no chance of the model overwriting `MEMORY.md` by mistake, writing outside the brain, or deleting your notes.
+- **It does NOT write files.** The only thing it returns is a JSON block describing "what should be learned". The writer is ThinkOS's Python code. That way there is no chance of the model overwriting `MEMORY.md` by mistake, writing outside the brain, or deleting your notes.
 
 Before writing, the code adds two more scans: a **secret-key scan** (API keys, Telegram tokens, JWTs, database connection strings, lines labelled "password") and a **prompt-injection scan** for things like "ignore all previous instructions". Anything caught is blocked, not written, and the reason goes into the log. The same holds in the other direction: the conversation content handed to the learning process has its imperative sentences neutralised, so a message a customer sent in cannot steer the learning loop.
 
-Finally, Javis only allows writes into the brain's `memory/`, `Memory/`, `Wiki/`, `skills/`, `.claude/skills/`, `agents/`, `workflows/` and `Javis/` folders. Any path escaping that list is restored immediately.
+Finally, ThinkOS only allows writes into the brain's `memory/`, `Memory/`, `Wiki/`, `skills/`, `.claude/skills/`, `agents/`, `workflows/` and `Javis/` folders. Any path escaping that list is restored immediately.
 
-## Where to open it in Javis
+## Where to open it in ThinkOS
 
 In the menu, open **Knowledge** and choose the **Self-learning** tab. The page opens straight on the **Enable self-learning** switch.
 
@@ -33,10 +33,10 @@ In the **Turn self-learning on** box, click the status button. The button toggle
 
 | Button label | Meaning |
 | --- | --- |
-| `● On` | Javis learns after every few chat turns |
+| `● On` | ThinkOS learns after every few chat turns |
 | `○ Off` | Nothing is learned, however much you chat |
 
-The first time you turn it on, the button briefly reads "git-init running...": Javis turns the brain folder into a local git repository. This happens once and **pushes nothing to the network**. With git, each learning pass is a commit, so you can review it and undo it with one button.
+The first time you turn it on, the button briefly reads "git-init running...": ThinkOS turns the brain folder into a local git repository. This happens once and **pushes nothing to the network**. With git, each learning pass is a commit, so you can review it and undo it with one button.
 
 Afterwards the note under the button changes to the real result, for example "The brain was git-inited → auto-write is safe and undoable." If the machine has no git, the line starts with "⚠ git failed (git missing?)". It also says "auto will drop to dry-run", but that is old wording: in the current build, self-learning **still writes files normally without git**, it just loses one-touch undo and the backup route. See "What if the machine has no git" below.
 
@@ -52,7 +52,7 @@ The **Write mode** box has three buttons. Click one to select it and the descrip
 | **Suggest** | "Like dry run, so you can review before allowing writes." | Identical to Dry run as far as files go: it lists what it intended to learn and writes nothing |
 | **Write automatically** | "Writes straight into Memory/Wiki, git-committed and undoable." | The only mode that genuinely writes files. With git, it adds a commit |
 
-**A fresh install defaults to Write automatically.** If you want to watch for a few days before letting Javis touch the brain, switch to Dry run and read the Learning log for a while.
+**A fresh install defaults to Write automatically.** If you want to watch for a few days before letting ThinkOS touch the brain, switch to Dry run and read the Learning log for a while.
 
 ### Step 3: Choose what to learn
 
@@ -62,18 +62,18 @@ The **What to learn** box has six switches. A filled dot `●` is on, a hollow d
 | --- | --- | --- |
 | **Memories (Memory)** | On | Durable facts about you and your business, written into files under `memory/facts/` plus a line added to `MEMORY.md` |
 | **Knowledge (Wiki)** | On | Reusable concepts, frameworks and procedures, written as notes in the brain's Wiki folder |
-| **Skills (Skill)** | **Off** | Multi-step procedures Javis just performed and judged repeatable, written as `skills/<slug>/SKILL.md`. An existing skill that just revealed a flaw is **edited in place**, not duplicated. Off by default since 11/2026: skill learning adds a second verify pass to every batch and switches on the background skill judging, the costliest part for a plan; existing installs were switched off once too, turn it back on here if you need it |
+| **Skills (Skill)** | **Off** | Multi-step procedures ThinkOS just performed and judged repeatable, written as `skills/<slug>/SKILL.md`. An existing skill that just revealed a flaw is **edited in place**, not duplicated. Off by default since 11/2026: skill learning adds a second verify pass to every batch and switches on the background skill judging, the costliest part for a plan; existing installs were switched off once too, turn it back on here if you need it |
 | **Roles (Agent)** | **Off** | Specialist roles you asked for repeatedly in conversation, written as `agents/<slug>.md`. An existing role needing improvement is **edited in place** rather than copied |
 | **Step chains (Workflow)** | **Off** | Chains of 2 or more steps across roles you have repeated, written as `workflows/<slug>.md` in a disabled state so you review before enabling. An existing chain missing a step, carrying a redundant one or in the wrong order is **edited in place** |
 | **Work (Kanban)** | **Off** | Proposals for background work, pushed onto the board on the **Work** page |
 
 The hint line under the buttons reads: "Wiki/Skill are best turned on after you are comfortable with Memories (the Phase 2/3 path). Work = after learning, propose background tasks onto the Work (Kanban) board, only created for real in Write automatically mode, and a task always awaits your approval."
 
-About the **Work** switch: it is off by default and Javis **actively turned it back off once** on machines that had it on before. The reason is very practical: inspecting a real work board showed nearly everything on it was machine-invented, and most of it was beyond a background worker (needing a sign-in, needing to send something outside, waiting for someone else's approval, touching source code outside the brain). Since then, work is only created when you **say so directly** in chat. The switch remains here for anyone who wants it back.
+About the **Work** switch: it is off by default and ThinkOS **actively turned it back off once** on machines that had it on before. The reason is very practical: inspecting a real work board showed nearly everything on it was machine-invented, and most of it was beyond a background worker (needing a sign-in, needing to send something outside, waiting for someone else's approval, touching source code outside the brain). Since then, work is only created when you **say so directly** in chat. The switch remains here for anyone who wants it back.
 
-#### How Javis edits existing roles and chains
+#### How ThinkOS edits existing roles and chains
 
-When a conversation shows an **existing** agent or workflow getting something wrong, missing a step, carrying a redundant one or assigning the wrong role, Javis edits that file directly rather than creating a near-duplicate beside it. That overwrite has four rails, all enforced by code rather than requested in words:
+When a conversation shows an **existing** agent or workflow getting something wrong, missing a step, carrying a redundant one or assigning the wrong role, ThinkOS edits that file directly rather than creating a near-duplicate beside it. That overwrite has four rails, all enforced by code rather than requested in words:
 
 1. **The file must already exist.** An edit instruction with no file found is skipped, never silently turned into a new file.
 2. **A reason is required**, drawn from the conversation itself. No reason means no edit, and the reason appears in the Learning log for you to read.
@@ -84,11 +84,11 @@ A **skill** has three more rails:
 
 - **Built-in skills are off limits.** They ship with the app and update with it; editing one would turn it into your copy and stop those updates.
 - **Skills you turned off are off limits.** Editing one would amount to turning it back on.
-- **No line already there goes missing.** What was learned is appended to a `## Bổ sung (tự học)` (learned additions) section at the end of the skill, keeping the 20 most recent lines, and the rest of the skill stays as it is. If the learning round returns a rewritten skill that lacks even one old line (a script path, a command option, a step), that version is dropped and the Learning log says why. To tidy up, merge the lines of that section into the skill yourself, or ask Javis to do it in chat.
+- **No line already there goes missing.** What was learned is appended to a `## Bổ sung (tự học)` (learned additions) section at the end of the skill, keeping the 20 most recent lines, and the rest of the skill stays as it is. If the learning round returns a rewritten skill that lacks even one old line (a script path, a command option, a step), that version is dropped and the Learning log says why. To tidy up, merge the lines of that section into the skill yourself, or ask ThinkOS to do it in chat.
 
-On each edit, Javis appends a dated line with the reason to a `## History (self-learned)` section at the end of the file body, keeping the 10 most recent lines. Whatever you wrote by hand outside that section is never touched. And because every learning batch is still git-committed, a wrong edit is undone by clicking **Undo the latest learning run**.
+On each edit, ThinkOS appends a dated line with the reason to a `## History (self-learned)` section at the end of the file body, keeping the 10 most recent lines. Whatever you wrote by hand outside that section is never touched. And because every learning batch is still git-committed, a wrong edit is undone by clicking **Undo the latest learning run**.
 
-**The recommended gradual path:** turn on Memories alone first, run it for a few days then open `MEMORY.md` to see whether Javis remembered correctly. Once that is fine, add Wiki knowledge. Only once comfortable add Skills, because a wrong skill skews how Javis handles things later. The Roles (Agent) and Step chains (Workflow) switches are also off by default because they create things that appear directly in Studio: only turn them on when you want Javis to build roles and chains from the work you ask for repeatedly, and like skills they pass an independent second review before being written (for an edit that review is stricter: is the reason genuinely grounded, does the new version keep what was already right), and a workflow is always created disabled. Leave the Work switch for last, and only if you genuinely want Javis creating background work on its own.
+**The recommended gradual path:** turn on Memories alone first, run it for a few days then open `MEMORY.md` to see whether ThinkOS remembered correctly. Once that is fine, add Wiki knowledge. Only once comfortable add Skills, because a wrong skill skews how ThinkOS handles things later. The Roles (Agent) and Step chains (Workflow) switches are also off by default because they create things that appear directly in Studio: only turn them on when you want ThinkOS to build roles and chains from the work you ask for repeatedly, and like skills they pass an independent second review before being written (for an edit that review is stricter: is the reason genuinely grounded, does the new version keep what was already right), and a workflow is always created disabled. Leave the Work switch for last, and only if you genuinely want ThinkOS creating background work on its own.
 
 ### Step 4: Turn the Curator on for periodic maintenance
 
@@ -102,32 +102,32 @@ The write mode, the switches and the Curator **only take effect after you click 
 
 ### Step 6: Click Learn now to try one pass
 
-Click **▶ Learn now**. Javis saves the current configuration then runs one learning pass on the selected brain. The button reads "Learning..." for about 2.5 seconds then reloads the blocks below.
+Click **▶ Learn now**. ThinkOS saves the current configuration then runs one learning pass on the selected brain. The button reads "Learning..." for about 2.5 seconds then reloads the blocks below.
 
 Note: **Learn now still respects the write mode**. In Dry run, clicking Learn now creates no files, only log entries.
 
-If no chat turn is waiting, Javis takes that brain's most recent conversation session to learn from. A conversation that is too short is skipped silently with no log entry, so seeing nothing new in the Learning log usually means that brain has no content long enough to learn from.
+If no chat turn is waiting, ThinkOS takes that brain's most recent conversation session to learn from. A conversation that is too short is skipped silently with no log entry, so seeing nothing new in the Learning log usually means that brain has no content long enough to learn from.
 
-## When Javis learns (the automatic rhythm)
+## When ThinkOS learns (the automatic rhythm)
 
-You do not have to click anything. After each chat turn, Javis classifies it then adds it to a per-brain queue:
+You do not have to click anything. After each chat turn, ThinkOS classifies it then adds it to a per-brain queue:
 
 - A turn that is too short or is only a greeting, "ok" or "thanks" is dropped immediately and does not count.
 - Only **your own messages** are learned. A customer's chat with a chatbot is never queued: the chatbot's customer profiles take care of customers.
 - A finished background job is queued too, but it does not start a batch: it is learned with the next one.
 - Saying "remember", "keep this in mind", "save this" flags the turn as **urgent**.
 
-Javis **learns only while you are chatting**; no timer starts a batch (since 12/2026). When you write again after a pause of 15 minutes or more, Javis learns the earlier conversation, **once for the whole conversation**, right as you come back. Chatting without a pause, it learns every 2 hours. An **urgent** turn (you said "remember this") is learned on that very turn. If you send nothing, Javis learns nothing and calls no model, even when it runs all night on a VPS. The last turns of a session wait until you write next. The rhythm is the same for every model: Claude Code, ChatGPT, Grok Build, Antigravity or a model on an API key.
+ThinkOS **learns only while you are chatting**; no timer starts a batch (since 12/2026). When you write again after a pause of 15 minutes or more, ThinkOS learns the earlier conversation, **once for the whole conversation**, right as you come back. Chatting without a pause, it learns every 2 hours. An **urgent** turn (you said "remember this") is learned on that very turn. If you send nothing, ThinkOS learns nothing and calls no model, even when it runs all night on a VPS. The last turns of a session wait until you write next. The rhythm is the same for every model: Claude Code, ChatGPT, Grok Build, Antigravity or a model on an API key.
 
-A turn Javis opens by itself (the follow-up after background work, a rerun when the plan resets) is learned with the conversation but starts no batch. A batch that could not run because another was running starts as soon as that one ends. After Stop, or a batch that failed, nothing runs on by itself; what is left waits for your next message. The queue is saved to disk, so pressing Update or a restart loses nothing that was waiting.
+A turn ThinkOS opens by itself (the follow-up after background work, a rerun when the plan resets) is learned with the conversation but starts no batch. A batch that could not run because another was running starts as soon as that one ends. After Stop, or a batch that failed, nothing runs on by itself; what is left waits for your next message. The queue is saved to disk, so pressing Update or a restart loses nothing that was waiting.
 
-**Javis tunes when a batch starts.** When most recent batches learned nothing (common when you ask one or two quick questions), Javis Core raises the number of turns a batch needs, up to 4; when batches are useful again it lowers it. Turns below the bar stay queued and are learned with the next ones. Each adjustment leaves a notice in the bell with its reason.
+**ThinkOS tunes when a batch starts.** When most recent batches learned nothing (common when you ask one or two quick questions), ThinkOS Core raises the number of turns a batch needs, up to 4; when batches are useful again it lowers it. Turns below the bar stay queued and are learned with the next ones. Each adjustment leaves a notice in the bell with its reason.
 
-**Tell Javis how to learn.** Say it in chat, for example "do not turn each day's revenue into a memory" or "only remember decisions that are settled". Javis Core keeps it as a lesson, and every learning batch reads it before deciding what to write. Ask Javis for "Javis Core's lessons" to review or revoke them. A memory Javis learned by itself that you ask it to forget counts as a learning mistake, and the next batch runs one model stronger.
+**Tell ThinkOS how to learn.** Say it in chat, for example "do not turn each day's revenue into a memory" or "only remember decisions that are settled". ThinkOS Core keeps it as a lesson, and every learning batch reads it before deciding what to write. Ask ThinkOS for "ThinkOS Core's lessons" to review or revoke them. A memory ThinkOS learned by itself that you ask it to forget counts as a learning mistake, and the next batch runs one model stronger.
 
 Each batch reads exactly **the turns since the previous batch** of each conversation, oldest first, so every message is read once however long the chat ran. One batch holds about 48,000 characters; what does not fit is queued again and learned by the next batch right after, never dropped. **▶ Learn now** reads the last 12 messages of the most recent session, as before.
 
-### Javis also learns from the work it does itself (since 0.55.64)
+### ThinkOS also learns from the work it does itself (since 0.55.64)
 
 That queue does not listen to chat only. Every **background job on the Work page** that reaches an end also joins the same queue, along with its title, intent and result:
 
@@ -140,24 +140,24 @@ A background job's result is written by a background agent, so it counts as untr
 
 Only one batch runs at a time. Self-learning, the Curator and the other writing processes share a lock on the brain so they never tread on each other.
 
-## The gates before writing (why Javis learns less than you expect)
+## The gates before writing (why ThinkOS learns less than you expect)
 
 This is the part that puzzles people most: the log says "learned" but the file never appears. The reason is that each kind has its own gate.
 
 **Memories (facts):**
 - Confidence must be 2 or higher to be written.
 - **Add only, never overwrite.** An existing memory file is skipped, unless the new information is marked as replacing the old one. In that case the old file gets a `superseded_by` field plus a history line, and is still not deleted.
-- After writing, Javis inserts a line into `MEMORY.md` pointing at the new memory file.
+- After writing, ThinkOS inserts a line into `MEMORY.md` pointing at the new memory file.
 
 **Wiki knowledge:**
 - The density (how structurally explained it is) must be 2 or higher.
-- Anything **Javis itself said with no source** may **not** enter the Wiki. It is pushed into `_open-questions.md` for you to verify. This is the rail against Javis poisoning its own memory with its own words.
+- Anything **ThinkOS itself said with no source** may **not** enter the Wiki. It is pushed into `_open-questions.md` for you to verify. This is the rail against ThinkOS poisoning its own memory with its own words.
 - A concept duplicating an existing note creates no new note, only a suggested addition.
 - A contradiction with an old note causes **no overwrite**: it adds a `## Contradiction` section to the old note with the new view, and opens a question to verify.
-- After writing, Javis adds a line to `index.md` (under "## Self-learned") and a line to the Wiki's `log.md`.
+- After writing, ThinkOS adds a line to `index.md` (under "## Self-learned") and a line to the Wiki's `log.md`.
 
 **Skills:**
-- Before writing, Javis opens **an independent second review**, assuming the proposed skills are wrong or redundant, keeping only what passes.
+- Before writing, ThinkOS opens **an independent second review**, assuming the proposed skills are wrong or redundant, keeping only what passes.
 - A `description` over **150 characters** is blocked (the router truncates at exactly that, so the tail is lost silently), and opening with filler like "Activates when..." is blocked too.
 - It **never overwrites an existing skill** (it only appends to the `## Bổ sung (tự học)` section), and **never resurrects a skill you turned off**.
 
@@ -171,7 +171,7 @@ Everything blocked appears in the Learning log under **Blocked**, with a specifi
 
 Self-learning runs on the **background work model**, not the main model. You choose that in **Settings > AI**, where the "◆ Background work model" block states plainly that it serves "loops · Kanban work · reminders · self-learning · digesting sources". Choosing a cheap model there makes self-learning cheap.
 
-Javis sets **no daily ceiling** (since 11/2026): some people use a lot, some a little, and one number fits neither. What keeps self-learning cheap is the rhythm above (one batch per conversation, when you write again after a pause) plus these two:
+ThinkOS sets **no daily ceiling** (since 11/2026): some people use a lot, some a little, and one number fits neither. What keeps self-learning cheap is the rhythm above (one batch per conversation, when you write again after a pause) plus these two:
 
 | Limit | Value | Effect |
 | --- | --- | --- |
@@ -190,11 +190,11 @@ The **Curator (periodic maintenance)** button turns on a cleanup round running e
 Specifically it does four things:
 
 1. **Rebuilds the memory index.** It scans `memory/facts/` and adds a line to `MEMORY.md` for any memory file lacking one. This is how it catches the case where you created a memory file by hand and forgot the index.
-2. **Retires index lines that no longer carry value (since 0.55.65).** Two kinds, both backed by hard evidence rather than a guess: a memory a newer one has **superseded** (you changed the information, and Javis marked the old file), and a line pointing at a file you **deleted by hand**. Because `MEMORY.md` is loaded into every chat turn, a retired piece of information left in it is one Javis still reads every single time.
+2. **Retires index lines that no longer carry value (since 0.55.65).** Two kinds, both backed by hard evidence rather than a guess: a memory a newer one has **superseded** (you changed the information, and ThinkOS marked the old file), and a line pointing at a file you **deleted by hand**. Because `MEMORY.md` is loaded into every chat turn, a retired piece of information left in it is one ThinkOS still reads every single time.
 
    **The memory file is never deleted**, it only leaves the index: it stays in `memory/facts/`, stays readable, the newer memory still links to it, and git can still undo the change.
 
-   Javis deliberately does **not** retire by age. Something like "the owner makes traditional fish sauce" is still true ten years later; unused is not the same as wrong.
+   ThinkOS deliberately does **not** retire by age. Something like "the owner makes traditional fish sauce" is still true ten years later; unused is not the same as wrong.
 3. **Warns when the index bloats.** `MEMORY.md` is loaded into **every chat turn**, so its length makes every question more expensive. Over about **150 lines**, the Curator logs "⚠ over the index ceiling (~150 lines), consider compacting." It **does not compact by itself**, merging is your call.
 4. **Checks Wiki health (LINT).** It finds duplicate notes, orphan notes nobody links to, broken wikilinks, unresolved contradictions and gaps. The result is only a **list of suggestions** written into the log under "Wiki LINT (suggestions, nothing changed)". The Curator never fixes anything and never deletes a note.
 
@@ -240,15 +240,15 @@ How to read it:
 | **Estimated tokens** | Tokens self-learning spent today, real usage as the engine reports it (for reading only, there is no ceiling) |
 | **Learning commits** | Learning commits found in the brain's git history (counting at most the 50 most recent commits) |
 
-## The "What Javis taught itself (latest commits)" block
+## The "What ThinkOS taught itself (latest commits)" block
 
 This block lists at most the 12 most recent learning commits of the brain, each line carrying the commit title, the short hash, the timestamp, and up to 6 changed files.
 
-The commit title is shaped `learn: +2 fact +1 wiki +0 skill (2026-07-29)` for a learning batch, and `curator: reindex memory (2026-07-29)` for a maintenance round. Only those two prefixes count as a "learning commit", so the base commit Javis creates when initialising the repo never appears here and is never touched by the Undo button.
+The commit title is shaped `learn: +2 fact +1 wiki +0 skill (2026-07-29)` for a learning batch, and `curator: reindex memory (2026-07-29)` for a maintenance round. Only those two prefixes count as a "learning commit", so the base commit ThinkOS creates when initialising the repo never appears here and is never touched by the Undo button.
 
 With nothing yet, the block reads "No learning commits yet." If the brain is not a git repository, it shows an orange line saying the brain is not a git repo and to turn Self-learning on to git-init it (only then can commits be reviewed and undone).
 
-**Undoing:** click **↶ Undo the latest learning run**, confirm, and Javis runs `git revert` on the last learning commit. On success it shows a dialog reading "Undone:" with the commit title. Three common failure reasons:
+**Undoing:** click **↶ Undo the latest learning run**, confirm, and ThinkOS runs `git revert` on the last learning commit. On success it shows a dialog reading "Undone:" with the commit title. Three common failure reasons:
 
 - "The brain is not a git repo"
 - "There is no learning commit to undo"
@@ -277,37 +277,37 @@ Self-learning **still runs and still writes files** normally. The Write mode box
 What you lose without git:
 
 - The **↶ Undo the latest learning run** button is unusable.
-- The "What Javis taught itself" block is empty, so you cannot review which files each learning run changed.
+- The "What ThinkOS taught itself" block is empty, so you cannot review which files each learning run changed.
 - The brain cannot be synced to GitHub.
 
 Every other safety rail stays: the learning process is still read only, still scans for secret keys and injected instructions, memories are still add-only, and it still cannot write outside the permitted folders.
 
-Once git is installed, turn self-learning off and back on once so Javis git-inits the brain.
+Once git is installed, turn self-learning off and back on once so ThinkOS git-inits the brain.
 
 ## Tips
 
-- **To make Javis remember something for certain, say "remember ..." plainly in chat.** A sentence with "remember", "keep this in mind", "save this" is flagged urgent and learned on that very turn instead of waiting for you to write again after a pause.
-- **Check that Javis learned correctly through `MEMORY.md` itself.** Open the **Files** page and go to `memory/MEMORY.md`. Each line is one memory. Fix or delete a wrong line right there, which is faster than undoing a whole commit.
+- **To make ThinkOS remember something for certain, say "remember ..." plainly in chat.** A sentence with "remember", "keep this in mind", "save this" is flagged urgent and learned on that very turn instead of waiting for you to write again after a pause.
+- **Check that ThinkOS learned correctly through `MEMORY.md` itself.** Open the **Files** page and go to `memory/MEMORY.md`. Each line is one memory. Fix or delete a wrong line right there, which is faster than undoing a whole commit.
 - **Keep `MEMORY.md` compact.** This file is loaded into every chat turn. Once the metric passes about 150 lines, it is time to merge small memories into a larger one.
-- **For quality Wiki knowledge, state the source.** Anything Javis merely inferred does not enter the Wiki. It is written only when you assert it or cite a named source.
-- **Run Dry run for a few days before opening Write automatically** if your brain already holds many handwritten notes and you want to be sure Javis does not disturb your naming.
+- **For quality Wiki knowledge, state the source.** Anything ThinkOS merely inferred does not enter the Wiki. It is written only when you assert it or cite a named source.
+- **Run Dry run for a few days before opening Write automatically** if your brain already holds many handwritten notes and you want to be sure ThinkOS does not disturb your naming.
 - **Switch the background work model to a cheap one** in **Settings > AI** if self-learning eats too much quota. Self-learning does not need the strongest model.
 
 ## Common problems
 
 **Self-learning is on, you chatted all afternoon, and nothing was learned.**
-Check in order: is the write mode **Write automatically** (Dry run and Suggest create no files); did the chat turns have "substance" (greetings, "ok", "thanks" are dropped); have you written again after a pause (Javis learns only while you chat); and is the plan close to its 5-hour limit (automatic batches then wait for the reset). The Learning log always has the exact answer.
+Check in order: is the write mode **Write automatically** (Dry run and Suggest create no files); did the chat turns have "substance" (greetings, "ok", "thanks" are dropped); have you written again after a pause (ThinkOS learns only while you chat); and is the plan close to its 5-hour limit (automatic batches then wait for the reset). The Learning log always has the exact answer.
 
 **The log says it learned but no new file appeared.**
-Read the **Blocked** section of that very log entry. Common reasons: the memory duplicated an existing file so nothing was overwritten, the Wiki note was rejected because Javis said it with no source, the concept duplicated an existing note, or the skill's name collided or its `description` ran over 150 characters.
+Read the **Blocked** section of that very log entry. Common reasons: the memory duplicated an existing file so nothing was overwritten, the Wiki note was rejected because ThinkOS said it with no source, the concept duplicated an existing note, or the skill's name collided or its `description` ran over 150 characters.
 
 **Clicking Learn now changes nothing.**
 If a learning batch or Curator round is mid-run, the new pass is refused. Wait for the running batch to finish (at most 240 seconds) then click again, or click **■ Stop** first.
 
 **Undo reports "Learning files have uncommitted edits".**
-You are mid-edit on a file inside that learning commit. Save or revert your edits first, then click again. Javis deliberately refuses to revert over your manual changes.
+You are mid-edit on a file inside that learning commit. Save or revert your edits first, then click again. ThinkOS deliberately refuses to revert over your manual changes.
 
-**Javis learned into the wrong brain.**
+**ThinkOS learned into the wrong brain.**
 This page works on the brain selected at the top of the screen. Switch to the right brain then click Save configuration and Learn now again. The automatic learning loop itself learns into the brain of the conversation, regardless of which brain you have open on this page.
 
 **The Curator is on but never seems to run.**
