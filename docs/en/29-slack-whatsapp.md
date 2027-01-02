@@ -5,7 +5,7 @@
 Since 0.71.0 Javis talks on Slack and WhatsApp, in the same two ways as Telegram and Zalo:
 
 - **Control channel:** you chat with Javis itself (your brain, your tools, background work). Set it up on the **Admin channels** page.
-- **Customer bot:** a dedicated agent answers your customers or team, with every chat in the shared inbox and takeover when a human is needed. Set it up on the **Chatbot** page.
+- **Customer bot:** a dedicated agent answers your customers or team, with every chat in the shared inbox and takeover when a human is needed. Set it up in **Customers**, tab **Bots**.
 
 | | Slack | WhatsApp |
 |---|---|---|
@@ -83,7 +83,7 @@ Bot commands start with `!` instead of `/` on Slack, because Slack keeps `/` for
 ### 2b. Customer bot
 
 1. Use a **separate** Slack app (repeat step 1 with another name) so customers never reach your control channel.
-2. **Chatbot** page → **Accounts** → add an account, channel **Slack**, paste both tokens **separated by a space**: `xoxb-... xapp-...`.
+2. **Customers** → **Channels** tab → add an account, channel **Slack**, paste both tokens **separated by a space**: `xoxb-... xapp-...`.
 3. Create the bot on the same page and attach the account.
 
 ---
@@ -116,7 +116,7 @@ WhatsApp only works through Meta's official **WhatsApp Business Cloud API**. Jav
 ### 2b. Customer bot
 
 1. Use another number (each number belongs to one bot).
-2. **Chatbot** page → **Accounts** → add an account, channel **WhatsApp**, paste the three values **separated by spaces**: `<phone number id> <access token> <app secret>`.
+2. **Customers** → **Channels** tab → add an account, channel **WhatsApp**, paste the three values **separated by spaces**: `<phone number id> <access token> <app secret>`.
 3. The webhook is the same Callback URL and Verify token as on the Admin channels page: one URL serves every number, and Javis routes each message by the number it was sent to.
 
 ### The 24-hour window

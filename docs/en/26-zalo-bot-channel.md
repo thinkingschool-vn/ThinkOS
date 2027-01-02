@@ -31,7 +31,7 @@ The token **does not expire** until you reset it yourself in Zalo Bot Manager. K
 
 ## Turning the channel on
 
-1. Open the dashboard, the **Connections** group, the **Channels** item.
+1. In the menu, open **Settings** and choose the **Admin channels** tab.
 2. Scroll to the **Zalo** card.
 3. Tick **Enable the Zalo bot** and paste the token into the Bot token field.
 4. **Leave the "Allowed Chat IDs" field empty.** Click **Save and enable**.
@@ -64,7 +64,7 @@ Results of background work and reminders set from Zalo **come back to that same 
 
 Hold the microphone in Zalo, speak, release. Javis turns that into text and acts exactly as if you had typed it.
 
-**One ear is required** (the part that turns speech into text): a ChatGPT plan connected on the **Models** page, a Groq API key ([console.groq.com](https://console.groq.com), free tier), an OpenAI or a Gemini key pasted on the **Models** page, or the **Offline ear** installed on the **Tools** page. Without any, sending a voice message makes Javis state plainly that an ear is needed rather than going silent. Once one is there it works immediately, with no need to restart the bot.
+**One ear is required** (the part that turns speech into text): a ChatGPT plan connected in **Settings > AI**, a Groq API key ([console.groq.com](https://console.groq.com), free tier), an OpenAI or a Gemini key pasted in **Settings > AI**, or the **Offline ear** installed on the **Tools** page. Without any, sending a voice message makes Javis state plainly that an ear is needed rather than going silent. Once one is there it works immediately, with no need to restart the bot.
 
 These are **the same ears as the Telegram channel**: set one up once and both channels can listen.
 

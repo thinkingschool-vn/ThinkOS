@@ -77,15 +77,14 @@ Because almost nobody starts a new conversation explicitly on Telegram, Javis cu
 
 ## Where to find it in Javis
 
-The history sidebar lives on the **Chat** page. Three entrances lead to the same place:
+The history sidebar lives on the **Chat** page. Two entrances lead to the same place:
 
-- **Navigation rail.** Open the **Assistant** group on the left and click **Chat**.
-- **The ⛶ button** on the **CONVERSATION** panel of the main Javis screen.
-- **The 🕘 History button** in the top right button row.
+- **The menu.** Click **Chat**.
+- **The ⛶ button** on the **CONVERSATION** panel of the **Knowledge > Neurons** page.
 
 The page has two columns: on the left the **History sidebar** with a **＋ New conversation** button on top, a search box, and the conversation list grouped by time (**Today / Yesterday / Last 7 days / Older**); on the right the chat with the title "Chat with Javis". The open conversation is highlighted in the list so you know where you are.
 
-The **🕘** button in the title bar (tooltip: "Show/hide history") collapses or expands the left column. **‹ Shrink** returns to the Javis screen. On narrow screens (under 860px) the sidebar hides itself and opens as a floating drawer; picking a conversation closes the drawer.
+The **🕘** button in the title bar (tooltip: "Show/hide history") collapses or expands the left column. On narrow screens (under 860px) the sidebar hides itself and opens as a floating drawer; picking a conversation closes the drawer.
 
 ## How to use it (step by step)
 
@@ -177,7 +176,7 @@ Compression usually runs in the background after a turn, so you do not feel a de
 
 ## Switching brains mid-flight
 
-Switching brains in the top bar picker changes more than the history list; it changes the chat frame too:
+Switching brains in the picker at the top of the menu changes more than the history list; it changes the chat frame too:
 
 - The old brain's content is cleared from the chat immediately, so you never mistake it for a conversation in the new brain.
 - For any brain you already visited during this page load, Javis reopens exactly the conversation you left there.
@@ -188,10 +187,10 @@ Switching brains in the top bar picker changes more than the history list; it ch
 
 | Action | Button / key | Where |
 |---|---|---|
-| Open the Chat page (with the history sidebar) | `Chat` item | Navigation rail, Assistant group |
-| Open the Chat page from the Javis screen | `⛶` or `🕘 History` | CONVERSATION panel / top right button row |
+| Open the Chat page (with the history sidebar) | `Chat` item | Menu |
+| Open the Chat page from the Neurons page | `⛶` | CONVERSATION panel |
 | Show or hide the sidebar | `🕘` | The "Chat with Javis" title bar |
-| Back to the Javis screen | `‹ Shrink` | Title bar |
+| Back to the graph | `Neurons` tab | Menu, Knowledge |
 | Full-text search | The "Search all conversations…" box | Top of the sidebar |
 | New conversation | `＋ New conversation` | Top of the sidebar |
 | Reopen a conversation | Click the row | The list (the open one is highlighted) |

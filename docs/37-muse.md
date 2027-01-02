@@ -6,7 +6,7 @@ Muse là AI của Meta (ứng dụng ở muse.ai). Javis dùng Muse được the
 
 | | Đường 1: API key của Meta | Đường 2: cookie tài khoản Muse |
 |---|---|---|
-| Thẻ trên trang Models | **OpenAI Compatible** | **Muse** |
+| Thẻ trên **Cài đặt > AI** | **OpenAI Compatible** | **Muse** |
 | Cần gì | API key tạo ở dev.meta.ai | Tài khoản Muse và chương trình **Muse Gateway** chạy riêng |
 | Trả tiền | Meta tính theo mức dùng, cần phương thức thanh toán | Dùng hạn mức sẵn có của tài khoản |
 | Chính thức | Có | Không, tài khoản có thể bị Muse khoá |
@@ -19,7 +19,7 @@ Muốn hiểu thứ tự dùng, model dự phòng và model việc nền, xem [M
 ## Đường 1: API key của Meta (khuyên dùng)
 
 1. Vào dev.meta.ai, đăng nhập, tạo API key. Meta yêu cầu thêm phương thức thanh toán và tính phí theo lượng dùng.
-2. Trong Javis mở trang **Models**, thẻ **OpenAI Compatible**.
+2. Trong Javis mở **Cài đặt > AI**, thẻ **OpenAI Compatible**.
 3. Điền Base URL `https://api.meta.ai/v1` và API key vừa tạo, bấm **Kết nối**.
 4. Javis tự lấy danh sách model của Meta. Chọn một model Muse, ví dụ `muse-spark-1.3`. Tên model đổi theo thời gian, xem danh sách hiện tại ở dev.meta.ai.
 
@@ -81,7 +81,7 @@ Dịch vụ này không mở cổng nào ra Internet, chỉ Javis trong cùng co
 1. Mở muse.ai trên máy tính, đăng nhập.
 2. Bấm F12, chọn thẻ **Network**, tải lại trang.
 3. Bấm dòng đầu, chép cả dòng **Cookie** trong Request Headers (dòng có `hatch_sess=`).
-4. Trong Javis: trang **Models**, thẻ **Muse**, đặt tên, dán cookie, bấm **Kết nối Muse**. Javis thử tài khoản, có thể mất tới 1 phút.
+4. Trong Javis: **Cài đặt > AI**, thẻ **Muse**, đặt tên, dán cookie, bấm **Kết nối Muse**. Javis thử tài khoản, có thể mất tới 1 phút.
 
 Có thêm tài khoản thì bấm **Thêm tài khoản**: gateway tự chia lượt cho tài khoản rảnh nhất. Một tài khoản báo **Cần cookie mới** nghĩa là phiên đã hết: bấm vào dòng đó, chọn **Dán cookie mới**.
 

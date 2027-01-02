@@ -6,7 +6,7 @@ Trang này hướng dẫn bạn từ lúc mở Javis lần đầu tiên cho tớ
 
 ## Tính năng này là gì
 
-Javis OS chạy trên máy cá nhân hoặc VPS. Bạn có thể kết nối AI ngay khi thiết lập hoặc chọn nhà cung cấp sau trong **Models**.
+Javis OS chạy trên máy cá nhân hoặc VPS. Bạn có thể kết nối AI ngay khi thiết lập hoặc chọn nhà cung cấp sau trong **Cài đặt > AI**.
 
 Trước khi dùng được, Javis cần 3 thứ:
 
@@ -21,14 +21,40 @@ Bộ thiết lập gồm bốn bước. Sau khi tạo tài khoản, bạn có th
 - Trên máy cá nhân, mở trình duyệt và vào `http://localhost:7787` (cổng mặc định là 7787).
 - Trên VPS hoặc Docker, dùng địa chỉ mà nhà cung cấp cấp cho bạn, ví dụ `http://<ip-vps>:7787` hoặc link HTTPS dạng `https://<app>.<vps>.hstgr.cloud`.
 
-Sau khi thiết lập xong, các mục liên quan nằm trên rail điều hướng bên trái. Rail gom thành 7 nhóm, **phải bấm mở nhóm mới thấy mục con**:
+### Menu có bảy mục
 
-| Nhóm | Mục | Dùng để |
-|---|---|---|
-| Kết nối | **Models** | Đổi model chính, đăng nhập/ngắt các nhà cung cấp (xem [Models & engine](10-models-va-engine.md)) |
-| Hệ thống | **Cài đặt** | Năm tab: Chung, Giọng nói, Linh vật, Mức dùng, Cập nhật |
-| Làm việc | **Chia sẻ** | Mọi thứ đã chia cho người khác: link công khai, và thứ plugin chia cho team hay một người. Thu hồi ngay trên từng dòng |
-| Hệ thống | **Tài khoản** | Đổi mật khẩu, đăng xuất, tắt đăng nhập (xem [Bảo mật & tài khoản](14-bao-mat-tai-khoan.md)) |
+Trên máy tính, menu nằm bên trái. Bấm một mục để mở. Mục nào có nhiều trang thì các trang là hàng tab ở trên cùng.
+
+| Mục | Trong đó có |
+|---|---|
+| **Hôm nay** | Việc đang chờ bạn, lịch trong ngày, việc đang chạy, việc vừa xong |
+| **Trò chuyện** | Khung chat và các cuộc trò chuyện cũ |
+| **Công việc** | Việc giao cho AI, việc của bạn, việc lặp lại |
+| **Khách hàng** | Tin nhắn của khách, bot, kênh, thống kê |
+| **Đội AI** | Cộng sự, Team, Quy trình, Kỹ năng, Công cụ |
+| **Tri thức** | Tệp tin, Nơ-ron (đồ thị ghi chú), Tự học, Chia sẻ |
+| **Cài đặt** | Chung, AI, Ứng dụng, Kênh Admin, Store, Tài khoản, Nâng cao |
+
+- **Chọn bộ não:** bấm tên bộ não ở đầu menu.
+- **Tìm một trang:** bấm **Tìm hoặc đi tới**, hoặc nhấn Ctrl K (máy Mac: Cmd K), rồi gõ tên trang. Gõ tên cũ cũng ra.
+- **Thông báo, sáng tối, âm thanh, ngôn ngữ:** bấm tên bạn ở cuối menu.
+- **Trên điện thoại:** menu là thanh ở cuối màn hình. Mục không đủ chỗ nằm trong **Thêm**. Tên bộ não, nút tìm và ảnh của bạn ở đầu màn hình.
+
+### Trang Hôm nay
+
+Mở ThinkOS là vào trang này. Tài khoản nhân viên thì vào Trò chuyện.
+
+- **Câu đầu trang** cho biết có mấy việc đang chờ bạn. Con số đó cũng hiện cạnh chữ Hôm nay trên menu, ở trang nào bạn cũng thấy.
+- **Ô "Giao việc hoặc hỏi":** gõ rồi gửi. ThinkOS mở một cuộc trò chuyện mới với đúng câu đó.
+- **Cần bạn:** việc chờ bạn duyệt, trả lời hoặc sửa lỗi. Bấm nút ngay trên thẻ là xong, không phải mở trang khác. Việc chờ lâu nhất đứng đầu.
+- **Lịch hôm nay:** việc và cuộc hẹn trong ngày, xếp theo giờ.
+- **Đang chạy** và **Vừa xong:** AI đang làm gì và đã xong gì trong 24 giờ qua.
+
+Duyệt hoặc gửi rồi thì không hoàn tác được, nên hãy đọc kỹ trước khi bấm.
+
+Máy mới cài thì trang này hiện ba bước để bắt đầu: **Kết nối AI**, **Nối lịch và email**, **Giao việc đầu tiên**.
+
+Tải lại trang thì bạn vẫn ở trang đang xem. Mở ThinkOS ở một tab trình duyệt mới thì vào Hôm nay.
 
 ## Cách dùng (từng bước)
 
@@ -46,17 +72,17 @@ Chọn tên đăng nhập, nhập mật khẩu ít nhất 8 ký tự rồi nhậ
 
 ### Bước 3. Kết nối AI
 
-Chọn ChatGPT hoặc Claude để đăng nhập, OpenRouter để lưu khóa API hoặc Ollama để chọn một mô hình có sẵn trên máy chạy Javis. Chọn cái nào cũng ra một Javis đủ chức năng. Bạn có thể **Bỏ qua** và kết nối sau trong **Models**.
+Chọn ChatGPT hoặc Claude để đăng nhập, OpenRouter để lưu khóa API hoặc Ollama để chọn một mô hình có sẵn trên máy chạy Javis. Chọn cái nào cũng ra một Javis đủ chức năng. Bạn có thể **Bỏ qua** và kết nối sau trong **Cài đặt > AI**.
 
 ### Bước 4. Hoàn tất
 
-Kiểm tra lại thông tin. Chọn **Bắt đầu sử dụng** để vào Javis hoặc **Bật 2FA** để kết thúc thiết lập và mở trang **Tài khoản → Bảo mật**. Làm theo hướng dẫn trên trang đó để bật xác thực hai lớp.
+Kiểm tra lại thông tin. Chọn **Bắt đầu sử dụng** để vào Javis hoặc **Bật 2FA** để kết thúc thiết lập và mở trang **Cài đặt > Tài khoản**, tab **Bảo mật**. Làm theo hướng dẫn trên trang đó để bật xác thực hai lớp.
 
 ### Bước 5: Kết nối Claude làm bộ não
 
-Nếu chưa kết nối Claude ở bước 3, bạn có thể làm sau trong **Models**.
+Nếu chưa kết nối Claude ở bước 3, bạn có thể làm sau trong **Cài đặt > AI**.
 
-1. Vào mục **Models** trên rail bên trái.
+1. Mở **Cài đặt > AI**.
 2. Tìm thẻ **Claude Code**. Trạng thái ban đầu là "○ Chưa đăng nhập".
 3. Gõ một cái tên vào ô **Tên tài khoản** cho khỏi lẫn về sau, rồi bấm nút **Kết nối Claude**. Javis tự chạy lệnh `claude setup-token`.
 4. Javis hiện một đường link. Bấm mở link đó (mở trong tab mới) để đăng nhập tại claude.ai.
@@ -73,7 +99,7 @@ Engine Claude của Javis chạy qua **Claude Agent SDK**, nhưng SDK vẫn gọ
 
 ### Bước 6: Chọn model chính và model việc nền
 
-Sau khi đã đăng nhập, kiểm tra và chọn model ở trang **Models**:
+Sau khi đã đăng nhập, kiểm tra và chọn model ở **Cài đặt > AI**:
 
 - Phần **◆ Main Model** hiển thị model đang dùng cho hội thoại. Bấm **Đổi model ▾** để chọn model khác.
 - Phần **◆ Providers** liệt kê **mười** nhà cung cấp: Claude Code, OpenAI OAuth (ChatGPT), xAI Grok Build CLI, Google Antigravity CLI, OpenRouter, Anthropic (API), OpenAI (ChatGPT API), Google Gemini (API), Groq (API), Ollama Cloud. Thẻ nào cần key thì có ô dán key và nút **Kết nối** / **Đổi key** / **Ngắt**.
@@ -86,7 +112,9 @@ Chi tiết đầy đủ về từng nhà cung cấp và model xem [Models & engi
 
 ## Trang Cài đặt: năm tab
 
-Mở **Cài đặt** (nhóm **Hệ thống** trên rail). Trang có năm tab: **Chung**, **Giọng nói**, **Linh vật**, **Mức dùng**, **Cập nhật**. Tài khoản là mục riêng trên menu Hệ thống, Chia sẻ nằm trong nhóm Làm việc. Trên điện thoại, vuốt ngang hàng tab để xem các tab phía sau.
+Mở **Cài đặt > Chung**. Trang có năm tab con: **Chung**, **Giọng nói**, **Linh vật**, **Mức dùng**, **Cập nhật**. Trên điện thoại, vuốt ngang hàng tab để xem các tab phía sau.
+
+Máy mới cài không hiện linh vật. Muốn có thì bật ở tab **Linh vật**.
 
 ### Tab Chung: Hệ thống
 
@@ -108,7 +136,7 @@ Phụ đề: "Hiệu năng đồ thị và cấu trúc dữ liệu". Gồm ba th
 **Thẻ Đồ thị não** cho biết đồ thị tri thức đang bật hay tắt.
 
 - Bấm **Tắt đồ thị** để giảm tải tối đa; khi đang tắt, nút đổi thành **Bật đồ thị**.
-- Nếu màn hình hẹp (dưới 860px, tức điện thoại), Javis tự vào chế độ nhẹ: đồ thị dừng chạy dù công tắc đang bật. App vẫn mở ở màn Javis như trên máy tính - màn đó đã có sẵn ô chat, chỉ khác là không vẽ khoang não.
+- Nếu màn hình hẹp (dưới 860px, tức điện thoại), Javis tự vào chế độ nhẹ: đồ thị dừng chạy dù công tắc đang bật. Trang Nơ-ron vẫn mở được, chỉ khác là không vẽ đồ thị.
 
 Chi tiết về đồ thị xem [Đồ thị tri thức](03-do-thi-tri-thuc.md).
 
@@ -131,7 +159,7 @@ Khối **Ngôn ngữ và múi giờ** có hai ô: ngôn ngữ giao diện và **
 Tab **Giọng nói** chỉ còn một thẻ cho cuộc gọi bằng giọng, ô nào cũng tự lưu ngay, không có nút Lưu. Ngôn ngữ giao diện, ảnh đại diện và tên miền nằm trong tab **Chung**:
 
 - Dòng **Đang dùng**: đường gọi đang chạy (ChatGPT Live, Live qua API key hoặc Cơ bản), kèm lý do và việc cần làm nếu Javis phải lùi xuống đường thấp hơn.
-- **Giọng Javis**: danh sách giọng theo đường gọi, chọn giọng là chọn luôn nhà cung cấp (Edge, OpenAI hay ElevenLabs), nút **▶ Nghe thử**. Giọng OpenAI cần OpenAI API key ở trang **Models**.
+- **Giọng Javis**: danh sách giọng theo đường gọi, chọn giọng là chọn luôn nhà cung cấp (Edge, OpenAI hay ElevenLabs), nút **▶ Nghe thử**. Giọng OpenAI cần OpenAI API key ở trang **Cài đặt > AI**.
 - Mục **Nâng cao** chứa **Đường gọi**, **Bộ não trả lời nhanh** và **Model** của nó (chỉ ở đường Cơ bản), **Tốc độ đọc** (chỉ ở đường Cơ bản), API key và Voice ID ElevenLabs (chỉ khi chọn giọng ElevenLabs). Ngôn ngữ nghe tự theo ngôn ngữ giao diện.
 - **ẢNH ĐẠI DIỆN**: **Tải ảnh lên** hoặc **Khôi phục mặc định**.
 - **TÊN MIỀN & SSL**: nhập tên miền, bấm **Lưu & kiểm tra**, xem hai nhãn `DNS:` và `SSL:`, rồi **Bật SSL** hoặc **Kiểm tra lại**.
@@ -156,7 +184,7 @@ Về Second Brain (bộ nhớ, Wiki, cấu trúc vault), xem [Second Brain: bộ
 
 ## Cập nhật phiên bản
 
-Phần này nằm ở **Hệ thống → Cài đặt → Cập nhật**. Khung Javis OS trên cùng hiển thị phiên bản đang chạy và cho biết có bản mới trên GitHub hay không.
+Phần này nằm ở **Cài đặt > Chung**, tab con **Cập nhật**. Khung Javis OS trên cùng hiển thị phiên bản đang chạy và cho biết có bản mới trên GitHub hay không.
 
 - Có bản mới: "🆕 Có bản mới **v...** (đang chạy v...)" kèm nhãn môi trường (`Windows`, `Linux`, `macOS` hoặc `Docker / VPS`), và khối "Bản mới có gì" liệt kê tối đa 2 bản gần nhất.
 - Đang mới nhất: "✅ Đang dùng bản mới nhất (v...)".
@@ -214,22 +242,22 @@ Từ bản này, lần cài đầu không cần mã kích hoạt: ai mở link J
 
 - **Cách khuyến nghị:** khi deploy, đặt sẵn hai biến môi trường `JAVIS_ADMIN_USER` và `JAVIS_ADMIN_PASSWORD` (`install.sh` đã hỏi sẵn hai giá trị này). Javis tự tạo tài khoản admin lúc khởi động, mở app ra là màn đăng nhập luôn, không có khoảng trống nào. Chi tiết biến môi trường xem [Cấu hình .env](16-cau-hinh-env.md).
 - Không đặt sẵn thì mở link và tạo tài khoản ngay sau khi cài. Muốn bắt buộc mã như trước: đặt `JAVIS_REQUIRE_SETUP_CODE=1`. Khi đó Javis in mã vào nhật ký (Logs) ở dòng `JAVIS ACTIVATION CODE` mỗi lần khởi động (dùng được 24 giờ), hoặc chạy `docker compose exec javis python server/admin_setup.py` để lấy mã 15 phút.
-- **Sau lần đăng nhập đầu:** bật xác thực 2 lớp (2FA) ở trang **Tài khoản**. Xem [Bảo mật & tài khoản](14-bao-mat-tai-khoan.md).
+- **Sau lần đăng nhập đầu:** bật xác thực 2 lớp (2FA) ở **Cài đặt > Tài khoản**. Xem [Bảo mật & tài khoản](14-bao-mat-tai-khoan.md).
 
 ## Bảng tra nhanh nút và trạng thái
 
 | Nút / dòng chữ | Ở đâu | Làm gì |
 |---|---|---|
 | **Bắt đầu sử dụng** | Bộ thiết lập | Hoàn tất thiết lập và mở Javis |
-| **Kết nối Claude** | Models, thẻ Claude Code | Javis chạy `claude setup-token`, hiện link claude.ai để lấy token dài hạn |
-| **Xác nhận mã** | Models, sau khi bấm Kết nối Claude | Gửi mã code lấy từ trang claude.ai |
-| **Dán token** | Models, thẻ Claude Code | Dán token làm ở nơi khác bằng `claude setup-token` |
-| **Lấy token mới** | Models, thẻ Claude Code (đã kết nối) | Đăng nhập claude.ai thêm một lần để có token dùng thêm 1 năm |
-| **↻ Kiểm tra lại** | Models, thẻ Claude Code | Nạp lại trạng thái khi chưa kết nối |
-| **Ngắt** | Models | Đăng xuất nhà cung cấp khỏi Javis |
-| **Đổi model ▾** | Models, mục Main Model và Model việc nền | Mở bảng chọn model |
-| **Về mặc định** | Models, mục Model việc nền | Trả việc nền về model mặc định của Claude Code |
-| "○ Chưa đăng nhập" / "● Đã kết nối" | Models | Trạng thái nhà cung cấp |
+| **Kết nối Claude** | Cài đặt > AI, thẻ Claude Code | Javis chạy `claude setup-token`, hiện link claude.ai để lấy token dài hạn |
+| **Xác nhận mã** | Cài đặt > AI, sau khi bấm Kết nối Claude | Gửi mã code lấy từ trang claude.ai |
+| **Dán token** | Cài đặt > AI, thẻ Claude Code | Dán token làm ở nơi khác bằng `claude setup-token` |
+| **Lấy token mới** | Cài đặt > AI, thẻ Claude Code (đã kết nối) | Đăng nhập claude.ai thêm một lần để có token dùng thêm 1 năm |
+| **↻ Kiểm tra lại** | Cài đặt > AI, thẻ Claude Code | Nạp lại trạng thái khi chưa kết nối |
+| **Ngắt** | Cài đặt > AI | Đăng xuất nhà cung cấp khỏi Javis |
+| **Đổi model ▾** | Cài đặt > AI, mục Main Model và Model việc nền | Mở bảng chọn model |
+| **Về mặc định** | Cài đặt > AI, mục Model việc nền | Trả việc nền về model mặc định của Claude Code |
+| "○ Chưa đăng nhập" / "● Đã kết nối" | Cài đặt > AI | Trạng thái nhà cung cấp |
 | **Bật đồ thị** / **Tắt đồ thị** | Cài đặt, thẻ Đồ thị não | Bật hoặc tắt đồ thị tri thức |
 | **Chuẩn hóa brain đang chọn** | Cài đặt, thẻ Chuẩn hóa brain | Gom thư mục brain về cấu trúc phẳng |
 | **Giữ dấu** / **Gỡ dấu** | Cài đặt, thẻ Dấu nguồn gốc ảnh AI | Bật/tắt dấu C2PA trên ảnh Javis tạo |
@@ -240,7 +268,7 @@ Từ bản này, lần cài đầu không cần mã kích hoạt: ai mở link J
 ## Mẹo
 
 - Lưu mật khẩu admin trong trình quản lý mật khẩu.
-- Sau khi vào app, nếu thấy báo chưa đăng nhập Claude, quay lại **Models** bấm **Kết nối Claude** một lần là xong.
+- Sau khi vào app, nếu thấy báo chưa đăng nhập Claude, quay lại **Cài đặt > AI** bấm **Kết nối Claude** một lần là xong.
 - Đổi avatar và tên miền ở **Cài đặt → Chung**; giọng nói và tốc độ ở **Cài đặt → Giọng nói**.
 - Sau khi cập nhật phiên bản, nếu giao diện không đổi, nhấn Ctrl+Shift+R để tải lại trang sạch.
 - Chọn một model rẻ ở **Model việc nền** ngay từ đầu: loop, việc Kanban, nhắc hẹn, tự học và tiêu hoá nguồn chạy khá nhiều, để chung model đắt là tốn hạn mức nhanh. Theo dõi con số thật ở trang [Mức dùng](23-muc-dung-token.md).
@@ -249,8 +277,8 @@ Từ bản này, lần cài đầu không cần mã kích hoạt: ai mở link J
 
 - **Báo "Mật khẩu tối thiểu 8 ký tự":** đặt mật khẩu dài từ 8 ký tự trở lên.
 - **Báo "Đã có tài khoản - hãy đăng nhập":** admin đã được tạo trước đó (ví dụ qua env). Dùng màn đăng nhập với tài khoản/mật khẩu đã đặt.
-- **Claude báo chưa đăng nhập:** vào **Models**, ở thẻ Claude Code bấm **Kết nối Claude**, mở link, dán mã nếu trang hiện mã rồi bấm **Xác nhận mã**. Máy còn chạy kiểu đăng nhập cũ thì bấm **Chuyển sang token dài hạn**. Đường lui: chạy `claude auth login --claudeai` trong terminal server.
-- **Claude báo token sắp hết hạn hoặc đã hết hạn:** vào **Models**, thẻ Claude Code, bấm **Lấy token mới** rồi đăng nhập claude.ai thêm một lần.
+- **Claude báo chưa đăng nhập:** vào **Cài đặt > AI**, ở thẻ Claude Code bấm **Kết nối Claude**, mở link, dán mã nếu trang hiện mã rồi bấm **Xác nhận mã**. Máy còn chạy kiểu đăng nhập cũ thì bấm **Chuyển sang token dài hạn**. Đường lui: chạy `claude auth login --claudeai` trong terminal server.
+- **Claude báo token sắp hết hạn hoặc đã hết hạn:** vào **Cài đặt > AI**, thẻ Claude Code, bấm **Lấy token mới** rồi đăng nhập claude.ai thêm một lần.
 - **Quên mật khẩu admin:** ở màn đăng nhập bấm "Quên mật khẩu?" để xem hướng dẫn. Trên Windows bấm đúp `reset-auth.bat` trong thư mục cài Javis (Mac: `reset-auth.command`): mật khẩu cũ bị xoá, mở lại Javis rồi vào Tài khoản đặt mật khẩu mới. Trên máy chủ thì đổi `JAVIS_ADMIN_PASSWORD` rồi khởi động lại. Xem thêm [Bảo mật & tài khoản](14-bao-mat-tai-khoan.md).
 - **Sai quá nhiều lần khi đăng nhập, bị báo "Quá nhiều lần sai":** Javis khóa tạm để chống dò mật khẩu. Đợi ít phút rồi thử lại.
 - **Bấm cập nhật nhưng báo "Đang cập nhật rồi, chờ chút.":** một lần cập nhật khác đang chạy. Chờ tiến trình chạy xong rồi thử lại.

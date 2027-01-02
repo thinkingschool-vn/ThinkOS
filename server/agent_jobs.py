@@ -752,7 +752,7 @@ def _workflow_record(r: dict, mine: list, slug: str, agent_key: str, steps_of, n
     st = str(r.get("status") or "")
     bucket = _RUN_BUCKET.get(st, "waiting")
     stale = st == "running" and ((now if now is not None else time.time())
-                                 - float(r.get("started_at") or 0)) > STALE_RUN
+                                 - float(r.get("finished_at") or r.get("started_at") or 0)) > STALE_RUN
     if stale:
         bucket = "needs_you"
     total = None

@@ -35,7 +35,8 @@ function page({ active = "chat", refused = "" }) {
   ctx.window = { t: (k) => k, JavisAccount: { ready: Promise.resolve({ member: true }) }, JavisRailLayout: { setMemberExtra: (x) => { extra = x; } },
     JavisMemberBackground: { refresh: () => drawn.push(1) } };
   vm.createContext(ctx);
-  vm.runInContext(cut("  const _memberHas = {};", "  // Its rights can change while it is signed in") + cut("  function renderOwnerOnly(el) {", "  function khoiPhucTrang()")
+  vm.runInContext(cut("  const _memberHas = {};", "  // Its rights can change while it is signed in") + cut("  function renderOwnerOnly(el) {", "  // ---- The page the app opens on")
+    + "\nlet _waitPage = ''; const startOver = () => false;"   // a saved page: tests/js/test_start_page.js
     + `\n_refusedPage = ${JSON.stringify(refused)};`
     + "\nthis.load = loadMemberPages; this.refusedLine = renderOwnerOnly;", ctx);
   return { nav, extra: () => extra.join(), el, went, drawn, pages, refusedLine: () => ctx.refusedLine(el), load: (has) => { Object.assign(answers, has); return ctx.load(); } };

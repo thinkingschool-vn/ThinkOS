@@ -25,9 +25,9 @@ While Javis thinks, an activity chip appears at the bottom of the chat with thre
 
 There are **two** chat surfaces sharing one conversation, so switching between them loses nothing.
 
-### The main "Javis" screen
+### The "Neurons" page
 
-Left navigation rail, group **Assistant** → item **Javis**. This is also the default screen when you open the dashboard (port 7787 by default), so it is already open when the page loads.
+Open **Knowledge > Neurons**. This page has the graph of your notes in the middle and the chat in the right column. ThinkOS itself opens on **Today**, see [Getting started](01-getting-started.md).
 
 | Area | Position | Contents |
 |---|---|---|
@@ -36,17 +36,16 @@ Left navigation rail, group **Assistant** → item **Javis**. This is also the d
 | CONVERSATION | Right column | Chat history, the engine badge, and the **⛶** button that opens the Chat page |
 | Composer | Bottom | One rounded card: attachments, the text box, then a row with **＋**, the model chip, the Effort chip, the Fast mode bolt, the pinned folder chip (when there is one), the mic and the send button (which becomes a stop button while a turn runs) |
 
-The left column **no longer** holds a grid of business metric cards; it is the vault explorer, and clicking a note opens it for editing right there (see [File manager](05-file-manager.md)). Clicking the AGENTS / SKILLS / WORKFLOWS numbers jumps straight to the matching page in the **Capabilities** group.
+The left column **no longer** holds a grid of business metric cards; it is the vault explorer, and clicking a note opens it for editing right there (see [File manager](05-file-manager.md)). Clicking the AGENTS / SKILLS / WORKFLOWS numbers jumps straight to the matching page under **AI team**.
 
 ### The dedicated "Chat" page
 
-Rail, group **Assistant** → item **Chat**. This is a full-screen chat page with no globe and no vault tree:
+Click **Chat** in the menu. This is a full-screen chat page with no globe and no vault tree:
 
 - The left column is the **conversation history** (reopen, search, rename, delete old sessions).
-- The top bar reads **Chat with Javis**, with the engine badge on the right.
-- The chat area, attachment chips, model bar and input are **the same** elements borrowed from the Javis screen, so messages, pending attachments and the running turn all stay intact.
+- The chat area, attachment chips, model bar and input are **the same** elements borrowed from the Neurons page, so messages, pending attachments and the running turn all stay intact.
 
-Use this page when you want the full width just for chatting. To see the globe and the folder tree again, go back to **Javis**.
+Use this page when you want the full width just for chatting. To see the globe and the folder tree again, open **Knowledge > Neurons**.
 
 ## How to use it (step by step)
 
@@ -288,7 +287,7 @@ Generated images are saved into the selected brain's `attachments/` folder, then
 
 A few things to know:
 
-- **You must connect ChatGPT first.** Without it, the tool answers plainly that ChatGPT (OAuth) is not connected and points you at the **Models** page to sign in. See [Models & engines](10-models-and-engines.md).
+- **You must connect ChatGPT first.** Without it, the tool answers plainly that ChatGPT (OAuth) is not connected and points you at **Settings > AI** to sign in. See [Models & engines](10-models-and-engines.md).
 - Image generation is a `safe`-level action (it writes a file and spends quota), so background work running in read-only mode will not generate images on its own.
 - AI-generated images carry provenance marks (Content Credentials). **Settings → Interface & Brain → AI image provenance** has **Keep marks** / **Strip marks**; the default is to keep them.
 - Outside chat you can call it directly through `POST /image/generate` with the fields `prompt`, `aspect_ratio`, `quality`, `brain`.
@@ -401,7 +400,7 @@ The card holds two things:
 - **The "Using: ..." line**: the call path in use, **ChatGPT Live**, **Live (provider name)** with an API key, or **Basic**. On Basic it also says which brain gives quick replies, for example Antigravity CLI on your Google plan.
 - **Javis's voice**: the list depends on the call path, see below.
 
-When Javis had to fall back to a lower path, the "Using" line says why and what to do, for example connect ChatGPT on the **Models** page, install Codex CLI, or update Codex CLI to 0.153 or later.
+When Javis had to fall back to a lower path, the "Using" line says why and what to do, for example connect ChatGPT in **Settings > AI**, install Codex CLI, or update Codex CLI to 0.153 or later.
 
 ### Javis's voice
 
@@ -409,7 +408,7 @@ The voice list depends on the call path:
 
 - **ChatGPT Live**: 9 voices, juniper (default), maple, spruce, ember, vale, breeze, arbor, sol, cove. **▶ Preview** plays a recorded sample.
 - **Live with an API key**: that provider's voices, with no preview button.
-- **Basic**: 7 free Edge voices, Emma (default), Hoài My, Nam Minh, Ava, Andrew, Brian, William. With an OpenAI API key on the **Models** page you also get the 11 OpenAI voices (alloy, ash, ballad, coral, echo, fable, nova, onyx, sage, shimmer, verse). Last in the list is **Your ElevenLabs voice**. **▶ Preview** reads a sample sentence.
+- **Basic**: 7 free Edge voices, Emma (default), Hoài My, Nam Minh, Ava, Andrew, Brian, William. With an OpenAI API key in **Settings > AI** you also get the 11 OpenAI voices (alloy, ash, ballad, coral, echo, fable, nova, onyx, sage, shimmer, verse). Last in the list is **Your ElevenLabs voice**. **▶ Preview** reads a sample sentence.
 
 Picking a voice also picks the provider (Edge, OpenAI or ElevenLabs). Since 0.298.0 the Edge voice is also saved on the server, so a voice picked on the laptop is used on the phone too, and by the voice notes sent through Telegram and Zalo. The speaking rate is still stored per device.
 
@@ -429,11 +428,11 @@ If a paid voice fails (quota used up, wrong key, no network), Javis reports the 
 - **Speaking rate**: 0.85× to 1.45×, default 1.10×. Shown only on the Basic path.
 - **ElevenLabs API key** and **Voice ID** (from ElevenLabs → Voices): shown only when the ElevenLabs voice is picked. Leaving the key box empty keeps the saved key.
 
-OpenAI voices need an OpenAI API key on the **Models** page; the voice page no longer has an OpenAI key field.
+OpenAI voices need an OpenAI API key in **Settings > AI**; the voice page no longer has an OpenAI key field.
 
 ### ChatGPT Live: call Javis on your ChatGPT plan
 
-**ChatGPT Live** uses the ChatGPT plan you connected on the **Models** page, no API key needed. Javis picks this path itself when the ChatGPT plan is connected and the machine has Codex CLI 0.153 or later; there is nothing to select.
+**ChatGPT Live** uses the ChatGPT plan you connected in **Settings > AI**, no API key needed. Javis picks this path itself when the ChatGPT plan is connected and the machine has Codex CLI 0.153 or later; there is nothing to select.
 
 - Press the mic to start talking: Javis listens continuously, answers in under a second, and you can interrupt at any time.
 - Small talk gets an instant answer. Anything that needs real data or an action (revenue, calendar, email, files, opening a page) is handed to the main brain you chose (Claude or another), which works with all your MCPs and tools; Javis reads back a summary and the full result (with tables) appears as a chat bubble. The spoken summary does not show up as a second bubble.
@@ -446,7 +445,7 @@ OpenAI voices need an OpenAI API key on the **Models** page; the voice page no l
 
 ### Live with an API key
 
-Without ChatGPT Live, Javis uses **Gemini Live**, **OpenAI Realtime** or **OpenAI GPT-Live**, with the Gemini or OpenAI API key you pasted on the **Models** page. Expressive voices, natural interruptions, and a two-way transcript in the chat. When real data is needed, the model hands the work to the main brain in the background and keeps talking, then relays the result (the Gemini 3.1 line still waits silently because Google does not support background work yet).
+Without ChatGPT Live, Javis uses **Gemini Live**, **OpenAI Realtime** or **OpenAI GPT-Live**, with the Gemini or OpenAI API key you pasted in **Settings > AI**. Expressive voices, natural interruptions, and a two-way transcript in the chat. When real data is needed, the model hands the work to the main brain in the background and keeps talking, then relays the result (the Gemini 3.1 line still waits silently because Google does not support background work yet).
 
 ### The Basic path and quick replies
 
@@ -463,9 +462,9 @@ If none is available, spoken turns go to the main brain. Questions that need dat
 
 On the Basic path the browser only hears one language, so a sentence like "Mở dashboard Facebook ads" often comes out as "Mở double Facebook add". The **listening ear** is a multilingual model that listens to the audio of what you just said again before settling the text in the bubble. The browser's interim text still shows instantly while you talk.
 
-- Javis always picks the ear itself, there is nothing to set. The ear of **the main brain's own vendor** goes first: with ChatGPT as the brain your **ChatGPT plan** hears (ChatGPT connected on the **Models** page is enough, no key), with Groq it is **Groq Whisper**, with the OpenAI API it is **gpt-4o-transcribe**.
+- Javis always picks the ear itself, there is nothing to set. The ear of **the main brain's own vendor** goes first: with ChatGPT as the brain your **ChatGPT plan** hears (ChatGPT connected in **Settings > AI** is enough, no key), with Groq it is **Groq Whisper**, with the OpenAI API it is **gpt-4o-transcribe**.
 - Claude, Antigravity and Grok offer no speech-to-text on their plans (Claude's own dictation only runs inside the Claude Code program and does not know Vietnamese yet), so with one of them as the brain Javis uses the best ear it has, in this order: Groq, the ChatGPT plan, then an OpenAI key. With no ear at all it keeps the browser's text as before.
-- **Agents hear with their own ear**: an agent on a vendor's model has the dictation in its chat and the voice messages to its dedicated bot heard by that vendor. An agent left on Default follows the main brain. The Teams page (several agents at once) and the Conversations page use the main brain's ear.
+- **Agents hear with their own ear**: an agent on a vendor's model has the dictation in its chat and the voice messages to its dedicated bot heard by that vendor. An agent left on Default follows the main brain. The Teams page (several agents at once) and **Customers**, tab **Conversations**, use the main brain's ear.
 - **What you dictate into a chat box is rewritten by the model of that chat**: after the ear, a model fixes misheard words and adds punctuation before the text lands in the box. A chat on Claude is rewritten by the Claude plan, one on ChatGPT by the ChatGPT plan, one on an API key by that key, so no other vendor's quota is spent. When that vendor cannot answer for now (out of quota, for example), another API key on the machine is asked, and with none the words stay as heard. A chat on Grok or Antigravity, or on the Anthropic API, Ollama or a custom endpoint that is not the main model, has no quick way of its own: Javis asks another API key on the machine, then the ChatGPT plan when the main model runs on a subscription.
 - When an ear fails (network, quota, the plan refusing), the next ear hears that sentence. Telegram and Zalo voice messages follow the same order.
 - **Each ear's model upgrades by itself**: once a day Javis asks Groq, OpenAI and Google for their models and uses the newest speech-to-text one (full size, stable, hears Vietnamese; never a preview, a lite version or an English-only one). The ChatGPT plan picks its model on ChatGPT's side. If a vendor refuses the new model, the old one hears that sentence again and the new one is left aside for a day. To keep one Groq model fixed, put its name in `voice.stt_model`.
@@ -492,11 +491,11 @@ These fields were removed from the page because the machine decides them:
 
 ## Enlarging the chat
 
-When you work in chat for a while on the **Javis** screen, click the **⛶** button in the corner of the CONVERSATION panel to jump to the **Chat** page: a full-screen chat, with the **conversation history** on the left (reopen, search, rename, delete old sessions, see [Sessions](04-sessions.md)) and the chat centred on the right for easier reading, with a taller input for longer writing.
+When you work in chat for a while on the **Neurons** page, click the **⛶** button in the corner of the CONVERSATION panel to jump to the **Chat** page: a full-screen chat, with the **conversation history** on the left (reopen, search, rename, delete old sessions, see [Sessions](04-sessions.md)) and the chat centred on the right for easier reading, with a taller input for longer writing.
 
-To go back to the Javis screen: click **‹ Shrink** in the Chat page title bar.
+To go back to the graph: open **Knowledge > Neurons**.
 
-It is still **one single conversation**: chatting on the Javis screen or on the Chat page is the same thread, the same model bar, the same attachment area. Since version 0.12.4, the enlarge button no longer opens a separate overlay; before that there were two nearly identical chat frames that behaved differently, which was easy to confuse.
+It is still **one single conversation**: chatting on the Neurons page or on the Chat page is the same thread, the same model bar, the same attachment area. Since version 0.12.4, the enlarge button no longer opens a separate overlay; before that there were two nearly identical chat frames that behaved differently, which was easy to confuse.
 
 ## Asking for business numbers
 
@@ -534,11 +533,10 @@ A Pro/Max plan keeps Claude Code's prompt cache for one hour. After a longer bre
 
 Below 860px wide, the interface changes to fit the screen:
 
-- Navigation collapses into a drawer: tap **☰** to open it, then tap the dimmed background, pick an item or press Esc to close.
+- The menu becomes a bar at the bottom of the screen: Today, Chat, Work, Customers and **More**. Tap **More** for AI team, Knowledge and Settings.
 - The **+** button (new conversation) moves into the header. The model chip stays in the input card next to the Effort chip, as on a computer.
-- The **System** group (brain picker, light/dark toggle, the SYSTEM and MCP strips) moves to the bottom of the navigation drawer.
+- The top of the screen has the brain's name (tap it to switch), the page search button and your picture. Tap the picture for notifications, light and dark, sound and language.
 - The input shortens its placeholder to "Speak or type to Javis…".
-- The **🕘 History** button in the header is hidden (the **Chat** page has the history built in).
 - There is no speaker button anywhere: the call (the mic button) decides whether Javis speaks out loud.
 - There is no mouse to hover with, so **tap a message** to reveal its button row; tapping elsewhere hides it again.
 - On the **Chat** page, the **🕘** button in the title bar opens and closes the history drawer sliding in from the left.
@@ -592,7 +590,7 @@ Keyboard shortcuts:
 - If you normally speak English, switch the interface language to English (**Settings → General**): Javis listens in the interface language.
 - Feel free to paste a whole long article into the chat box: Javis turns it into an attached `.txt` file and the chat stays tidy.
 - To reask a question with a few words changed: click **✎** on the old message, edit it in the input and send, instead of retyping.
-- The **⛶** button on the CONVERSATION panel and the **Chat** item in the Assistant group lead to the same place; use whichever is closer.
+- The **⛶** button on the CONVERSATION panel and the **Chat** item in the menu lead to the same place; use whichever is closer.
 
 ## Common problems
 
@@ -605,7 +603,7 @@ Keyboard shortcuts:
 - **Clicking one of Javis's option buttons does nothing.** That row belongs to an older turn and froze when you sent a new message. Just type the answer instead.
 - **An image in the conversation became a grey "Image expired" box.** The file lived in the `attachments/` cache area and passed 30 days, or was cleaned when the 300MB ceiling was hit. Ask Javis to regenerate it, or next time copy important images into another folder in the brain.
 - **A diagram does not render, only the code shows.** The diagram library is fetched from the internet; the machine is offline or blocked. The content is still intact on the source tab.
-- **Asking for an image reports that ChatGPT is not connected.** Go to the **Models** page and sign into ChatGPT (OAuth), no API key needed, then try again.
+- **Asking for an image reports that ChatGPT is not connected.** Go to **Settings > AI** and sign into ChatGPT (OAuth), no API key needed, then try again.
 - **An empty answer.** If the answer area shows a hint to retry or change model, the selected model may be having trouble. See [Models & engines](10-models-and-engines.md) to switch model or engine.
 - **A file never finishes uploading.** Large file or slow network; the file chip reports the specific error (upload timeout, server error). Try a smaller file or check the connection.
 

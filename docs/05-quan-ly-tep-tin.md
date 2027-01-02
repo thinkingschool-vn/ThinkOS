@@ -35,28 +35,28 @@ Cách chỉnh biến môi trường xem [Cấu hình .env](16-cau-hinh-env.md).
 ## Mở ở đâu trong Javis
 
 1. Mở dashboard Javis (mặc định ở cổng 7787).
-2. Trên rail điều hướng bên trái, mở nhóm **Bộ não** rồi bấm mục **Tệp tin**.
+2. Trên menu, mở **Tri thức**, chọn tab **Tệp tin**.
 3. Trang hiện ô tìm kiếm ở trên cùng, dưới đó là thanh công cụ, dưới nữa là danh sách file/thư mục. Lần đầu vào, Javis hiển thị thư mục gốc của brain đang chọn.
 
 Nếu danh sách báo lỗi kiểu "Máy chủ Javis chưa có chức năng Tệp tin", hãy khởi động lại server (chạy `stop-javis.bat` rồi `start-javis.vbs`) và tải lại trang. Xem thêm [Khắc phục sự cố & FAQ](17-khac-phuc-su-co.md).
 
 ## Chọn brain đang làm việc
 
-Trình quản lý tệp luôn thao tác trên brain đang được chọn. Bạn đổi brain bằng ô chọn ở góc trái thanh trên cùng của dashboard:
+Trình quản lý tệp luôn thao tác trên brain đang được chọn. Bạn đổi brain bằng ô chọn ở đầu menu:
 
-1. Tìm ô danh sách brain trên thanh trên cùng (mặc định là "Brain Default").
+1. Tìm ô chọn brain ở đầu menu bên trái, trên điện thoại là ở đầu màn hình (mặc định là "Brain Default").
 2. Bấm vào ô đó và chọn brain bạn muốn. Mỗi brain hiển thị dạng "🧠 tên brain" (kèm số note nếu có).
 3. Trang Tệp tin **tự nạp lại** theo brain mới ngay khi bạn đổi, không cần bấm ↻ cũng không cần F5. Cây vault ở cột trái cũng làm mới theo.
 
-Cạnh ô chọn brain còn có ba nút nhỏ:
+Trong danh sách mở ra còn có:
 
 | Nút | Ý nghĩa |
 |---|---|
-| ➕ | Tạo brain mới trong thư mục brains |
-| 🗑 | Xoá brain đang chọn (phải gõ đúng tên để xác nhận) |
-| 📁 | Chọn brain từ folder ngoài bất kỳ |
+| **Tạo bộ não** | Tạo brain mới trong thư mục brains |
+| **Xoá** (ở hàng của từng brain) | Xoá brain đó (phải gõ đúng tên để xác nhận) |
+| **Mở thư mục ngoài** | Chọn brain từ folder ngoài bất kỳ |
 
-Về nút 🗑, có ba điều cần nhớ:
+Về nút **Xoá**, có ba điều cần nhớ:
 
 - Với brain thật (🧠): xoá **toàn bộ** brain, không phải xoá một file. Hộp xác nhận ghi rõ não này sẽ được chuyển vào **THÙNG RÁC (giữ 30 ngày rồi tự xoá hẳn)**, và việc xoá sẽ **ĐỒNG BỘ sang mọi máy khác**. Bạn phải gõ chính xác tên brain mới xoá được.
 - Với mục folder ngoài (📁): nút này chỉ **gỡ khỏi danh sách chọn**, không đụng dữ liệu trên ổ đĩa. Hộp xác nhận nói rõ "Chỉ gỡ khỏi menu chọn não, KHÔNG xoá dữ liệu trên ổ đĩa."
@@ -317,7 +317,7 @@ Kết luận thực dụng: tài liệu bạn muốn giữ lâu dài thì chuy�
 - Đặt tên file mô tả rõ ý chính, tránh tên chung chung. Điều này giúp bạn và Javis tìm lại dễ hơn.
 - Muốn đưa một bài viết, ảnh chụp kiến thức hay tài liệu vào cho Javis tiêu hoá, hãy tải lên thư mục nguồn của brain rồi yêu cầu Javis xử lý trong khung trò chuyện.
 - Trên máy cá nhân bạn duyệt được ra cả ổ đĩa, nên hãy nhìn breadcrumb trước khi xoá. Thấy "🏠" không phải tên brain của bạn là đang đứng ngoài brain.
-- Trước khi thao tác hàng loạt, kiểm tra lại đang đứng đúng brain qua ô chọn brain trên thanh trên cùng. Sửa nhầm brain là lỗi hay gặp nhất.
+- Trước khi thao tác hàng loạt, kiểm tra lại đang đứng đúng brain qua ô chọn brain ở đầu menu. Sửa nhầm brain là lỗi hay gặp nhất.
 
 ## Sự cố thường gặp
 

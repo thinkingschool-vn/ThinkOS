@@ -77,23 +77,23 @@ function load({ width = 1440, member = false, name = "", avatar = "", member_wai
   install.hidden = true;
   [bell, theme, install, account].forEach((x) => box.insertBefore(x));
   const body = node("body"); body.classList = classList(classes);
-  const byId = { userMenu: box, phoneTop, moreBtn: node("moreBtn"), sectionHead: node("sectionHead"), homeHead: node("homeHead") };
+  const byId = { userMenu: box, phoneTop, moreBtn: node("moreBtn"), sectionHead: node("sectionHead"), homeHead: node("homeHead"), graphSource: Object.assign(node("select"), { addEventListener() {} }) };
   const mq = { matches: width <= 860, addEventListener: (t, f) => mqOn.push(f) };
   const others = [];   // what another listener of popstate heard
   const h = fakeHistory((state) => {
     const e = { state, now: false, stopImmediatePropagation() { e.now = true; } };
     if (!send(winOn, "popstate", e).now) others.push(state);
   });
-  Object.assign(doc, { body, documentElement: {}, getElementById: (id) => byId[id] || null,
+  Object.assign(doc, { hidden: true, body, documentElement: {}, getElementById: (id) => byId[id] || null,
     querySelector: (s) => ({ ".rail-top": railTop, ".navbar-brain": brain, ".rail": node("rail") }[s] || null),
     querySelectorAll: (s) => (s === "[data-user]" ? [row, pic] : []),
     addEventListener: (t, f) => (docOn[t] = docOn[t] || []).push(f) });
-  const win = { console, setTimeout: h.setTimeout, JSON, Object, Array, String, Math, Date: { now: () => clock.now }, document: doc, innerWidth: width, innerHeight: 900,
+  const win = { console, setTimeout: h.setTimeout, clearTimeout() {}, JSON, Object, Array, String, Math, Date: { now: () => clock.now }, document: doc, innerWidth: width, innerHeight: 900,
     history: h.history, matchMedia: () => mq, localStorage: { getItem: () => null, setItem() {} },
     addEventListener: (t, f) => (winOn[t] = winOn[t] || []).push(f),
     removeEventListener: (t, f) => { winOn[t] = (winOn[t] || []).filter((x) => x !== f); },
     t: say, ic: () => "<svg></svg>", Alpine: { effect: (f) => f(), nextTick: (f) => f() },
-    JavisNapCham: { goi() {} }, JavisAccount: { member: () => member, avatar: () => avatar, username: () => name, ready: Promise.resolve() } };
+    JavisNapCham: { goi() {} }, JavisAccount: { member: () => member, avatar: () => avatar, username: () => name, user: () => "", ready: Promise.resolve() } };
   win.window = win;
   vm.createContext(win);
   for (const f of ["rail-layout.js", "nav-map.js", "ui-kit.js", "app-shell.js"]) vm.runInContext(read("dashboard/" + f), win);

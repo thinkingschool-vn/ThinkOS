@@ -123,7 +123,8 @@ check("index.html: account-mode.js runs right after fetch-gop.js, before every f
 check("console.js: a page a member cannot use shows the owner-only line, by link, voice or saved page", () => {
   assert.ok(/if \(!pageOpen\(id\)\) \{\s+_refusedPage = id;\s+if \(MEMBER_VIEWS\[id\]\) loadMemberPages\(\);[^\n]*\s+id = OWNER_ONLY_PAGE; tab = null;/.test(consoleSrc), "navigateTo, the one door of every page change");
   assert.ok(consoleSrc.includes("if (id === OWNER_ONLY_PAGE || !pageOpen(id)) return renderOwnerOnly(el);"), "renderPage, also on a redraw");
-  assert.ok(consoleSrc.includes('let id = isMember() ? "chat" : "home";'), "a member lands on Chat");
+  // 2027-01-02: the owner opens on Today; which page opens is run for real in tests/js/test_start_page.js.
+  assert.ok(consoleSrc.includes('const firstPage = () => (isMember() ? "chat" : "today");'), "a member lands on Chat");
   assert.ok(consoleSrc.includes('<p data-i18n="\' + k + \'">') && consoleSrc.includes('? "rail.owner_only" : "common.loading"') && /data-i18n="rail\.back_to_chat"/.test(consoleSrc));
   assert.ok(consoleSrc.includes('if (b) b.onclick = () => Alpine.store("nav").go("chat");'), "the way back to Chat");
 });

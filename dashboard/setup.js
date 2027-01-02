@@ -310,6 +310,8 @@
   function finish(security) {
     return run(async () => {
       await save("general", { setup_done: true });
+      // The server has just switched the mascot off: this browser too, before it shows.
+      await fetch("/settings").then((r) => r.json()).then((s) => window.JavisPet.hydrate(s.dashboard.pet)).catch(() => {});
       if (!security) { location.reload(); return; }
       try { localStorage.setItem("javis.account.tab", "security"); } catch (e) {}
       close();

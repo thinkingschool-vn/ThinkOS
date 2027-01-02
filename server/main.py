@@ -11248,8 +11248,13 @@ async def _settings_set(section, data, ai_box):
             if patch.get("setup_provider") in ("openai-oauth", "anthropic-cli", "openrouter", "ollama-local"):
                 cfg["setup_provider"] = patch["setup_provider"]
         if "setup_done" in patch:
+            was_new = bool(cfg.get("setup_step")) and not cfg.get("setup_done")
             cfg["setup_done"] = bool(patch["setup_done"])
             if cfg["setup_done"]:
+                # A new install starts without the mascot (design of 2027-01-01, section 4). Only the wizard's own first
+                # finish counts (it has a step on file): an install in use keeps the mascot, asked or not.
+                if was_new and "pet" not in cfg.setdefault("dashboard", {}):
+                    cfg["dashboard"]["pet"] = {"enabled": False}
                 cfg.pop("setup_step", None)
                 cfg.pop("setup_provider", None)
                 names = cfg.pop("setup_names", {})
@@ -19681,6 +19686,8 @@ async def _ghi_lich_su(gen, *, brain, slug, name, input, source, session_id, run
             t = ev.get("type")
             if t == "start":
                 ev = dict(ev, run_id=rid)
+            elif t == "resume":     # only after the right code: a wrong one leaves the run waiting
+                st.resumed(rid)
             elif t == "step_start":
                 _aslug = str(ev.get("agent_slug") or "")
                 _akey = ""
@@ -31877,6 +31884,8 @@ async def _chat_socket(ws):
                                            "dup": True, "running": bool(_CHAT_RUNTIME.get_job(conv_sid))})
                         continue
                     _user_mid = store.append_message(conv_sid, "user", user_message, client_msg_id=_cmid or None)
+                    # Named now, not once the answer is saved: a turn that fails never gets there.
+                    await asyncio.to_thread(store.auto_title, conv_sid, chat_recall.strip_block(user_message))
                     if _cmid:
                         await send_client({"type": "chat_ack", "session_id": conv_sid, "client_msg_id": _cmid,
                                            "dup": False})
@@ -46424,6 +46433,9 @@ def _attention_view(brain: str) -> dict:
     store = tasks_feature.store
     rows = attention.read(known, "kanban", lambda: store.live_tasks(root, now, agent_jobs.NEEDS_INPUT,
                                                                     agent_jobs.KANBAN_LIMIT), [])
+    size = attention.read(known, "kanban", lambda: store.board_size(root), 0)
+    if size > agent_jobs.KANBAN_LIMIT:
+        known.append({"source": "kanban", "error": f"only {agent_jobs.KANBAN_LIMIT} of {size} jobs were read"})
     board_off = attention.read(known, "kanban", lambda: store.read_board_mode(root) == "off", False)
     sessions = attention.read(known, "chat", get_store, None)
     marks = attention.read(known, "marks", lambda: job_marks.marks(root), None)

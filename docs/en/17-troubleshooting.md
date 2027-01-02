@@ -26,8 +26,8 @@ A great many errors disappear after one of these, so try them before worrying:
 | **Port 7787 is held** and the new build will not come up | Kill the old process FIRST, then start again. Windows: run `stop-javis.bat`, or `taskkill /F /PID <pid>` with the PID holding the port. Docker: `docker compose down` then `docker compose up -d`. |
 | **Hostinger cannot pull the image** | Set the GHCR package to **Public** (GitHub, the repo, Packages, choose `javis-os`, Package settings, Visibility = Public). Then wait for the GitHub Action build to finish (the repo's Actions tab) and Deploy again. |
 | Opening the app shows the **create-admin screen** on a public server | No admin exists yet, so whoever opens the link first can create it. Create the account now (password at least 8 characters), or next time preset the env vars `JAVIS_ADMIN_USER` and `JAVIS_ADMIN_PASSWORD` at deploy time and sign straight in. Once inside, turn on 2FA. |
-| **Claude reports it is not signed in** (Javis cannot answer) | Connect the Claude "brain" once. In the app: open **Models**, on the Claude Code card click **Connect Claude**, open the link, paste the code if the page shows one and click **Confirm code**. Fallback by command: `claude auth login --claudeai` (on Docker, run it in the App terminal), though that kind of sign-in can run out midway. |
-| **The Claude token expires soon / has expired** | The long-lived Claude token lasts a year. Open **Models**, on the Claude Code card click **Get a new token** and sign in to claude.ai once more for another year. |
+| **Claude reports it is not signed in** (Javis cannot answer) | Connect the Claude "brain" once. In the app: open **Settings > AI**, on the Claude Code card click **Connect Claude**, open the link, paste the code if the page shows one and click **Confirm code**. Fallback by command: `claude auth login --claudeai` (on Docker, run it in the App terminal), though that kind of sign-in can run out midway. |
+| **The Claude token expires soon / has expired** | The long-lived Claude token lasts a year. Open **Settings > AI**, on the Claude Code card click **Get a new token** and sign in to claude.ai once more for another year. |
 | **The Files page errors at "Loading..."** | The server has no Files endpoint yet (a 404). **Restart the server** to load the new endpoint, then press **Ctrl+Shift+R**. |
 | Images in old conversations show a grey **Image expired** box | By design: `attachments/` and `inbox/` are a cache, and files over 30 days (or when the 300MB ceiling is passed) are cleared. See "Old images and files disappear" below for how to keep them or turn clearing off. |
 | Voice / microphone will not turn on | Browsers only grant microphone permission over **HTTPS** (or on localhost). Opening `http://<ip>:7787` is always blocked. Use an `https://` URL (Hostinger `*.hstgr.cloud`, Cloudflare Tunnel, or a custom domain with SSL). See [Branding and custom domains](15-branding-and-domains.md). |
@@ -80,7 +80,7 @@ Security details and how to set a password: [Security and accounts](14-security-
 
 When you run the Claude engine, Javis runs Claude Code on a **long-lived token** taken from the Claude Code card: connect once and it lasts a year, survives every restart and update, and is never signed out midway. If Javis does not answer or reports it is not signed in:
 
-1. **In the interface:** open **Models** (the **Connections** group on the left nav rail). On the Claude Code card, the status line reads **○ Not signed in**. Click **Connect Claude**, the app shows a link; open it to sign in to claude.ai; if the page shows a code, paste it into the box and click **Confirm code** (on a machine with a browser there may be no code, and the card finishes by itself in a few seconds). When it finishes, the status changes to **● Connected**. There is a **↻ Check again** button to refresh the status.
+1. **In the interface:** open **Settings > AI**. On the Claude Code card, the status line reads **○ Not signed in**. Click **Connect Claude**, the app shows a link; open it to sign in to claude.ai; if the page shows a code, paste it into the box and click **Confirm code** (on a machine with a browser there may be no code, and the card finishes by itself in a few seconds). When it finishes, the status changes to **● Connected**. There is a **↻ Check again** button to refresh the status.
 2. **A token made elsewhere:** run `claude setup-token` on any machine (on Windows this is how to get a long-lived token, in PowerShell), then on the Claude Code card click **Paste a token**, paste the token (it starts with `sk-ant-oat01-`) and click **Save token**.
 3. **Fallback by command:** run `claude auth login --claudeai` once (on Docker, run it in the **App terminal**), open the link, paste the code. This is the old kind of sign-in, which can run out midway.
 
@@ -94,7 +94,7 @@ A machine still on the old sign-in shows a **Switch to a long-lived token** butt
 
 ## The Files page errors at "Loading..."
 
-If you open **Files** (**Brain** group) and the file list errors instead of appearing, the server is usually running an old build with no Files endpoint (a 404). The interface itself says so: **restart the server** (Windows: `stop-javis.bat` then `start-javis.vbs`) then **reload the page** with Ctrl+Shift+R.
+If you open **Knowledge > Files** and the file list errors instead of appearing, the server is usually running an old build with no Files endpoint (a 404). The interface itself says so: **restart the server** (Windows: `stop-javis.bat` then `start-javis.vbs`) then **reload the page** with Ctrl+Shift+R.
 
 If it reports an expired session (a 401), just reload the page and sign in again. The full Files guide is at [File manager](05-file-manager.md).
 
@@ -131,7 +131,7 @@ The free tiers of API providers (Groq most visibly) tighten **four things in par
 - **Tokens per minute, this turn is too large.** Javis shortens the context itself and resends. If it still does not fit, turn on the **Optimised** level at the top of the Usage page, or ask a shorter question.
 - **Tokens per minute, the window is full.** Earlier turns have not aged out. Javis waits exactly the number of seconds the provider states then resends. Shortening the question does not help.
 - **Requests per minute.** Calls came too thick and fast. Wait a moment then ask again.
-- **A DAILY limit** (tokens or requests). The day's quota is spent. Shortening the question does not help at all. You have to wait for the new day, switch temporarily to another brain on the **Models** page, or upgrade your plan with the provider.
+- **A DAILY limit** (tokens or requests). The day's quota is spent. Shortening the question does not help at all. You have to wait for the new day, switch temporarily to another brain in **Settings > AI**, or upgrade your plan with the provider.
 
 If Javis cannot classify it, it shows the **provider's error message verbatim** rather than guessing. Sending that exact sentence in a bug report makes it far easier to trace.
 
@@ -152,9 +152,9 @@ If all three attempts fail, Javis reports the provider's error verbatim with the
 
 There are several places, depending on what you want to see:
 
-1. **The log of Javis running in the background**: open the **Work** group on the left nav rail, choose **Recurring jobs**, and scroll to **Recent log**. This is where turns of Javis waking to do a job are recorded, filterable per loop. See [Recurring jobs and reminders](08-recurring-jobs.md).
-2. **The self-learning log**: the **Self-learning** page (**Brain** group) has two separate panels, **What Javis taught itself (latest commit)** and **Learning log**. See [Self-learning](22-self-learning.md).
-3. **The Updates page** (**System** group): this is where you see the running version and the feature history per release. There is no separate "Logs" or "Activity log" page any more; the `logs` item on the rail is this page.
+1. **The log of Javis running in the background**: open **Work**, choose **ThinkOS's tasks** then **Recurring**, and scroll to **Recent log**. This is where turns of Javis waking to do a job are recorded, filterable per loop. See [Recurring jobs and reminders](08-recurring-jobs.md).
+2. **The self-learning log**: the **Knowledge > Self-learning** page has two separate panels, **What Javis taught itself (latest commit)** and **Learning log**. See [Self-learning](22-self-learning.md).
+3. **Settings > General**, inner tab **Updates**: this is where you see the running version and the feature history per release. There is no separate "Logs" or "Activity log" page any more.
 4. **The server's technical log** (when you need to dig into an error):
    - Windows running in the background through `start-javis.vbs`: the log is at `server\javis.log`.
    - Docker / VPS: `docker compose logs javis` (add `-f` to follow: `docker compose logs -f`).
@@ -165,11 +165,11 @@ There are several places, depending on what you want to see:
 
 ### Is data lost during an update?
 
-No, if you run Docker. Every note, brain, setting and even the Claude login token lives in a **Docker volume** (`javis-data`, `claude-auth`), separate from the image. When you update (clicking **⬆ Update now** on the **Updates** page, a Redeploy on Hostinger, or `./update.sh` on a VPS), the image is replaced but the volumes stay, so data is **not** lost. On a native install the data is in the repo's `brains/` folder, which `git pull` does not delete either.
+No, if you run Docker. Every note, brain, setting and even the Claude login token lives in a **Docker volume** (`javis-data`, `claude-auth`), separate from the image. When you update (clicking **⬆ Update now** in **Settings > General**, tab **Updates**, a Redeploy on Hostinger, or `./update.sh` on a VPS), the image is replaced but the volumes stay, so data is **not** lost. On a native install the data is in the repo's `brains/` folder, which `git pull` does not delete either.
 
 ### How does in-app updating work?
 
-Open **System → Settings → Updates**; the **Javis OS** card shows the running version and checks GitHub for a newer one. If there is one, the status line reads **🆕 New version available** with a **What's new** panel, and the **⬆ Update now** button appears when the environment supports it. Click it, confirm, and the app runs through the 6 steps shown on the progress bar (Back up and stop the server, Download code, Install libraries, Restart, Health check, Done) then reloads the page. If the new build is broken, Javis **rolls back by itself** and reports **↩ The new build failed, rolled back**. Below the card is the update-log timeline of released versions.
+Open **Settings > General**, inner tab **Updates**; the **Javis OS** card shows the running version and checks GitHub for a newer one. If there is one, the status line reads **🆕 New version available** with a **What's new** panel, and the **⬆ Update now** button appears when the environment supports it. Click it, confirm, and the app runs through the 6 steps shown on the progress bar (Back up and stop the server, Download code, Install libraries, Restart, Health check, Done) then reloads the page. If the new build is broken, Javis **rolls back by itself** and reports **↩ The new build failed, rolled back**. Below the card is the update-log timeline of released versions.
 
 Before it changes anything, an install that runs directly on your machine **backs up your data** (settings, accounts, chats, reminders, loop state) to the `backup/` folder inside the data folder, `server/backup/` by default, and keeps the last 3 copies. If the backup fails, for example because the disk is full, nothing is updated and the reason is shown. Press **Update** again then to choose an update without a backup, or run `python server/updater.py --no-backup`. A backup holds your accounts and access keys, so do not send it to anyone.
 
@@ -233,4 +233,4 @@ Browsers require **HTTPS** before granting microphone permission (localhost asid
 1. Collect the server log (see "Where to see the logs" above) to find the specific error.
 2. Try in order: restart the server, then Ctrl+Shift+R.
 3. Check that the environment variables in `.env` are set correctly, see [.env configuration](16-env-configuration.md).
-4. Check that the "brain" is still signed in (on **Models**, the card of the engine you use must read **● Connected**).
+4. Check that the "brain" is still signed in (in **Settings > AI**, the card of the engine you use must read **● Connected**).

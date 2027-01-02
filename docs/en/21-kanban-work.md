@@ -29,9 +29,11 @@ Do not confuse three similarly named things:
 
 ## Where to open it in Javis
 
-On the left navigation rail, open the **Work** group then click **Work**. The page title is **Work (Kanban)** with the subtitle "The AI specifies, dispatches and runs background tasks".
+In the menu, click **Work**. The page opens on **ThinkOS's tasks**, the work given to the AI. Click **My tasks** to see your own.
 
-The board is bound to the **brain selected** at the top of the dashboard. Switching brains switches the board, one queue per brain.
+Work that waits for you to approve or answer also shows on the **Today** page, under **Needs you**. Press the button right there, with no need to open the Work page. The number next to Today in the menu says how many things still wait. Work itself carries no number.
+
+The board is bound to the **brain selected** at the top of the menu. Switching brains switches the board, one queue per brain.
 
 Right under the title is a dot and a line about the dispatcher:
 
@@ -218,7 +220,7 @@ Who receives it and where:
 
 ### Which jobs ring the bell (since 0.52.7)
 
-The **Notifications** bell in the top bar only shows a red dot (and only sends a push notification outside the browser) for work that **needs your hands**:
+**Notifications** is in the menu under your name. Your picture only shows a red dot (and only sends a push notification outside the browser) for work that **needs your hands**:
 
 | The job ends as | Result in the chat box | Into the inbox | Red dot + push |
 |---|---|---|---|
@@ -357,7 +359,7 @@ Work handed over in web chat must carry the chat session id for the result to re
 That is an empty promise and has been banned since 0.9.289: a Javis answer turn ends the moment it stops speaking, with no mechanism to wake it up to summarise. Background work only pushes its **raw** result back into the chat box. For a summary, hand over one more job dedicated to summarising (with `deps` pointing at the earlier jobs), or send another message once the results are in.
 
 **The board is empty although there was work yesterday.**
-Three possibilities, in order of likelihood: you are standing in **another brain** (switch brains at the top of the dashboard), the work finished over 3 days ago and was archived, or someone called a cleanup endpoint.
+Three possibilities, in order of likelihood: you are standing in **another brain** (switch brains at the top of the menu), the work finished over 3 days ago and was archived, or someone called a cleanup endpoint.
 
 **Background work eats your whole quota.**
 Each job is a real AI session. Lower the parallel worker count with `JAVIS_KANBAN_MAX_WORKERS=1`, or set the mode to **Off** when you do not need it. Watch the consumption on the [Usage](23-usage-and-cost.md) page, which separates "Javis running by itself" from "You typing".

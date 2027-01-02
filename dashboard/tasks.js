@@ -2238,8 +2238,10 @@
     var tab = "ai";   // 0.428.0: the page always opens on Javis's tasks; each tab still remembers its list
     S = { root: el, tab: tab, view: lsGet("view." + tab, "today"), q: "", sel: null, layer: null, sheet: null, form: null, hidden: {}, showDone: false,
       hmsgHide: lsGet("hmsgx", "") === isoOf(new Date()), pmsgHide: lsGet("pmsgx", "") === isoOf(new Date()), moreWho: lsGet("moreWho", "") === "1", moreProj: lsGet("moreProj", "") === "1", phone: { screen: "home" }, agents: null, ai: null, me: null, my: null, subOpen: {} };
-    var legacy = lsGet("view", "");   // the old Scheduled link sets "rep" for the Javis tab
-    if (legacy) { try { localStorage.removeItem(LS + "view"); } catch (e2) { /* ignore */ } if (legacy === "rep") { S.tab = "ai"; S.view = "rep"; } }
+    // Open on this list, once: "rep" from the old Scheduled link, "done" from "See all" on Today. Not the remembered list.
+    var once = lsGet("view", "");
+    if (once) { try { localStorage.removeItem(LS + "view"); } catch (e2) { /* ignore */ } }
+    if (once === "rep" || once === "done") { S.view = once; S.phone = { screen: "list", list: once }; }
     el.classList.add("nv-root");
     el.innerHTML = '<div class="nv-desk"><nav class="nv-side" aria-label="' + esc(tw("nv.title")) + '"></nav><section class="nv-main"><div class="nv-top"></div>'
       + '<div class="nv-search">' + ic("search") + '<input type="search" id="nvQ" autocomplete="off" placeholder="' + esc(tw("nv.search_ph")) + '" aria-label="' + esc(tw("nv.search_ph")) + '"></div>'

@@ -20,7 +20,7 @@ Javis xử lý việc này theo 7 lớp:
 
 ## Mở ở đâu trong Javis
 
-Mọi thao tác tài khoản nằm ở mục **Tài khoản** trong nhóm **Hệ thống** trên thanh nav bên trái. Trang **Cài đặt** có một khối rút gọn làm được ba việc hay dùng nhất (đổi mật khẩu, đăng xuất, tắt đăng nhập) cùng một dòng trạng thái xác thực 2 lớp; bật 2 lớp và xem lịch sử đăng nhập ở tab **Bảo mật** của trang **Tài khoản**. Token API cho CLI và script nằm ở trang **Webhook & API** (nhóm **Việc**), tab **Token API**.
+Mọi thao tác tài khoản nằm ở **Cài đặt > Tài khoản**. Trang **Cài đặt** có một khối rút gọn làm được ba việc hay dùng nhất (đổi mật khẩu, đăng xuất, tắt đăng nhập) cùng một dòng trạng thái xác thực 2 lớp; bật 2 lớp và xem lịch sử đăng nhập ở tab **Bảo mật** của trang **Tài khoản**. Token API cho CLI và script nằm ở **Cài đặt > Nâng cao > Webhook & API**, tab **Token API**.
 
 Trang **Tài khoản** có 2 tab.
 
@@ -79,7 +79,7 @@ Dù dùng cách nào, sau lần đăng nhập đầu hãy **bật xác thực 2 
 
 Nếu bạn chạy Javis ở nhà mà muốn khoá lại trước khi đưa lên VPS:
 
-1. Vào **Tài khoản** trên thanh nav trái.
+1. Vào **Cài đặt > Tài khoản**.
 2. Ở khối **Tài khoản đăng nhập**, nhập **Tài khoản** (để trống sẽ dùng `admin`).
 3. Nhập **Mật khẩu**.
 4. Bấm **Đặt mật khẩu**.
@@ -91,7 +91,7 @@ Mật khẩu tối thiểu **8 ký tự**, và giao diện chặn đúng ở con
 
 Khi đã có mật khẩu, khối **Tài khoản đăng nhập** hiện dòng "🔒 Đã đặt mật khẩu · tài khoản: <tên của bạn>", thêm ô **Mật khẩu hiện tại**, và nút chuyển nhãn thành **Đổi mật khẩu**.
 
-1. Vào **Tài khoản** trên thanh nav trái (hoặc khối **Tài khoản đăng nhập** trong trang **Cài đặt**, hai chỗ làm được như nhau).
+1. Vào **Cài đặt > Tài khoản** (hoặc khối **Tài khoản đăng nhập** trong trang **Cài đặt**, hai chỗ làm được như nhau).
 2. Nhập **Mật khẩu hiện tại**. Bắt buộc, kể cả khi bạn đang đăng nhập sẵn: một máy mở dashboard bỏ đó không được phép đổi mật khẩu rồi khoá chính chủ ra ngoài.
 3. Nhập **Mật khẩu mới** (từ 8 ký tự). Muốn đổi mỗi tên đăng nhập thì để trống ô này và chỉ sửa ô **Tài khoản**.
 4. Bấm **Đổi mật khẩu**.
@@ -143,7 +143,7 @@ Lưu ý: nếu server vẫn đang chạy public (hoặc bạn đặt `JAVIS_REQU
 
 1. Vào **Tài khoản**.
 2. Ở khối **Workspace**, sửa **Tên workspace**.
-3. Bấm **Lưu**. Tên mới hiển thị ngay trên đầu dashboard.
+3. Bấm **Lưu**. Tên mới hiện ngay.
 
 ## Nhật ký bảo mật và báo động
 
@@ -230,7 +230,7 @@ Lớp này chỉ bắt bot TỰ KHAI tên. Bot giả làm Chrome thì vẫn ch�
 
 ## Token API - cửa cho CLI và script
 
-Cookie đăng nhập chỉ hợp với trình duyệt. Khi bạn muốn [Javis CLI](24-cli-terminal.md) hay một script gọi được Javis, cần một credential khác: **token API**, tạo ở **Webhook & API > Token API (cho CLI)** (nhóm Kết nối, cùng trang với webhook: cả hai đều là cửa để chương trình khác gọi vào Javis).
+Cookie đăng nhập chỉ hợp với trình duyệt. Khi bạn muốn [Javis CLI](24-cli-terminal.md) hay một script gọi được Javis, cần một credential khác: **token API**, tạo ở **Webhook & API > Token API (cho CLI)** (trong Cài đặt > Nâng cao, cùng trang với webhook: cả hai đều là cửa để chương trình khác gọi vào Javis).
 
 Điểm quan trọng nhất: **không có token nào sẵn**. Chưa tự tay bấm tạo thì không token nào tồn tại, và không cửa nào vào ngoài trình duyệt. Mở thêm một cổng ra Internet phải là một hành động có ý thức.
 
@@ -341,7 +341,7 @@ Bạn đang gọi API Javis từ một trang khác (script, tiện ích, iframe 
 Trên Windows và Mac, thư mục cài Javis có sẵn **`reset-auth.bat`** (Windows) và **`reset-auth.command`** (Mac). Bấm đúp là mật khẩu cũ bị xoá; mở lại Javis rồi vào Tài khoản đặt mật khẩu mới. Đang đăng nhập sẵn thì vào **Tài khoản**, bấm **Quên mật khẩu hiện tại?** để Javis mở đúng thư mục. Nếu không dùng được script: sửa/xoá phần `auth` trong `settings.json` ở thư mục state (Docker: `/data/state`) rồi khởi động lại; hoặc đặt lại admin bằng `JAVIS_ADMIN_PASSWORD` sau khi đã xoá phần `auth` cũ. Xoá tay mà không đặt `JAVIS_ADMIN_PASSWORD` thì chỉ tạo được tài khoản mới từ trình duyệt trên chính máy chạy Javis (xem mục C).
 
 **Đổi máy/khôi phục backup xong thì mọi API key trống trơn.**
-Bạn chép `settings.json` mà không chép `.secret_key` đi cùng. Không có cách khôi phục: nhập lại key ở trang Models, Kênh và Cài đặt. Lần sau nhớ mang cả hai tệp.
+Bạn chép `settings.json` mà không chép `.secret_key` đi cùng. Không có cách khôi phục: nhập lại key ở **Cài đặt > AI**, Kênh và Cài đặt. Lần sau nhớ mang cả hai tệp.
 
 **Tắt đăng nhập rồi mà vẫn bị hỏi tài khoản.**
 Vì server vẫn đang public (hoặc `JAVIS_REQUIRE_LOGIN=1`). Ở chế độ này Javis không cho tắt đăng nhập hoàn toàn, mà bắt tạo lại tài khoản. Muốn dùng không mật khẩu thì phải chạy server nghe thuần localhost.

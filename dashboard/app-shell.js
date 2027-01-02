@@ -24,12 +24,12 @@
   // The words of a section or a tab: its dictionary key, or the plugin's own label when the key has no translation.
   function word(x) {
     var s = x.labelKey ? window.t(x.labelKey) : "";
-    return s && s !== x.labelKey ? s : x.label || s;
+    return s && s !== x.labelKey ? s : x.label || "";
   }
   function pageWord(id, part) { return word({ labelKey: "page." + id + "." + part }); }
   function byId(list, id) { return list.filter(function (x) { return x.id === id; })[0]; }
 
-  function sections() { return host ? M.build(Object.assign({ hasToday: false }, host.env())) : []; }
+  function sections() { return host ? M.build(Object.assign({ hasToday: true }, host.env())) : []; }
   // The same sections as the menu template draws them.
   function menu() {
     return sections().map(function (s) { return Object.assign({}, s, { label: word(s), svg: window.ic(s.icon) }); });
@@ -210,10 +210,18 @@
   }
   window.addEventListener("popstate", function (e) {
     // Our own step back is not news: a page that has just opened may have a layer of its own on top by now.
-    if (skipPops) { skipPops--; e.stopImmediatePropagation(); return; }
-    var n = (e.state && e.state.jvm) || 0;
-    while (backs.length > n) backs.pop()();
+    if (skipPops) { skipPops--; e.stopImmediatePropagation(); }
+    else {
+      var n = (e.state && e.state.jvm) || 0;
+      while (backs.length > n) backs.pop()();
+    }
+    if (!layered()) afters.splice(0).forEach(function (fn) { fn(); });
   });
+  // For a change to the history entry of the page itself: runs `fn` once no layer's entry is on top of it, ours or one of
+  // the Inbox (jvi), the model panel (jvmp), the file editor (jvfe), the picture viewer (jvlb) or the picture cropper.
+  var afters = [];
+  function layered() { return backs.length + owed + skipPops > 0 || /"(jv\w+|aacrop)":/.test(JSON.stringify(window.history.state) || ""); }
+  function afterBack(fn) { if (layered()) afters.push(fn); else fn(); }
 
   function phoneItems(list) {
     var all = list.length <= PHONE_BAR.length;
@@ -375,8 +383,63 @@
   placeTop();
   if (window.JavisAccount && window.JavisAccount.ready) window.JavisAccount.ready.then(drawUser);   // its name arrives with the answer
 
+  // ---- how much waits for the owner: the number at Today in the menu ----
+  // The count of GET /attention for the brain in use. The Today page reads that list itself and hands over what it shows
+  // (set), so the list is not asked for twice and the two numbers are one. On every other page it is asked for once a
+  // minute and when something changed. A count that is not known is null and draws no number; a member never asks.
+  // News in a burst is answered by one request, and by no more than one in NEWS_MS; a decision at once.
+  var WAIT_MS = 60000, BURST_MS = 800, NEWS_MS = 5000;
+  var wait = { answer: null, brain: "", asked: 0, askedAt: 0, timer: null, due: 0 };
+
+  function held(brain) { return wait.brain === brain ? wait.answer : null; }
+  function count() {
+    var a = held(window.currentBrainPath());
+    return a && (a.count || !(a.errors || []).length) ? a.count : null;
+  }
+  function setWait(answer, brain) {
+    wait.asked++;   // a request still on its way is older than this
+    wait.answer = answer || null;
+    wait.brain = brain === undefined ? window.currentBrainPath() : brain;
+    var n = count(), was = host.nav.waits, partial = n !== null && (wait.answer.errors || []).length > 0;
+    if (n === null ? was : !was || was.n !== n || was.partial !== partial) host.nav.waits = n === null ? null : { n: n, partial: partial };
+  }
+  // A later event never puts off what is due sooner.
+  function askIn(ms) {
+    var due = Date.now() + ms;
+    if (wait.timer && wait.due <= due) return;
+    clearTimeout(wait.timer);
+    wait.timer = setTimeout(ask, ms);
+    wait.due = due;
+  }
+  function ask() {
+    clearTimeout(wait.timer);
+    wait.timer = null;
+    var A = window.JavisAccount;
+    if (document.hidden || A.member()) return;   // hidden: asked again when it is looked at
+    askIn(WAIT_MS);
+    if (!A.user() || host.nav.active === "today") return;
+    wait.askedAt = Date.now();
+    var mine = ++wait.asked, brain = window.currentBrainPath();
+    fetch("/attention?brain=" + encodeURIComponent(brain), { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
+      .then(function (j) { if (mine === wait.asked) setWait(j && j.ok ? j : null, brain); });
+  }
+  function watchWaiting() {
+    window.addEventListener("javis:agent-jobs-changed", function () { askIn(0); });
+    ["javis:team-event", "javis:resonance-agents-changed", "javis:sessions-changed"].forEach(function (name) {
+      window.addEventListener(name, function (e) {
+        var d = e.detail || {};
+        if (d.reason !== "open" && d.type !== "team_typing" && d.type !== "team_read") askIn(Math.max(BURST_MS, wait.askedAt + NEWS_MS - Date.now()));
+      });
+    });
+    document.addEventListener("visibilitychange", ask);
+    document.getElementById("graphSource").addEventListener("change", function () { setWait(null); ask(); });
+    window.JavisAccount.ready.then(ask);
+  }
+
   function connect(h) {
     host = h;
+    watchWaiting();
     if (isMac()) document.getElementById("goToKey").textContent = "Cmd K";
     window.Alpine.effect(relocate);
   }
@@ -384,6 +447,7 @@
   window.JavisShell = { connect: connect, sections: sections, menu: menu, word: word, lit: lit, landing: landing, savedKind: savedKind,
     tabUnread: tabUnread, openTab: openTab, openSection: openSection, setAction: setAction, mainButton: mainButton,
     canOpen: function (id) { return !!host && host.env().canOpen(id); },
-    relocate: relocate, renderAdvanced: renderAdvanced, phoneItems: phoneItems, closeMore: closeMore, backCloses: backCloses,
+    relocate: relocate, renderAdvanced: renderAdvanced, phoneItems: phoneItems, closeMore: closeMore, backCloses: backCloses, afterBack: afterBack,
     openUserMenu: openUserMenu, closeUserMenu: closeUserMenu, setUnread: setUnread, focusUser: focusUser, menuOpen: menuOpen };
+  window.JavisAttention = { set: setWait, held: held };   // today.js
 })();

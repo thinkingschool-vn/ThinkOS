@@ -357,7 +357,7 @@
     var block = document.getElementById("resonanceBlock");
     var host = document.getElementById("resonanceAgents");
     if (!block || !host) return;
-    var busy = false;
+    var busy = false, draw = function () {};
     function sync() {
       if (busy) return;
       busy = true;
@@ -365,7 +365,10 @@
       getJson("/resonance/agents?brain=" + b).then(function (res) {
         var data = res.j || {};
         var p = data.unassigned ? getJson("/resonance/goals?brain=" + b + "&unassigned=1") : Promise.resolve({ j: { goals: [] } });
-        return p.then(function (gr) { host.innerHTML = settingsHtml(data, (gr.j && gr.j.goals) || []); });
+        return p.then(function (gr) {
+          draw = function () { host.innerHTML = settingsHtml(data, (gr.j && gr.j.goals) || []); };
+          draw();
+        });
       }).catch(function () {}).then(function () { busy = false; });
     }
     host.addEventListener("click", function (ev) {
@@ -400,6 +403,7 @@
     block.addEventListener("focusin", function (ev) { if (!host.contains(ev.target)) sync(); });
     // Trợ lý vừa được bật, tắt ở tab này hay tab khác (gói WS resonance_agents): tóm tắt đổi theo.
     window.addEventListener("javis:resonance-agents-changed", sync);
+    window.addEventListener("javis:i18n", function () { draw(); });   // it is filled at start-up, often before the words are in
     sync();
   }
 

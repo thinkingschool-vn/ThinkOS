@@ -30,7 +30,7 @@ Underneath, each connection is an MCP (Model Context Protocol) pipe joining Javi
 ## Where to find it in Javis
 
 1. Open the dashboard (port `7787` by default).
-2. In the left sidebar, open the **Connections** group and click **Apps** (the four-squares icon, subtitled "Data sources & tools").
+2. In the menu, open **Settings** and choose the **Apps** tab.
 3. The page has 3 areas:
    - **◆ Connected** - the accounts you have wired, with a "Only use Javis connections (ignore the machine's own)" checkbox.
    - **◆ Available connections** - services present on the machine, ready to take an account, with a "Find a service…" box and filter buttons: **All**, App store, Sales, Messaging, Marketing, Office, Ads, Social, Creative. The six Google services collapse into ONE **Google** card reading "6 services"; click **Pick a service** on that card to see the sub-list.
@@ -70,7 +70,7 @@ Requires Node.js 20+ on the machine running Javis (download from nodejs.org, ins
 
 1. In the store, click **Connect** on the **Zalo Agent MCP** card.
 2. Read the risk warning: this is an UNOFFICIAL tool, and the Zalo account can be limited or locked, so a secondary account is recommended. Click "I understand the risk, show the QR code".
-3. Open Zalo on your phone > the QR icon in the top corner > scan the code on the Javis screen.
+3. Open Zalo on your phone > the QR icon in the top corner > scan the code on the ThinkOS screen.
 4. Once scanned, the account appears. Add another Zalo number with **+ Add account**; accounts run isolated and do not interfere.
 
 Zalo defaults to Full power so the send-message tool is usable. You can lower it to Draft or
@@ -214,7 +214,7 @@ When coding or connecting a service needs a key (an API key, a token, a password
 - **Javis fills in the connection.** For a key of a service with an API or an MCP server, Javis works out how that service takes its key and makes the connection on this page. Replace the key and the connection uses the new one; delete it and the connection is switched off.
 - **The AI only knows the name.** Keys are encrypted when saved and shown nowhere again. When a command needs one, Javis hands it straight to that command and hides it in the output before the AI reads it.
 - **Only the owner's own typed chats can use a key**, and running a command with one needs Full access. Chatbots answering customers, other accounts, teams, workflows, voice calls, API tokens, outside AIs and background work are refused. After a long command ends, Javis goes on by itself only with the keys your own message already used in that chat.
-- **A connection made from a private key** works in the owner's chats and background work, except a workflow started from the Studio page. A chatbot that answers customers neither sees it nor can call it, not even at Full access.
+- **A connection made from a private key** works in the owner's chats and background work, except a workflow started from **AI team > Workflows**. A chatbot that answers customers neither sees it nor can call it, not even at Full access.
 - **Which AI engines:** Claude, ChatGPT (Codex), models on an API key, and a current Antigravity. Grok Build and an older Antigravity cannot use keys yet, because Javis cannot be sure which chat a call comes from.
 - **Know the limit.** A command that was given a key can still write it to a file or send it somewhere, so create keys with just enough rights. Private keys do not work for code that runs on a cloud (Claude cloud, Codex cloud) yet.
 - **From Telegram or another channel** no box can open: Javis tells you to add the key on the Private keys card and write again.
@@ -235,7 +235,7 @@ Tick this box under Connected if you want Javis to use ONLY the connections decl
 
 ## Reading the numbers
 
-Unchanged from before: ask directly in chat ("how much did we sell today, compared with yesterday?"), Javis calls the right source and answers with the formula of numbers + comparison with the previous period + cause + recommendation, and pushes 3 to 6 metrics into the metrics panel in the left column of the Javis screen. Closed periods are cached in the brain's `05 - Data Cache/`. With several shops, name the shop; without a name Javis uses the default account.
+Unchanged from before: ask directly in chat ("how much did we sell today, compared with yesterday?"), Javis calls the right source and answers with the formula of numbers + comparison with the previous period + cause + recommendation, and pushes 3 to 6 metrics into the metrics panel in the left column of the Neurons page. Closed periods are cached in the brain's `05 - Data Cache/`. With several shops, name the shop; without a name Javis uses the default account.
 
 ## Tips
 

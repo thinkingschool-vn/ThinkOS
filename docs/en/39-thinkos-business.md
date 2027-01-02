@@ -19,9 +19,9 @@ It is a plugin that comes with ThinkOS and is **off by default**. As long as you
 
 ## 1. Turn it on
 
-1. Open **Capabilities > Plugins**, choose **Off** and press **ThinkOS Business**.
+1. Open **AI team > Plugins**, choose **Off** and press **ThinkOS Business**.
 2. Turn the switch on.
-3. The **System** menu now has **Staff**. Only the owner and managers see it.
+3. **Settings** now has a **Staff** tab, right after General. Only the owner and managers see it.
 
 ## 2. Choose the company brain
 
@@ -33,7 +33,7 @@ Nobody can be invited before there is a company brain. To change it later, use t
 
 The people you invite can use no AI until you give them one. An API key is the best way:
 
-1. On the **Models** page, choose a provider, give the key a name and paste the key. Others see the name only, never the key.
+1. In **Settings > AI**, choose a provider, give the key a name and paste the key. Others see the name only, never the key.
 2. Open the card of that provider and **press its model box once**, so that ThinkOS loads the list of models. Otherwise you see only a few built-in models when you give rights.
 
 ## 4. Make a team and give rights
@@ -87,7 +87,7 @@ What to know about this number:
 
 ## 7. Personal plans (Claude, ChatGPT, Grok)
 
-**The better way:** everybody signs in with a plan of their own. They open the **Models** page, choose the card, press **Add an account** and then **Get a sign-in link**. Only they use that plan. The machine that runs ThinkOS must have that vendor's program installed. If you start a sign-in on the same card at that moment, theirs is cancelled and they do it again later.
+**The better way:** everybody signs in with a plan of their own. They open **Settings > AI**, choose the card, press **Add an account** and then **Get a sign-in link**. Only they use that plan. The machine that runs ThinkOS must have that vendor's program installed. If you start a sign-in on the same card at that moment, theirs is cancelled and they do it again later.
 
 **Sharing your plan with others** is possible in the rights, but you have to tick "I understand and share it anyway". Several people sharing one personal plan is outside the provider's ordinary use, and **the account may be locked**.
 
@@ -95,7 +95,7 @@ What to know about this number:
 
 Granting a Claude model by the name of its family, such as `opus`, gives the newest model of that family. A newer one may cost more.
 
-On your own Models page a tag on each account says who can use it: **Only you**, **3 people can use it**, or whose own it is.
+In your own **Settings > AI** a tag on each account says who can use it: **Only you**, **3 people can use it**, or whose own it is.
 
 ## 8. What a manager does
 
@@ -131,7 +131,7 @@ Reminders and loops come to you turned off, in the brain they were in. To turn o
 
 ## 12. Turn ThinkOS Business off
 
-In **Capabilities > Plugins**, turn the switch off. ThinkOS asks first and says how many accounts will not be able to sign in. Everybody but you is stopped. Their accounts, rights, chats and brains stay: turn it on and they can sign in and chat again.
+In **AI team > Plugins**, turn the switch off. ThinkOS asks first and says how many accounts will not be able to sign in. Everybody but you is stopped. Their accounts, rights, chats and brains stay: turn it on and they can sign in and chat again.
 
 **Reminders and loops are different:** those that come due while it is off are paused. Once it is on again, each person has to open their Tasks page and turn them on.
 
@@ -156,7 +156,7 @@ Right after the server was restarted, this question may not appear.
 |---|---|
 | A person reads "You may not use this AI model yet" | Give them or their team an AI account and at least one model |
 | A person reads "You have used up today's limit" | Raise their limit, or wait until midnight |
-| A model you want to give is missing | On the Models page open that card and press its model box, then come back to the rights |
+| A model you want to give is missing | In **Settings > AI** open that card and press its model box, then come back to the rights |
 | Somebody on another machine cannot open the invite link | Open ThinkOS at its domain and make a new link |
-| A person reads "ThinkOS is paused for your account", "This account is paused" or "This account cannot chat right now" | ThinkOS Business is off, or their account is locked. If it is off, turn it on in Capabilities > Plugins. A page they have open goes on by itself within a minute |
+| A person reads "ThinkOS is paused for your account", "This account is paused" or "This account cannot chat right now" | ThinkOS Business is off, or their account is locked. If it is off, turn it on in AI team > Plugins. A page they have open goes on by itself within a minute |
 | The Staff page says the file of staff and rights is damaged | Nobody but you can come in until it is repaired. Restore `.business_people.json` from one of the saved copies next to it, then press **Try again** |

@@ -2,7 +2,7 @@
 
 ***Tiếng Việt** · [English](en/21-kanban-work.md)*
 
-Trang **Việc** là chỗ bạn giao một mục tiêu ("goal") rồi để Javis tự làm ở nền, không cần bạn ngồi canh khung chat. Bạn viết một câu mô tả việc cần xong, AI tự chuẩn hoá thành đặc tả, tự chọn loại worker, tự nhận việc và chạy; xong thì bắn kết quả về Telegram cho đúng người đã giao.
+Trang **Công việc** là chỗ bạn giao một mục tiêu ("goal") rồi để Javis tự làm ở nền, không cần bạn ngồi canh khung chat. Bạn viết một câu mô tả việc cần xong, AI tự chuẩn hoá thành đặc tả, tự chọn loại worker, tự nhận việc và chạy; xong thì bắn kết quả về Telegram cho đúng người đã giao.
 
 Điểm dễ hiểu nhầm nhất: đây **không phải bảng Trello kéo thả**. Bạn không kéo thẻ, không bấm chạy từng thẻ. Màn hình này để **quan sát hàng đợi và xử lý ngoại lệ**, phần chạy do dispatcher lo.
 
@@ -10,7 +10,7 @@ Trang **Việc** là chỗ bạn giao một mục tiêu ("goal") rồi để Jav
 
 Javis coi hàng đợi việc như một runtime cho AI. Một việc đi qua vòng đời sau:
 
-1. **Bạn giao goal** (từ trang Việc, hoặc nói trong chat, hoặc do trang Tự học đề xuất).
+1. **Bạn giao goal** (từ trang **Công việc**, hoặc nói trong chat, hoặc do trang Tự học đề xuất).
 2. **AI đặc tả (triage)**: một lượt chạy ngắn của model nền đọc goal thô rồi trả về JSON gồm intent rõ ràng, một **capability** (`files`, `research`, `mcp-read`, `code`, `external-write`, `image`), một **execution_mode** (`suggest`, `auto`, `full`) và danh sách **điều kiện hoàn thành**. Bước này không thực thi gì cả.
 3. **Vào hàng đợi**: task chuyển sang trạng thái sẵn sàng, chờ tới lượt.
 4. **Dispatcher claim task**: mỗi task được đúng một worker giữ (khoá bằng transaction trong SQLite), có thời hạn giữ 90 giây và nhịp báo sống 20 giây một lần.
@@ -30,9 +30,11 @@ Worker dùng chung **engine nền** với các tính năng chạy ngầm khác, 
 
 ## Mở ở đâu trong Javis
 
-Ở thanh điều hướng bên trái, mở nhóm **Làm việc** rồi bấm mục **Việc**. Tiêu đề trang là **Việc (Kanban)** với dòng phụ "AI tự đặc tả, điều phối và chạy task nền".
+Trên menu, bấm **Công việc**. Trang mở ở **Việc của ThinkOS**, là việc giao cho AI. Bấm **Việc của tôi** để xem việc của chính bạn.
 
-Bảng gắn với **brain đang chọn** ở đầu dashboard. Đổi brain là đổi luôn bảng việc, mỗi brain một hàng đợi riêng.
+Việc nào chờ bạn duyệt hay trả lời thì cũng hiện ở trang **Hôm nay**, phần **Cần bạn**. Bạn bấm nút ngay ở đó, không cần mở trang Công việc. Số cạnh chữ Hôm nay trên menu cho biết còn mấy việc đang chờ. Mục Công việc không có số.
+
+Bảng gắn với **brain đang chọn** ở đầu menu. Đổi brain là đổi luôn bảng việc, mỗi brain một hàng đợi riêng.
 
 Ngay dưới tiêu đề có một chấm tròn và dòng chữ về dispatcher:
 
@@ -128,7 +130,7 @@ Gặp một chỗ chỉ bạn mới biết (gửi cho khách nào, giá đã g�
 Có ba chỗ để trả lời, chỗ nào cũng như nhau:
 
 - Gõ vào ô ngay dưới câu hỏi trong khung chat web rồi bấm **Gửi**.
-- Gõ vào ô trả lời trên thẻ việc ở trang Việc rồi bấm **Gửi trả lời**.
+- Gõ vào ô trả lời trên thẻ việc ở trang **Công việc** rồi bấm **Gửi trả lời**.
 - Nhắn bình thường trong chat (Telegram, Zalo cũng được), nói rõ là trả lời việc nào. Javis tự chuyển câu trả lời vào đúng việc.
 
 Trả lời xong, việc tự quay lại hàng đợi và chạy tiếp. Lần chạy sau đọc được câu hỏi, câu trả lời của bạn và phần lần trước đã làm xong, nên không làm lại từ đầu và không hỏi lại điều đã hỏi. Hỏi rồi trả lời **không** tính thêm lượt thử. Một việc hỏi nhiều lần thì ngăn chi tiết có mục **Hỏi đáp với bạn** ghi lại đủ từng lượt.
@@ -230,7 +232,7 @@ Ai nhận tin, nhận ở đâu:
 
 ### Việc nào làm chuông kêu (từ 0.52.7)
 
-Chuông **Thông báo** trên thanh trên chỉ nổi chấm đỏ (và chỉ đẩy thông báo ra ngoài trình duyệt) cho việc **cần bạn ra tay**:
+Mục **Thông báo** nằm trong menu ở tên bạn. Ảnh của bạn chỉ nổi chấm đỏ (và chỉ đẩy thông báo ra ngoài trình duyệt) cho việc **cần bạn ra tay**:
 
 | Việc kết thúc ở | Kết quả về khung chat | Vào hòm thư | Chấm đỏ + thông báo đẩy |
 |---|---|---|---|
@@ -369,7 +371,7 @@ Việc giao trong chat web phải mang theo mã phiên chat thì kết quả m�
 Đó là lời hứa suông và đã bị cấm từ 0.9.289: lượt trả lời của Javis kết thúc ngay khi nó nói xong, không có cơ chế nào đánh thức nó dậy để tổng hợp. Việc nền chỉ tự đẩy kết quả **thô** về khung chat. Muốn có bản tổng hợp, giao thêm một việc chuyên đi tổng hợp (dùng `deps` trỏ vào các việc trước), hoặc nhắn lại một câu sau khi kết quả đã về.
 
 **Bảng trống trơn dù hôm qua còn việc.**
-Ba khả năng, theo thứ tự hay gặp: bạn đang đứng ở **brain khác** (đổi brain ở đầu dashboard), việc đã kết thúc quá 3 ngày nên tự lưu trữ, hoặc ai đó đã gọi endpoint dọn bảng.
+Ba khả năng, theo thứ tự hay gặp: bạn đang đứng ở **brain khác** (đổi brain ở đầu menu), việc đã kết thúc quá 3 ngày nên tự lưu trữ, hoặc ai đó đã gọi endpoint dọn bảng.
 
 **Việc nền chiếm hết hạn mức của bạn.**
 Mỗi việc là một phiên AI thật. Hạ số worker song song bằng `JAVIS_KANBAN_MAX_WORKERS=1`, hoặc đặt chế độ về **Tắt** khi không cần. Theo dõi lượng tiêu thụ ở trang [Mức dùng](23-muc-dung-token.md), chỗ tách riêng "Javis tự chạy" với "Bạn gõ tay".

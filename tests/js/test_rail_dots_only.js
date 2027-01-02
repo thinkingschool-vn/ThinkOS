@@ -1,7 +1,9 @@
 /* The rail marks unread things with a red dot and nothing else (owner, 2026-12-14).
    For one day (0.721.0) the Tasks entry carried a number: jobs waiting for the owner. The owner found it noise: the dot on
    Chat, Partners and Team is enough, and Tasks needs no signal at all. This pins that the number is gone from every
-   layer, so it does not come back by accident. */
+   layer, so it does not come back by accident.
+   2027-01-02: the design of 2027-01-01 (section 5) gives ONE entry a number, Today: how many things wait for the owner.
+   Tasks and every other entry still carry the dot at most (tests/js/test_attention_badge.js). */
 "use strict";
 const fs = require("fs");
 const path = require("path");
@@ -15,8 +17,9 @@ const rail = read("dashboard/rail-unread.js"), tasks = read("dashboard/tasks.js"
 
 const at = html.indexOf('<button class="rail-item"'), item = html.slice(at, html.indexOf("</button>", at));
 // 2027-01-01: an entry is a section; its dot stands for every tab in it. A locked item is a tab now, so its lock is there.
-check("a menu entry is an icon, a label and the dot", at > 0 && /class="rail-ico"/.test(item) && /class="rail-lbl"/.test(item)
-  && /class="rail-dot" x-show="\$store\.nav\.sectionUnread\(s\)"/.test(item) && (item.match(/<span /g) || []).length === 3, item);
+check("a menu entry is an icon, a label, the number of Today and the dot", at > 0 && /class="rail-ico"/.test(item) && /class="rail-lbl"/.test(item)
+  && /class="rail-dot" x-show="\$store\.nav\.sectionUnread\(s\)"/.test(item) && (item.match(/<span /g) || []).length === 4
+  && /waitsAt\(s\) \{ return s\.id === "today" &&/.test(con), item);
 check("no number next to an entry, in markup or styles", !/rail-count/.test(html) && !/rail-count/.test(css));
 check("the menu's state holds the dots only", /unread: \{\},\r?\n\s+tabUnread\(id\)/.test(con)
   && !/countText|countLabel|counts: \{\}/.test(con));

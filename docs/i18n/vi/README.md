@@ -283,7 +283,7 @@ Mở Javis → bộ cài đặt sẽ dẫn bạn qua:
 
 > 📚 **Tài liệu chi tiết:** xem thư mục **[docs/](../../../docs/README.md)** - hướng dẫn từng chức năng (mở ở đâu, bấm gì, dùng thế nào). Bảng dưới là bản đồ nhanh; cột **Chi tiết** dẫn tới trang hướng dẫn tương ứng.
 
-Menu bên trái có **6 mục**: Trò chuyện, Công việc, Khách hàng, Đội AI, Tri thức, Cài đặt. Mỗi mục gom các trang liên quan thành hàng tab trên đầu trang. Bảng dưới xếp các trang theo chức năng:
+Menu bên trái có **7 mục**: Hôm nay, Trò chuyện, Công việc, Khách hàng, Đội AI, Tri thức, Cài đặt. Mỗi mục gom các trang liên quan thành hàng tab trên đầu trang. Bảng dưới xếp các trang theo chức năng:
 
 | Nhóm | Mục | Làm gì | Chi tiết |
 |---|---|---|---|
@@ -372,7 +372,7 @@ git add -A && git commit -m "..." && git push     # → CI tự build image mớ
 cd javis && ./update.sh          # tự pull image + restart (dữ liệu trong volume KHÔNG mất)
 ```
 
-Trong app: mở **Cập nhật** (nhóm Hệ thống) → **⬆ Cập nhật ngay** nếu môi trường hỗ trợ, có thanh tiến trình và nút lùi bản khi bản mới hỏng.
+Trong app: mở **Cài đặt > Chung > Cập nhật** → **⬆ Cập nhật ngay** nếu môi trường hỗ trợ, có thanh tiến trình và nút lùi bản khi bản mới hỏng.
 
 ## 🌐 Truy cập từ xa (VPS không phải Hostinger)
 
