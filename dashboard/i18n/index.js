@@ -41,7 +41,8 @@
   var _da_chon = false;   // true = ngôn ngữ do người dùng chọn, không phải đoán từ trình duyệt
   var _luot = 0;          // init() gọi chồng nhau thì chỉ lượt MỚI NHẤT được ghi kết quả
   var _cache = {};        // mã -> Promise<từ điển | null>, để dò trình duyệt không tải hai lần
-  var _han = 12000;       // ms a dictionary request may take
+  var _han = 12000;       // ms the base dictionary may take
+  var _chon;              // the language last asked for, used by a retry
   var _batDau = Date.now();
   var _hoiHen = 0;        // hẹn giờ thử lại khi từ điển gốc không về (xem _choMayChu)
   var KHOA_HOI_SUC = "javis.i18n_reload_at";
@@ -137,9 +138,10 @@
     // nên thiếu nó là trình duyệt cache theo heuristic và giữ từ điển CŨ qua cả bản cập nhật -
     // code mới gọi khoá mới, từ điển cũ không có, cả trang in nguyên mã khoá kiểu
     // `models.st_connected` (khách báo 2026-08-30, bản 0.52.1).
-    // A request that hangs counts as failed after _han, longer each time so that a slow line still gets there.
-    var stop = typeof AbortController === "function" ? new AbortController() : null;
-    var hen = stop && setTimeout(function () { _han *= 2; stop.abort(); }, _han);
+    // The base dictionary counts as failed after _han (longer each time, for a slow line) and is asked for again
+    // (_choMayChu). Nothing asks again for another one: it may come late.
+    var stop = ma === GOC && typeof AbortController === "function" ? new AbortController() : null;
+    var hen = stop && setTimeout(function () { _han = Math.min(_han * 2, 48000); stop.abort(); }, _han);
     var p = fetch("/static/i18n/" + ma + ".json", { cache: "no-cache", signal: stop ? stop.signal : undefined })
       .then(function (r) { return r.ok ? r.json() : null; })
       .catch(function () { return null; })
@@ -192,11 +194,17 @@
    * khi đang chọn một thứ tiếng thứ ba (nấc suy biến giữa). */
   function init(ma) {
     var luot = ++_luot;
+    _chon = ma;
     var luu = ma || _doc_luu();
     _da_chon = !!luu;
     var chon = luu ? Promise.resolve(luu) : _doan_tu_trinh_duyet();
     return chon.then(function (lang) {
-      var cho = [_tai(GOC), lang !== GOC ? _tai(DU_PHONG) : Promise.resolve({})];
+      var goc = _tai(GOC).then(function (d) {
+        // Từ điển gốc rỗng = không tải được (vi.json không bao giờ rỗng): hỏi lại ngay, không chờ thứ tiếng kia.
+        if (luot === _luot && !Object.keys(d).length) _choMayChu(0);
+        return d;
+      });
+      var cho = [goc, lang !== GOC ? _tai(DU_PHONG) : Promise.resolve({})];
       if (lang !== GOC && lang !== DU_PHONG) cho.push(_thu(lang));   // null = no such dictionary
       return Promise.all(cho).then(function (kq) { return [lang, kq]; });
     }).then(function (x) {
@@ -206,8 +214,6 @@
       // server English too, instead of a page tagged "de" with English text. The saved choice is left alone, so a
       // dictionary that only failed to load this time comes back on the next load.
       if (lang !== GOC && lang !== DU_PHONG && !kq[2]) lang = DU_PHONG;
-      // Từ điển gốc rỗng = không tải được (vi.json không bao giờ rỗng): chờ máy chủ rồi hồi lại, xem _choMayChu.
-      if (!kq[0] || !Object.keys(kq[0]).length) _choMayChu(ma, 0);
       _lang = lang;
       _goc = kq[0] || {};
       _en = kq[1] || {};
@@ -247,14 +253,14 @@
     } catch (e) { return false; }
     return true;
   }
-  function _choMayChu(ma, lan) {
+  function _choMayChu(lan) {
     if (_hoiHen) return;
     _hoiHen = setTimeout(function () {
       _hoiHen = 0;
       _thu(GOC).then(function (d) {
-        if (!d) { _choMayChu(ma, lan + 1); return; }
+        if (!d) { _choMayChu(lan + 1); return; }
         if (_nenTaiLai()) { location.reload(); return; }
-        init(ma);
+        init(_chon);
       });
     }, Math.min(1000 * Math.pow(2, lan), 8000));
   }
@@ -262,6 +268,7 @@
   function setLang(ma) {
     if (!ma) return Promise.resolve(_lang);
     _ghi_luu(ma);
+    _chon = ma;
     // Chọn ĐÚNG ngôn ngữ đang đoán theo trình duyệt vẫn là một lựa chọn: ghi lại để lần sau
     // không đoán nữa, nhưng khỏi tải lại từ điển.
     if (ma === _lang && _san_sang) { _da_chon = true; return Promise.resolve(_lang); }

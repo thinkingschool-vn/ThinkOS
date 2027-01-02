@@ -16,17 +16,17 @@ const check = (name, ok, more) => { console.log((ok ? "ok   " : "FAIL ") + name 
 const cut = (from, to) => { const a = CON.indexOf(from), b = CON.indexOf(to, a); if (a < 0 || b < 0) throw new Error("console.js no longer holds " + from); return CON.slice(a, b + to.length); };
 const settle = async () => { for (let i = 0; i < 15; i++) await new Promise((r) => setImmediate(r)); };
 
-function open({ lang = "vi" } = {}) {
+function open({ lang = "vi", saved = lang, member = false } = {}) {
   const on = {}, drawn = [], asked = []; let clock = 0, timers = [], broken = false, groups = [];
   const el = { innerHTML: "", cloneNode: () => el, parentNode: { replaceChild() {} }, removeAttribute() {} };
   const box = { console, Promise, JSON, Object, String, Array, Math, RegExp, encodeURIComponent, navigator: { languages: [lang] }, location: { reload() {} },
-    localStorage: { getItem: () => lang, setItem() {} }, sessionStorage: { getItem: () => null, setItem() {} },
+    localStorage: { getItem: () => saved, setItem(k, v) { saved = v; } }, sessionStorage: { getItem: () => null, setItem() {} },
     Date: { now: () => clock }, setTimeout: (f, ms) => { timers.push({ f, at: clock + (ms || 0) }); return timers.length; }, clearTimeout() {},
     CustomEvent: class { constructor(type) { this.type = type; } }, addEventListener(n, f) { (on[n] = on[n] || []).push(f); }, dispatchEvent(e) { (on[e.type] || []).forEach((f) => f(e)); },
-    document: { cookie: "", documentElement: { setAttribute() {} }, getElementById: (id) => (id === "chatInput" ? { value: "typed" } : null), querySelectorAll: () => [] },
+    document: { cookie: "", documentElement: { setAttribute() {} }, getElementById: (id) => (id === "chatInput" ? { value: "typed" } : id === "javis-fresh" && member ? { textContent: JSON.stringify({ member: true, me_lang: "en" }) } : null), querySelectorAll: () => [] },
     window: null, AbortController,
     fetch: (url, o) => new Promise((res, rej) => { if (o && o.signal) o.signal.addEventListener("abort", () => rej(new Error("aborted")));
-      asked.push(() => res(broken ? { ok: false } : { ok: true, json: async () => (url.includes("vi.json") ? VI : EN) })); }) };
+      asked.push(Object.assign(() => res(broken ? { ok: false } : { ok: true, json: async () => (url.includes("vi.json") ? VI : EN) }), { url })); }) };
   box.window = box;
   const nav = { active: "chat", i18nTick: 0 };
   box.Alpine = { store: () => nav };
@@ -43,7 +43,8 @@ function open({ lang = "vi" } = {}) {
     ${cut('  window.addEventListener("javis:i18n", () => {', "\n  });")}
     window.__go = (id) => { Alpine.store("nav").active = id; renderPage(id); };
   `, box);
-  return { box, drawn, el, hang: () => asked.splice(0).length, waiting: () => asked.length, go: box.__go, groups: () => groups.splice(0).forEach((f) => f()),
+  return { box, drawn, el, hang: () => asked.splice(0).length, waiting: (part = "") => asked.filter((f) => f.url.includes(part)).length,
+    async answer(part) { for (const f of asked.filter((x) => x.url.includes(part))) { asked.splice(asked.indexOf(f), 1); f(); } await settle(); }, go: box.__go, groups: () => groups.splice(0).forEach((f) => f()),
     async words(ok = true) { broken = !ok; await settle(); asked.splice(0).forEach((f) => f()); await settle(); },
     async pass(ms) { const end = clock + ms; while (clock < end) { clock += 30; const due = timers.filter((x) => x.at <= clock); timers = timers.filter((x) => x.at > clock); due.forEach((x) => x.f()); await settle(); } } };
 }
@@ -88,6 +89,29 @@ function open({ lang = "vi" } = {}) {
   check("... with more time the next time, for a slow line", p.waiting() === 0, p.waiting());
   await p.pass(14000); await p.words();
   check("... and the words come in the end", p.box.t("um.owner") === VI["um.owner"], p.box.t("um.owner"));
+
+  // Only the base dictionary has the limit: nothing asks again for another language, so that one may come late.
+  for (const [who, o] of [["a member whose account is English", { lang: "vi", member: true }], ["a visitor with an English browser", { lang: "en", saved: null }]]) {
+    p = open(o); await p.pass(11000); await p.answer("vi.json"); await p.pass(3000);
+    check(who + ": English is still awaited after 14 s", p.box.JavisI18n.ready() === false && p.waiting("en.json") === 1, [p.box.JavisI18n.lang(), p.waiting("en.json")]);
+    await p.answer("en.json");
+    check("... and the page is English when it comes", p.box.t("um.owner") === EN["um.owner"] && p.box.JavisI18n.lang() === "en", p.box.t("um.owner"));
+  }
+  // Both are slow: the base one is asked for again without waiting for the other.
+  p = open({ lang: "en" }); await settle(); p.hang(); await p.pass(14000);
+  check("the base dictionary is asked for again while another one hangs", p.waiting("vi.json") === 1, p.waiting());
+
+  // The limit grows once per round, to 48 s at most: 12, 24, 48, 48.
+  p = open(); await settle();
+  const asks = []; let t0 = 0;
+  for (let s = 0; s < 200; s++) { if (p.waiting()) { p.hang(); asks.push(s - t0); t0 = s; } await p.pass(990); }
+  check("the limit doubles up to 48 s and no further", asks.length >= 5 && asks.slice(1).every((d, i) => d <= [13, 26, 53, 57][Math.min(i, 3)] + 2) && asks[3] > 46, asks);
+
+  // Another language is picked while the base dictionary is waited for.
+  p = open({ lang: "en", member: true }); await settle(); await p.words(false);
+  p.box.JavisI18n.init("vi"); await p.words(false);   // as the account's own menu does
+  await p.pass(1200); await p.words(); await p.words();
+  check("a language picked meanwhile is kept by the retry", p.box.JavisI18n.lang() === "vi" && p.box.t("um.owner") === VI["um.owner"], p.box.JavisI18n.lang());
 
   // Buttons drawn before the dictionary with English words of their own.
   for (const [file, from, to, id] of [["theme.js", "  function syncButton(light) {", "\n  }\n", "syncButton(true)"], ["ui-sound.js", "  function sync() {", "\n  }\n", "sync()"]]) {
