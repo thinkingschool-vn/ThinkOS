@@ -127,9 +127,10 @@
     var s = String(id || "");
     return MEMBER_PAGES.indexOf(s) >= 0 || memberExtra.indexOf(s) >= 0 || ID_RE.test(s);
   }
-  // The messages a member has not read in the groups they are in (GET /me/teams): the number at Groups.
+  // The messages a member has not read in the groups they are in (GET /me/teams): the number at Groups. What was said
+  // in an archived one waits for nobody.
   function unreadTotal(teams) {
-    return (teams || []).reduce(function (n, g) { return n + (g.inside && g.unread ? Number(g.unread.n) || 0 : 0); }, 0);
+    return (teams || []).reduce(function (n, g) { return n + (g.inside && g.status !== "archived" && g.unread ? Number(g.unread.n) || 0 : 0); }, 0);
   }
   var api = { GROUPS: GROUPS, unreadTotal: unreadTotal, pluginItems: pluginItems, lockedItems: lockedItems, applyOrder: applyOrder, orderToSave: orderToSave,
     MEMBER_PAGES: MEMBER_PAGES, memberPage: memberPage, setMemberExtra: setMemberExtra };

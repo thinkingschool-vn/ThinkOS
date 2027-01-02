@@ -120,7 +120,7 @@ module.exports = function makeDocument() {
     querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
     getClientRects() { return this.isConnected ? [1] : []; }
     getBoundingClientRect() { return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }; }
-    get offsetHeight() { return 0; } get scrollHeight() { return 0; } get clientHeight() { return 0; }
+    get offsetHeight() { return 0; } get offsetTop() { return 0; } get scrollHeight() { return 0; } get clientHeight() { return 0; }
     scrollIntoView() {}
     focus() {
       if (!this.isConnected || this.disabled) return;

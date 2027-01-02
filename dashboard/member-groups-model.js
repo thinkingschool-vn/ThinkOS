@@ -5,7 +5,6 @@
   "use strict";
 
   var ASSISTANTS_MAX = 3;       // one message calls at most this many (server/group_queue.py ASKED_MAX)
-  var GAP_PAGES = 10;           // after a longer silence the newest pages stand alone, with "older messages" above them
   var RUN_S = 300;              // messages of one writer this close together share one name
 
   var rail = function () { return root ? root.JavisRailLayout : require("./rail-layout.js"); };
@@ -22,21 +21,20 @@
     return list.map(function (m) { return m.id === messageId ? Object.assign({}, m, { answers: answers }) : m; });
   }
 
-  // Reads the newest page, and older ones until it meets what `list` ends with, so nothing is missing in between.
-  // `read(before)` gives {messages, has_more} or null when it failed (then so does this). `more`: are there messages
-  // older than `list`.
-  async function fillGap(list, read, more) {
-    var last = list.length ? list[list.length - 1].id : 0, got = [], before = null;
-    for (var n = 0; n < GAP_PAGES; n++) {
-      var page = await read(before);
+  // `page` is the newest page. Reads older ones until one reaches back to `known`, the last message `list` has without a
+  // hole before it, so nothing is missing in between. `read(before)` gives {messages, has_more}, or null when it failed
+  // (then so does this). After `most` pages the newest stand alone, with the older ones to be asked for. `more`: is there
+  // anything older than `list`.
+  async function fillGap(list, known, page, read, most, more) {
+    var got = page.messages;
+    for (var n = 1; ; n++) {
+      var oldest = page.messages[0], reached = !page.has_more || !oldest || oldest.id <= known;
+      if (reached && list.length) return { messages: mergeMessages(list, got), more: more };
+      if (reached || n >= most) return { messages: got, more: !!page.has_more };
+      page = await read(oldest);
       if (!page) return null;
-      got = mergeMessages(page.messages, got);
-      var oldest = page.messages[0];
-      if (!last) return { messages: got, more: !!page.has_more };
-      if (!page.has_more || !oldest || oldest.id <= last) return { messages: mergeMessages(list, got), more: more };
-      before = oldest;
+      got = mergeMessages(got, page.messages);
     }
-    return { messages: got, more: true };
   }
 
   function dayOf(ts) { var d = new Date(Number(ts) * 1000); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); }
@@ -74,7 +72,7 @@
     var head = String(text).slice(0, caret), at = head.lastIndexOf("@");
     if (at < 0 || (at && !/[\s(,.;:!?]/.test(head[at - 1]))) return null;
     var query = head.slice(at + 1);
-    if (query.length > 40 || /\n/.test(query)) return null;
+    if (query.length > 40 || /^\s|\n/.test(query)) return null;
     return (picks || []).some(function (p) { return p.at === at; }) ? null : { at: at, query: query };
   }
 
