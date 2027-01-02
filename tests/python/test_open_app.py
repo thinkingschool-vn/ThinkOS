@@ -400,9 +400,8 @@ def test_the_old_entry_point_only_calls_the_launcher():
 
 # ---- the message ----
 
-@pytest.mark.skipif(not WINDOWS, reason="the message box of Windows")
-def test_the_message_box_really_appears():
-    """Closed again by this test. Only a box of this process is looked at."""
+def read_and_close_box(process, is_over, seconds=20):
+    """The text of the message box of this process, which is then closed. Boxes of other programs are left alone."""
     import ctypes
     from ctypes import wintypes
     user32 = ctypes.windll.user32
@@ -411,27 +410,60 @@ def test_the_message_box_really_appears():
     user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
     user32.GetDlgItemTextW.argtypes = [wintypes.HWND, ctypes.c_int, wintypes.LPWSTR, ctypes.c_int]
     user32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
-    words, text_item, close = "Cổng 7787 đang bận / is in use", 0xFFFF, 0x0010
+    text_item, close = 0xFFFF, 0x0010
 
     def own_box():
         box, owner = None, wintypes.DWORD()
         while box := user32.FindWindowExW(None, box, "#32770", "ThinkOS"):
             user32.GetWindowThreadProcessId(box, ctypes.byref(owner))
-            if owner.value == os.getpid():
+            if owner.value == process:
                 return box
         return None
 
+    shown, until = "", time.monotonic() + seconds
+    while not is_over() and time.monotonic() < until:
+        if box := own_box():
+            buffer = ctypes.create_unicode_buffer(2000)
+            user32.GetDlgItemTextW(box, text_item, buffer, 2000)
+            shown = shown or buffer.value
+            if shown:       # the box is there a moment before its text
+                user32.PostMessageW(box, close, 0, 0)
+        time.sleep(0.1)
+    return shown
+
+
+@pytest.mark.skipif(not WINDOWS, reason="the message box of Windows")
+def test_the_message_box_really_appears():
+    words = "Cổng 7787 đang bận / is in use"
     telling = threading.Thread(target=open_app._tell, args=(words,), daemon=True)
     telling.start()
-    shown, until = "", time.monotonic() + 20
-    while telling.is_alive() and time.monotonic() < until:
-        if box := own_box():
-            buffer = ctypes.create_unicode_buffer(200)
-            user32.GetDlgItemTextW(box, text_item, buffer, 200)
-            shown = shown or buffer.value
-            user32.PostMessageW(box, close, 0, 0)
-        time.sleep(0.1)
-    assert not telling.is_alive() and shown == words
+    assert read_and_close_box(os.getpid(), lambda: not telling.is_alive()) == words
+    assert not telling.is_alive()
+
+
+@pytest.mark.skipif(not WINDOWS, reason="pythonw of Windows")
+@pytest.mark.parametrize("entry", ["Setup", "open_app.py"])
+@pytest.mark.parametrize("damage, error", [("launch.py is gone", "launch"), ("open_app.py is cut short", "SyntaxError")])
+def test_a_damaged_folder_is_told_by_pythonw(tmp_path, entry, damage, error):
+    """An update that was cut short. pythonw shows nothing by itself."""
+    if entry == "open_app.py" and error == "SyntaxError":
+        pytest.skip("a file that Python cannot read says nothing; only the icon of Setup stands before it")
+    server = tmp_path / "server"
+    server.mkdir()
+    for name in ("open_app.py", "env_file.py", "file_lock.py", "winproc.py"):
+        shutil.copy(SERVER / name, server / name)
+    if error == "SyntaxError":
+        (server / "open_app.py").write_text("def main(:\n")
+    # Not the pythonw of the venv: that one only starts this one, and the box would belong to another process.
+    pythonw = Path(sys._base_executable).with_name("pythonw.exe")
+    script = [str(ICON), str(tmp_path)] if entry == "Setup" else [str(server / "open_app.py")]
+    clicked = subprocess.Popen([str(pythonw), *script], cwd=tmp_path)
+    try:
+        shown = read_and_close_box(clicked.pid, lambda: clicked.poll() is not None)
+        assert clicked.wait(10) == 1
+    finally:
+        clicked.kill()
+    assert error in shown and "ThinkOS.bat" in shown and "Cập nhật" in shown and "Update" in shown
 
 
 # ---- the icon that Setup makes ----
@@ -466,6 +498,26 @@ def test_the_icon_follows_the_version_in_the_folder(icon, tmp_path):
     launcher.unlink()
     module.main([str(tmp_path)])
     assert done == ["ThinkOS.bat"] * 2
+
+
+def test_an_older_folder_that_cannot_be_opened_is_told(icon, tmp_path, monkeypatch):
+    module, done = icon
+    (tmp_path / "ThinkOS.bat").write_text("")
+
+    def refused(_path):
+        raise OSError("blocked by a policy")
+    monkeypatch.setattr(os, "startfile", refused, raising=False)
+    assert module.main([str(tmp_path)]) == 1
+    assert len(done) == 1 and "blocked by a policy" in done[0] and "ThinkOS.bat" in done[0]
+
+
+def test_the_exit_code_of_the_launcher_passes_through(icon, tmp_path):
+    module, done = icon
+    (tmp_path / "server").mkdir()
+    (tmp_path / "server" / "open_app.py").write_text("raise SystemExit(7)")
+    with pytest.raises(SystemExit) as ended:
+        module.main([str(tmp_path)])
+    assert ended.value.code == 7 and done == []
 
 
 def test_the_icon_says_so_when_thinkos_is_gone(icon, tmp_path):

@@ -23,10 +23,28 @@ import time
 from pathlib import Path
 from typing import NamedTuple
 
-import env_file
-import file_lock
-import launch
-import winproc
+
+def _tell(text: str) -> None:
+    if os.name != "nt":
+        print(text, file=sys.stderr)
+        return
+    import ctypes
+    information, in_front = 0x40, 0x10000
+    ctypes.windll.user32.MessageBoxW(None, text, "ThinkOS", information | in_front)
+
+
+try:
+    import env_file
+    import file_lock
+    import launch
+    import winproc
+except Exception as exc:  # noqa: BLE001 - a file is missing or cut short, and without a console nobody would ever see it
+    if __name__ != "__main__":
+        raise
+    _tell("ThinkOS chưa mở được, có thể vì lần cập nhật trước chưa xong. Mở ThinkOS.bat trong thư mục ThinkOS rồi bấm Cập nhật "
+          "lại.\n\nThinkOS could not be opened, perhaps because the last update did not finish. Open ThinkOS.bat in the ThinkOS "
+          f"folder and press Update again.\n\n{type(exc).__name__}: {exc}")
+    sys.exit(1)
 
 SERVER = Path(os.path.abspath(__file__)).parent    # not resolve(): stop-javis.ps1 looks for the path as it was given
 ROOT = SERVER.parent
@@ -224,15 +242,6 @@ def _show(url: str) -> None:
     except OSError as exc:
         raise Problem("ThinkOS đang chạy nhưng máy không mở được trình duyệt. Hãy tự mở địa chỉ này:\n"
                       f"ThinkOS runs, but no browser could be opened. Open this address yourself:\n\n{url}") from exc
-
-
-def _tell(text: str) -> None:
-    if os.name != "nt":
-        print(text, file=sys.stderr)
-        return
-    import ctypes
-    information, in_front = 0x40, 0x10000
-    ctypes.windll.user32.MessageBoxW(None, text, "ThinkOS", information | in_front)
 
 
 if __name__ == "__main__":
