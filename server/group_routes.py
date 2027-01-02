@@ -240,14 +240,16 @@ def register(app, api) -> None:
             body = None
 
         def _do():
-            _team, err = api.owner_team(team_id, brain)
+            team, err = api.owner_team(team_id, brain)
             if err:
                 return err
             if not isinstance(body, dict) or set(body) != {"detach"} or body["detach"] is not True:
                 return _refuse(400, "Ở đây chỉ gỡ được nhóm khỏi team.", "This only takes the group off its team.")
+            told = api.told_of(team)            # a manager who is not in it loses it now
             # An answer looks at who is there and is posted in one hold of this lock: who comes in now comes after it.
             with api.runner().people_lock(team_id):
                 team = api.teams().detach_business_team(team_id)
             api.runner()._publish({"type": "team_state", "team_id": team_id})
+            api.runner().group_changed(team_id, told)
             return {"ok": True, "team": api.view(team)}
         return await api.io(_do)

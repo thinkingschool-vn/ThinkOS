@@ -512,7 +512,9 @@ row = next(t for t in json.loads(outside[0])["teams"] if t["team_id"] == TID)
 check("6. outside they see that it is there and what it is", (row["name"], row["inside"], row["can_manage"],
       row["business_team_name"]) == ("Tên mới", False, True, "Kinh doanh"), row)
 check("6. and nothing of what is said in it or when", not {"last", "unread", "updated_at", "joined_at"} & set(row)
-      and not any("BÍ MẬT" in t for t in outside) and {u for u, _f in FRAMES} == {HA}, (row, FRAMES))
+      and not any("BÍ MẬT" in t for t in outside)
+      # The bare frame of the change before may still be on its way (test_group_changed.py).
+      and {u for u, f in FRAMES if f["type"] != "team_changed"} == {HA}, (row, FRAMES))
 plugin("person", id=VY, role="manager")
 plugin("team", id=KD, managers=[AN, VY])
 d = detail(VY, TID)

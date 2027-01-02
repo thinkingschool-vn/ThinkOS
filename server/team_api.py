@@ -304,7 +304,8 @@ class TeamApi:
     def _make_runner(self) -> TeamRunner:
         if self._runner is None:
             def publish(ev: dict) -> None:
-                if self.deps.broadcast is not None:
+                # `team_changed` is for the pages of people; the owner's get `team_state`.
+                if self.deps.broadcast is not None and ev.get("type") != "team_changed":
                     seen = ev
                     if ev.get("type") == "team_replies":
                         seen = dict(ev, replies=self.owner_rows(str(ev.get("team_id") or ""), ev.get("replies")))
@@ -505,11 +506,11 @@ class TeamApi:
 
     def fan_out(self, ev: dict) -> None:
         """Send what a team frame holds for its people: a message as a cleaned copy, the state of the answers it asked
-        for as `team_answers`, each person asked `may_enter` now. The owner's frame is not changed. Nothing at all on an
-        install with no other account."""
+        for as `team_answers`, each person asked `may_enter` now; `team_changed` to everybody of `told_of`. The owner's
+        frame is not changed. Nothing at all on an install with no other account."""
         if self.deps.member_publish is None or not isinstance(ev, dict) or not self.exists():
             return
-        if not (ev.get("type") == "team_message" and ev.get("message")
+        if not (ev.get("type") == "team_changed" or ev.get("type") == "team_message" and ev.get("message")
                 or ev.get("type") == "team_replies" and any(r.get("asker") for r in ev.get("replies") or [])):
             return
         try:
@@ -520,8 +521,27 @@ class TeamApi:
             return
         self._spawn(self._fan_out(dict(ev)))
 
+    def told_of(self, team: Optional[dict]) -> list:
+        """Who is told that this group changed: its people who may enter it now, and who runs it without being in. Never
+        raises: the change itself does not wait for it."""
+        if not team:
+            return []
+        try:
+            import accounts
+            with access.one_batch():
+                inside = [p["user_id"] for p in self.teams().people(team["team_id"])
+                          if self.may_enter(p["user_id"], team, p)]
+                others = [r["id"] for r in accounts.listed() if r["id"] not in inside] if team["business_team"] else []
+                return inside + [uid for uid in others if self.staff_groups.can_manage(uid, team)]
+        except Exception as ex:  # noqa: BLE001
+            print(f"[team] who is told of a change: {type(ex).__name__}", file=sys.stderr)
+            return []
+
     def _person_frames(self, ev: dict) -> list:
         team = self.teams().get(str(ev.get("team_id") or ""))
+        if ev["type"] == "team_changed":
+            frame = {"type": "team_changed", "team_id": str(ev["team_id"])}
+            return [(uid, frame) for uid in dict.fromkeys([*self.told_of(team), *ev["also"]])]
         if not team:
             return []
         msg, agent_name, person_name = ev.get("message") or {}, *self._namers(team)
@@ -697,6 +717,8 @@ class TeamApi:
         """What follows `change_people`, each part whether or not another one fails."""
         self.people_left(team_id, gone)
         self._quietly("telling the pages", self.runner()._publish, {"type": "team_state", "team_id": team_id})
+        if came or gone:
+            self._quietly("telling their pages", self.runner().group_changed, team_id, gone)
         for uid in came:
             self._quietly("a notice about a group", lambda who=uid: self.notify_added(self.teams().get(team_id), who, by))
 
@@ -1188,6 +1210,7 @@ class TeamOps:
             for row in self.api.teams().people(team["team_id"]):
                 self.api.notify_added(team, row["user_id"], by, row)
         self.api.notify_made(team)
+        self.api.runner().group_changed(team["team_id"])
 
     def update(self, root: str, team_id: str, *, by: str = identity.OWNER_ID, **fields) -> dict:
         """Đổi tên, mô tả, ảnh nhóm, trạng thái (`active`/`paused`/`archived`). Lưu trữ huỷ việc đang chờ hay bị chặn;
@@ -1210,6 +1233,8 @@ class TeamOps:
             runner._on_loop(lambda: self.api._spawn(runner.resume_team(team_id)))
             self.api.kick()
         runner._state(team_id)
+        if set(fields) != {"tags"}:         # a word of the owner's own list
+            runner.group_changed(team_id)
         return updated
 
     def _drop_answers(self, team_id: str) -> None:
@@ -1228,6 +1253,7 @@ class TeamOps:
         with self.api.runner().accept_lock:
             self.api.teams().change_members(team_id, keys, remove, by, limits)
         self.api.runner()._state(team_id)
+        self.api.runner().group_changed(team_id)
 
     def add_member(self, root: str, team_id: str, slug: str) -> dict:
         self.team(root, team_id)
@@ -1237,6 +1263,7 @@ class TeamOps:
         reg = self.api.register_agent(root, slug)
         self.api.teams().add_member(team_id, reg["agent_key"], slug)
         self.api.runner()._state(team_id)
+        self.api.runner().group_changed(team_id)
         return self.api.teams().get(team_id)
 
     def remove_member(self, root: str, team_id: str, agent_key: str) -> dict:
@@ -1246,6 +1273,7 @@ class TeamOps:
         if not removed:
             raise OpError(404, "Không phải thành viên đang hoạt động", "Not an active member")
         self.api.runner()._state(team_id)
+        self.api.runner().group_changed(team_id)
         return self.api.teams().get(team_id)
 
     def set_leader(self, root: str, team_id: str, agent_key: Optional[str]) -> dict:
@@ -1260,11 +1288,12 @@ class TeamOps:
 
     def delete(self, root: str, team_id: str) -> dict:
         """Xoá hẳn một nhóm ĐÃ LƯU TRỮ (0.173.0): dòng của nhóm trong kho nhóm và phiên chat của nhóm. Trả dòng đã xoá."""
-        self.team(root, team_id)
+        told = self.api.told_of(self.team(root, team_id))
         with self.api.runner().accept_lock:
             gone = self.api.teams().delete_team(team_id)
         self._drop_session(gone["session_id"])
         self.api.runner()._publish({"type": "team_state", "team_id": team_id, "deleted": True})
+        self.api.runner().group_changed(team_id, told)
         return gone
 
     def _drop_session(self, sid: str) -> None:

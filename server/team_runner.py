@@ -810,6 +810,11 @@ class TeamRunner:
     def _state(self, team_id: str) -> None:
         self._publish({"type": "team_state", "team_id": team_id})
 
+    def group_changed(self, team_id: str, also: Any = ()) -> None:
+        """The people, the assistants, the name or the state of the group changed: the pages of its people read it again
+        (TeamApi.told_of). `also`: accounts to tell who are no longer found there, like who was just taken out."""
+        self._publish({"type": "team_changed", "team_id": team_id, "also": list(also)})
+
     def _job_done(self, team: dict, task_id: str) -> None:
         """Tell the host a job just closed as done (0.449.0). The host's work (pushing the team's GitHub repos) runs on
         the loop, after the caller's lock is released; a failure there never reopens or breaks the job."""
@@ -2658,6 +2663,7 @@ class TeamRunner:
                 self.teams.add_member(team_id, reg["agent_key"], slug, by=by)
                 self._system(team, f"Trưởng nhóm {lead} đã thêm {self._name(team, reg['agent_key'])} vào nhóm.",
                              "member_added")
+                self.group_changed(team_id)
             elif kind == "remove_member":
                 key = self._resolve(team, op.get("agent"))
                 if not key or key == leader_key:
@@ -2665,6 +2671,7 @@ class TeamRunner:
                 name = self._name(team, key)
                 self.teams.remove_member(team_id, key, by=by)
                 self._system(team, f"Trưởng nhóm {lead} đã bỏ {name} khỏi nhóm.", "member_removed")
+                self.group_changed(team_id)
             elif kind == "create_agent":
                 name = str(op.get("name") or "").strip()[:80]
                 if not admin or not name:
@@ -2676,6 +2683,7 @@ class TeamRunner:
                 self.teams.log_event(team_id, "agent_created", by, None, {"agent_key": reg["agent_key"], "slug": slug})
                 self._system(team, f"Trưởng nhóm {lead} đã tạo trợ lý {name} (do nhóm quản lý) và thêm vào nhóm.",
                              "agent_created")
+                self.group_changed(team_id)
             elif kind in ("set_resonance", "edit_agent"):
                 # Luật (GOAL T1, mục 4.3 và 9): trưởng nhóm chỉ bật/tắt Auto (Cộng hưởng) hay sửa lời nhắc của trợ lý do
                 # CHÍNH nhóm này quản lý (`managed_by_team`, mỗi trợ lý tối đa một nhóm), và chỉ dưới dòng Toàn quyền ghim

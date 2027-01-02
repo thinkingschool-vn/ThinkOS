@@ -14914,7 +14914,9 @@ async def delete_agent(slug: str = Form(...), brain: str = Form("brain")):
                 # Cùng khoá chấp nhận, áp dụng đầu ra của bộ chạy nhóm (review T1 R3, R7), ở luồng phụ.
                 def _gone(root=_brain_key(brain), key=gone["agent_key"]):
                     with _TEAM_API.guard():
-                        _TEAM_API.teams().mark_agent_gone(root, key)
+                        left = _TEAM_API.teams().mark_agent_gone(root, key)
+                    for team_id in left:
+                        _TEAM_API.runner().group_changed(team_id)
                 await asyncio.to_thread(_gone)
     except Exception as e:  # noqa: BLE001
         print(f"[resonance agent retire] {type(e).__name__}: {e}", file=sys.stderr)
