@@ -463,7 +463,7 @@ real_sig, real_conn = plugins_host._signature_now, team_store.TeamStore._conn
 
 def counted(what, fn):
     def run(*args, **kw):
-        COUNT[what] += 1
+        COUNT[what] += threading.current_thread() is threading.main_thread()     # not the frames of the message just sent
         return fn(*args, **kw)
     return run
 
