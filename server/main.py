@@ -40851,13 +40851,14 @@ async def _github_notify(sid: str, text: str, ok: bool):
 github_work.configure(notify=_github_notify)
 
 
-async def _github_start_turn(sid: str, text: str) -> bool:
+async def _github_start_turn(sid: str, text: str, by: str = github_work.AUTO) -> bool:
     """A fix round (0.364.0) runs as the next turn of the same chat: same worktree, same engine. It goes through
     the follow-up opener the chat's WebSocket handler left in `_NOI_TIEP_WEB` (it waits for the chat to be idle).
-    False when this process has none for the chat (after a restart): github_work then asks the person instead."""
+    False when this process has none for the chat (after a restart): github_work then asks the person instead. `by`:
+    who asked, github_work.OWNER or AUTO; only a team chat tells them apart."""
     team = await asyncio.to_thread(_github_team, str(sid or ""))
     if team is not None:
-        return await _github_team_fix(team, text)
+        return await _github_team_fix(team, text, by)
     runner = _NOI_TIEP_WEB.get(str(sid or ""))
     if runner is None:
         return False
@@ -40867,29 +40868,37 @@ async def _github_start_turn(sid: str, text: str) -> bool:
     return True
 
 
-async def _github_team_fix(team: dict, text: str) -> bool:
-    """A fix round of a team chat's repo (0.449.0) is handed to the team as a job, like the owner assigning it: the
-    leader plans, a member fixes in the same worktree, and the job's end pushes again (`_team_job_done`). The same
-    round text never makes a second job (client_msg_id from its hash). False when the team cannot take a job, or when
-    people are in it: there only the owner gives jobs, so the owner is asked instead."""
+async def _github_team_fix(team: dict, text: str, by: str = github_work.AUTO) -> bool:
+    """A turn of a team chat's repo (0.449.0) is handed to the team as a job, like the owner assigning it: the leader
+    plans, a member fixes in the same worktree, and the job's end pushes again (`_team_job_done`). The same text never
+    makes a second job (client_msg_id from its hash).
+
+    With people in the team only the owner gives jobs: what the owner asked for (`by` OWNER: their next job, their click
+    on "Fix them") goes through, a round opened on its own does not. Raises github_work.TurnRefused with the reason."""
     if team.get("status") == "archived":
-        return False
+        raise github_work.TurnRefused(localefmt.chu("Nhóm đã lưu trữ.", "The team is archived."))
     cmid = "github:" + hashlib.sha256(str(text or "").encode("utf-8")).hexdigest()[:24]
 
     def _submit():
         runner = _TEAM_API.runner()
         with runner.accept_lock:
-            if runner.people_in(team["team_id"]):
-                return {}
+            held = "" if by == github_work.OWNER else runner.people_refusal(
+                team["team_id"], "Nhóm đang có người nên vòng sửa không tự chạy. Bạn hãy giao nó thành việc trong nhóm.",
+                "There are people in this group, so the fix round does not start by itself. Give it to the group as a "
+                "job.")
+            if held:
+                raise github_work.TurnRefused(held)
             return runner.submit(team["team_id"], text, as_job=True, client_msg_id=cmid,
                                  via={"correlation_id": cmid, "kenh": "github"})
     try:
         sub = await asyncio.to_thread(_submit)
-    except Exception as e:  # noqa: BLE001 - github_work then asks the person instead
+    except github_work.TurnRefused:
+        raise
+    except Exception as e:  # noqa: BLE001 - the log keeps the cause, the chat a sentence
         print(f"[team github fix] {type(e).__name__}: {e}", file=sys.stderr)
-        return False
+        sub = {}
     if not sub.get("task_id"):
-        return False
+        raise github_work.TurnRefused(localefmt.chu("Chưa giao được việc cho nhóm.", "The group did not take the job."))
     if sub.get("created"):
         _TEAM_API.kick()
     return True

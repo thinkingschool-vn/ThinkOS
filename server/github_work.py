@@ -49,7 +49,10 @@ LOG_TAIL = 6000
 FIX_MARKER = "[Javis GitHub]"
 
 Notify = Callable[[str, str, bool], Awaitable[Any]]
-StartTurn = Callable[[str, str], Awaitable[bool]]
+# start_turn(sid, prompt, by) -> started. `by`: OWNER when the person asked for this very turn, AUTO for a round Javis
+# opens on its own. It may raise TurnRefused to say why not.
+StartTurn = Callable[[str, str, str], Awaitable[bool]]
+OWNER, AUTO = "owner", "auto"
 SessionInfo = Callable[[str], Dict[str, Any]]
 # review(prompt, provider, model) -> raw text of a text-only turn on THAT provider (phase G5, spec section 10). Model ""
 # = the model picked on that provider's card of the Models page.
@@ -74,6 +77,12 @@ LESSONS_MAX = 30
 # watcher on this backoff, a reconnect of GitHub (right away), and the "Push again" button.
 SHIP_RETRY_S = (60, 120, 300, 600, 1800)
 SHIP_RETRY_MAX = 30         # about 13 hours of tries; a reconnect or the button still retries after that
+
+
+
+class TurnRefused(RuntimeError):
+    """The chat does not take this turn now. The message is a sentence for the person."""
+
 
 _last_gate: Dict[str, str] = {}
 _running: Dict[str, bool] = {}
@@ -475,7 +484,7 @@ def _fix_target(row: Dict[str, Any]) -> str:
     return f"repo {row['full_name']}" + (f", PR #{row['pr_number']}" if row.get("pr_number") else "")
 
 
-async def request_fix(row: Dict[str, Any], why: str, details: str, key: str) -> bool:
+async def request_fix(row: Dict[str, Any], why: str, details: str, key: str, by: str = AUTO) -> bool:
     """Ask the chat's engine to fix something, as the next turn of that chat. Counted; stuck past the limit."""
     sid, fn = row["sid"], row["full_name"]
     if not st().mark_step("fix:" + key):
@@ -500,14 +509,16 @@ async def request_fix(row: Dict[str, Any], why: str, details: str, key: str) -> 
         "workflow CI để cho xanh. Nếu lỗi không do thay đổi của nhánh này thì nói rõ vì sao và dừng. "
         "ThinkOS tự kiểm tra và đẩy lên sau lượt này.",
     ])
-    started = False
+    started, refused = False, ""
     if _start_turn is not None:
         try:
-            started = bool(await _start_turn(sid, prompt))
+            started = bool(await _start_turn(sid, prompt, by))
+        except TurnRefused as ex:
+            refused = str(ex)
         except Exception:
             started = False
     if not started:
-        reason = _c("Cần một lượt chat để sửa nhưng chưa mở được lượt tự động (máy chủ vừa khởi động lại?). "
+        reason = refused or _c("Cần một lượt chat để sửa nhưng chưa mở được lượt tự động (máy chủ vừa khởi động lại?). "
                     "Nhắn \"sửa tiếp\" để ThinkOS làm.",
                     "A fix turn is needed but could not start on its own (did the server restart?). "
                     "Send \"keep fixing\" and ThinkOS takes it from there.")
@@ -1302,7 +1313,15 @@ async def maybe_next(sid: str) -> bool:
     started = False
     if _start_turn is not None:
         try:
-            started = bool(await _start_turn(sid, prompt))
+            started = bool(await _start_turn(sid, prompt, OWNER))
+        except TurnRefused as ex:
+            st().queue_return(job["id"])        # `retry_refused` tries again
+            await _say(sid, _c(f"Việc kế tiếp đã tới lượt nhưng nhóm chưa nhận được: {job['text']}\n{ex}\n"
+                               "Việc vẫn nằm trong hàng chờ, ThinkOS tự giao lại sau.",
+                               f"The next job is due but the group could not take it: {job['text']}\n{ex}\n"
+                               "It keeps its place in the queue and ThinkOS hands it over later."),
+                       False, once=f"next:{job['id']}")
+            return False
         except Exception:
             started = False
     if not started:
@@ -1311,6 +1330,15 @@ async def maybe_next(sid: str) -> bool:
                            f"The next job is due but no automatic turn could start: {job['text']}\n"
                            "Send \"go on\" and ThinkOS starts it."), False, once=f"next:{job['id']}")
     return started
+
+
+async def retry_refused() -> None:
+    """Next jobs the chat refused when they were due: try them again. Jobs that only wait for a merge are not touched."""
+    for sid in await asyncio.to_thread(st().queue_refused):
+        try:
+            await maybe_next(sid)
+        except Exception as e:  # noqa: BLE001 - one chat must not stop the watcher
+            print(f"[github next job] {type(e).__name__}: {e}", file=sys.stderr)
 
 
 def _record_metric(row: Dict[str, Any], outcome: str) -> None:
@@ -1607,8 +1635,11 @@ async def review_fix(sid: str, full_name: str) -> Dict[str, Any]:
                                 "\n".join(_finding_lines(found)) + "\n\nNgười dùng đã chọn sửa. Kiểm chứng TỪNG phát "
                                 "hiện bằng cách lần theo đúng đường gây hỏng. Đúng thì sửa (kèm test tái hiện). Sai thì "
                                 "nói rõ vì sao bác bỏ, không sửa gì cho phát hiện đó.",
-                                f"{sid}:{full_name}:review:{row['head_sha']}:person")
+                                f"{sid}:{full_name}:review:{row['head_sha']}:person", by=OWNER)
     if not started:
+        now = st().get(sid, full_name) or {}
+        if now.get("exec") == "stuck" and now.get("stuck_reason"):
+            raise github_repos.RepoError(now["stuck_reason"])
         raise github_repos.RepoError(_c("Chưa mở được lượt sửa (cuộc trò chuyện đang bận hoặc đã hết vòng sửa).",
                                         "No fix round started (the chat is busy or out of fix rounds)."))
     return {"row": _row_view(st().get(sid, full_name) or row)}
@@ -1803,6 +1834,7 @@ async def run_watcher() -> None:
             print(f"[github watcher] {type(e).__name__}: {e}")
         try:
             await retry_due()
+            await retry_refused()
             from cloud_results import poll
             from sessions import get_store
             await asyncio.to_thread(poll, get_store())

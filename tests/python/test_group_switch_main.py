@@ -215,9 +215,18 @@ check("4. a wake that began before never reaches its model, and its turn is give
 check("4. in the private chat it does", scan_reaches_model(f"dm:{LEAD}") == (1, 1))
 check("4. the judge of the server knows", main._agent_judge().quiet(CTX) is True
       and main._agent_judge().quiet(f"dm:{LEAD}") is False)
+
+
+def fix_round(text):
+    try:
+        return asyncio.run(main._github_team_fix(store.get(TID), text))
+    except main.github_work.TurnRefused:
+        return "refused"
+
+
 waiting = len(main.tasks_feature.store.team_queue(TID)["waiting"])
 check("4. a fix round of a repository is not handed to the team: the owner is asked",
-      asyncio.run(main._github_team_fix(store.get(TID), "Fix the build")) is False
+      fix_round("Fix the build") == "refused"
       and len(main.tasks_feature.store.team_queue(TID)["waiting"]) == waiting)
 
 
@@ -273,7 +282,7 @@ ss.append_team_message = append
 check("6. checked and posted under the lock people are added under", lock_free == [False, False], lock_free)
 sub = post(f"/teams/{TID}/messages", {"text": "Chào", "client_msg_id": "w3"}).json()
 check("6. the leader answers again", sub.get("replies") == [LEAD] and sub.get("notes") == [], sub)
-check("6. a fix round is handed over again", asyncio.run(main._github_team_fix(store.get(TID), "Fix the build")) is True)
+check("6. a fix round is handed over again", fix_round("Fix the build") is True)
 
 
 def broken(*_a):
