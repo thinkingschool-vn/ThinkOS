@@ -60,6 +60,7 @@ Review = Callable[[str, str, str], Awaitable[str]]
 _notify: Optional[Notify] = None
 _start_turn: Optional[StartTurn] = None
 _session_info: Optional[SessionInfo] = None
+_chat_open: Optional[Callable[[str], bool]] = None      # does this chat take turns at all now
 _review: Optional[Review] = None
 _reviewers: Optional[Callable[[], List[str]]] = None
 # "groq (openai/gpt-oss-120b)": the chat names the exact model that reviewed, not only the provider.
@@ -77,7 +78,6 @@ LESSONS_MAX = 30
 # watcher on this backoff, a reconnect of GitHub (right away), and the "Push again" button.
 SHIP_RETRY_S = (60, 120, 300, 600, 1800)
 SHIP_RETRY_MAX = 30         # about 13 hours of tries; a reconnect or the button still retries after that
-
 
 
 class TurnRefused(RuntimeError):
@@ -103,8 +103,9 @@ def configure(notify: Optional[Notify] = None, start_turn: Optional[StartTurn] =
               session_info: Optional[SessionInfo] = None, review: Optional[Review] = None,
               reviewers: Optional[Callable[[], List[str]]] = None,
               brain_root: Optional[Callable[[str], str]] = None,
-              reviewer_label: Optional[Callable[..., str]] = None) -> None:
-    global _notify, _start_turn, _session_info, _review, _reviewers, _brain_root, _reviewer_label
+              reviewer_label: Optional[Callable[..., str]] = None,
+              chat_open: Optional[Callable[[str], bool]] = None) -> None:
+    global _chat_open, _notify, _start_turn, _session_info, _review, _reviewers, _brain_root, _reviewer_label
     if notify is not None:
         _notify = notify
     if start_turn is not None:
@@ -119,6 +120,8 @@ def configure(notify: Optional[Notify] = None, start_turn: Optional[StartTurn] =
         _brain_root = brain_root
     if reviewer_label is not None:
         _reviewer_label = reviewer_label
+    if chat_open is not None:
+        _chat_open = chat_open
 
 
 def st() -> github_store.Store:
@@ -1333,10 +1336,12 @@ async def maybe_next(sid: str) -> bool:
 
 
 async def retry_refused() -> None:
-    """Next jobs the chat refused when they were due: try them again. Jobs that only wait for a merge are not touched."""
+    """Next jobs the chat refused when they were due: try them again. Jobs that only wait for a merge are not touched,
+    nor those of a chat that is closed (an archived team): they keep their place until it is open again."""
     for sid in await asyncio.to_thread(st().queue_refused):
         try:
-            await maybe_next(sid)
+            if _chat_open is None or await asyncio.to_thread(_chat_open, sid):
+                await maybe_next(sid)
         except Exception as e:  # noqa: BLE001 - one chat must not stop the watcher
             print(f"[github next job] {type(e).__name__}: {e}", file=sys.stderr)
 

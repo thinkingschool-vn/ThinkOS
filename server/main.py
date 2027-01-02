@@ -27809,7 +27809,7 @@ def _group_ready(ask, uid) -> dict:
     if (account_agents.is_core(ask.slug) or account_agents.live_file(root, account_agents.AGENT, ask.slug) is None
             or not account_agents.allowed_in(uid, account_agents.AGENT, account_agents.USE, root, ask.slug)):
         return {"why": "agent_gone"}
-    since = max((float(p.get("joined_at") or 0) for p in _TEAM_API.teams().people(team_id)), default=0.0)
+    since = _TEAM_API.teams().latest_join(team_id)
     chat = get_store()
     asked = chat.team_message(team["session_id"], ask.message_id)
     rows = chat.get_team_messages_page(team["session_id"], 200, (asked["ts"], asked["id"]) if asked else None,
@@ -41063,7 +41063,13 @@ def _github_reviewers() -> list:
     return out
 
 
-github_work.configure(start_turn=_github_start_turn, session_info=_github_session_info,
+def _github_chat_open(sid: str) -> bool:
+    """False for the chat of an archived team: it takes no turn until the owner opens it again."""
+    team = _github_team(sid)
+    return team is None or team.get("status") != "archived"
+
+
+github_work.configure(start_turn=_github_start_turn, session_info=_github_session_info, chat_open=_github_chat_open,
                       review=_github_review_ask, reviewers=_github_reviewers, reviewer_label=_github_reviewer_label,
                       brain_root=lambda b: str(_brain_root(b)))
 github_routes._DEPS.busy_jobs = github_work.busy_jobs

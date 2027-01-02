@@ -30,6 +30,7 @@ os.environ["BRAINS_DIR"] = str(_TMP / "brains")
 import github_repos         # noqa: E402
 import github_work as GW    # noqa: E402
 import main                 # noqa: E402
+import self_woken_turn      # noqa: E402
 import team_api             # noqa: E402
 import team_dispatch        # noqa: E402
 import turn_context         # noqa: E402
@@ -116,6 +117,20 @@ run(GW.retry_refused())
 run(GW.retry_refused())
 check("1. the watcher hands it over once the team takes it", S.queue_list(SID) == []
       and sum("NEXT-JOB-2" in x for x in waiting()) == 1, (S.queue_list(SID), waiting()))
+S.queue_add(SID, "NEXT-JOB-3")
+runner.submit = broken
+run(GW.maybe_next(SID))
+runner.submit = submit
+store.update(TID, status="archived")
+asked, start = [], GW._start_turn
+GW._start_turn = lambda *a: (asked.append(a), start(*a))[1]
+run(GW.retry_refused())
+GW._start_turn = start
+check("1. an archived team is not asked again and again; its job keeps its place", asked == []
+      and [q["text"] for q in S.queue_list(SID)] == ["NEXT-JOB-3"], (asked, S.queue_list(SID)))
+store.update(TID, status="active")
+run(GW.retry_refused())
+check("1. open again, it gets the job", S.queue_list(SID) == [] and sum("NEXT-JOB-3" in x for x in waiting()) == 1)
 S.queue_add("plain", "NOT-REFUSED")
 S.ensure("plain", REPO, integ="merged")
 run(GW.retry_refused())
@@ -204,10 +219,10 @@ own, woken = make_all(OWNER, "owner"), make_all(PULSE, "pulse")
 own_turns, woken_turns = turns_of(own), turns_of(woken)
 check("control: each row starts its own kind of turn", [t["kenh"] for t in own_turns] == ["kanban", "reminder", "loop"]
       and [t["kenh"] for t in woken_turns] == ["kanban", "reminder", "loop"], (own_turns, woken_turns))
-check("2. what the owner had made starts turns without the stamp", not any(map(turn_context.self_woken, own_turns)))
-check("2. what a self-woken turn made starts turns with it", all(map(turn_context.self_woken, woken_turns)), woken_turns)
+check("2. what the owner had made starts turns without the stamp", not any(map(self_woken_turn.self_woken, own_turns)))
+check("2. what a self-woken turn made starts turns with it", all(map(self_woken_turn.self_woken, woken_turns)), woken_turns)
 again = turns_of(make_all(woken_turns[2], "child"))          # a loop's own turn makes more
-check("2. and what those make carries it on", len(again) == 3 and all(map(turn_context.self_woken, again)), again)
+check("2. and what those make carries it on", len(again) == 3 and all(map(self_woken_turn.self_woken, again)), again)
 got = [dispatched(t, f"OWN-{i}") for i, t in enumerate(own_turns[:2])]
 check("2. the owner's Kanban job and reminder give the team a job", got == [True, True], got)
 got = [dispatched(t, f"WOKEN-{i}") for i, t in enumerate(woken_turns[:2] + again[:2] + [PULSE])]
