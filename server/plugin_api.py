@@ -149,6 +149,10 @@ def contract() -> dict:
             "brain_admin_question_keys": ["brain", "brain_kind", "kind", "sub_brain_of"],
             # 2027-01-01: whether the model grants are a hard limit for an account (access.model_limited), a declared kind.
             "model_limit_question_keys": ["kind"],
+            # 2027-01-02: who runs the group chats of a team (access.team_chat_manage and the three after it), a declared
+            # kind. Each `what` carries only the keys it needs.
+            "team_chat_question_keys": ["brain", "business_team", "kind", "what"],
+            "team_chat_whats": list(access.TEAM_CHAT_WHATS),
         },
         "principal_fields": [f.name for f in dataclasses.fields(identity.Principal)],
         "accounts": {name: _parameters(getattr(accounts, name)) for name in ACCOUNT_FUNCTIONS},
@@ -217,6 +221,8 @@ def broken_promises(stored: dict, now: dict) -> list:
     gone("access channel account action", a.get("channel_account_actions"), b.get("channel_account_actions"))
     gone("access brain admin question key", a.get("brain_admin_question_keys"), b.get("brain_admin_question_keys"))
     gone("access model limit question key", a.get("model_limit_question_keys"), b.get("model_limit_question_keys"))
+    gone("access team chat question key", a.get("team_chat_question_keys"), b.get("team_chat_question_keys"))
+    gone("access team chat what", a.get("team_chat_whats"), b.get("team_chat_whats"))
     if a.get("question_version") != b.get("question_version"):
         out.append(f"the access question version changed from {a.get('question_version')} to {b.get('question_version')}")
     before, after = a.get("allowed") or [], b.get("allowed") or []

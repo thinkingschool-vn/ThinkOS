@@ -234,7 +234,8 @@
    "channel_account",
    "ai_account",
    "brain_admin",
-   "model_limit"
+   "model_limit",
+   "team_chat"
   ],
   "inbox_question_keys": [
    "channel_account",
@@ -298,6 +299,18 @@
   ],
   "model_limit_question_keys": [
    "kind"
+  ],
+  "team_chat_question_keys": [
+   "brain",
+   "business_team",
+   "kind",
+   "what"
+  ],
+  "team_chat_whats": [
+   "manage",
+   "member",
+   "teams",
+   "team"
   ]
  },
  "principal_fields": [

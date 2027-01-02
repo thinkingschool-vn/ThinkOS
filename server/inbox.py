@@ -39,6 +39,7 @@ from pathlib import Path
 
 from config import STATE_DIR
 import identity
+import localefmt
 import replace_file
 from notice_text import plain_links  # a title keeps a markdown link's words only (22/11/2026)
 
@@ -188,13 +189,16 @@ def add(text: str, *, kind: str = "answer", session_id: str = "", brain: str = "
         source: str = "", label: str = "", title: str = "", read: bool = False,
         channel: str = "", dedup: str = "", routing: str = "", group: str = "", level: str = "", sig: str = "",
         filtered: bool = False, why: str = "", summary: str = "", hidden: bool = False,
-        user_id=None) -> dict:
+        user_id=None, staff_words=False) -> dict:
     """Bỏ MỘT mẩu thư vào hòm. Trả về thư vừa tạo.
 
     `user_id` is the account the notice is for; left out, it is whoever is acting now (identity.py), which for a
     background job is the account that queued it. Kept on the item only when it is not the owner: an item without
     the key is the owner's. A `system` notice (an update, a backup that failed, an engine that signed out) is about
     the install, so with no `user_id` given it is the owner's whoever happened to be acting when it was raised.
+
+    `staff_words`: the text holds something a staff member wrote, as the name they gave a group. The bell shows it; what
+    the owner's AI reads gets `title_in_chat` in its place.
 
     `text` là nguyên văn nội dung đã gửi cho người dùng; hòm thư chỉ giữ bản cắt ngắn để
     xem trước, còn bản đầy đủ nằm trong hội thoại mà `session_id` trỏ tới.
@@ -241,6 +245,8 @@ def add(text: str, *, kind: str = "answer", session_id: str = "", brain: str = "
     if hidden:
         item["hidden"] = True
         item["read"] = True
+    if staff_words:
+        item["staff_words"] = True
     if dedup:
         item["dedup"] = str(dedup)[:200]
     if routing:
@@ -282,6 +288,13 @@ def add(text: str, *, kind: str = "answer", session_id: str = "", brain: str = "
             d["items"] = [it for it in d["items"] if recipient(it) != recipient(item) or id(it) in keep]
         _save(d)
     return item
+
+
+def title_in_chat(item) -> str:
+    """The title of an item for a chat of the owner, or a rule or a list that the AI reads (`staff_words` of `add`)."""
+    if item.get("staff_words"):
+        return localefmt.chu("Thông báo về một nhóm chat do nhân viên lập", "A notice about a group chat that staff made")
+    return str(item.get("title") or "")
 
 
 def danh_sach(limit: int = 50, include_hidden: bool = False, user=None, all_unread: bool = False) -> list:

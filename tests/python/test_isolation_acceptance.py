@@ -770,14 +770,16 @@ check("8. the chat, channels and team chats refuse the other's Sub Brain (one do
 
 
 class _Teams:
+    """Everybody is in every team: what is left to refuse is the brain."""
     def person(self, team_id, uid):
-        return {"status": "active"}
+        return {"team_id": team_id, "user_id": uid, "status": "active"}
 
 
 team_check = lambda uid, brain_id: main._member_brain(uid, brain_id)[1]  # noqa: E731 - main.TeamApiDeps.member_brain
-check("8. a team on another account's Sub Brain does not let the account in",
-      not team_people.may_enter("hoa", {"team_id": "t1", "brain_id": str(TUANB)}, _Teams(), team_check)
-      and team_people.may_enter("tuan", {"team_id": "t1", "brain_id": str(TUANB)}, _Teams(), team_check))
+check("8. a team on another account's Sub Brain does not let the account in: hoa is refused",
+      not team_people.may_enter("hoa", {"team_id": "t1", "brain_id": str(TUANB)}, _Teams(), team_check))
+check("8. a team on an account's own Sub Brain lets it in: tuan enters",
+      team_people.may_enter("tuan", {"team_id": "t1", "brain_id": str(TUANB)}, _Teams(), team_check))
 check("8. a new chat and a linked chat of the account open in its own Sub Brain",
       main._member_default_brain("hoa") == str(HOAB))
 hoa_web = TestClient(main.app)

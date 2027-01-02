@@ -204,6 +204,8 @@ check("1. the same for the owner", r.status_code == 200 and store.replies_of(TID
 
 api.deps.group_answer = lane
 # ═════ 2. staff ask ═════
+check("setup: who was added was told", until(lambda: sorted(u for u, _t in NOTICES) == [AN, HA]), NOTICES)
+NOTICES.clear()
 r = say(AN, "q1", ["viet-bai"], [HA])
 MID = r.json().get("message_id")
 check("2. staff call an assistant", r.status_code == 200 and r.json() == {"ok": True, "message_id": MID, "created": True,

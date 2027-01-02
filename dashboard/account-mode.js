@@ -31,6 +31,8 @@
     // member
     "GET /me/brains", "GET /me/channel-links", "POST /me/channel-link", "POST /me/channel-links/remove",
     "GET /me/prefs", "POST /me/prefs", "GET /me/teams", "GET /me/teams/{team_id}/messages",
+    "GET /me/teams/options", "POST /me/teams", "GET /me/teams/{team_id}", "POST /me/teams/{team_id}/update",
+    "POST /me/teams/{team_id}/people", "POST /me/teams/{team_id}/agents",
     "POST /me/teams/{team_id}/messages", "POST /me/teams/{team_id}/mute", "POST /me/teams/{team_id}/read",
     "POST /me/teams/{team_id}/messages/{message_id}/answers/{slot}/stop",
     "POST /me/teams/{team_id}/messages/{message_id}/answers/{slot}/retry",

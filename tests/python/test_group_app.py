@@ -87,6 +87,10 @@ TRACE, SLUG_OF = [], {}
 def team_engine(team, key, role):
     async def run(req):
         TRACE.append(f"{role}:{SLUG_OF.get(key, key)}")
+        # Called together, the two answers would end in any order, or both before either frame is made. The leader's first.
+        while role == "member_reply" and "-- Cả nhóm cho ý kiến" in TRACE and not any("viet-bai=done" in x for x in TRACE[
+                TRACE.index("-- Cả nhóm cho ý kiến"):]):
+            await asyncio.sleep(0.01)
         return {"text": f"{role} trả lời", "tokens_in": 1, "tokens_out": 1}
     return "fake", "fake-model", run
 
@@ -121,6 +125,9 @@ if getattr(api.deps, "group_answer", None) is not None:
     real_lane = api.deps.group_answer
     api.deps.group_answer = lambda ask: (CHARGED.append(ask), real_lane(ask))[1]
 
+# What the server does when it starts, before any request (this client starts nothing). Done later, the first tick takes the
+# job that is running for one a restart cut off.
+portal.call(api.tick)
 boss = client()
 team = boss.post("/teams", params={"brain": B}, headers=H, json={
     "name": "Nội dung", "members": list(AGENTS), "leader_slug": "viet-bai"}).json()["team"]
@@ -130,12 +137,12 @@ SLUG_OF.update({v: k for k, v in KEY.items()})
 GOT = []
 
 
-def settled():
-    """Nothing new for a while."""
-    n, since = len(TRACE), time.monotonic()
+def settled(limit=60.0):
+    """Nothing runs in the background, and nothing new for a while."""
+    n, since, end = len(TRACE), time.monotonic(), time.monotonic() + limit
     while time.monotonic() - since < 0.8:
         time.sleep(0.05)
-        if len(TRACE) != n:
+        if (len(TRACE) != n or api._bg) and time.monotonic() < end:
             n, since = len(TRACE), time.monotonic()
 
 
