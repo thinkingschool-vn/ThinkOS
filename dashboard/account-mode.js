@@ -50,7 +50,7 @@
     "POST /me/brain/connections/{conn_id}/test", "POST /me/brain/connections/{conn_id}/delete",
     "GET /me/brain/settings", "POST /me/brain/settings",
     // public, used by the page
-    "GET /", "GET /auth/status", "POST /auth/logout", "GET /brand-logo", "GET /brand-icon", "GET /brand-theme.css",
+    "GET /", "GET /auth/status", "POST /auth/login", "POST /auth/logout", "GET /brand-logo", "GET /brand-icon", "GET /brand-theme.css",
     "GET /favicon.ico", "GET /pet-icon", "GET /health", "GET /domain/auto",
   ];
   // Mounted files and plugin pages: the server and the plugin decide those themselves.

@@ -150,7 +150,8 @@ def route(uid, path, method="GET", need=None):
 
 EXT = "/ext/thinkos-business"
 MANAGERS, BOTH, NOBODY = {"quan-ly"}, {"quan-ly", "tv"}, set()
-MANAGER_PAGES = ("", "page.js", "page.css", "api/state", "api/invite", "api/invite-again", "api/lock", "api/unlock")
+MANAGER_PAGES = ("", "page.css", *sorted(p.name for p in _business.PLUGIN_DIR.glob("page*.js")), "api/state",
+                 "api/invite", "api/invite-again", "api/lock", "api/unlock")
 CASES = [(f"plugin page {p or '(root)'}", lambda u, p=p: route(u, f"{EXT}/{p}"), MANAGERS) for p in MANAGER_PAGES]
 CASES += [
     ("plugin page without the last slash", lambda u: route(u, EXT), MANAGERS),

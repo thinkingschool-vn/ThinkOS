@@ -536,18 +536,13 @@ def claude_env(m: dict, base_env: dict) -> dict:
     """The environment a direct `claude` run (one that builds its own SDK options, such as a voice call) gets for the
     Claude account that should run now. Account 1: `base_env` as given (it already carries claude_auth.env_cho_cli()).
     An extra account: its own config folder and long-lived token, never account 1's token (customer report
-    2026-12-02: with account 1 switched off, a voice call still ran on it)."""
+    2026-12-02: with account 1 switched off, a voice call still ran on it) nor the server's API key."""
     aid = current(m or {}, "anthropic-cli")
     folder = home("anthropic-cli", aid) if aid != MAIN else None
     if not folder:
         return base_env
-    env = dict(base_env)
-    env.pop("CLAUDE_CODE_OAUTH_TOKEN", None)
-    env["CLAUDE_CONFIG_DIR"] = str(folder)
-    tok = claude_token(folder)
-    if tok:
-        env["CLAUDE_CODE_OAUTH_TOKEN"] = tok
-    return env
+    import claude_auth
+    return claude_auth.own_sign_in({**base_env, "CLAUDE_CONFIG_DIR": str(folder)}, claude_token(folder))
 
 
 def use(engine, provider: str, account_id: str):
@@ -658,11 +653,9 @@ def _claude_use(engine, folder) -> None:
             # 2026-11-22: the CLI reads CLAUDE_CODE_OAUTH_TOKEN before its config folder, so account 1's long-lived
             # token (claude_auth.TOKEN) would run every extra account on account 1's plan. An extra account's own
             # token takes its place.
-            env.pop("CLAUDE_CODE_OAUTH_TOKEN", None)
-            own = getattr(engine, "claude_account_token", "") or ""
-            if own:
-                env["CLAUDE_CODE_OAUTH_TOKEN"] = own
-            o.env = env
+            # The CLI bills an API key before any login: the server's would pay for this account's turns.
+            import claude_auth
+            o.env = claude_auth.own_sign_in(env, getattr(engine, "claude_account_token", "") or "")
         return o
 
     engine._options = _options

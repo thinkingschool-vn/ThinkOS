@@ -182,7 +182,8 @@ def connection_audit(user_ids=None, since=None, limit: int = 200) -> list:
 
 # How a usage line's cost is read (usage_store.record): a per-token API provider is priced by Javis from the price
 # table (an estimate, null when the model is not in it), a subscription plan costs the owner nothing per call, a local
-# model nothing at all. Claude Code is a plan unless its line says the owner's API key paid. A line that carries `money` (an execution's own line) says it itself.
+# model nothing at all. Claude Code is a plan unless its line says the owner's API key paid. A line that carries `money`
+# (an execution's own line) says it itself.
 def _cost_of(rec: dict):
     """(usd, basis) of one usage line. basis: "estimated", "reported", "plan", "local" or "unknown" (no price)."""
     money = rec.get("money")

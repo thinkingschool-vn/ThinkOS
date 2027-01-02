@@ -47,6 +47,7 @@ async function firstSend(ok, disconnected = false, action = "") {
     JavisAsk:{freezeAll:noop}, turns:{}, _pinWait:null, _luotSeq:0, _quote:null, _gocCongSu:{},
     pendingAttachments:[], _tuGiong:false, handsFree:false, voiceMode:"", adaptiveCapable:false,
     voice:{stopSpeaking:noop,resetSpokenWords:noop}, cum:{reset:noop}, turn:{turnStart:noop},
+    _accountPaused:false, memberMustWait:()=>false,
     boiNguCanh:x=>x, currentBrainPath:()=>"brain", t:k=>k, ghiChuThoang:k=>notices.push(k),
     _unacked:queued, _trackUnacked:()=>queued.push({id:"msg"}), _sendUnacked:u=>sent.push(u),
     _dropUnacked:()=>queued.pop()
@@ -77,6 +78,7 @@ async function firstSend(ok, disconnected = false, action = "") {
   if (action === "reload") {
     const saved = JSON.stringify({convo:env.convo, sessionId:"first", brain:"brain"});
     const tab = {localStorage:{getItem:()=>saved}, SESSION_KEY:"chat", chatInput:{value:""}, pendingAttachments:[],
+      _accountPaused:false, memberMustWait:()=>false,
       syncActiveUI:noop, datMoiTinCu:noop, notifySessions:noop, renderChips:noop, t:k=>k, ghiChuThoang:noop,
       _safeDraw:noop, scrollBottom:noop, ghimDay:noop, sessionOpenSeq:0};
     tab.window = tab;
