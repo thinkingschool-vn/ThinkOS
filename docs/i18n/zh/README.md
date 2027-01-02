@@ -356,16 +356,17 @@ Dashboard:                             http://localhost:7777
 
 ## 📖 使用 Javis
 
-左侧导航栏把页面分成 **6 个分组**。每个页面在 [docs/en/](../../../docs/en/README.md) 中都有对应的指南。
+左侧导航栏把页面分成 **7 个分组**。每个页面在 [docs/en/](../../../docs/en/README.md) 中都有对应的指南。
 
 | 分组 | 页面 | 指南 |
 |---|---|---|
-| **Brain** | Graph, Chat, Files, Self-learning | [聊天与语音](../../../docs/en/02-chat-and-voice.md) · [知识图谱](../../../docs/en/03-knowledge-graph.md) · [会话](../../../docs/en/04-sessions.md) · [文件管理器](../../../docs/en/05-file-manager.md) · [自我学习](../../../docs/en/22-self-learning.md) |
-| **Code** | Terminal, Coding | [代码终端](../../../docs/en/27-code-terminal.md) |
-| **Capabilities** | Partners（Agent 和 Workflow）, Chatbot, Skills, Plugins | [Agent 与 Workflow](../../../docs/en/07-agents-and-workflows.md) · [聊天机器人](../../../docs/en/25-chatbots.md) · [客户对话](../../../docs/en/28-customer-conversations.md) · [Skill](../../../docs/en/06-skills.md) · [Plugin](../../../docs/en/20-plugins.md) |
-| **Work** | Tasks, Scheduled | [任务（Kanban）](../../../docs/en/21-kanban-work.md) · [周期任务与提醒](../../../docs/en/08-recurring-jobs.md) |
-| **Connections** | Apps, Javis Store, Channels, Models | [连接与业务数据](../../../docs/en/09-connections-and-business-data.md) · [Telegram](../../../docs/en/11-telegram.md) · [Zalo](../../../docs/en/12-zalo-agent-mcp.md) · [模型与引擎](../../../docs/en/10-models-and-engines.md) |
-| **System** | Settings, Share links, Account | [入门](../../../docs/en/01-getting-started.md) · [安全与账号](../../../docs/en/14-security-and-accounts.md) · [用量与费用](../../../docs/en/23-usage-and-cost.md) · [Javis CLI](../../../docs/en/24-cli.md) |
+| **Today** | Today | [入门](../../../docs/en/01-getting-started.md) |
+| **Chat** | Chat | [聊天与语音](../../../docs/en/02-chat-and-voice.md) · [会话](../../../docs/en/04-sessions.md) |
+| **Work** | Tasks | [任务（Kanban）](../../../docs/en/21-kanban-work.md) · [周期任务与提醒](../../../docs/en/08-recurring-jobs.md) |
+| **Customers** | Chatbot | [聊天机器人](../../../docs/en/25-chatbots.md) · [客户对话](../../../docs/en/28-customer-conversations.md) |
+| **AI team** | Partners, Teams, Workflows, Skills, Plugins | [Agent 与 Workflow](../../../docs/en/07-agents-and-workflows.md) · [Skill](../../../docs/en/06-skills.md) · [Plugin](../../../docs/en/20-plugins.md) |
+| **Knowledge** | Files, Neurons, Self-learning, Sharing | [文件管理器](../../../docs/en/05-file-manager.md) · [知识图谱](../../../docs/en/03-knowledge-graph.md) · [自我学习](../../../docs/en/22-self-learning.md) |
+| **Settings** | General, AI, Apps, Admin channels, Store, Account, Advanced | [模型与引擎](../../../docs/en/10-models-and-engines.md) · [连接与业务数据](../../../docs/en/09-connections-and-business-data.md) · [Telegram](../../../docs/en/11-telegram.md) · [Zalo](../../../docs/en/12-zalo-agent-mcp.md) · [安全与账号](../../../docs/en/14-security-and-accounts.md) · [用量与费用](../../../docs/en/23-usage-and-cost.md) · [代码终端](../../../docs/en/27-code-terminal.md) · [Javis CLI](../../../docs/en/24-cli.md) |
 
 更多：[Second Brain：记忆、Wiki 和 INGEST](../../../docs/en/13-second-brain.md) · [GitHub 备份](../../../docs/en/18-github-backup.md) · [笔记中的任务与 Dataview](../../../docs/en/19-tasks-and-dataview.md) · [品牌定制与自定义域名](../../../docs/en/15-branding-and-domains.md) · [故障排查](../../../docs/en/17-troubleshooting.md)
 

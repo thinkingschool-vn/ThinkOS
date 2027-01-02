@@ -356,16 +356,17 @@ Abra o Javis e o assistente de configuração guia você por tudo, no idioma do 
 
 ## 📖 Usando o Javis
 
-A barra lateral esquerda organiza as páginas em **6 grupos**. Cada página tem um guia em [docs/en/](../../../docs/en/README.md).
+A barra lateral esquerda organiza as páginas em **7 grupos**. Cada página tem um guia em [docs/en/](../../../docs/en/README.md).
 
 | Grupo | Páginas | Guias |
 |---|---|---|
-| **Brain** | Graph, Chat, Files, Self-learning | [Chat e voz](../../../docs/en/02-chat-and-voice.md) · [Grafo de conhecimento](../../../docs/en/03-knowledge-graph.md) · [Sessões](../../../docs/en/04-sessions.md) · [Gerenciador de arquivos](../../../docs/en/05-file-manager.md) · [Autoaprendizado](../../../docs/en/22-self-learning.md) |
-| **Code** | Terminal, Coding | [Terminal de código](../../../docs/en/27-code-terminal.md) |
-| **Capabilities** | Partners (agents e workflows), Chatbot, Skills, Plugins | [Agents e workflows](../../../docs/en/07-agents-and-workflows.md) · [Chatbots](../../../docs/en/25-chatbots.md) · [Conversas com clientes](../../../docs/en/28-customer-conversations.md) · [Skills](../../../docs/en/06-skills.md) · [Plugins](../../../docs/en/20-plugins.md) |
-| **Work** | Tasks, Scheduled | [Tarefas (Kanban)](../../../docs/en/21-kanban-work.md) · [Jobs recorrentes e lembretes](../../../docs/en/08-recurring-jobs.md) |
-| **Connections** | Apps, Javis Store, Channels, Models | [Conexões e dados do negócio](../../../docs/en/09-connections-and-business-data.md) · [Telegram](../../../docs/en/11-telegram.md) · [Zalo](../../../docs/en/12-zalo-agent-mcp.md) · [Modelos e motores](../../../docs/en/10-models-and-engines.md) |
-| **System** | Settings, Share links, Account | [Primeiros passos](../../../docs/en/01-getting-started.md) · [Segurança e contas](../../../docs/en/14-security-and-accounts.md) · [Uso e custo](../../../docs/en/23-usage-and-cost.md) · [Javis CLI](../../../docs/en/24-cli.md) |
+| **Today** | Today | [Primeiros passos](../../../docs/en/01-getting-started.md) |
+| **Chat** | Chat | [Chat e voz](../../../docs/en/02-chat-and-voice.md) · [Sessões](../../../docs/en/04-sessions.md) |
+| **Work** | Tasks | [Tarefas (Kanban)](../../../docs/en/21-kanban-work.md) · [Jobs recorrentes e lembretes](../../../docs/en/08-recurring-jobs.md) |
+| **Customers** | Chatbot | [Chatbots](../../../docs/en/25-chatbots.md) · [Conversas com clientes](../../../docs/en/28-customer-conversations.md) |
+| **AI team** | Partners, Teams, Workflows, Skills, Plugins | [Agents e workflows](../../../docs/en/07-agents-and-workflows.md) · [Skills](../../../docs/en/06-skills.md) · [Plugins](../../../docs/en/20-plugins.md) |
+| **Knowledge** | Files, Neurons, Self-learning, Sharing | [Gerenciador de arquivos](../../../docs/en/05-file-manager.md) · [Grafo de conhecimento](../../../docs/en/03-knowledge-graph.md) · [Autoaprendizado](../../../docs/en/22-self-learning.md) |
+| **Settings** | General, AI, Apps, Admin channels, Store, Account, Advanced | [Modelos e motores](../../../docs/en/10-models-and-engines.md) · [Conexões e dados do negócio](../../../docs/en/09-connections-and-business-data.md) · [Telegram](../../../docs/en/11-telegram.md) · [Zalo](../../../docs/en/12-zalo-agent-mcp.md) · [Segurança e contas](../../../docs/en/14-security-and-accounts.md) · [Uso e custo](../../../docs/en/23-usage-and-cost.md) · [Terminal de código](../../../docs/en/27-code-terminal.md) · [Javis CLI](../../../docs/en/24-cli.md) |
 
 Mais: [Second Brain: memória, Wiki e INGEST](../../../docs/en/13-second-brain.md) · [Backup no GitHub](../../../docs/en/18-github-backup.md) · [Tarefas e Dataview nas notas](../../../docs/en/19-tasks-and-dataview.md) · [Marca e domínios personalizados](../../../docs/en/15-branding-and-domains.md) · [Solução de problemas](../../../docs/en/17-troubleshooting.md)
 
