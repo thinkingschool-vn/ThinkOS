@@ -1,0 +1,159 @@
+name: Rust binaries
+
+# Dựng thinkos-server cho năm nền tảng rồi để vào một bản phát hành NHÁP (docs/dev/rust/dot-6-dac-ta.md, mục 3).
+# - Chỉ chạy khi bấm tay: Actions, Rust binaries, Run workflow. Mỗi lượt tốn phút máy của cả năm loại máy.
+# - Chỉ dựng commit đã nằm trên main, và mỗi mã bản chỉ có một bản phát hành.
+# - Không tự công bố: người có quyền xem bản nháp rồi bấm Publish. Trước đó không ai tải được.
+# - Sau khi công bố: chép đoạn JSON ở phần tóm tắt của lượt chạy vào rust/prebuilt.json bằng một PR.
+# - Quyền ghi chỉ có ở việc cuối cùng, việc đó không chạy mã nào được dựng ở đây. Không dùng bộ nhớ đệm cho bản phát hành.
+# Các luật này được khoá ở tests/python/test_ci_policy.py.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-binaries
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build-id:
+    name: Mã bản
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      id: ${{ steps.id.outputs.id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Commit phải nằm trên main
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::Commit $GITHUB_SHA không nằm trên main. Merge vào main rồi chạy lại từ main."
+            exit 1
+          fi
+      - id: id
+        run: |
+          id="$(python3 -c "import sys; sys.path.insert(0, 'server'); import pathlib, rust_binary; print(rust_binary.build_id(pathlib.Path('.').resolve()))")"
+          [[ "$id" =~ ^[0-9a-f]{12}$ ]]
+          echo "id=$id" | tee -a "$GITHUB_OUTPUT"
+
+  build:
+    name: Dựng ${{ matrix.platform }}
+    needs: build-id
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      matrix:
+        include:
+          # Thư viện C gói sẵn trong chương trình: máy Windows sạch không có vcruntime140.dll.
+          - { platform: windows-x64, runner: windows-2022, suffix: .exe, rustflags: "-C target-feature=+crt-static" }
+          # Ubuntu cũ nhất còn có máy: chương trình cần thư viện C không cũ hơn máy dựng nó (glibc 2.35).
+          - { platform: linux-x64, runner: ubuntu-22.04 }
+          - { platform: linux-arm64, runner: ubuntu-22.04-arm }
+          - { platform: macos-arm64, runner: macos-15 }
+          - { platform: macos-x64, runner: macos-15-intel }
+    env:
+      RUSTFLAGS: ${{ matrix.rustflags }}
+      MACOSX_DEPLOYMENT_TARGET: "12.0"
+      BUILT: rust/target/release/thinkos-server${{ matrix.suffix }}
+      FILE: thinkos-server-${{ matrix.platform }}${{ matrix.suffix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Không có tham số: rustup cài đúng bản ghi trong rust/rust-toolchain.toml.
+      - working-directory: rust
+        run: |
+          rustup toolchain install
+          cargo build --release --locked -p thinkos-server
+      - name: Chương trình Windows không cần thư viện C ngoài
+        if: ${{ matrix.platform == 'windows-x64' }}
+        run: |
+          if grep -aiqE 'vcruntime[0-9_]*\.dll|msvcp[0-9_]*\.dll|api-ms-win-crt' "$BUILT"; then
+            echo "Chương trình còn cần thư viện C của Visual Studio"; exit 1
+          fi
+      - run: cp "$BUILT" "$FILE"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ env.FILE }}
+          path: ${{ env.FILE }}
+          if-no-files-found: error
+          retention-days: 7
+
+  # Máy mới, không có mã nguồn lẫn bộ dựng: chương trình phải tự mở được và báo đúng mã bản.
+  try:
+    name: Mở thử ${{ matrix.platform }}
+    needs: [build-id, build]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        include:
+          - { platform: windows-x64, runner: windows-2022, suffix: .exe }
+          - { platform: linux-x64, runner: ubuntu-22.04 }
+          - { platform: linux-arm64, runner: ubuntu-22.04-arm }
+          - { platform: macos-arm64, runner: macos-15 }
+          - { platform: macos-x64, runner: macos-15-intel }
+    env:
+      ID: ${{ needs.build-id.outputs.id }}
+      FILE: thinkos-server-${{ matrix.platform }}${{ matrix.suffix }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ env.FILE }}
+      - run: |
+          chmod +x "$FILE"
+          said="$("./$FILE" --version | tr -d '\r')"
+          echo "$said"
+          [ "$said" = "thinkos-server $ID" ]
+
+  draft:
+    name: Bản phát hành nháp
+    needs: [build-id, try]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      TAG: thinkos-server-${{ needs.build-id.outputs.id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: files
+          merge-multiple: true
+      - name: Mã bản này chưa có bản phát hành nào
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tags="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name')"
+          if grep -Fxq "$TAG" <<< "$tags"; then
+            echo "::error::Đã có bản phát hành $TAG (kể cả bản nháp). Dùng bản đó, hoặc xoá nó rồi chạy lại."
+            exit 1
+          fi
+      - name: Tính SHA-256 và in rust/prebuilt.json
+        run: |
+          python3 tools/rust_prebuilt.py files "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG" > prebuilt.json
+          cat prebuilt.json
+          {
+            echo "Xem và công bố bản nháp \`$TAG\`, rồi chép đoạn này vào \`rust/prebuilt.json\`:"
+            echo '```json'
+            cat prebuilt.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Tạo bản phát hành nháp
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "$TAG" \
+            --notes "Rust server for ThinkOS, built by run $GITHUB_RUN_ID from $GITHUB_SHA. Not code signed." files/*

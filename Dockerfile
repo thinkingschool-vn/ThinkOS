@@ -1,11 +1,23 @@
 # syntax=docker/dockerfile:1
 # ============================================================================
 # Javis OS - container image
-# "Brain" = Claude Code CLI (npm global). FastAPI app served by uvicorn.
+# "Brain" = Claude Code CLI (npm global). server/launch.py starts the Python server, or
+# the Rust server in front of it when THINKOS_SERVER=rust.
 # Code tree is immutable; ALL mutable state lives on the /data volume and the
 # Claude auth volume (~/.claude). Node comes from the official image (Debian's
-# nodejs lags LTS), and tini runs as PID 1 so signals reach uvicorn cleanly.
+# nodejs lags LTS), and tini runs as PID 1 so signals reach the server cleanly.
 # ============================================================================
+
+# The Rust server is compiled only for THINKOS_SERVER=rust (the compose files pass it from .env). Any other value leaves
+# NOT_RUST non-empty, which selects the empty stage below: no Rust image is pulled and cargo never runs.
+# The value counts in any case, as in server/launch.py. A Dockerfile can only replace letter by letter.
+ARG THINKOS_SERVER=""
+ARG LOWER_R=${THINKOS_SERVER//R/r}
+ARG LOWER_U=${LOWER_R//U/u}
+ARG LOWER_S=${LOWER_U//S/s}
+ARG LOWER_T=${LOWER_S//T/t}
+ARG SERVER_KIND=${LOWER_T:-python}
+ARG NOT_RUST=${SERVER_KIND#rust}
 
 # ---------- Stage 1: Node 22 LTS source ----------
 # Copy node/npm/npx from the official image instead of apt (Debian's nodejs lags LTS).
@@ -14,7 +26,30 @@
 # (CVE-2026-111497 Brotli RCE and 9 more). Bump together with server/node_security.py.
 FROM node:22.23.4-bookworm-slim AS node_source
 
-# ---------- Stage 2: runtime ----------
+# ---------- Stage 2: the Rust server, for the architecture of this build ----------
+FROM scratch AS rust_program_none
+WORKDIR /rust-bin
+
+# Debian 12: its C library is not newer than the one of the runtime stage, so the program starts there. The version is
+# the one in rust/rust-toolchain.toml; RUSTUP_TOOLCHAIN keeps rustup from downloading the extra parts that file lists.
+FROM rust:1.101.0-slim-bookworm AS rust_program
+ENV RUSTUP_TOOLCHAIN=1.101.0
+WORKDIR /src/rust
+COPY bin/rust-lib.sh /src/bin/
+COPY rust/ ./
+# With the care of a native build (bin/rust-lib.sh), because a server may be running on the same machine: stop here when
+# there is too little memory or disk, compile at the lowest priority, and be the first to end when memory runs out.
+# The program names its own build id, and that is the folder server/rust_binary.py looks in.
+RUN jobs="$(bash -c '. /src/bin/rust-lib.sh && thinkos_rust_jobs /src')" \
+    && { echo 1000 > /proc/self/oom_score_adj || true; } 2>/dev/null \
+    && nice -n 19 cargo build --release --locked -p thinkos-server --jobs "$jobs" \
+    && id="$(target/release/thinkos-server --version | sed -n 's/^thinkos-server \([0-9a-f]\{12\}\)$/\1/p')" \
+    && [ -n "$id" ] \
+    && install -D -m 755 target/release/thinkos-server "/rust-bin/$id/thinkos-server"
+
+FROM rust_program${NOT_RUST:+_none} AS rust_server
+
+# ---------- Stage 3: runtime ----------
 FROM python:3.12-slim
 
 # OCI image labels: Docker Manager (Hostinger) + registry đọc để hiện cột "Guide"
@@ -111,6 +146,9 @@ RUN npm install -g @openai/codex@${CODEX_CLI_VERSION} && npm cache clean --force
 # App source.
 COPY . .
 
+# The Rust server from stage 2, or an empty folder.
+COPY --from=rust_server /rust-bin /app/rust-bin
+
 # COPY keeps the build context's file modes. A host that clones with umask 077 hands over files only root can read
 # (`-rw-------`, `drwx------`), and once `USER javis` (uid 10001) takes over, tini cannot exec entrypoint.sh and the
 # container crash-loops (#2251). `a+rX` adds read, plus execute on directories and already-executable files only; it
@@ -126,6 +164,13 @@ RUN chmod -R a+rX /app && chmod 755 /app/docker/entrypoint.sh
 # build on a syntax error, and tests/python/test_image_bytecode.py fails when the step goes missing.
 RUN python -m compileall -q server
 
+# What this image starts when the container is not told otherwise. An image built for Rust must hold a program that fits
+# its source and runs here; otherwise the build fails, instead of an image that quietly starts Python.
+ARG THINKOS_SERVER=""
+ARG NOT_RUST
+RUN [ -n "$NOT_RUST" ] || python -c "import sys; sys.path.insert(0, 'server'); import pathlib, rust_binary; sys.exit(0 if rust_binary.find(pathlib.Path('/app')) else 'the Rust server does not fit the source in this image')"
+ENV THINKOS_SERVER=${THINKOS_SERVER}
+
 # Non-root runtime user. Code stays root-owned + read-only; state on volumes.
 RUN useradd -u 10001 -m -d /home/javis javis \
     && mkdir -p /data/state /data/vault /brains /home/javis/.claude /home/javis/.codex \
@@ -139,6 +184,7 @@ ENV JAVIS_HOST=0.0.0.0 \
     BRAINS_DIR=/brains \
     OBSIDIAN_VAULT_PATH=/data/vault \
     CLAUDE_CWD=/app \
+    THINKOS_PYTHON=/usr/local/bin/python \
     HOME=/home/javis \
     PATH=/usr/local/bin:$PATH
 
@@ -179,7 +225,7 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=25s --retries=3 \
 # tini reaps node subprocesses; entrypoint.sh links ~/.local, ~/.antigravity, ~/.config
 # into /data/home first so CLI người dùng tự cài (agy) + đăng nhập của nó SỐNG QUA UPDATE
 # (trước đây HOME không nằm trên volume nào → mỗi lần đổi image là cài + đăng nhập lại).
-# uvicorn launched with --app-dir server because main.py uses the "main:app" import
-# string and `from claude_cli import ...`.
+# No shell around the launcher: it becomes the Python server, or passes the signal of `docker stop` on to the Rust one.
+# Host and port come from JAVIS_HOST and JAVIS_PORT above.
 ENTRYPOINT ["/usr/bin/tini", "--", "/app/docker/entrypoint.sh"]
-CMD ["sh", "-c", "python -m uvicorn main:app --app-dir server --host ${JAVIS_HOST} --port ${JAVIS_PORT}"]
+CMD ["python", "server/launch.py"]
