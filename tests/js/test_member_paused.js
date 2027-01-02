@@ -29,13 +29,13 @@ function world(answers) {
     Icons: { warn: (s) => s }, chatInput: { value: "" }, location: { reload: () => { w.reloads++; } },
     setTimeout: (fn, ms) => { const id = ++w.last; w.timers.push([fn, ms, id]); return id; }, clearTimeout: (id) => { w.timers = w.timers.filter((t) => t[2] !== id); },
     WebSocket: Object.assign(function () { w.sockets++; this.readyState = 0; this.close = () => {}; }, { OPEN: 1, CONNECTING: 0 }),
-    activityEl: null, window: { t: (k) => vi[k] || k, location: null }, _ghiDut: () => {}, runActions: () => {}, turn: { wsDown: () => {} },
+    activityEl: null, window: { t: (k) => vi[k] || k, JavisI18n: { ready: () => true }, location: null }, _ghiDut: () => {}, runActions: () => {}, turn: { wsDown: () => {} },
     initAuthGate: async () => { w.signIn++; }, document: { getElementById: () => null }, authOverlay: null, WS_URL: "ws://x", WS_MO_MS: 1,
     handleMessage: () => {},
   };
   const src = "let ws = null, _wsLastFrameAt, _wsPingAt, _wsMoLuc = 0, _loginCheckAt = 0, _authedThisPage = true, _dutMangTimer = null, _dangBaoDutMang = false;\n"
     + "const PAUSE_LOOK_MS = 60000; let _accountPaused = false;\n"
-    + ["function connect() {", "async function _checkLoginAfterRefusal() {", "function _pauseAccount() {", "function _sayPaused() {", "async function _lookIfStillPaused() {", "function baoDutMang(dut) {"].map(cut).join("\n")
+    + ["function connect() {", "async function _checkLoginAfterRefusal() {", "function _pauseAccount() {", "function _sayPaused() {", "async function _lookIfStillPaused() {", "function _sayOffline() {", "function baoDutMang(dut) {"].map(cut).join("\n")
     + "\nreturn { connect, refused: _checkLoginAfterRefusal, lost: baoDutMang, close: () => { ws.readyState = 3; ws.onclose({ code: 1006 }); }, paused: () => _accountPaused, chatInput };";
   Object.assign(w, new Function(...Object.keys(deps), src)(...Object.values(deps)));
   w.run = async (ms) => { const due = w.timers.filter((t) => t[1] === ms); w.timers = w.timers.filter((t) => t[1] !== ms); due.forEach((t) => t[0]()); await sleep(); await sleep(); };

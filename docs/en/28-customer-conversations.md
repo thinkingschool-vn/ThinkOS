@@ -4,17 +4,18 @@
 
 Every message a customer sends to a **dedicated bot** (Telegram or Zalo Bot) and to a connected **personal Zalo account** is gathered into one inbox inside Javis. You read the exchange between the customer and the bot, see which chats the bot is stuck on, and **take over** a chat when a human is needed.
 
-Since 0.61.0 this page also holds the Chatbots: **one item on the rail, three tabs** (Inbox, Channels, Chatbots), and you **reply to customers right inside the Inbox**.
+Since 0.61.0 this page also holds the Chatbots: **one item in the menu, four tabs** (Conversations, Bots, Channels, Stats), and you **reply to customers right inside Conversations**.
 
 ## Where to open it
 
-Left navigation, group **Capabilities**, item **Conversations**. Inside, three tabs:
+In the menu, click **Customers**. Inside, four tabs:
 
 - **Conversations**: every customer message, who is handling which chat, reply, let the AI draft.
-- **Channels**: every account customers write to (Telegram bots, Zalo bots, personal Zalo...), add accounts, turn recording on.
-- **Chatbots**: the AI staff on duty for those accounts. See [Chatbots](25-chatbots.md).
+- **Bots**: the AI staff on duty for the channels. See [Chatbots](25-chatbots.md).
+- **Channels**: every account and Page customers write to, which bot answers there, and the AI switched on or off per group or person.
+- **Stats**: how many answers the AI and you gave, and how long customers waited.
 
-Voice works too: "open the customer inbox", "show customer messages", and "open chatbots" lands on the Chatbots tab. Saying just "conversation" still opens the Chat page as before.
+Voice works too: "open the customer inbox", "show customer messages", and "open chatbots" lands on the Bots tab. Saying just "conversation" still opens the Chat page as before.
 
 ## The model
 

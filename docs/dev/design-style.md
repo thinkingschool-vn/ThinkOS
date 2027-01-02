@@ -380,7 +380,7 @@ Chủ thử trên iPhone, iPad và app thêm vào màn hình chính, thường g
   đã nằm đủ thời gian lúc chủ đang xem, hoặc chủ bấm X, bấm Mở, mở chuông, là đã thấy và không hiện lại. Mở app thì tin
   mới nhất chưa thấy hiện một lần; không ghim lại. Chấm đỏ ở ảnh người dùng giữ phần còn lại.
 - **Việc chạy ngầm không phủ lên các trang** (thiết kế 2027-01-01, mục 4). Trang Công việc liệt kê việc đang chạy và có
-  dòng "đang chờ vì AI tự vận hành đang tắt" kèm nút Bật; khung chat có dải việc của riêng nó. Tới khi có trang Hôm nay,
+  dòng "đang chờ vì AI tự vận hành đang tắt" kèm nút Bật; khung chat có dải việc của riêng nó. Trang Hôm nay cũng có dòng đó; ở trang khác,
   việc nằm chờ vì tự vận hành tắt được báo thêm bằng MỘT thông báo nổi cho mỗi đợt (`dashboard/background-strip.js`).
 - **Tab cột phải trang Cộng sự chỉ là icon ở mọi độ rộng** (chủ chốt 30/11/2026, máy tính giống điện
   thoại): tab đang chọn hiện thêm tên, tên các tab khác nằm trong tooltip. Tab Công việc không có nút "Giao việc":

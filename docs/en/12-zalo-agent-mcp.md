@@ -51,7 +51,7 @@ The **Guide on GitHub** button in the Zalo card always opens this documentation 
 
 ## Importing old messages into the Inbox (since 0.174.0)
 
-Right after you sign Zalo in to Javis, the Inbox only holds messages from the moment **Record conversations** was switched on. To bring in older ones, press **Import old messages** on the Zalo account card on the Chatbot page, Bots tab, under Channels without a bot. If Zalo already has a bot, press the Zalo chip on that bot's card.
+Right after you sign Zalo in to Javis, the Inbox only holds messages from the moment **Record conversations** was switched on. To bring in older ones, press **Import old messages** on the Zalo account card in **Customers**, tab **Bots**, under Channels without a bot. If Zalo already has a bot, press the Zalo chip on that bot's card.
 
 - Javis takes the messages javis-zalo pulls in on every connect: about the last **2 weeks**, since Zalo does not allow going further back. At most 5,000 messages per run.
 - A chat with **no message yet** gets everything. A chat that **already has messages** gets only those **older than its first message**, placed above it in time order (before this release such chats were skipped).
@@ -162,7 +162,7 @@ Just ask in chat, for example "look at the receipt Lan just posted in the Sales 
 - **Every brain can "see" them.** Claude Code and Codex open the image file themselves. The API
   engines (OpenRouter, Gemini...) cannot view images, so ChatGPT on the plan you are signed in to
   looks at them and describes them, copying any text and numbers verbatim. Without ChatGPT signed
-  in on the Models page the images are still fetched, just without the description.
+  in in **Settings > AI** the images are still fetched, just without the description.
 
 The part where ChatGPT looks at images lives in the app (the bundled `image-chatgpt` plugin, tool
 `javis_describe_image`), so it can view any other image in the brain too, with or without the
@@ -225,7 +225,7 @@ For every personal Zalo account the Inbox follows, the tags in Javis and the lab
 ways. Create, rename, recolour, delete, put on or take off on one side and the other follows. There is nothing to turn on.
 
 - **From Javis to Zalo:** a few seconds after the edit.
-- **From Zalo to Javis:** about a minute while the Chatbot page is open, five minutes when nobody has it open.
+- **From Zalo to Javis:** about a minute while the **Customers** page is open, five minutes when nobody has it open.
 - **One label per chat.** Zalo allows one label on a chat, so on a Zalo chat a new tag replaces the old one. Messenger,
   Telegram and the other channels still take several tags.
 - **The first sync loses nothing:** a chat with a label in Zalo gets that tag added, a chat with a tag in Javis and no

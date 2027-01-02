@@ -5,7 +5,7 @@
 Từ 0.71.0 Javis nói chuyện được trên Slack và WhatsApp, theo đúng hai cách như Telegram và Zalo:
 
 - **Kênh điều khiển:** bạn chat với chính Javis (brain, công cụ, việc nền của bạn). Cài ở trang **Kênh Admin**.
-- **Bot khách hàng:** một agent chuyên trách trả lời khách hoặc đội nhóm, mọi cuộc chat vào hộp thư chung, tiếp quản được khi cần người thật. Cài ở trang **Chatbot**.
+- **Bot khách hàng:** một agent chuyên trách trả lời khách hoặc đội nhóm, mọi cuộc chat vào hộp thư chung, tiếp quản được khi cần người thật. Cài ở **Khách hàng**, tab **Bot**.
 
 | | Slack | WhatsApp |
 |---|---|---|
@@ -83,7 +83,7 @@ Lệnh bot trên Slack bắt đầu bằng `!` thay cho `/`, vì Slack giữ `/`
 ### 2b. Bot khách hàng
 
 1. Dùng một app Slack **riêng** (làm lại bước 1 với tên khác) để khách không bao giờ chạm tới kênh điều khiển của bạn.
-2. Trang **Chatbot** → **Tài khoản** → thêm tài khoản, kênh **Slack**, dán cả hai token **cách nhau một dấu cách**: `xoxb-... xapp-...`.
+2. **Khách hàng** → tab **Kênh** → thêm tài khoản, kênh **Slack**, dán cả hai token **cách nhau một dấu cách**: `xoxb-... xapp-...`.
 3. Tạo bot ngay trên trang đó và gắn tài khoản vào.
 
 ---
@@ -116,7 +116,7 @@ WhatsApp chỉ chạy qua **WhatsApp Business Cloud API** chính thức của Me
 ### 2b. Bot khách hàng
 
 1. Dùng một số khác (mỗi số thuộc về một bot).
-2. Trang **Chatbot** → **Tài khoản** → thêm tài khoản, kênh **WhatsApp**, dán ba giá trị **cách nhau dấu cách**: `<phone number id> <access token> <app secret>`.
+2. **Khách hàng** → tab **Kênh** → thêm tài khoản, kênh **WhatsApp**, dán ba giá trị **cách nhau dấu cách**: `<phone number id> <access token> <app secret>`.
 3. Webhook dùng chung Callback URL và Verify token ở trang Kênh Admin: một địa chỉ phục vụ mọi số, Javis tự chia tin theo số mà khách nhắn tới.
 
 ### Cửa sổ 24 giờ

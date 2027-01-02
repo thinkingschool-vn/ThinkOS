@@ -133,6 +133,16 @@ class WorkflowRunStore:
                  _cat(error, TRAN_OUT_BUOC), str(task_id or ""), str(task_id or ""), run_id))
             self._db.commit()
 
+    def resumed(self, run_id: str) -> bool:
+        """The owner approved the step this run waited on and it runs on. True when it was waiting. While a resumed run
+        runs, `finished_at` holds the time of the approval, which the Jobs tab counts a stuck run from. If the
+        process dies, `close_cut` closes it at the next start like any running one."""
+        with self._lock:
+            cur = self._db.execute("UPDATE workflow_runs SET status='running', finished_at=? WHERE id=? AND status='waiting'",
+                                   (time.time(), run_id))
+            self._db.commit()
+        return cur.rowcount > 0
+
     def close_cut(self, before: float, error: str) -> List[Dict[str, Any]]:
         """Runs still `running` that started before `before` (this process's start): the process that ran them is
         gone, so they are closed as `error` with the reason instead of showing "running" for ever. Returns the rows
@@ -219,9 +229,9 @@ class WorkflowRunStore:
 
     def open_runs_to_ask_about(self, brain: str) -> "OpenRuns":
         """The runs of the brain not finished (running, waiting), full steps, newest first, in one query without a limit,
-        except a Kanban job's run that waits for an approval. That job asks the owner, and the run is not told of the
-        answer: it still says `waiting` while the approved job runs, and for good after a request for changes, which
-        starts a new run. The source of a run is set when it starts and only the Kanban worker writes "kanban".
+        except a Kanban job's run that waits for an approval. That job asks the owner, and the run is not told of every
+        answer: it still says `waiting` while the approved job is in the queue, and for good after a request for changes,
+        which starts a new run. The source of a run is set when it starts and only the Kanban worker writes "kanban".
 
         For a question about all assistants at once: `runs_of_agent` searches the steps of the whole history each time
         it is asked."""

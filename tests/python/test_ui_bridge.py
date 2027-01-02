@@ -92,6 +92,8 @@ async def main():
     spec.loader.exec_module(m)
     check("resolve_page: alias 'việc' -> tasks (0.422.0)", m.resolve_page("việc") == "tasks")
     check("resolve_page: old ids kanban/selfimprove -> tasks", m.resolve_page("kanban") == "tasks" and m.resolve_page("selfimprove") == "tasks")
+    check("resolve_page: Today by its names; the home names still lead to the graph", m.resolve_page("trang Hôm nay") == "today"
+          and m.resolve_page("tổng quan") == "today" and m.resolve_page("today") == "today" and m.ALIASES["trang chu"] == "home" and m.resolve_page("javis") == "home")
     check("resolve_page: 'trang Cài đặt' -> settings", m.resolve_page("trang Cài đặt") == "settings")
     check("resolve_page: id chuẩn giữ nguyên", m.resolve_page("models") == "models")
     check("resolve_page: lạ -> rỗng", m.resolve_page("trang lạ hoắc") == "")

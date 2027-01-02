@@ -91,6 +91,9 @@ async function page(answers, { hidden = false, session = "s 1", brain = "path:/b
   check("from zero again: said again", p.news.length === 2, p.news.length);
   q = await stall([wait(2)], { active: "tasks", brain: "third" });
   check("on Công việc itself the page says it, no toast", q.news.length === 0);
+  q = await stall([wait(2), wait(2)], { active: "today", brain: "fourth" });
+  await q.next();
+  check("nor on Today, which has the same line", q.news.length === 0);
 
   // ---- and Công việc says it: the line with its button ----
   const TASKS = read("tasks.js"), bar = (TASKS.match(/function askBar\(\) \{[\s\S]*?\n  \}/) || [""])[0];

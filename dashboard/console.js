@@ -26,6 +26,7 @@
   const VIEW_ICON = {
     // 2026-11-05 (owner): the graph page is named "Neural network" (Mạng nơ-ron), with Javis's own 2-3-2 network icon
     // (RIENG in icons.js, the owner picked it over Lucide's brain-circuit and network).
+    today: "sun",
     home: "neural-net",
     chat: "message-circle",
     settings: "settings",
@@ -96,7 +97,7 @@
   // Every page id, in the order server/ui_targets.py and ui-actions.js list them. Labels come from the dictionary at read
   // time. Where a page sits in the menu is nav-map.js.
   const RAIL_ITEMS = [
-    "home", "chat", "settings", "workspace", "teams", "skills", "chatbots", "conversations", "files",
+    "today", "home", "chat", "settings", "workspace", "teams", "skills", "chatbots", "conversations", "files",
     "terminal", "coding", "browser", "tasks", "webhooks", "learn", "models", "resources", "channels", "mcp", "plugins",
     "packs", "logs", "account", "usage", "logins", "pet", "share",
   ].map(id => ({ id, get label() { return t(`page.${id}.label`); } }));
@@ -218,7 +219,8 @@
     const nav = Alpine.store("nav");
     _railTick();
     if (nav.active === OWNER_ONLY_PAGE) {      // a link came before the answer
-      if (pageOpen(_refusedPage)) nav.go(_refusedPage); else if (first) renderOwnerOnly(body());
+      if (pageOpen(_refusedPage)) { _waitPage = ""; nav.go(_refusedPage); }
+      else if (!startOver(_refusedPage) && first) renderOwnerOnly(body());
     } else if (nav.active === "tasks" && had !== _memberHas.tasks) {
       if (had) window.JavisMemberBackground?.refresh(); else renderPage("tasks");
     }
@@ -230,8 +232,8 @@
     _memberAsked = Date.now();
     loadPluginMenu(); loadMemberPages();
   }
-  let _pluginMenuP = null;
-  function loadPluginMenu() { return (_pluginMenuP = _loadPluginMenu()); }
+  let _pluginMenuP = null, _pluginsRead = false;
+  function loadPluginMenu() { return (_pluginMenuP = _loadPluginMenu().then(() => { _pluginsRead = true; })); }
   // A pack just installed from the Store (the paid sign-in checklist, 2026-12-22) brings its menu item in at once.
   if (typeof window !== "undefined") window.JavisReloadPluginMenu = () => { if (!isMember()) loadPluginMenu(); };
   async function _loadPluginMenu() {
@@ -257,7 +259,7 @@
   //
   // `page.<id>.title` cho phép tiêu đề trang KHÁC nhãn trên rail khi cần (rail chật nên
   // "Việc", trang rộng nên "Việc (Kanban)"); thiếu key đó thì tự rơi về `page.<id>.label`.
-  const VIEW_META = Object.fromEntries(["home", "chat", "settings", "workspace", "teams", "skills", "files", "terminal", "coding", "browser", "tasks", "webhooks", "chatbots", "conversations", "learn", "models", "resources", "channels", "mcp", "plugins", "packs", "logs", "account", "usage", "pet", "share", "logins"].map(id => [id, {
+  const VIEW_META = Object.fromEntries(["today", "home", "chat", "settings", "workspace", "teams", "skills", "files", "terminal", "coding", "browser", "tasks", "webhooks", "chatbots", "conversations", "learn", "models", "resources", "channels", "mcp", "plugins", "packs", "logs", "account", "usage", "pet", "share", "logins"].map(id => [id, {
     icon: VIEW_ICON[id],
     get label() {
       const rieng = t(`page.${id}.title`);
@@ -270,6 +272,14 @@
   // shows how); a theme change here is passed on to it at once.
   function renderPluginPage(el, id) {
     const item = _railPlugins.find(x => x.id === id);
+    if (!item && !_pluginsRead && _pluginMenuP) {   // opened while the app starts
+      const gen = _renderGen;
+      el.innerHTML = waitHtml();
+      _pluginMenuP.then(() => { if (gen === _renderGen) renderPage(id); });
+      return;
+    }
+    if (!item && startOver(id)) return;
+    _waitPage = "";
     el.classList.add("cview-flush");
     _pageLeave = () => { el.classList.remove("cview-flush"); };
     if (!item) {
@@ -310,7 +320,7 @@
   // page opens instead (an old link, a bell notice).
   async function renderLockPage(el, id) {
     const gen = _renderGen;
-    el.innerHTML = `<div class="pg-loading pg-page">${esc(window.t("common.loading"))}</div>`;
+    el.innerHTML = waitHtml();
     // Read the menu again (the server answers from caches, no network): the Store check may have found the pack
     // after the first load, and the bell notice it rang opens this page expecting the Upgrade state (review 2026-12-21).
     if (_pluginMenuP) { try { await _pluginMenuP; } catch (e) {} }
@@ -321,6 +331,8 @@
     const opener = _railPlugins.find(p => p.unlocks === slot);
     if (opener) { Alpine.store("nav").go(opener.id); return; }
     const item = _railLocked.find(x => x.id === id);
+    if (!item && startOver(id)) return;
+    _waitPage = "";
     if (!item || !window.JavisLockedPage) {
       el.innerHTML = '<div class="plugin-gone">' + esc(window.t("lock.gone")) + "</div>";
       return;
@@ -352,10 +364,7 @@
   let _fmSauKhiDong = null;    // việc trang Tệp tin cần làm khi đóng trình sửa (nạp lại danh sách)
   let graphEnabled = true;
   const isNarrow = () => window.matchMedia("(max-width: 860px)").matches;
-  // Màn hẹp KHÔNG còn tự tắt đồ thị (0.422.0). Lệnh tắt đó có từ trước khi đồ thị biết tự thôi vẽ lúc đứng yên
-  // (autoPauseRedraw, 0.63.7). Từ 0.415.0 nó còn chạy ngay sau khi đồ thị dựng xong, tức là dừng TRƯỚC khung vẽ đầu
-  // tiên, nên trên điện thoại khoang não trống trơn, chỉ còn tên các cụm (chủ repo báo 30/10/2026). Giờ đồ thị đứng
-  // yên thì cũng không tốn gì, nên điện thoại chạy như máy tính; chỉ công tắc Đồ thị trong Cài đặt tắt được nó.
+  // A phone draws the graph too: standing still it costs nothing. Only the switch in Settings turns it off.
   const liteMode = () => !graphEnabled;
 
   const SECRET_ATTRS = 'type="text" data-secret autocomplete="off" autocapitalize="off" spellcheck="false"';
@@ -492,11 +501,7 @@
       if (msg) { e.preventDefault(); e.returnValue = msg; }
     });
   }
-  // Trang cũ đã gộp đi đâu. Giữ bảng này thay vì xoá trắng: người dùng có bookmark, có nút
-  // trong chat, và có thói quen. Bấm vào một id đã biến mất mà không có chỗ đáp là màn hình
-  // trắng không giải thích gì.
-  // Trang Trợ lý và Quy trình gộp thành Cộng sự ở 0.59.0; ai bấm nút cũ trong chat hay
-  // bookmark vẫn tới nơi.
+  // Where the old page ids went: bookmarks and buttons in old chats still use them.
   // 0.422.0: Kanban and Scheduled became the Tasks page; the old Scheduled link opens its Recurring list.
   const TRANG_GOP = { runtime: "usage", agents: "workspace", workflows: "workspace", kanban: "tasks", selfimprove: "tasks" };
   // The page a `#p=<page id>` deep link opens (issue 1346), or "" when the hash is not one. Known ids are the rail's
@@ -559,7 +564,6 @@
     }
     return false;
   }
-  const TRANG_CUOI_KEY = "javis_last_page";
   // Where a member lands for a page only the owner can use (navigateTo, renderPage).
   const OWNER_ONLY_PAGE = "owner-only";
   function renderOwnerOnly(el) {
@@ -571,15 +575,59 @@
     const b = el.querySelector(".owner-only-back");
     if (b) b.onclick = () => Alpine.store("nav").go("chat");
   }
+  // ---- The page the app opens on (design of 2027-01-01, section 5): a link in the address, else the page this browser
+  // tab was on (a reload), else Today, or Chat for a member. ----
+  const PAGE_KEY = "javis_page";   // sessionStorage: the page, or "settings/<tab>"
+  let _pageKey = "";               // the same, for the page on screen
+  let _waitPage = "";              // a saved page whose plugin or permission is not known yet
+  let _link = null;                // the link in the address: {hash, page it opened, seen(yes): do not, or do, follow it again}
+  const firstPage = () => (isMember() ? "chat" : "today");
+  function linkPage(hash) {
+    return deepLinkPage(hash) || (deepLinkTask(hash) ? "tasks" : deepLinkConv(hash) ? "conversations" : /^#cs=/.test(hash) ? "workspace" : "");
+  }
+  function savedPage() {
+    let key = "";
+    try { key = sessionStorage.getItem(PAGE_KEY) || ""; } catch (e) {}
+    const [id, tab] = key.split("/"), late = /^(ext|lock):./.test(id);
+    if (!late && id !== "advanced" && !Object.prototype.hasOwnProperty.call(RAIL_BY_ID, id)) return [];
+    // A member's optional pages open once the server has said so (loadMemberPages).
+    if (late || (!pageOpen(id) && MEMBER_VIEWS[id])) _waitPage = id;
+    return pageOpen(id) || _waitPage ? [id, tab] : [];
+  }
   function khoiPhucTrang() {
-    let id = isMember() ? "chat" : "home";
-    try {
-      const saved = localStorage.getItem(TRANG_CUOI_KEY);
-      const resolved = TRANG_GOP[saved] || saved;
-      // A member's saved page that it cannot open (an owner's "workspace" on a shared browser) lands on Chat.
-      if ((resolved === "chat" || resolved === "workspace") && pageOpen(resolved)) id = resolved;
-    } catch (e) {}
-    navigateTo(id);
+    if (Alpine.store("nav").active !== "home") return;   // a voice command or a notice was faster
+    const hash = location.hash || "", link = linkPage(hash) || (/[?&]mo_phien=/.test(location.search) ? "chat" : "");   // notifications.js moPhien
+    if (link) return navigateTo(link);
+    const [id, tab] = savedPage();
+    // A file link comes from a chat, and the file opens beside it.
+    navigateTo(id || (/^#open=/.test(hash) ? "chat" : firstPage()), true, tab);
+  }
+  // The saved page `id` turned out to be gone.
+  function startOver(id) {
+    if (_waitPage !== id) return false;
+    _waitPage = "";
+    Alpine.store("nav").go(firstPage());
+    return true;
+  }
+  function rememberPage(id, tab) {
+    _pageKey = tab && tab !== "general" ? id + "/" + tab : id;
+    if (id !== OWNER_ONLY_PAGE) {
+      if (id !== _waitPage) _waitPage = "";   // moved on
+      try { sessionStorage.setItem(PAGE_KEY, _pageKey); } catch (e) {}
+    }
+    leaveLink();
+  }
+  // Another page than the link's is open: the link goes out of the address, or a reload would go back to it and pressing
+  // it again would do nothing (the same address fires no hashchange). On a phone a layer's own history entry may be on
+  // top: the link is still in the one below, and stepping back onto it is no reason to follow it again.
+  function leaveLink() {
+    const was = _link;
+    if (!was || was.page === _pageKey) return;
+    _link = null;
+    const clean = () => { if (location.hash === was.hash) history.replaceState(history.state, "", location.pathname + location.search); };
+    was.seen(true);
+    clean();
+    JavisShell.afterBack(() => { clean(); was.seen(false); });
   }
   // Local diagnostic ring: time to the first frame after a page renderer returns.
   // This is not INP. Async panels may still update. Never store URLs, account or brain names.
@@ -635,19 +683,12 @@
       if (start != null) saveViewport(store.active, body());
       if (leave) { try { leave(); } catch (e) {} }   // dọn trang cũ trước khi thay nội dung
       if (store.active !== id) _pagePrev = store.active;
-      // (Trước 0.12.4 ở đây còn một nhát thu lớp chat phóng to. Lớp nổi đó đã bỏ - phóng to
-      // giờ là chuyển hẳn sang trang Trò chuyện, và _pageLeave ở trên đã trả node về HUD.)
       store.active = id;
       if (tab) store.settingsTab = tab;
-      // Chỉ nhớ hai khung hội thoại. Ghé Cài đặt, Cập nhật hay Đồ thị không làm mất
-      // nơi đang nói chuyện; chưa từng mở hội thoại thì lần đầu vẫn vào Đồ thị.
-      if (id === "chat" || id === "workspace") {
-        try { localStorage.setItem(TRANG_CUOI_KEY, id); } catch (e) {}
-      }
+      rememberPage(id, tab);
       // Về nơi có hiển thị model thì làm mới, phòng khi model bị đổi bằng đường khác
       // (trang Models, Cài đặt nhanh, hoặc chỉnh tay settings).
       if (id === "home" || id === "chat") refreshModelUi();
-      // Nút điều khiển cockpit (cài đặt, giọng nói, làm mới) chỉ hiện ở trang Javis, không hiện navbar trang quản lý
       document.body.classList.toggle("in-console", id !== "home");
       // Rời trang Cài đặt → cất #quickSet về holder TRƯỚC khi cviewBody bị ghi đè (giữ node + handler).
       if (id !== "settings") parkQuickSet(true);
@@ -828,7 +869,7 @@
   const NHOM_TRANG = {
     workspace: ["congviec"], teams: ["congviec", "teams"], packs: ["packs"], plugins: ["packs"], mcp: ["packs", "apps"],
     conversations: ["hoithoai"], chatbots: ["hoithoai"], usage: ["usage", "settings"], webhooks: ["webhooks"],
-    tasks: ["nhiemvu"],
+    tasks: ["nhiemvu"], today: ["today"],
     // 2026-11-23: studio.js and workspace.js load with "congviec", so every page in STUDIO_PAGES waits for it too.
     skills: ["congviec"],
     browser: ["browser"],
@@ -918,6 +959,17 @@
     return fd;
   }
 
+  // ---- A page waits for its words ----
+  const WORDS_FAIL_MS = 4000, WORDS_MAX_MS = 15000;   // the dictionary could not be read; it is still on its way
+  const startedAt = Date.now();
+  let _bare = false;   // a page was drawn without words: drawn again when they come
+  const hasWords = () => { const I = window.JavisI18n; return !I || !I.hasWords || I.hasWords(); };
+  const waitHtml = () => `<div class="pg-loading pg-page" data-i18n="common.loading">${hasWords() ? esc(window.t("common.loading")) : ""}</div>`;
+  async function wordsHere() {
+    while (!hasWords() && Date.now() - startedAt < (JavisI18n.ready() ? WORDS_FAIL_MS : WORDS_MAX_MS)) await new Promise(r => setTimeout(r, 30));
+    if (!hasWords()) _bare = true;
+  }
+
   async function renderPage(id) {
     let el = body();
     if (!el) return;
@@ -949,14 +1001,13 @@
     _renderGen++;   // đổi trang → vô hiệu mọi render async đang dở (guard bổ sung cho renderer đã có)
     // 0.417.0: code của trang này có thể chưa nạp (nap-cham.js). Chờ ĐỦ nhóm rồi mới vẽ; trong lúc chờ mà người dùng đã
     // sang trang khác thì dừng hẳn, đừng vẽ (renderWorkspace mượn khung chat: vẽ vào trang đã tháo là mất khung chat).
-    const nhomCan = NHOM_TRANG[id];
-    if (nhomCan && window.JavisNapCham) {
+    // Its words may be on their way too: the page the app opens on is drawn at once, a page draws its words only once.
+    const N = window.JavisNapCham, nhomCan = N && NHOM_TRANG[id];
+    if (nhomCan || !hasWords()) {
       const gen = _renderGen;
-      // 2026-11-09: the page's code is still on its way: the shared "Loading..." look, not the placeholder that read
-      // "<page> - in development".
-      el.innerHTML = `<div class="pg-loading pg-page">${esc(window.t("common.loading"))}</div>`;
-      if (window.JavisNapCham.remember && !isMember()) window.JavisNapCham.remember(nhomCan);
-      await window.JavisNapCham.cho(nhomCan);
+      el.innerHTML = waitHtml();
+      if (nhomCan && N.remember && !isMember()) N.remember(nhomCan);
+      await Promise.all([nhomCan && N.cho(nhomCan), wordsHere()]);
       if (gen !== _renderGen) return;
       el.innerHTML = "";
       if (id === "conversations" && _tabHoiThoaiCho) {
@@ -1014,6 +1065,10 @@
     if (id === "files")    return renderFiles(el);
     if (id === "coding")   return renderCoding(el);
     if (CODE_PAGES.includes(id)) return renderCode(el, id);
+    if (id === "today" && window.JavisToday) {
+      _pageLeave = () => JavisToday.unmount();
+      return JavisToday.mount(el);
+    }
     if (id === "tasks") {
       // 0.422.0: the Tasks page lives in tasks.js (lazy group "nhiemvu").
       if (!window.JavisTasks) {
@@ -4592,16 +4647,8 @@
 
   function _borrowNoteEditor(into) {
     const ed = document.getElementById("noteEditor");
-    // Bỏ trống `into` = tự tìm khung của trang ĐANG mở. Có HAI trang mượn khung chat và cùng
-    // mang lớp body.on-chat: Trò chuyện (#chatPageEdit) và Cộng sự (#wsEdit). Trước 0.59.2 chỗ
-    // này tra cứng #chatPageEdit, nên ở trang Cộng sự `into` là null và cú bấm vào một file .md
-    // trong chat LẶNG LẼ không làm gì - không lỗi, không toast, chỉ là không có gì mở ra.
-    // Khung nào nhận trình sửa thì TỰ KHAI bằng `data-ne-host`, thay cho danh sách id viết
-    // cứng ở đây. Danh sách cứng đã cắn hai lần đúng một kiểu: trang Cộng sự (0.59.2) rồi
-    // trang Coding (0.63.4) mở file ra LẶNG LẼ không có gì xảy ra, vì tên khung của trang mới
-    // không có trong danh sách. Không lỗi, không toast, nên rất khó đoán ra.
-    // The Teams page (2026-11-15) bit a third time the same way: no frame at all, so the editor opened behind the page.
-    // It now has its own frame, and openVaultPath sends any page without one to the popup editor (_neCanDock).
+    // Without `into`: the frame of the page that is open. A page says it has one with `data-ne-host`; a list of ids kept here
+    // missed each new page, and its files opened with nothing to see. A page without a frame: the popup editor (_neCanDock).
     // Mỗi lúc chỉ một trang dựng trong cviewBody nên chỉ có tối đa một khung mang dấu này.
     into = into || document.querySelector("[data-ne-host]");
     if (!ed || !into) return false;
@@ -4729,16 +4776,11 @@
         '<aside class="chatpage-side" id="chatPageSide"></aside>' +
         '<div class="chatpage-main">' +
           '<div class="chatpage-bar">' +
-            // Phone only (CSS hides it on a computer): opens the Conversations/Files drawer.
+            // Phone only: opens the Conversations/Files drawer.
             '<button class="cp-ico-btn cp-side-toggle" type="button" data-i18n-title="cs.cp_side_open" data-i18n-aria="cs.cp_side_open" ' +
               'title="' + esc(window.t("cs.cp_side_open")) + '" aria-label="' + esc(window.t("cs.cp_side_open")) + '">' + ic("panel-left") + '</button>' +
-            // The "Thu nhỏ" button back to the Javis screen is gone (owner 2026-11-28): the rail and the
-            // phone menu already reach every page, and its room lets the TOC button breathe.
             // 0.251.0: the open conversation's name (sessions-ui.js renderTitle draws it).
             '<span class="cp-conv-host"></span>' +
-            // Tiêu đề tĩnh "Trò chuyện với Javis" ĐÃ BỎ (chủ repo yêu cầu 01/09). Nó nói
-            // đúng một điều mà rail đang tô sáng và khung trống đã ghi bằng chữ in nghiêng
-            // ngay bên dưới, nên nó chỉ ăn chỗ. Chip project lùi về mép phải, chiếm chỗ đó.
             '<span class="proj-chip-host"></span>' +
           '</div>' +
           // Greeting of an empty chat: console.css "Empty chat greeting".
@@ -4815,9 +4857,7 @@
       // ĐẾM phản ứng để đá vào getter. Thiếu nó thì đổi ngôn ngữ xong rail vẫn chữ cũ
       // cho tới khi F5 - một kiểu hỏng nhìn như "lưu không ăn".
       i18nTick: 0,
-      // Owner, 19/11/2026: a red dot on Chat, Partners and Team when something there is unread (rail-unread.js), in
-      // place of a bell notification for every answer. 2026-12-14 (owner): the dot is the only mark on the rail. The
-      // number that sat next to Tasks for one day is gone, and Tasks carries no mark at all.
+      // What is unread has a red dot (rail-unread.js). Only Today has a number (waits, below); Tasks carries no mark.
       unread: {},
       tabUnread(id) { return JavisShell.tabUnread(this, id); },
       sectionUnread(s) { return s.tabs.some(x => this.tabUnread(x.id)); },
@@ -4827,8 +4867,14 @@
       get lit() { return JavisShell.lit(this.active, this.kind, this.sections); },
       get section() { return this.lit.section; },
       get tab() { return this.lit.tab; },
-      // What a screen reader says for a menu button: the button's name hides the dot inside it.
-      spoken(s) { return this.sectionUnread(s) ? s.label + ", " + t("nav.unread") : s.label; },
+      // What a screen reader says for a menu button: the button's name hides the number and the dot inside it.
+      spoken(s) {
+        const n = this.waitsAt(s);
+        return s.label + (n ? ", " + t(this.waits.partial ? "today.h_partial" : "today.h_count", { n }) : "") +
+          (this.sectionUnread(s) ? ", " + t("nav.unread") : "");
+      },
+      waits: null,   // {n, partial}: how much waits for the owner (app-shell.js JavisAttention); null: not known
+      waitsAt(s) { return s.id === "today" && this.waits ? this.waits.n : 0; },
       landing(s) { void this.tab; return JavisShell.landing(s); },
       openSection(id) { JavisShell.openSection(id); },
       get meta() { void this.i18nTick; return VIEW_META[this.active] || VIEW_META.home; },
@@ -5198,12 +5244,6 @@
   }
 
   // Tìm theo TÊN: hỏi server MỘT phát (`/files/search?mode=name`), y như trang Tệp tin vẫn làm.
-  //
-  // Trước 0.52.9 chỗ này gọi `_vtBuildIndex`, tức là BÒ CẢ VAULT TỪ TRÌNH DUYỆT: mỗi thư mục
-  // một request `/files/list`, và bò TUẦN TỰ. Trên máy mình thì không thấy gì vì round-trip
-  // gần bằng 0; trên VPS mỗi request mất cả trăm mili giây, vault trăm thư mục là hàng chục
-  // giây trắng màn hình. Đúng chỗ chủ repo báo 01/09/2026: "tìm ở panel này rất chậm, trong
-  // khi tìm trong Tệp tin thì file ra cực nhanh" - trang Tệp tin vốn đã hỏi server một phát.
   //
   // Đường bò cũ vẫn giữ làm DỰ PHÒNG, đúng lý do nó sinh ra: server cũ chưa có endpoint này
   // (404) thì panel vẫn phải tìm được, không bắt người dùng khởi động lại mới dùng được.
@@ -6233,6 +6273,12 @@
     try {
       const st = window.Alpine && Alpine.store("nav");
       if (st) st.i18nTick++;
+      if (st && _bare && hasWords()) {
+        _bare = false;
+        const leave = _pageLeave; _pageLeave = null;
+        if (leave) leave();
+        if (st.active !== "home") renderPage(st.active);
+      }
     } catch (e) { /* Alpine chưa dựng xong - lát nữa nó đọc từ điển đã đầy rồi */ }
     // Trang Cộng sự dựng khung bằng t() và không tự nghe sự kiện này. Trang cuối được khôi phục
     // NGAY lúc khởi động, nên từ điển về chậm một nhịp là khung kẹt ở mã khoá (`ws.tab_agent`,
@@ -6389,8 +6435,7 @@
     // Theo dõi Studio mở/đóng → bật/tắt graph theo
     const st = document.getElementById("studio");
     if (st) new MutationObserver(recomputeGraph).observe(st, { attributes: true, attributeFilter: ["class"] });
-    // Màn hình co/giãn qua ngưỡng mobile → tính lại (chỉ tắt/bật graph, KHÔNG tự nhảy trang:
-    // đang đứng ở màn Javis mà tự bị đẩy sang Trò chuyện là mất chỗ đang xem)
+    // Màn hình co/giãn qua ngưỡng mobile → chỉ tắt/bật graph, không tự nhảy trang
     window.matchMedia("(max-width: 860px)").addEventListener("change", recomputeGraph);
     // Đổi brain (Select Brain) → nạp lại trang quản lý đang xem theo brain mới (không cần F5)
     const gs = document.getElementById("graphSource");
@@ -6412,8 +6457,7 @@
     // Cột trái = Vault explorer (luôn có trong DOM ở màn home) → nạp cây ngay khi khởi động
     if (!member) renderVaultTree();
     initRailTooltip();   // tooltip nhanh cho rail thu gọn
-    // Trang đầu của thiết bị là Trò chuyện; các lần sau quay lại đúng khung đang dùng.
-    // Khôi phục ngay, trước các lời gọi mạng ở freshSettings, để tránh nháy màn Javis.
+    // Before the network calls of freshSettings, so no other page flashes first.
     khoiPhucTrang();
     // 2026-11-09: the start-up screen waits from here for the first page's own "Loading..." lines to go (boot-splash.js).
     try { if (window.JavisBoot) window.JavisBoot.pageStarted(); } catch (e) {}
@@ -6421,16 +6465,16 @@
     // or Partners no longer downloads the graph and runs its physics behind that page.
     try { if (window.JavisCockpit && window.JavisCockpit.firstPage) window.JavisCockpit.firstPage(Alpine.store("nav").active); } catch (e) {}
 
-    // Deep links in the URL hash: #open=<vault path> (file links in chat), #cs=<agent|workflow:slug[:session]> (a
-    // partner's chat), #p=<page id> (a dashboard page, issue 1346) and #task=<id> (one item of the Tasks page). Read once on load, after settings (below), and
-    // again each time the hash changes in an open tab, so a link followed there works too. A hash is handled once, so
-    // the load read and a hashchange racing it never open the same thing twice. Nothing here writes the hash, so a
-    // hash the app sets itself (the #p= fallbacks of other modules) cannot loop back into this.
+    // Links in the URL hash: #open=<vault path>, #cs=<agent|workflow:slug[:session]> (a partner's chat), #p=<page id>,
+    // #task=<id> and #ht=<id>. Read on load, after settings (below), and each time the hash changes; each is handled once.
+    // Once another page is open the link leaves the address (leaveLink), which fires no hashchange.
     let deepHashDone = null;
+    const linkOf = (hash, page) => ({ hash, page, seen: (yes) => { if (yes) deepHashDone = hash; else if (deepHashDone === hash) deepHashDone = null; } });
     const runDeepLink = () => {
       const h = location.hash || "";
       if (h === deepHashDone) return;
       deepHashDone = h;
+      _link = null;
       // 2026-12-22: the shop's "back to Javis" button after a purchase, `#license-code=JB-...` or
       // `#license-handoff=<nonce>` (also after `#p=packs`). The fragment leaves the address bar first, for everyone and
       // before any module loads; then the Store asks the owner before it saves a code or trades the nonce for one.
@@ -6463,9 +6507,13 @@
         if (tk) openTaskLink(tk);
         const cv = deepLinkConv(h);
         if (cv) openConvLink(cv);
+        // The partners page opens a moment later, once its code is here.
+        if (h) _link = linkOf(h, c ? "workspace" : _pageKey);
       } catch (e) {}
     };
     window.addEventListener("hashchange", runDeepLink);
+    // Followed once the settings are in, unless the person has moved on by then. A purchase code is not such a link.
+    if (linkPage(location.hash) || /^#open=/.test(location.hash)) _link = linkOf(location.hash, _pageKey);
 
     if (member) {
       graphEnabled = false;

@@ -2,7 +2,7 @@
 
 *[Tiếng Việt](../27-tab-code-terminal.md) · **English***
 
-**Terminal** sits in the **Capabilities** group on the navigation rail: a real command line, running on the very machine running Javis, opened right in the browser. No more opening SSH in another window. (Since 0.347.0 there is no separate Code group: every chat can attach a folder and write code.)
+**Terminal** is in **Settings > Advanced**: a real command line, running on the very machine running Javis, opened right in the browser. No more opening SSH in another window. (Since 0.347.0 there is no separate Code group: every chat can attach a folder and write code.)
 
 ## What this feature is
 
@@ -18,7 +18,7 @@ To write code you need no separate page: attach a folder to any chat and Javis r
 ## Where to open it in Javis
 
 1. Open the Javis dashboard (default port 7787).
-2. On the left navigation rail, open the **Code** group and click **Terminal**.
+2. In the menu, open **Settings**, choose the **Advanced** tab and click **Terminal**.
 3. The terminal opens and connects itself. Click the black panel and type as in any terminal.
 
 The shell opens in the **HOME folder of the user running Javis**, exactly like an ordinary terminal on the machine, which suits this tab's main job: installing and signing into CLIs (`agy`, `codex login`...). To get into the brain, type `cd "$JAVIS_BRAIN"`, a variable always pointing at the root of the selected brain.

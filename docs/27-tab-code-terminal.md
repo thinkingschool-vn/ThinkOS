@@ -2,7 +2,7 @@
 
 ***Tiếng Việt** · [English](en/27-code-terminal.md)*
 
-**Terminal** nằm trong nhóm **Năng lực** trên thanh điều hướng: một dòng lệnh thật, chạy trên đúng máy đang chạy Javis, mở ngay trong trình duyệt. Không cần mở SSH ở cửa sổ khác nữa. (Từ 0.347.0 nhóm Code riêng đã bỏ, vì mọi khung chat đều gắn được thư mục và viết code được.)
+**Terminal** nằm ở **Cài đặt > Nâng cao**: một dòng lệnh thật, chạy trên đúng máy đang chạy Javis, mở ngay trong trình duyệt. Không cần mở SSH ở cửa sổ khác nữa. (Từ 0.347.0 nhóm Code riêng đã bỏ, vì mọi khung chat đều gắn được thư mục và viết code được.)
 
 ## Tính năng này là gì
 
@@ -18,7 +18,7 @@ Muốn viết code thì không cần trang riêng: gắn một thư mục vào b
 ## Mở ở đâu trong Javis
 
 1. Mở dashboard Javis (mặc định cổng 7787).
-2. Rail điều hướng bên trái, mở nhóm **Code**, bấm mục **Terminal**.
+2. Trên menu, mở **Cài đặt**, chọn tab **Nâng cao**, bấm **Terminal**.
 3. Terminal tự mở và tự nối. Bấm vào khung đen rồi gõ như terminal bình thường.
 
 Shell mở sẵn ở **thư mục HOME của user đang chạy Javis** - đúng như một terminal bình thường của máy, hợp nhất cho việc chính của tab này: cài và đăng nhập CLI (`agy`, `codex login`...). Cần vào brain thì gõ `cd "$JAVIS_BRAIN"` - biến này luôn trỏ về gốc brain đang chọn.

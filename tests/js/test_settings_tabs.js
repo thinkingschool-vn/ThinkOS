@@ -27,7 +27,7 @@ const nav = { active: "home", settingsTab: "general" };
 const rendered = [];
 const ctx = {
   Alpine: { store: () => nav }, TRANG_GOP: { runtime: "usage" },
-  TRANG_CUOI_KEY: "javis_last_page", localStorage: { setItem() {} },
+  rememberPage() {},   // tests/js/test_start_page.js
   window: {}, document: { body: { classList: { toggle() {} } } },
   _pageLeave: null, renderPage: id => rendered.push([id, nav.settingsTab]),
   refreshModelUi() {}, parkQuickSet() {}, recomputeGraph() {}, _tabHoiThoaiCho: "",
@@ -71,6 +71,7 @@ const renderCtx = {
   body: () => oldBody, _renderGen: 0, STUDIO_PAGES: [],
   // 0.417.0: renderPage first looks up the page's lazy code group (nap-cham.js). 2026-12-13: the Settings page is drawn
   // by console-settings.js, which renderPage reaches through window.JavisConsoleSettings.
+  hasWords: () => true,   // tests/js/test_page_waits_for_words.js
   NHOM_TRANG: {}, MEMBER_VIEWS: {}, window: { JavisConsoleSettings: { renderSettingsPage() {} } },
   document: { getElementById: id => id === "quickSet" ? controls : id === "quickSetHolder" ? holder : null },
   renderSettingsPage() {}, renderSettings() {},

@@ -145,6 +145,7 @@
           localStorage.removeItem(k);
         }
       });
+      sessionStorage.removeItem("javis_page");   // console.js: the next sign-in is a new visit
     } catch (e) {}
   }
   // The keys go at once and again after the IndexedDB copies, so nothing a writer slipped in between stays.

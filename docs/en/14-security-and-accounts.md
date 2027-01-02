@@ -20,7 +20,7 @@ Javis handles this in 7 layers:
 
 ## Where to open it in Javis
 
-Every account action lives under **Account** in the **System** group of the left nav rail. The **Settings** page has a condensed block covering the three most common actions (change password, sign out, turn login off) plus a two-factor status line; enabling two-factor and the sign-in history are on the **Security** tab of the **Account** page. API tokens for the CLI and scripts are on the **Webhook & API** page (**Work** group), tab **API token**.
+Every account action lives under **Settings > Account**. The **Settings** page has a condensed block covering the three most common actions (change password, sign out, turn login off) plus a two-factor status line; enabling two-factor and the sign-in history are on the **Security** tab of the **Account** page. API tokens for the CLI and scripts are in **Settings > Advanced > Webhook & API**, tab **API token**.
 
 The **Account** page has 2 tabs.
 
@@ -79,7 +79,7 @@ Whichever way you pick, **turn on two-factor authentication (2FA)** on the **Acc
 
 If you run Javis at home and want to lock it before moving to a VPS:
 
-1. Go to **Account** in the left nav rail.
+1. Go to **Settings > Account**.
 2. In the **Login account** block, enter the **Username** (leaving it empty uses `admin`).
 3. Enter the **Password**.
 4. Click **Set password**.
@@ -91,7 +91,7 @@ The password must be at least **8 characters**, and the interface enforces exact
 
 Once a password exists, the **Login account** block shows the line "🔒 Password set · account: <your name>", adds a **Current password** field, and the button changes to **Change password**.
 
-1. Go to **Account** in the left nav rail (or the **Login account** block on the **Settings** page, both do the same).
+1. Go to **Settings > Account** (or the **Login account** block on the **Settings** page, both do the same).
 2. Enter the **Current password**. Required even while you are signed in: a machine left with the dashboard open must not be able to change the password and lock the owner out.
 3. Enter the **New password** (8 characters or more). To change only the username, leave this empty and edit only the **Username** field.
 4. Click **Change password**.
@@ -139,7 +139,7 @@ Note: if the server is still running public (or you set `JAVIS_REQUIRE_LOGIN=1`)
 
 1. Go to **Account**.
 2. In the **Workspace** block, edit the **Workspace name**.
-3. Click **Save**. The new name appears at the top of the dashboard immediately.
+3. Click **Save**. The new name appears immediately.
 
 ## Security log and alerts
 
@@ -226,7 +226,7 @@ This layer only catches bots that NAME themselves. A bot posing as Chrome still 
 
 ## API tokens, the door for CLI and scripts
 
-The login cookie only suits a browser. When you want [the Javis CLI](24-cli.md) or a script to call Javis, you need a different credential: an **API token**, created at **Webhook & API > API token (for the CLI)** (Connections group, the same page as webhooks: both are doors for another program to call Javis).
+The login cookie only suits a browser. When you want [the Javis CLI](24-cli.md) or a script to call Javis, you need a different credential: an **API token**, created at **Webhook & API > API token (for the CLI)** (in Settings > Advanced, the same page as webhooks: both are doors for another program to call Javis).
 
 The most important point: **no token exists by default**. Until you click create yourself, no token exists and there is no door in except the browser. Opening another door to the Internet has to be a deliberate act.
 
@@ -341,7 +341,7 @@ A VPS installed directly with `install.sh` (systemd): SSH in, set the `JAVIS_ADM
 On Windows and Mac the Javis install folder ships **`reset-auth.bat`** (Windows) and **`reset-auth.command`** (Mac). Double-click it and the old password is gone; open Javis again and set a new one on the Account page. Still signed in? Go to **Account** and click **Forgot your current password?** so Javis opens the right folder. If the script is not usable: edit or delete the `auth` section of `settings.json` in the state folder (Docker: `/data/state`) then restart; or set the admin again with `JAVIS_ADMIN_PASSWORD` after deleting the old `auth` section. Delete it by hand without `JAVIS_ADMIN_PASSWORD` and only a browser on the machine running Javis can create the new account (see section C).
 
 **After changing machines or restoring a backup, every API key is empty.**
-You copied `settings.json` without `.secret_key`. There is no recovery: re-enter the keys on the Models page, the Admin channels page and Settings. Next time bring both files.
+You copied `settings.json` without `.secret_key`. There is no recovery: re-enter the keys in **Settings > AI**, the Admin channels page and Settings. Next time bring both files.
 
 **Login is turned off but it still asks for an account.**
 Because the server is still public (or `JAVIS_REQUIRE_LOGIN=1`). In that mode Javis does not allow login to be turned off entirely, it forces the account to be recreated. To run without a password the server must listen purely on localhost.

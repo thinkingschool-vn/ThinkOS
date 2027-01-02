@@ -14,7 +14,7 @@ Pasting cookies from your own browser still works:
 
 1. Install the **Cookie-Editor** extension for Chrome or Edge.
 2. Open the site while signed in, click the Cookie-Editor icon, choose **Export** then **JSON**. The cookies are copied to the clipboard.
-3. In Javis open the sidebar, group **Connections**, item **Cookies** (the cookie icon). Press **Add cookies**.
+3. In ThinkOS open **Settings > Advanced** and click **Cookies**. Press **Add cookies**.
 4. Give it a name you will recognise (for example "Shopee seller"), paste the cookies and press **Save and check**.
 
 If you already have a cookie file (a JSON file exported by Cookie-Editor, or a `cookies.txt` from the Get cookies.txt LOCALLY extension), press **Upload file** at the top of the page, the **Choose file** button in the form, or drop the file on the box. Javis reads the file in your browser and names the entry after the file when the Name box is empty. Files are limited to 1 MB.
