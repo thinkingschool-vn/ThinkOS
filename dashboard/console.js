@@ -2978,8 +2978,6 @@
         meta.innerHTML = "v" + esc(j.current) + " · " + esc(ml) + (j.error ? " · " + esc(window.t("cs.upd_nocompare")) : "");
         upd.style.display = "none";
       }
-      const notes = await window.updateNotes();
-      meta.innerHTML += notes;
       // 2026-12-02: still pulling the ghcr.io copy, which lives on GitHub: the one-time move to the official image.
       if (j.image_move && j.image_move.to) {
         const mv = j.image_move;
@@ -3019,11 +3017,10 @@
       renderProgress("preparing", window.t("cs.upd_preparing"));
       st.textContent = "";
       // Dropped = restarting. C2: packs_conflict, the owner decides.
-      const post = (b) => fetch("/update", { method: "POST", body: JSON.stringify(b) })
+      const post = (b) => fetch("/update", { method: "POST", body: b && JSON.stringify(b) })
         .then((r) => r.json()).catch(() => ({ ok: true, _dropped: true }));
-      const body = await window.updateWithoutBackup() ? { no_backup: true } : {};
-      let resp = await post(body);
-      if (resp && resp.packs_conflict && confirm(resp.error + "\n\n" + window.t("cs.upd_packs_anyway"))) resp = await post({ ...body, accept_packs: true });
+      let resp = await post();
+      if (resp && resp.packs_conflict && confirm(resp.error + "\n\n" + window.t("cs.upd_packs_anyway"))) resp = await post({ accept_packs: true });
       if (resp && resp.ok === false) {
         verUpd.disabled = false;
         renderProgress("preparing", "");
