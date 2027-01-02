@@ -41,6 +41,7 @@
   var _da_chon = false;   // true = ngôn ngữ do người dùng chọn, không phải đoán từ trình duyệt
   var _luot = 0;          // init() gọi chồng nhau thì chỉ lượt MỚI NHẤT được ghi kết quả
   var _cache = {};        // mã -> Promise<từ điển | null>, để dò trình duyệt không tải hai lần
+  var _han = 12000;       // ms a dictionary request may take
   var _batDau = Date.now();
   var _hoiHen = 0;        // hẹn giờ thử lại khi từ điển gốc không về (xem _choMayChu)
   var KHOA_HOI_SUC = "javis.i18n_reload_at";
@@ -136,9 +137,13 @@
     // nên thiếu nó là trình duyệt cache theo heuristic và giữ từ điển CŨ qua cả bản cập nhật -
     // code mới gọi khoá mới, từ điển cũ không có, cả trang in nguyên mã khoá kiểu
     // `models.st_connected` (khách báo 2026-08-30, bản 0.52.1).
-    var p = fetch("/static/i18n/" + ma + ".json", { cache: "no-cache" })
+    // A request that hangs counts as failed after _han, longer each time so that a slow line still gets there.
+    var stop = typeof AbortController === "function" ? new AbortController() : null;
+    var hen = stop && setTimeout(function () { _han *= 2; stop.abort(); }, _han);
+    var p = fetch("/static/i18n/" + ma + ".json", { cache: "no-cache", signal: stop ? stop.signal : undefined })
       .then(function (r) { return r.ok ? r.json() : null; })
-      .catch(function () { return null; });
+      .catch(function () { return null; })
+      .then(function (d) { clearTimeout(hen); return d; });
     // Hỏng thì bỏ khỏi cache: lần sau (mạng đã về) còn được thử lại.
     _cache[ma] = p.then(function (d) { if (!d) delete _cache[ma]; return d; });
     return _cache[ma];
@@ -218,14 +223,12 @@
     });
   }
 
-  /* 0.415.0: từ điển GỐC không về được (khách báo 30/10/2026, iPhone). Bấm cập nhật xong trang tải lại đúng lúc
-   * máy chủ (hay đường hầm Cloudflare trước nó) còn đang khởi động: vi.json, /version, /settings đều nhận về trang lỗi
-   * HTML thay vì JSON. Cả màn hình in mã khoá (`nav.group.bo_nao`), phiên bản kẹt ở số dự phòng v0.4.3, và Safari báo
-   * "The string did not match the expected pattern" (câu của nó khi JSON.parse gặp HTML). Không gì thử lại nên trang kẹt
-   * như vậy mãi, kể cả khi máy chủ đã lên. Giờ thử lại vi.json (1, 2, 4, 8 giây rồi đều 8 giây); về được thì:
-   * - trang vừa mở (dưới 2 phút) và ô chat còn trống: TẢI LẠI một lần, vì mọi dữ liệu khác lúc mở trang cũng đã hỏng;
-   * - còn lại (người dùng đang gõ dở): chỉ nạp lại từ điển và vẽ lại chữ, không cướp trang của họ.
-   * Mốc tải lại lưu trong sessionStorage nên không bao giờ thành vòng tải lại liên tục. */
+  /* The base dictionary did not come: the page was reloaded after an update while the server (or the tunnel before it)
+   * was still starting, and every screen showed keys for good. Asked again after 1, 2, 4, then every 8 seconds. Once it
+   * is there:
+   * - a page opened under 2 minutes ago with an empty chat box RELOADS once: its other first reads failed too;
+   * - any other only takes the words and redraws, so nothing being typed is lost.
+   * The time of the reload is kept in sessionStorage, so it never becomes a loop. */
   function _nenTaiLai() {
     if (Date.now() - _batDau > 120000) return false;
     try {
@@ -275,7 +278,7 @@
     }
     if (!khoa) return goc;
     var v = t(khoa);
-    return v === khoa ? goc : v;
+    return !v || v === khoa ? goc : v;
   }
 
   /* Add a plugin's words: {language: {"plugin.<slug>.<key>": text}}. Keys outside "plugin." are ignored. */

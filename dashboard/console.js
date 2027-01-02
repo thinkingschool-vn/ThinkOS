@@ -139,18 +139,21 @@
   // writes the browser's shared key (the owner's on a shared device).
   function memberLang(me) {
     const I = window.JavisI18n, langs = (me && me.ui_langs) || [];
-    const mine = String(((me || {}).prefs || {}).ui_lang || (me || {}).default_language || "");
-    if (I && mine && langs.some(l => l.ma === mine) && mine !== I.lang()) I.init(mine);
+    let mine = String(((me || {}).prefs || {}).ui_lang || (me || {}).default_language || "");
+    const use = () => { if (mine !== I.lang()) I.init(mine); };
+    if (I && mine && langs.some(l => l.ma === mine)) {   // before ready(), lang() is only the default
+      if (I.ready()) use(); else window.addEventListener("javis:i18n", use, { once: true });
+    }
     const wrap = document.getElementById("railLangWrap"), sel = document.getElementById("railLang");
     if (!wrap || !sel || langs.length < 2) return;
     const cur = mine || (I && I.lang()) || "vi";
     sel.innerHTML = langs.map(l => `<option value="${esc(l.ma)}"${l.ma === cur ? " selected" : ""}>${esc(l.ten)}</option>`).join("");
     sel.onchange = async () => {
-      const pick = sel.value;
+      const pick = mine = sel.value;
       try { if (I) await I.init(pick); } catch (e) { /* noop */ }
       // As picked: /me/prefs checks the same list, only the dashboard reads it (no uiLangForServer).
       fetch("/me/prefs", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ui_lang: pick }) }).catch(() => {});
+        body: JSON.stringify({ ui_lang: pick }), keepalive: true }).catch(() => {});
     };
     wrap.hidden = false;
   }
@@ -3983,7 +3986,7 @@
         || (_secFilter === "warn" ? e.level !== "info" : SEC_EVENT_GROUP[e.event] === _secFilter));
       lb.innerHTML = evs.length ? evs.slice(0, 100).map(e => {
         const key = "sec.ev." + e.event;
-        const name = t(key) === key ? e.event : t(key);
+        const name = ["", key].includes(t(key)) ? e.event : t(key);
         const meta = [secWhen(e.ts), e.ip, e.ua ? secDevice(e.ua) : "", e.user, secDetail(e.detail)].filter(Boolean).join(" · ");
         return `<div class="sec-item sec-lv-${esc(e.level || "info")}">
           <div class="sec-item-main"><b>${e.level === "info" ? "" : WARN_ICON + " "}${esc(name)}</b><span class="sec-meta">${esc(meta)}</span></div></div>`;

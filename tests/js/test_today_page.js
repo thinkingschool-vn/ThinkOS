@@ -313,6 +313,11 @@ async function open({ routes = {}, brain = "B", hidden = false, aiDown = false, 
   check("no AI in a new brain: the steps, and the work that waits", p.$$(".td-step").length === 3 && !!p.card("kanban:1") && !p.$(".td-cols").hidden && p.$(".td-ask").hidden, p.head());
   p = await open({ routes: { "/sessions": (url) => ({ sessions: /[?&]channel=(\*|%2A)(&|$)/.test(url) ? [{ id: "a", channel: "agent:lan" }] : [] }) } });
   check("a brain used only with partners or workflows is not new", p.$$(".td-step").length === 0 && !p.$(".td-ask").hidden);
+  const blank = (n) => Array.from({ length: n }, (x, i) => ({ id: "e" + i, msg_count: 0 }));
+  p = await open({ routes: { "/sessions": { sessions: blank(3) } } });
+  check("partners opened but never written to: still new", p.$$(".td-step").length === 3);
+  p = await open({ routes: { "/sessions": { sessions: blank(20) } } });
+  check("a full list of empty chats may hide an older real one: not called new", p.$$(".td-step").length === 0);
   p = await open({ routes: { "/sessions": { sessions: [], archived_count: 2 } } });
   check("nor one whose chats are all archived", p.$$(".td-step").length === 0);
 

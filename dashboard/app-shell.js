@@ -118,7 +118,7 @@
     });
     window.Alpine.nextTick(function () {
       UK.revealTab(el);
-      var to = back && el.querySelector(back);
+      var to = back && (el.querySelector(back) || el.querySelector('[aria-selected="true"]'));
       if (to) to.focus({ preventScroll: true });
     });
   }
@@ -297,7 +297,7 @@
   function userMenu() { return document.getElementById("userMenu"); }
   function drawUser() {
     var A = window.JavisAccount, name = (A && A.username && A.username()) || window.t("um.you"), photo = A && A.avatar ? A.avatar() : "";
-    var spoken = name + (me.unread ? ", " + window.t("um.unread", { count: me.unread }) : "");
+    var spoken = [name, me.unread ? window.t("um.unread", { count: me.unread }) : ""].filter(Boolean).join(", ");
     Array.prototype.forEach.call(document.querySelectorAll("[data-user]"), function (b) {
       var words = b.querySelector(".user-name");
       b.querySelector(".user-av").innerHTML = photo ? '<img src="' + esc(photo) + '" alt="">' : esc((Array.from(name)[0] || "").toUpperCase());

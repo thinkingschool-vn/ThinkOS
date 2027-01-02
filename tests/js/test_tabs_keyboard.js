@@ -20,12 +20,12 @@ function check(name, cond, detail) {
   if (!cond) failed++;
 }
 
-function load({ active, unread = {}, plugins = [], locked = [] }) {
+function load({ active, unread = {}, t = (k) => VI[k] || k, plugins = [], locked = [] }) {
   const doc = makeDocument(), effects = [], went = [];
   doc.body.innerHTML = '<button id="before"></button><main id="hudCenter"></main><header class="sec-head" id="homeHead"></header>' +
-    '<header class="sec-head" id="sectionHead"></header><div id="cviewBody"></div><select id="graphSource"></select><button id="after"></button>';
+    '<header class="sec-head" id="sectionHead"></header><div id="cviewBody"></div><select id="graphSource"></select><button id="after"></button><button id="me" data-user><span class="user-av"></span></button>';
   const box = { console, Promise, JSON, Object, Array, String, setTimeout() {}, clearTimeout() {}, document: doc, navigator: { platform: "Win32" },
-    localStorage: { getItem: () => null, setItem() {} }, addEventListener() {}, t: (k) => VI[k] || k, ic: (n) => `<svg data-i="${n}"></svg>`,
+    localStorage: { getItem: () => null, setItem() {} }, addEventListener() {}, t, ic: (n) => `<svg data-i="${n}"></svg>`,
     JavisAccount: { member: () => true, ready: new Promise(() => {}) }, Alpine: { effect: (f) => { effects.push(f); f(); }, nextTick: (f) => f() } };
   box.window = box;
   vm.createContext(box);
@@ -36,7 +36,7 @@ function load({ active, unread = {}, plugins = [], locked = [] }) {
   S.connect({ env, nav });
   const tabs = () => doc.querySelectorAll('.sec-head [role="tab"]'), at = () => doc.activeElement.dataset.tab || doc.activeElement.id;
   const stops = () => tabs().filter((x) => x.getAttribute("tabindex") === "0").map((x) => x.dataset.tab);
-  return { doc, nav, went, tabs, at, stops, draw: () => effects.forEach((f) => f()), by: (id) => doc.getElementById(id),
+  return { doc, nav, S, went, tabs, at, stops, draw: () => effects.forEach((f) => f()), by: (id) => doc.getElementById(id),
     press: (key, more) => doc.activeElement.fire("keydown", Object.assign({ key }, more)) };
 }
 
@@ -91,6 +91,18 @@ const words = (el) => el.childNodes.map((c) => c.text !== undefined ? c.text : c
 const skills = p.tabs().filter((x) => x.dataset.tab === "skills")[0];
 check("an unread tab says so, apart from its name", words(skills) === VI["nav.tab.skills"] + " " + VI["nav.unread"] || words(skills).endsWith(" " + VI["nav.unread"]), words(skills));
 check("... and has no name of its own that would hide it", !skills.hasAttribute("aria-label"));
+
+// The focused tab is gone with the next drawing (a plugin was turned off).
+let gone = [{ id: "ext:x", slug: "x", path: "/ext/x/", label: "Members", labelKey: "", icon: "users", group: "nang_luc", strings: {} }];
+p = load({ active: "workspace", plugins: gone });
+p.tabs().filter((x) => x.dataset.tab === "ext:x")[0].focus();
+gone.length = 0; p.draw();
+check("the focused tab is gone: the focus goes to the open one", p.at() === "workspace" && p.stops().join() === "workspace", p.at());
+
+// The person's button before the words come.
+p = load({ active: "workspace", t: () => "" });
+p.S.setUnread(2);
+check("no words yet: the person's button is not called a comma", p.by("me").getAttribute("aria-label") === "", p.by("me").getAttribute("aria-label"));
 
 // A plugin's tab and a locked one are tabs like the rest.
 const PLUGIN = { id: "ext:x", slug: "x", path: "/ext/x/", label: "Members", labelKey: "", icon: "users", group: "nang_luc", strings: {} };

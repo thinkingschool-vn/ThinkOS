@@ -24,7 +24,9 @@ function open({ lang = "vi" } = {}) {
     Date: { now: () => clock }, setTimeout: (f, ms) => { timers.push({ f, at: clock + (ms || 0) }); return timers.length; }, clearTimeout() {},
     CustomEvent: class { constructor(type) { this.type = type; } }, addEventListener(n, f) { (on[n] = on[n] || []).push(f); }, dispatchEvent(e) { (on[e.type] || []).forEach((f) => f(e)); },
     document: { cookie: "", documentElement: { setAttribute() {} }, getElementById: (id) => (id === "chatInput" ? { value: "typed" } : null), querySelectorAll: () => [] },
-    fetch: (url) => new Promise((res) => asked.push(() => res(broken ? { ok: false } : { ok: true, json: async () => (url.includes("vi.json") ? VI : EN) }))) };
+    window: null, AbortController,
+    fetch: (url, o) => new Promise((res, rej) => { if (o && o.signal) o.signal.addEventListener("abort", () => rej(new Error("aborted")));
+      asked.push(() => res(broken ? { ok: false } : { ok: true, json: async () => (url.includes("vi.json") ? VI : EN) })); }) };
   box.window = box;
   const nav = { active: "chat", i18nTick: 0 };
   box.Alpine = { store: () => nav };
@@ -41,7 +43,7 @@ function open({ lang = "vi" } = {}) {
     ${cut('  window.addEventListener("javis:i18n", () => {', "\n  });")}
     window.__go = (id) => { Alpine.store("nav").active = id; renderPage(id); };
   `, box);
-  return { box, drawn, el, go: box.__go, groups: () => groups.splice(0).forEach((f) => f()),
+  return { box, drawn, el, hang: () => asked.splice(0).length, waiting: () => asked.length, go: box.__go, groups: () => groups.splice(0).forEach((f) => f()),
     async words(ok = true) { broken = !ok; await settle(); asked.splice(0).forEach((f) => f()); await settle(); },
     async pass(ms) { const end = clock + ms; while (clock < end) { clock += 30; const due = timers.filter((x) => x.at <= clock); timers = timers.filter((x) => x.at > clock); due.forEach((x) => x.f()); await settle(); } } };
 }
@@ -77,5 +79,43 @@ function open({ lang = "vi" } = {}) {
   check("... and once more when the words come", p.drawn.length === 2 && p.drawn[1] === "chat:Chung", p.drawn);
   p = open(); p.go("chat"); await p.pass(16000);
   check("a dictionary that never answers does not hold the page for ever", p.drawn.length === 1, p.drawn);
+  // A request that hangs is a failure after a while, so the retry for a server that is not up yet takes over.
+  p = open(); await settle(); p.hang(); await p.pass(11000);
+  check("a dictionary that hangs is given time", p.box.t("um.owner") === "" && p.waiting() === 0, p.box.t("um.owner"));
+  await p.pass(3000);
+  check("... then it counts as failed and is asked for again", p.waiting() > 0, p.waiting());
+  p.hang(); await p.pass(13000);
+  check("... with more time the next time, for a slow line", p.waiting() === 0, p.waiting());
+  await p.pass(14000); await p.words();
+  check("... and the words come in the end", p.box.t("um.owner") === VI["um.owner"], p.box.t("um.owner"));
+
+  // Buttons drawn before the dictionary with English words of their own.
+  for (const [file, from, to, id] of [["theme.js", "  function syncButton(light) {", "\n  }\n", "syncButton(true)"], ["ui-sound.js", "  function sync() {", "\n  }\n", "sync()"]]) {
+    const src = read(file), a = src.indexOf(from), fn = src.slice(a, src.indexOf(to, a) + to.length), b = { setAttribute(k, v) { b[k] = v; } };
+    new Function("document", "window", "mode", "on", fn + id)({ getElementById: () => b }, { t: () => "" }, () => "light", () => true);
+    check(file + ": its button has words before the dictionary comes", /light|sound/i.test(b.title) && b["aria-label"] === b.title, b.title);
+  }
+  check("the three buttons of a spoken draft get their words when they come", /b\.dataset\.i18n='app\.adaptive_'\+key/.test(read("voice-adaptive-ui.js")));
+
+  // A member's own language: judged once the language of this page is settled.
+  {
+    const run = (ready, lang, mine) => {
+      const inits = [], on = [], posts = [], sel = { set innerHTML(v) {} }, I = { ready: () => ready, lang: () => lang, init: (l) => { inits.push(l); return Promise.resolve(); } };
+      const win = { JavisI18n: I, addEventListener: (n, f) => on.push(f) };
+      new Function("window", "document", "esc", "fetch", cut("  function memberLang(me) {", "\n  }\n") + 'memberLang({ ui_langs: [{ ma: "vi" }, { ma: "en" }], prefs: { ui_lang: "' + mine + '" } });')(
+        win, { getElementById: (id) => (id === "railLang" ? sel : {}) }, String, (u, o) => { posts.push(o); return Promise.resolve(); });
+      return { inits, posts, sel, settle(l) { ready = true; lang = l; on.splice(0).forEach((f) => f()); } };
+    };
+    let m = run(false, "en", "en");
+    check("not settled yet: the default is not taken for the page's language", !m.inits.length);
+    m.settle("vi");
+    check("... settled on another one: the member's is used", m.inits.join() === "en", m.inits);
+    m = run(false, "en", "vi"); m.settle("vi");
+    check("... settled on the member's own: nothing is loaded twice", !m.inits.length, m.inits);
+    m = run(true, "vi", "en");
+    check("already settled: at once", m.inits.join() === "en", m.inits);
+    m = run(false, "en", "vi"); m.sel.value = "en"; await m.sel.onchange(); m.settle("en");
+    check("a pick made meanwhile is not undone, and its save outlives the page", m.inits.join() === "en" && m.posts[0].keepalive === true, [m.inits, m.posts]);
+  }
   process.exit(failed ? 1 : 0);
 })();
