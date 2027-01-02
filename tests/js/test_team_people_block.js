@@ -108,6 +108,7 @@ async function open(sv, { plug = true } = {}) {
     block: () => p.$("[data-tp-root]"), text: () => (p.block() ? p.block().textContent : ""),
     tap: async (s) => { const e = typeof s === "string" ? p.$(s) : s; assert.ok(e, "nothing to tap: " + s); e.click(); await settle(); },
     emit: async (detail) => { (on["javis:team-event"] || []).forEach((f) => f({ detail })); await settle(); await new Promise((r) => setTimeout(r, 5)); await settle(); },
+    raw: (detail) => (on["javis:team-event"] || []).forEach((f) => f({ detail })),
     type: (s) => p.$(".tm-input").type(s), hint: () => { const e = p.$(".tm-hint"); return e.hidden ? "" : e.textContent; },
     sent: () => sv.calls.filter((c) => c.verb !== "GET" && !/\/opened$/.test(c.p)),
     gets: (re) => sv.calls.filter((c) => c.verb === "GET" && re.test(c.p)).length };
@@ -130,7 +131,13 @@ check("who is in it, with a way to add and to take out", async () => {
   const p = await open({ data: data({ people: [AN, HA] }) });
   assert.ok(p.text().includes(t("teams.people_h", { n: 2 })) && p.text().includes("An") && p.text().includes("Hà"));
   assert.deepEqual(actions(p), ["add", "out", "out"]);
+  p.$$(".tp-list .tm-ava").forEach((e) => assert.ok(/tm-ava-c\d/.test(e.className), "no colour: " + e.className));
   assert.ok(p.$(".tm-chat-head").textContent.includes(t("teams.people_count", { n: 2 })), "the head says there are people");
+});
+check("no second in command: asked for only while the group is the owner's alone", async () => {
+  const none = Object.assign({}, TEAM, { leader_key: null });
+  assert.ok(!(await open({ team: none, data: data({ people: [AN] }) })).$(".tm-banners").textContent.includes(vi["teams.no_leader"]));
+  assert.ok((await open({ team: none })).$(".tm-banners").textContent.includes(vi["teams.no_leader"]));
 });
 check("nobody to add: why, and a way to Staff", async () => {
   const p = await open({ data: data({ candidates: [] }) });
@@ -331,6 +338,17 @@ check("no @: said before sending, and not once more after it", async () => {
   q.type("hi");
   await q.tap(".tm-send");
   assert.ok(q.$(".tm-note").textContent.includes(vi["teams.note.people_no_mention"]));
+});
+
+check("an answer drawn anew while it comes in block by block is shown to its end", async () => {
+  const p = await open({ data: data({ people: [AN] }) });
+  const m = { id: 9, ts: 9, author_kind: "agent", author_ref: "ag_1", content: "Kết quả", task_id: "t1", task_title: "", meta: { job_result: true } };
+  p.raw({ type: "team_message", team_id: "tm_1", message: m });
+  assert.ok(p.$(".tm-rv-hide"), "it comes in block by block");
+  p.raw({ type: "team_message", team_id: "tm_1", message: Object.assign({}, m, { task_title: "Viết dàn ý" }) });
+  await p.emit({ type: "team_read", team_id: "tm_1" });
+  assert.equal(p.$(".tm-rv-hide"), null);
+  assert.ok(p.$('[data-mid="9"]').textContent.includes("Kết quả"));
 });
 
 // ---- the answers ----

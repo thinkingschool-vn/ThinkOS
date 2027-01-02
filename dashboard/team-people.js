@@ -95,7 +95,10 @@
     return '<button type="button" class="ws-btn' + ((more && more.cls) || "") + '" data-tp="' + act + '"' + (more && more.uid ? ' data-uid="' + esc(more.uid) + '"' : "") +
       (more && more.label ? ' aria-label="' + esc(more.label) + '"' : "") + (more && more.off ? " disabled" : "") + ">" + ((more && more.icon) || "") + esc(words) + "</button>";
   }
-  function face(name) { return '<span class="tm-ava" aria-hidden="true">' + esc(Array.from(String(name || "?").trim() || "?")[0].toUpperCase()) + "</span>"; }
+  function face(name) {
+    if (root && root.JavisTeams && root.JavisTeams.avaHtml) return root.JavisTeams.avaHtml(name);
+    return '<span class="tm-ava" aria-hidden="true">' + esc(Array.from(String(name || "?").trim() || "?")[0].toUpperCase()) + "</span>";
+  }
   function paras(list) { return list.map(function (x) { return "<p>" + esc(x) + "</p>"; }).join(""); }
 
   // A question before something happens: what it is, what comes of it, yes and no.

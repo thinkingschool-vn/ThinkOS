@@ -2390,7 +2390,7 @@
   }
 
   // Băng báo gọn, kèm nút giải quyết khi có: tạm dừng thì Bật lại, chưa có trưởng nhóm thì Chọn.
-  function bannersHtml(team, teamNames) {
+  function bannersHtml(team, teamNames, people) {
     var out = [];
     var one = function (text, btn) {
       return '<div class="tm-banner"><span>' + esc(text) + "</span>" + (btn || "") + "</div>";
@@ -2400,7 +2400,8 @@
       out.push(one(tw("teams.paused_banner"), '<button type="button" class="ws-btn" data-team-resume="1">' +
         esc(tw("teams.resume_team")) + "</button>"));
     }
-    if (!team.leader_key) {
+    // With people in the group nobody answers for the leader: an assistant is called by name (group_queue.py).
+    if (!team.leader_key && !(people || []).length) {
       out.push(one(tw("teams.no_leader"), '<button type="button" class="ws-btn" data-open-team="1">' +
         esc(tw("teams.pick")) + "</button>"));
     }
@@ -2602,7 +2603,7 @@
     if (S.renamingHead) focusRename(head, rd);
     drawSearch();
     var b = S.el.querySelector(".tm-banners");
-    if (b) b.innerHTML = S.team ? bannersHtml(S.team, S.teamNames) : "";
+    if (b) b.innerHTML = S.team ? bannersHtml(S.team, S.teamNames, S.ppl && S.ppl.people) : "";
     drawFilterbar();
   }
 
@@ -3353,6 +3354,9 @@
       rv.timer = setTimeout(function () {
         rv.timer = null;
         if (!S || S.rv !== rv) return;
+        // The list may have drawn this message anew meanwhile (its job ended, a label came): go on with what is there now.
+        var now = S.el && S.el.querySelector('.tm-msgs [data-mid="' + rv.active + '"]');
+        if (now && now !== el) { el = now; blocks = revealBlocks(el); }
         // Long answers keep a quick pace: never more than REVEAL_MAX_STEPS steps for one message.
         rv.shown += Math.max(1, Math.ceil(blocks.length / REVEAL_MAX_STEPS));
         if (rv.shown >= blocks.length) {
@@ -6821,7 +6825,7 @@
     jobsChip: jobsChip, jobsChipHtml: jobsChipHtml, timeShort: timeShort, whenText: whenText,
     mentionMatches: mentionMatches, mentionsFromText: mentionsFromText, mentionScan: mentionScan, removeMention: removeMention,
     callsHtml: callsHtml, foldName: foldName, emailBefore: emailBefore, composerHint: composerHint, newClientId: newClientId,
-    membersHtml: membersHtml, memberModelText: memberModelText, atPending: atPending, atJumpHtml: atJumpHtml, settingsFormHtml: settingsFormHtml, dangerZoneHtml: dangerZoneHtml, capsFormHtml: capsFormHtml, capsPayload: capsPayload, saveCapsFlow: saveCapsFlow, teamTabHtml: teamTabHtml, limitsHtml: limitsHtml,
+    membersHtml: membersHtml, avaHtml: avaHtml, memberModelText: memberModelText, atPending: atPending, atJumpHtml: atJumpHtml, settingsFormHtml: settingsFormHtml, dangerZoneHtml: dangerZoneHtml, capsFormHtml: capsFormHtml, capsPayload: capsPayload, saveCapsFlow: saveCapsFlow, teamTabHtml: teamTabHtml, limitsHtml: limitsHtml,
     levelOf: levelOf, grantFor: grantFor, teamAvatarHtml: teamAvatarHtml, savePin: savePin, pinTeamWith: pinTeamWith, noteHtml: noteHtml, levelsHtml: levelsHtml, turnsHtml: turnsHtml,
     bannersHtml: bannersHtml, reactCornerHtml: reactCornerHtml, reactBarHtml: reactBarHtml, sheetHtml: sheetHtml,
     hoverActsHtml: hoverActsHtml, bodyHtml: bodyHtml, skillSplit: skillSplit, skillCall: skillCall, listSync: listSync, pendingHtml: pendingHtml, copyTextOf: copyTextOf, fileChipHtml: fileChipHtml, uploadError: uploadError, pickFiles: pickFiles, plainPreview: plainPreview, previewText: previewText,

@@ -27,3 +27,4 @@
 @media (pointer: coarse), (max-width: 860px) { .tp .ws-btn { min-height: 44px; font-size: 16px; } .tp-box { font-size: 16px; } }
 /* The state of an answer stands under the question: on the left under somebody else's. */
 .tm-replies.tp-replies { align-items: flex-start; padding-left: 36px; }
+.tm-info-members li.tp-ask .tp-box li { display: list-item; font-size: inherit; }
