@@ -22,6 +22,8 @@ look like edits made here.
 as the remote does, and the brains here were left alone. `apart`: the same of the commit in `coming`. Meanwhile the file says
 "commit": null and has the commit in "agreed". An older version knows nothing of brains that wait; it then begins anew from
 the last commit it sent, which loses no file, instead of taking what is missing for deleted.
+`settled`: the last sync came to its end, so the files of the mirror have the times of those in the brains. git gives others
+to what it takes back.
 `marked`: the brains with a mark in their folder, which tells it from one that was made again (sync_brake.py).
 `images`: the images of the mirror are in the brains too. Without it a switch turned on just now would read them as deleted.
 """
@@ -61,6 +63,7 @@ class Step(NamedTuple):
     waiting: dict = {}
     apart: tuple = ()
     marked: tuple = ()
+    settled: bool = False
 
 
 def _file(mirror) -> Path:
@@ -83,7 +86,8 @@ def read(mirror) -> Optional[Step]:
         if all(one is None or _is_id(one) for one in ids) and all(isinstance(name, str) for name in data["refill"]) \
                 and all(len(had) == 3 for had in arrived.values()):
             return Step(ids[0], tuple(data["refill"]), data["images"] is True, ids[1], ids[2], arrived, waiting, apart,
-                        tuple(data.get("marked") or ()))
+                        tuple(data.get("marked") or ()),
+                        bool(data.get("settled", ids[1] is None)))
     except (FileNotFoundError, ValueError, TypeError, KeyError, AttributeError):
         pass
     return None
@@ -107,7 +111,7 @@ def in_place(mirror, images: bool, waiting: Optional[dict] = None, marked: tuple
     """Every file of the mirror's HEAD is in the brains, or the owner has changed it since. Except for brains that wait."""
     commit = head(mirror)
     if commit:
-        write(mirror, Step(commit, (), images, waiting=waiting or {}, marked=marked))
+        write(mirror, Step(commit, (), images, waiting=waiting or {}, marked=marked, settled=True))
 
 
 def _sent_file(mirror) -> Path:
@@ -145,7 +149,7 @@ def recover(mirror, brains) -> Step:
     if not sync_brake.knows_past(mirror, step.waiting):        # then it takes back what is missing, like any mirror made anew
         sync_mirror.start_anew(mirror)
         step = Step(None)
-    write(mirror, step)
+    write(mirror, step._replace(settled=False))
     return step
 
 

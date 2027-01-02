@@ -6,6 +6,7 @@ import random
 import shutil
 import subprocess
 import sys
+import time
 
 import pytest
 
@@ -541,6 +542,146 @@ def test_a_lost_brain_that_the_app_has_filled_again(tmp_path):
         got = machine.files()
         assert got["Shop/memory/MEMORY.md"] == "what the owner told" and "# empty" in got.values()
         assert set(before) <= set(got)
+
+
+def refill(machine):
+    """`rm -rf Shop/*` leaves the hidden files, and then the app fills the folder."""
+    for path in (machine.brains / "Shop").iterdir():
+        if not path.name.startswith("."):
+            shutil.rmtree(path) if path.is_dir() else path.unlink()
+    seed(machine, "Shop")
+
+
+@pytest.mark.parametrize("older", [False, True], ids=["now", "first sync after the update"])
+def test_a_folder_that_was_emptied_and_filled_again(tmp_path, older):
+    world, here, there = seeded(tmp_path)
+    before = there.files()
+    if older:                                   # no marks yet
+        sync_step.write(here.mirror, sync_step.read(here.mirror)._replace(marked=()))
+        (here.brains / "Shop" / sync_brake.MARK).unlink()
+    time.sleep(2.2)
+    refill(here)
+    assert older or (here.brains / "Shop" / sync_brake.MARK).is_file()
+    assert here.synced()["waiting"] and remote_files(world) == set(before)
+    answer(here, delete=False)
+    settle(world)
+    assert before.items() <= here.files().items() and here.files() == there.files()
+
+
+@pytest.mark.parametrize("notes", [2, 9])
+def test_what_the_app_puts_into_a_brain_does_not_count_as_left(tmp_path, notes):
+    """`rm -rf Shop/*`, and the app fills the folder: its skills with their old times, and much more files than the owner's."""
+    world, here, there = two(tmp_path, notes)
+    skills = [path for path in (ROOT / ".claude/skills").rglob("*.md") if path.is_file()]
+
+    def fill():
+        for path in skills:
+            to = here.brains / "Shop/skills" / path.relative_to(ROOT / ".claude/skills")
+            to.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(path, to)
+        for rel in ("CLAUDE.md", "AGENTS.md", "Javis/README.md", "Javis/index.md", "memory/MEMORY.md", "wiki/index.md",
+                    "wiki/log.md", "00 - Dashboard/Dashboard.md"):
+            here.write(f"Shop/{rel}", f"of the app: {rel}")
+    fill()
+    here.synced()
+    there.synced()
+    assert len(shop(here)) > notes + 10
+    time.sleep(2.2)
+    for path in (here.brains / "Shop").iterdir():
+        if path.name != sync_brake.MARK:
+            shutil.rmtree(path) if path.is_dir() else path.unlink()
+    fill()
+    asked, = here.synced()["waiting"]
+    assert asked["here"] == notes and len([rel for rel in remote_files(world) if "/n0" in rel]) == notes * 2
+
+
+def test_which_files_are_of_the_app():
+    ours = ["Shop/CLAUDE.md", "Shop/skills/notes/SKILL.md", "Shop/.javis/system-manifest.json", "Shop/07 - Wiki/index.md",
+            "Shop/00 - Dashboard/Dashboard.md", "Shop/memory/MEMORY.md", "Shop/Javis/index.md"]
+    owners = ["Shop/notes/CLAUDE.md", "Shop/skills/my-own/SKILL.md", "Shop/wiki/price.md", "Shop/memory/facts/a.md", "CLAUDE.md",
+              "Shop/Javis/loops/a.md", "Shop/skills/notes.md"]
+    assert all(map(sync_brake.is_of_the_app, ours)) and not any(map(sync_brake.is_of_the_app, owners))
+
+
+def test_a_folder_put_back_from_an_older_backup(tmp_path):
+    world, here, there = two(tmp_path, 60)
+    backup = tmp_path / "backup"
+    shutil.copytree(here.brains / "Shop", backup)           # with its mark, and with the old times
+    time.sleep(2.2)
+    for n in range(5):
+        here.write(f"Shop/later{n}.md", f"later {n}")
+    here.write(note("Shop", 1), "edited later")
+    here.synced()
+    there.synced()
+    before = there.files()
+    shutil.rmtree(here.brains / "Shop")
+    shutil.copytree(backup, here.brains / "Shop")
+    asked, = here.synced()["waiting"]
+    assert asked["here"] == 5
+    answer(here, delete=False)
+    settle(world)
+    assert before.items() <= here.files().items() and here.files() == there.files()
+
+
+def test_an_older_backup_that_lacks_no_file(tmp_path):
+    world, here, there = two(tmp_path, 12)
+    backup = tmp_path / "backup"
+    shutil.copytree(here.brains / "Shop", backup)
+    time.sleep(2.2)
+    here.write(note("Shop", 1), "edited later")
+    here.synced()
+    there.synced()
+    shutil.rmtree(here.brains / "Shop")
+    shutil.copytree(backup, here.brains / "Shop")
+    here.write(note("Shop", 2), "edited after that")
+    assert not here.synced()["waiting"]
+    settle(world)
+    got = there.files()
+    assert got == here.files() and got[note("Shop", 1)] == "edited later" and got[note("Shop", 2)] == "edited after that"
+
+
+def test_a_brain_deleted_in_the_app_while_the_other_machine_syncs_on(tmp_path):
+    world, here, there = two(tmp_path)
+    here.write("Main/first.md", "x")
+    here.synced()
+    time.sleep(1.1)
+    here.delete_brain("Shop")
+    time.sleep(2.2)
+    there.write("Main/more.md", "y")
+    there.synced()                              # it does not know yet, and writes its marks
+    here.synced()
+    done = there.synced()
+    assert done["brains_deleted"] == ["Shop"] and not done["waiting"] and not shop(there) and not shop(remote_files(world))
+
+
+def test_a_renamed_brain_with_a_small_change(tmp_path):
+    world, here, there = two(tmp_path)
+    (here.brains / "Shop").rename(here.brains / "Store")
+    here.delete("Store/n001.md")
+    here.write("Store/n002.md", "edited")
+    assert not here.synced()["waiting"]
+    for _ in range(2):                                      # over there nobody can tell that
+        assert [one["there"] for one in there.synced()["waiting"]] == [40]
+    answer(there, delete=True)
+    settle(world)
+    assert here.files() == there.files() and len(here.files()) == 79 and not shop(here)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="needs a system on which Shop and shop are one folder")
+def test_two_brains_that_differ_only_in_case(tmp_path):
+    world, here, there = two(tmp_path, 12)
+    clone = tmp_path / "linux"
+    subprocess.run(["git", "clone", "-q", "-b", "main", str(world / "remote.git"), str(clone)], check=True)
+    tree = subprocess.run(["git", "-C", str(clone), "rev-parse", "HEAD:Shop"], capture_output=True, text=True).stdout.strip()
+    for args in (("read-tree", "--prefix=shop/", tree), ("-c", "user.name=l", "-c", "user.email=l@x", "commit", "-q", "-m", "l"),
+                 ("push", "-q", "origin", "HEAD:main")):
+        subprocess.run(["git", "-C", str(clone), *args], check=True, capture_output=True)
+    count = len(remote_files(world))
+    for _ in range(3):
+        done = here.synced()
+        for question in done["waiting"]:
+            here.synced(answers={question["brain"]: {"id": question["id"], "delete": False}})
+    assert len(remote_files(world)) == count == 36
 
 
 def test_a_new_brain_does_not_look_like_the_lost_one_renamed(tmp_path):

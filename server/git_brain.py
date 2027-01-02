@@ -724,7 +724,7 @@ def _backup_skip(rel: str, sync_images: bool = False) -> bool:
     return True
 
 
-def _sync_mirror(src: str, mirror: str, sync_images: bool = False, spare_images: bool = False) -> dict:
+def _sync_mirror(src: str, mirror: str, sync_images: bool = False, spare_images: bool = False, seen=None) -> dict:
     """Đồng bộ src -> mirror: chép file mới/đổi (bỏ .git nested + file nhạy cảm/tạm), xoá file
     thừa trong mirror. Mirror KHÔNG có .git nested nào -> git add -A ở mirror chạy sạch.
 
@@ -732,8 +732,11 @@ def _sync_mirror(src: str, mirror: str, sync_images: bool = False, spare_images:
     lặng lẽ thì có ngày ai đó tưởng ảnh của mình đã được sao lưu. sync_images bật thì trả kèm
     anh_rels - danh sách ảnh đã chép, để bước commit force-add (xem _sync_brains_locked).
 
-    `spare_images`: images were out of scope here until now, so one that only the mirror has was never deleted."""
+    `spare_images`: images were out of scope here until now, so one that only the mirror has was never deleted.
+    `seen`: a sync_brake.Snapshot, which hears of each file that the mirror has already."""
+    import sync_brake
     import sync_step
+    seen = seen or sync_brake.Snapshot()
     src, mirror = Path(src), Path(mirror)
     keep = set()
     unread: List[str] = []      # folders that cannot be listed now: nobody knows what is missing in them
@@ -791,9 +794,11 @@ def _sync_mirror(src: str, mirror: str, sync_images: bool = False, spare_images:
             dst = mirror / rel
             try:
                 # The same time, not a later one: git gives the files of the mirror its own, and an edit may be older.
-                if dst.exists() and dst.stat().st_size == full.stat().st_size and \
-                        dst.stat().st_mtime_ns == full.stat().st_mtime_ns:
-                    continue
+                if dst.is_file():
+                    before, now = dst.stat(), full.stat()
+                    seen.compared(rel.replace("\\", "/"), before, now)
+                    if (before.st_size, before.st_mtime_ns) == (now.st_size, now.st_mtime_ns):
+                        continue
                 sync_step.make_way(mirror, dst)
                 sync_step.copy(full, dst)
             except Exception as e:
@@ -829,6 +834,7 @@ def _sync_mirror(src: str, mirror: str, sync_images: bool = False, spare_images:
                     continue
                 if (src / rel).exists():
                     continue
+            seen.gone(rel, full.stat())
             try:
                 full.unlink()
             except PermissionError:
@@ -1433,12 +1439,14 @@ def _sync_brains_locked(brains_dir: str, mirror_dir: str, repo_url: str, token: 
 
     guard = sync_brake.Guard(mirror_dir, step.waiting, answers, lambda path: not _backup_skip(path, sync_images),
                              lambda name, files: _is_marked_deleted(name, files, brains_dir, mirror_dir, protected_names),
-                             lambda name: name in step.marked and sync_brake.is_new_folder(brains_dir, name))
+                             lambda name: name in step.marked
+                             and sync_brake.is_marked_otherwise(mirror_dir, brains_dir, name, step.commit),
+                             step.settled)
     guard.before_snapshot()
     not_copied: List[str] = []
     # Empty brains are a new machine, or one that lost them: then the mirror knows what there was, and sync_brake.py asks.
     if step.commit or _brains_has_content(brains_dir):
-        snap = _sync_mirror(brains_dir, mirror_dir, sync_images, spare_images=not step.images)
+        snap = _sync_mirror(brains_dir, mirror_dir, sync_images, spare_images=not step.images, seen=guard.snapshot)
         anh_rels = snap.pop("image_rels", [])
         not_copied = snap.pop("not_copied")
         rep.update(snap, not_copied=len(not_copied), not_copied_sample=not_copied[:5])
@@ -1530,7 +1538,8 @@ def _sync_brains_locked(brains_dir: str, mirror_dir: str, repo_url: str, token: 
                                        f"Could not copy {ab['failed'][0]} to this machine, so the sync stopped - push "
                                        "postponed, it retries next time")}
         waiting = guard.taken_over(had)
-        marked = sync_brake.mark(brains_dir, [name for name in brains_in(brains_dir) if name not in guard.stopped], step.marked)
+        marked = sync_brake.mark(mirror_dir, brains_dir,
+                                 [name for name in brains_in(brains_dir) if name not in guard.stopped], step.marked)
         # Images that were switched on just now have not come into a brain that waits: then they all count as new again.
         images = sync_images and (step.images or not waiting)
         sync_step.in_place(mirror_dir, images, waiting, marked)
@@ -1697,11 +1706,14 @@ def gc_trash(trash_dir: str, days: int = 30) -> int:
 def _dir_newer_than(root: str, ts: int) -> bool:
     """Có file nào trong root có mtime > ts (dung sai +1s) không? Bỏ .git nested. Dùng cho chốt
     thời gian: não dựng/sửa lại SAU khi có tombstone thì không bị xóa oan."""
+    import sync_brake
     if ts <= 0:
         return False
     for dp, dn, fns in os.walk(root):
         dn[:] = [x for x in dn if x not in _BACKUP_SKIP_DIRS]
         for fn in fns:
+            if fn == sync_brake.MARK:       # written at each sync
+                continue
             try:
                 if os.path.getmtime(os.path.join(dp, fn)) > ts + 1:
                     return True

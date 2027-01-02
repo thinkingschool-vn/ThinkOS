@@ -72,7 +72,10 @@ def merge(mirror, ours: Optional[str], theirs: str, base: Optional[str], arrived
     result, conflicts = merged(old)
     keep = guard.look(result, mine, other, old)
     if keep or guard.stopped:
-        result, conflicts = merged({path: entry for path, entry in old.items() if path not in keep})
+        kept = {path: entry for path, entry in old.items() if path not in keep}
+        result, conflicts = merged(kept)
+        if guard.go_on_waiting(keep - result.keys()):
+            result, conflicts = merged(kept)
     if result == there and (guard.stopped or _is_ancestor(mirror, ours, theirs)):
         return Merged(theirs, [])           # for a brain that waits nothing of this machine is to be sent
     if result == here and _is_ancestor(mirror, theirs, ours):
@@ -127,7 +130,7 @@ def is_copy_of(path: str, original: str) -> bool:
 class _Plan:
     def __init__(self, mirror, mine: dict, other: dict, theirs: str, edited_at, github_counts):
         self.mirror, self.mine, self.other, self.theirs, self.edited_at = mirror, mine, other, theirs, edited_at
-        self.github_counts = github_counts      # brains of which the files there win over the ones here
+        self.github_counts = github_counts      # whether the file there wins over an edit here
         self.result, self.conflicts = {}, []
         self.losers = []        # (path, side, entry, its conflict): each gets its copy when all other files are known
 
@@ -147,7 +150,7 @@ class _Plan:
 
     def decide(self, path: str, old, mine, other, at: str = "") -> None:
         if mine and other and mine != old and blob_of(mine) != blob_of(other) \
-                and sync_brake.brain_of(path) in self.github_counts:
+                and self.github_counts(path):
             entry = self._winner(path, mine, other, True)
         elif mine == other or other == old:
             entry = mine
