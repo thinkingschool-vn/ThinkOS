@@ -124,6 +124,9 @@ def readable_parent(root, account=None) -> Optional[Path]:
     main = parent_root(root)
     if main is None:
         return None
+    import group_turn
+    if group_turn.current():
+        return None              # a group chat with people reads its own brain only, whoever asks
     who = _acting_account() if account is None else str(account or "")
     if not who:
         # The work of the brain itself could name another brain as its main brain (brain_wall.py).

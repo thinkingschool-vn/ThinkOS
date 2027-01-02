@@ -32,6 +32,9 @@ team runner, never from model output; the hub uses it to let one approved outsid
 0.238.0 adds `job`: "kanban:<task id>" while a Kanban worker runs, "" elsewhere. Set by the task runner, never from
 model output; once_ledger.py keys its once-only record of outside actions on it.
 
+`group` ({"team_id", "answer_id"}) is on a turn that answers in a group chat with people, and on no other (group_turn.py).
+The hub gives such a turn reads only, and only what everybody in the group was granted.
+
 No turn at all (loops, engines that cannot carry the key yet) -> `turn` is
 None. A hook that needs an identity must read None as "nobody", never as "the owner".
 
@@ -137,6 +140,8 @@ def _copy(turn: dict) -> dict:
         out["agent"] = dict(out["agent"])
     if isinstance(out.get("execution"), dict):
         out["execution"] = dict(out["execution"])
+    if isinstance(out.get("group"), dict):
+        out["group"] = dict(out["group"])
     return out
 
 
