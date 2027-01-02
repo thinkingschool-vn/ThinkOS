@@ -350,6 +350,21 @@
     }
   }
 
+  // What the owner should know beside the version: why Python runs in place of the Rust server, what a backup left out.
+  window.updateNotes = async () => {
+    try {
+      const said = await (await fetch("/update/status", { cache: "no-store" })).json();
+      return (said.notes || []).map((note) => '<div class="upd-why">' + esc(note) + "</div>").join("");
+    } catch (e) { return ""; }
+  };
+  // The last update stopped because the data could not be copied: ask whether to go on without a copy this time.
+  window.updateWithoutBackup = async () => {
+    try {
+      const last = (await (await fetch("/update/status", { cache: "no-store" })).json()).state || {};
+      return !!last.backup_failed && confirm((last.error || "") + "\n\n" + window.t("cs.upd_no_backup"));
+    } catch (e) { return false; }
+  };
+
   const UPDATE_STEPS = [
     ["preparing", "cs.upd_step_prepare"], ["pulling", "cs.upd_step_pull"], ["installing", "cs.upd_step_install"],
     ["restarting", "cs.upd_step_restart"], ["health_check", "cs.upd_step_health"], ["done", "cs.upd_step_done"],
@@ -444,6 +459,8 @@
         meta.innerHTML = j.update_channel === false ? `v${esc(j.current)} · ${esc(mode)}<br>${window.t("cs.upd_no_channel")}` : j.latest ? `${OK_ICON} ${window.t("cs.upd_latest", { ver: esc(j.current) })} · ${esc(mode)}` : `v${esc(j.current)} · ${esc(mode)}${j.error ? " · " + window.t("cs.upd_nocompare") : ""}`;
         update.style.display = "none";
       }
+      const notes = await window.updateNotes();
+      meta.innerHTML += notes;
     };
     // Trước bản này nút chỉ gọi loadVersion, tức chỉ vẽ lại KHUNG TRÊN. Danh sách phiên bản
     // bên dưới chỉ được nạp ĐÚNG MỘT LẦN lúc mở trang, nên bấm "Kiểm tra lại" bao nhiêu lần
@@ -466,12 +483,13 @@
       const oldCur = root.dataset.currentVersion || "";
       update.disabled = true; if (rollback) { rollback.style.display = "none"; rollback.innerHTML = ""; }
       progress("preparing", window.t("cs.upd_preparing")); status.textContent = "";
-      let resp; try { resp = await (await fetch("/update", { method: "POST" })).json(); }
+      const body = await window.updateWithoutBackup() ? { no_backup: true } : {};
+      let resp; try { resp = await (await fetch("/update", { method: "POST", body: JSON.stringify(body) })).json(); }
       catch (e) { resp = { ok: true }; }
       // C2: a pack or plugin the new version cannot run. The owner decides: update anyway, or wait.
       if (resp && resp.packs_conflict && confirm(resp.error + "\n\n" + window.t("cs.upd_packs_anyway"))) {
         try { resp = await (await fetch("/update", { method: "POST", headers: { "Content-Type": "application/json" },
-                                                     body: JSON.stringify({ accept_packs: true }) })).json(); }
+                                                     body: JSON.stringify({ ...body, accept_packs: true }) })).json(); }
         catch (e) { resp = { ok: true }; }
       }
       if (resp && resp.ok === false) {

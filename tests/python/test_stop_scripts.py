@@ -6,6 +6,7 @@ that read a table. No number that is not in that table is ever sent a signal by 
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -38,7 +39,7 @@ done < "$T/table"
 '''
 # The python of the folder: notes which of the old processes were alive when the new server was started.
 PYTHON = r'''#!/bin/bash
-case "$*" in *uvicorn*) ;; *) exit 0;; esac
+case "$*" in launch.py*) ;; *) exit 0;; esac
 alive=""
 while IFS='|' read -r p rest; do if kill -0 "$p" 2>/dev/null; then alive="$alive $p"; fi; done < "$T/table"
 echo "started, alive:$alive" > "$T/started"
@@ -70,7 +71,7 @@ def play(tmp_path):
     app, fake = tmp_path / "app", tmp_path / "fake"
     for folder in (app / "bin", app / "server", app / ".venv" / "bin", fake):
         folder.mkdir(parents=True)
-    for name in ("update.sh", "bin/javis-stop.sh", "bin/stop-lib.sh"):
+    for name in ("update.sh", "bin/javis-stop.sh", "bin/stop-lib.sh", "bin/rust-lib.sh"):
         shutil.copy(ROOT / name, app / name)
     nothing = "#!/bin/bash\nexit 0\n"
     programs = {fake / "lsof": LSOF, fake / "ps": PS, fake / "git": nothing, fake / "npm": nothing,
@@ -142,6 +143,27 @@ def test_a_server_that_cannot_be_ended_stops_the_update(play):
     said = play('NAMES=OLD; server OLD "$HERE/server" "$UVICORN" 7999 gentle\n'
                 'echo \'thinkos_signal() { [ "$1" = 0 ] && kill -0 "$2" 2>/dev/null; }\' >> "$HERE/bin/stop-lib.sh"', UPDATE)
     assert "OLD alive" in said and "code 1" in said and "Could not end PID" in said and "started, alive" not in said, said
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no such processes")
+def test_a_server_that_ended_and_was_not_collected_is_gone(tmp_path):
+    """It stays on the process list until the program that started it asks. The updater starts a new version and, when
+    that is not healthy, stops it again; it then waited a quarter of a minute and said that it could not."""
+    server = tmp_path / "server"
+    server.mkdir()
+    (server / "launch.py").write_text("import time; time.sleep(60)", "utf-8")
+    (server / "lsof").write_text("#!/bin/sh\n[ \"$2\" = -p ] && echo \"n$FOLDER\"\n", "utf-8")
+    (server / "lsof").chmod(0o755)
+    child = subprocess.Popen([sys.executable, "launch.py"], cwd=server)
+    (server / "server.lock").write_text(str(child.pid), "utf-8")
+    env = {**os.environ, "PATH": f"{server}:{os.environ['PATH']}", "FOLDER": str(server), "THINKOS_STOP_WAIT_S": "3"}
+    try:
+        done = subprocess.run([BASH, "-c", '. "$1"; thinkos_stop "$2" 1', "x", str(ROOT / "bin/stop-lib.sh"), str(tmp_path)],
+                              env=env, capture_output=True, text=True, timeout=60)
+    finally:
+        child.kill()
+        child.wait()
+    assert done.returncode == 0 and "Stopping ThinkOS" in done.stdout and "Still there" not in done.stdout, done.stdout
 
 
 @pytest.mark.parametrize("name", ["install.sh", "javis.service"])

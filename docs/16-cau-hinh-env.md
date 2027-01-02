@@ -61,6 +61,7 @@ Gom theo chức năng. Cột "Mặc định" là giá trị dùng khi bạn đ�
 |---|---|---|---|
 | `JAVIS_HOST` | Địa chỉ server nghe. `127.0.0.1` = chỉ máy này truy cập được. `0.0.0.0` = nghe mọi nơi (public, ai có địa chỉ đều vào được) | `127.0.0.1` (Docker image đặt sẵn `0.0.0.0`) | Chỉ đổi sang `0.0.0.0` khi chạy trên VPS/server và muốn truy cập từ máy khác. Khi đó phải bật đăng nhập (xem nhóm 3). |
 | `JAVIS_PORT` | Cổng nghe của dashboard | `7787` | Cổng `7787` bị chiếm hoặc muốn cổng khác. Đổi xong nhớ mở đúng cổng đó trên trình duyệt. |
+| `THINKOS_SERVER` | Máy chủ đứng trước. `python` = như trước nay. `rust` = `thinkos-server`, Python chạy phía sau | `python` | Muốn thử bản Rust. Lần bật đầu ThinkOS vẫn chạy bằng Python và tải chương trình ở phía sau (nếu đã có bản dựng sẵn cho máy bạn), lần bật sau mới dùng. Chương trình thiếu, bị chặn hoặc sai bản thì ThinkOS chạy bằng Python và ghi lý do vào log. Không dùng nữa: xoá dòng này rồi khởi động lại. |
 
 Chi tiết quan trọng về `JAVIS_HOST`: Javis dùng cơ chế "an toàn mặc định". Nếu bạn để địa chỉ nghe KHÔNG phải loopback (tức khác `127.0.0.1`, `localhost`, `::1`), server tự coi là đang chạy public và **tự bật bắt buộc đăng nhập** để không ai vào được nếu chưa có tài khoản. Lý do: bộ não AI chạy với đầy quyền trên máy, để hở là nguy hiểm.
 

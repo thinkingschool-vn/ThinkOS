@@ -56,6 +56,7 @@ Grouped by function. The "Default" column is the value used when you leave it em
 |---|---|---|---|
 | `JAVIS_HOST` | The address the server listens on. `127.0.0.1` = only this machine can reach it. `0.0.0.0` = listen everywhere (public, anyone with the address gets in) | `127.0.0.1` (the Docker image presets `0.0.0.0`) | Only switch to `0.0.0.0` when running on a VPS/server and wanting access from other machines. You must then turn login on (see group 3). |
 | `JAVIS_PORT` | The dashboard's listening port | `7787` | Port `7787` is taken or you want another one. After changing, open that port in the browser. |
+| `THINKOS_SERVER` | The server in front. `python` = as always. `rust` = `thinkos-server`, with Python behind it | `python` | You want to try the Rust server. The first start still runs in Python and downloads the program meanwhile (when there is a ready-made one for your machine); the next start uses it. When the program is missing, blocked or of another build, ThinkOS runs in Python and writes the reason to the log. To go back, remove the line and restart. |
 
 An important detail about `JAVIS_HOST`: Javis uses a "safe by default" rule. If the listening address is NOT loopback (anything other than `127.0.0.1`, `localhost`, `::1`), the server treats itself as public and **turns forced login on** so nobody gets in without an account. The reason: an AI brain runs with full power on the machine, and leaving it open is dangerous.
 
