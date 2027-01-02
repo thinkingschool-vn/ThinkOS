@@ -110,12 +110,28 @@ old_record("an", [kd])
 MADE = accounts.since("an")
 check("a record from before has no dates, and means since the account was made",
       dates.team_since(row("an"), kd) == MADE == dates.joined_at(row("an")))
-raw = row("an")
-call("", "api/settings", {"default_spend_usd": 2})
-check("... and another change does not rewrite it", row("an") == raw, row("an"))
+raw = store.path.read_bytes()
+call("", "api/state"), call("", "api/options")
+check("... and looking at it writes nothing", store.path.read_bytes() == raw)
+accounts.create("cu", "Cũ", "mat-khau-cu-1")
+old_record("cu", [kd])
 at(NOW)
+call("", "api/settings", {"default_spend_usd": 2})
+check("the next write of anything puts that down for the teams of that moment",
+      (since("an"), since("cu")) == ({kd: MADE}, {kd: accounts.since("cu")}), (row("an"), row("cu")))
 check("a role alone changes no date", call("", "api/person", {"id": "an", "role": "member"}).status_code == 200
-      and "team_since" not in row("an"))
+      and since("an") == {kd: MADE})
+Store(store.path).change(lambda doc: {**doc, "people": {**doc["people"], "cu": {**doc["people"]["cu"], "teams": [kd, nd]}}})
+check("an older version then adds a team: its manager does not see everything before",
+      (dates.team_since(row("cu"), kd), dates.team_since(row("cu"), nd)) == (accounts.since("cu"), NOW), row("cu"))
+for wrong in ({kd: 10 ** 400}, {kd: "x"}, [1], "x", 5, None):
+    Store(store.path).change(lambda doc: {**doc, "people": {**doc["people"], "cu": {
+        **doc["people"]["cu"], "teams": [kd], "team_since": wrong}}})
+    read = dates.team_since(row("cu"), kd)
+    r = call("", "api/settings", {"default_spend_usd": 2})
+    check(f"a date edited by hand into {str(wrong)[:20]}: from now on, and the register is still written",
+          read == NOW and r.status_code == 200 and since("cu") == {kd: NOW}, (read, r.text, str(row("cu"))[:200]))
+call("", "api/offboard", {"id": "cu"})
 call("", "api/person", {"id": "an", "teams": [kd, nd]})
 check("a new team gets today's date, the other keeps its own", since("an") == {kd: MADE, nd: NOW}, since("an"))
 at(LATER)
@@ -250,7 +266,8 @@ accounts.set_password("ha", "mat-khau-khac-1")
 call("", "api/state")
 check("a password set again is not coming in again", row("ha")["joined_at"] == set_at)
 link = call("", "api/invite", {"id": "binh", "name": "Bình", "teams": [kd]}).json()
-check("somebody who never came in is not told", tell() is None and "binh" not in bells("binh") and not told.is_told(row("binh")))
+check("somebody who never came in is not told", tell() is None and "binh" not in bells("binh") and not told.is_told(row("binh"))
+      and told.why_not(row("binh"), accounts.get("binh")) == "")
 
 # ---- 3. telling ----
 tell()
@@ -302,6 +319,29 @@ tell()
 check("... and the marks are written once it can be", bells("bon", "nam") == {"bon": 1, "nam": 1}
       and all(told.is_told(json.loads(store.path.read_text(encoding="utf-8"))["people"][u]) for u in ("bon", "nam")))
 
+staff("doi")
+Store._write = lambda self, *a: (_ for _ in ()).throw(OSError("disk full"))
+tell()
+Store._write = real_write
+check("(told, not written yet)", bells("doi") == {"doi": 1} and business().told_unwritten)
+accounts.remove("doi")
+time.sleep(0.01)
+staff("doi")
+tell()
+check("a mark not written yet does not land on an account made again under the id: they are told", bells("doi") == {"doi": 1}
+      and told.is_told(row("doi")), row("doi"))
+
+staff("da-doc")
+accounts.set_password("da-doc", "mat-khau-da-doc", invite_note=_business.SLUG)
+tell()
+check("somebody who read the sentence, but came in without the mark: marked, no notice", bells("da-doc") == {}
+      and told.is_told(row("da-doc")))
+
+
+def why(uid):
+    return told.why_not(row(uid) or None, accounts.get(uid))
+
+
 staff("sau")
 body = store.path.read_bytes()
 store.path.write_bytes(b"{")
@@ -313,6 +353,10 @@ accounts.set_status("sau", accounts.LOCKED)
 staff("bay", leaving=True)
 staff("tam")
 business().leaving.add("tam")
+accounts.create("khong-ho-so", "Không", "mat-khau-chung-1")
+check("why somebody was not told: locked or leaving, not yet, nothing to tell, told",
+      [why(u) for u in ("sau", "bay", "tam", "khong-ho-so", "bon")] == ["locked", "locked", "failed", "", ""],
+      [why(u) for u in ("sau", "bay", "tam", "khong-ho-so", "bon")])
 tell()
 check("locked people and people being let go are left alone", bells("sau", "bay", "tam") == {})
 business().leaving.discard("tam")
@@ -324,10 +368,12 @@ accounts.remove("mot")
 accounts.create("mot", "Một", "mat-khau-moi-9")
 tell()
 check("an account made again is nobody while it has no record of its own", bells("mot") == {})
+at(LATER)
 call("", "api/person", {"id": "mot", "teams": [kd]})
+dates.now = real_now
 tell()
 check("... and its team counts from now, not from the earlier account's record",
-      since("mot").get(kd, 0) >= accounts.since("mot"), row("mot"))
+      since("mot") == {kd: LATER}, row("mot"))
 check("an account made again under the id is told too", bells("mot") == {"mot": 1} and told.is_told(row("mot")), row("mot"))
 
 many = [f"nv{n}" for n in range(8)]

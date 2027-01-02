@@ -1326,9 +1326,9 @@ hưởng quyền đã cấp. Cũng vậy, hồ sơ một người gắn với `s
 
 **Ngày vào và đã báo.** Hồ sơ một người có thêm `joined_at`, `team_since` và `told`, đều có thể thiếu. `dates.kept` nhìn mọi lần
 ghi sổ (`Store(..., finish=)`) và tự giữ `team_since`, nên hành động nào đổi `teams` cũng không phải lo; đừng ghi tay. Không có
-ngày nghĩa là từ lúc lập tài khoản; đọc bằng `dates.joined_at`, `dates.team_since`. `told.tell_all(live, ctx)` báo ở chuông cho
+ngày nghĩa là từ lúc lập tài khoản, và lần ghi sổ kế tiếp ghi rõ điều đó; đọc bằng `dates.joined_at`, `dates.team_since`. `told.tell_all(live, ctx)` báo ở chuông cho
 ai chưa biết chủ và quản lý thấy gì, từng người một, ghi dấu ngay sau khi báo; gọi trước khi trả số liệu, từ luồng phụ, ngoài
-mọi hành động. Chưa có `told.is_told(hồ sơ)` thì không hiện số của người đó.
+mọi hành động. Chưa có `told.is_told(hồ sơ)` thì không hiện số của người đó; `told.why_not` cho biết vì sao chưa báo.
 
 **Khoảng trống.** Bộ não bị xóa trong lúc plugin tắt thì quyền trên nó còn trong sổ; tạo lại đúng tên đó là quyền cũ có hiệu
 lực. Ngay sau khi khởi động lại, trang Công cụ có thể không hỏi trước khi tắt plugin.

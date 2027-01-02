@@ -7,22 +7,22 @@ In a person's record, each of them may be missing:
   action has to think of it.
 - `told`: when they were told (told.py).
 
-A record from before has none: then it counts since the account was made, and is not rewritten for that. A record that
-has `team_since` but not for one of its teams was changed by an older version of this plugin: nobody knows since when,
-so that team counts from now on, and the next write puts that down."""
+A record from before has none: then it counts since the account was made, and the next write of the register, whatever it
+is for, puts that down for the teams of that moment. From then on a team without a date was given by an older version of
+this plugin: nobody knows since when, so it counts from now on, and the next write puts that down. So does whatever in
+`team_since` is not a date. What cannot be seen: an older version that takes somebody out of a team and puts them back
+leaves the old date, and a team it gives before this version wrote for the first time counts since the account was made."""
 import time
 from collections.abc import Mapping
 from typing import Optional
+
+from .grants import _positive as _moment
 
 JOINED_AT, TEAM_SINCE, TOLD = "joined_at", "team_since", "told"
 
 
 def now() -> float:
     return time.time()
-
-
-def _moment(value) -> Optional[float]:
-    return float(value) if type(value) in (int, float) and value > 0 else None
 
 
 def _teams(record: Mapping) -> list:
@@ -39,9 +39,13 @@ def joined_at(record: Mapping) -> Optional[float]:
 
 def team_since(record: Mapping, team_id: str) -> float:
     """When this person, who is in that team, came into it."""
-    known = record.get(TEAM_SINCE)
-    found = known.get(team_id) if isinstance(known, Mapping) else record.get("since")
-    return _moment(found) or now()
+    return _moment(_known(record, [team_id]).get(team_id)) or now()
+
+
+def _known(record: Mapping, teams: list) -> Mapping:
+    """What the record says about `teams`: without `team_since`, since the account was made."""
+    known = record.get(TEAM_SINCE, {team: record.get("since") for team in teams})
+    return known if isinstance(known, Mapping) else {}
 
 
 def came_in(record: Optional[Mapping], account: Mapping, slug: str) -> dict:
@@ -63,11 +67,7 @@ def _dated(old: Optional[Mapping], record: Mapping) -> Mapping:
     if old is not None and old.get("since") != record.get("since"):
         old = None                              # an earlier account of the same id
     teams, were_in = _teams(record), _teams(old or {})
-    known = record.get(TEAM_SINCE)
-    if not isinstance(known, Mapping):
-        if old is not None and set(teams) == set(were_in):
-            return record
-        known = {team: record.get("since") for team in were_in}
+    known = _known(record, were_in)
     was = (old or {}).get(TEAM_SINCE)
     was = was if isinstance(was, Mapping) else {}
 
