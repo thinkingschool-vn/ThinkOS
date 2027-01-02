@@ -25,7 +25,7 @@ A dedicated bot **can do real work** if you raise its permission level: writing 
 
 ## Where to open it in Javis
 
-The left navigation rail, the **Capabilities** group, the **Conversations** item, **Bots** tab. The page has two tabs, **Bot inbox** and **Bots** (since 0.65.9; before that there were three, Inbox, Channels and Create chatbot, and people had to jump between "add a channel" and "create a bot"). Saying "open chatbots" lands on the Bots tab.
+In the menu, click **Customers** and choose the **Bots** tab. Saying "open chatbots" lands on the Bots tab.
 
 ## Preparing before creating a bot
 

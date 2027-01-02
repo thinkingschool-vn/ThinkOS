@@ -6,7 +6,7 @@ This page covers two things: changing Javis's logo/avatar to your own image, and
 
 ## What this feature is
 
-- **Avatar (logo):** replace the default JAVIS OS image with your own. The new image appears immediately in the top left corner, in the sidebar, on the sign-in screen, in the welcome window, and becomes the browser tab icon (favicon) too.
+- **Avatar (logo):** replace the default JAVIS OS image with your own. The new image appears immediately at the top of the menu, on the sign-in screen, in the welcome window, and becomes the browser tab icon (favicon) too.
 - **Custom domain (HTTPS):** instead of opening Javis by IP and port (something like `http://12.34.56.78:7787`), you use a memorable domain with the HTTPS padlock. Javis obtains the HTTPS certificate itself (On-Demand TLS through Caddy), and there is an **Enable SSL** button to request the certificate on demand rather than waiting.
 
 One important note up front: the **Custom domain** section only works when you deploy Javis with Docker on a VPS with ports 80/443 open. If you run Javis on a personal machine (Windows, macOS), use the **Remote access** section right below it instead: Javis sets up a Cloudflare Tunnel itself, with HTTPS and even your own domain, no VPS needed. See [Remote access on a Windows or macOS computer](#remote-access-on-a-windows-or-macos-computer). Deploy details in [.env configuration](16-env-configuration.md) and the `DEPLOY.md` file in the project folder.
@@ -25,7 +25,7 @@ Every time you open Settings, Javis reloads the current values, checks DNS/HTTPS
 1. Open **Settings → General** and find the **AVATAR** box.
 2. Click **Upload image**. Your machine's file picker opens.
 3. Pick an image file. Accepted formats: PNG, JPG, WEBP, GIF. Maximum size 5MB.
-4. After picking, Javis shows the status line **Uploading…** then **Image updated ✓** when done. The new image replaces the old one everywhere immediately (top corner, sidebar, sign-in screen, preview box) with no page reload.
+4. After picking, Javis shows the status line **Uploading…** then **Image updated ✓** when done. The new image replaces the old one everywhere immediately (top of the menu, sign-in screen, preview box) with no page reload.
 
 The browser tab icon (favicon) is the one exception and lags a beat: Javis serves it with a 5-minute cache, and browsers hold onto icons stubbornly. To see it right away, reopen the tab or reload bypassing the cache.
 

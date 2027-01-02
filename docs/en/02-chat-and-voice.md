@@ -25,9 +25,9 @@ While Javis thinks, an activity chip appears at the bottom of the chat with thre
 
 There are **two** chat surfaces sharing one conversation, so switching between them loses nothing.
 
-### The main "Javis" screen
+### The "Neurons" page
 
-Left navigation rail, group **Assistant** → item **Javis**. This is also the default screen when you open the dashboard (port 7787 by default), so it is already open when the page loads.
+Open **Knowledge > Neurons**. This page has the graph of your notes in the middle and the chat in the right column. ThinkOS itself opens on **Today**, see [Getting started](01-getting-started.md).
 
 | Area | Position | Contents |
 |---|---|---|
@@ -36,17 +36,16 @@ Left navigation rail, group **Assistant** → item **Javis**. This is also the d
 | CONVERSATION | Right column | Chat history, the engine badge, and the **⛶** button that opens the Chat page |
 | Composer | Bottom | One rounded card: attachments, the text box, then a row with **＋**, the model chip, the Effort chip, the Fast mode bolt, the pinned folder chip (when there is one), the mic and the send button (which becomes a stop button while a turn runs) |
 
-The left column **no longer** holds a grid of business metric cards; it is the vault explorer, and clicking a note opens it for editing right there (see [File manager](05-file-manager.md)). Clicking the AGENTS / SKILLS / WORKFLOWS numbers jumps straight to the matching page in the **Capabilities** group.
+The left column **no longer** holds a grid of business metric cards; it is the vault explorer, and clicking a note opens it for editing right there (see [File manager](05-file-manager.md)). Clicking the AGENTS / SKILLS / WORKFLOWS numbers jumps straight to the matching page under **AI team**.
 
 ### The dedicated "Chat" page
 
-Rail, group **Assistant** → item **Chat**. This is a full-screen chat page with no globe and no vault tree:
+Click **Chat** in the menu. This is a full-screen chat page with no globe and no vault tree:
 
 - The left column is the **conversation history** (reopen, search, rename, delete old sessions).
-- The top bar reads **Chat with Javis**, with the engine badge on the right.
-- The chat area, attachment chips, model bar and input are **the same** elements borrowed from the Javis screen, so messages, pending attachments and the running turn all stay intact.
+- The chat area, attachment chips, model bar and input are **the same** elements borrowed from the Neurons page, so messages, pending attachments and the running turn all stay intact.
 
-Use this page when you want the full width just for chatting. To see the globe and the folder tree again, go back to **Javis**.
+Use this page when you want the full width just for chatting. To see the globe and the folder tree again, open **Knowledge > Neurons**.
 
 ## How to use it (step by step)
 
@@ -492,11 +491,11 @@ These fields were removed from the page because the machine decides them:
 
 ## Enlarging the chat
 
-When you work in chat for a while on the **Javis** screen, click the **⛶** button in the corner of the CONVERSATION panel to jump to the **Chat** page: a full-screen chat, with the **conversation history** on the left (reopen, search, rename, delete old sessions, see [Sessions](04-sessions.md)) and the chat centred on the right for easier reading, with a taller input for longer writing.
+When you work in chat for a while on the **Neurons** page, click the **⛶** button in the corner of the CONVERSATION panel to jump to the **Chat** page: a full-screen chat, with the **conversation history** on the left (reopen, search, rename, delete old sessions, see [Sessions](04-sessions.md)) and the chat centred on the right for easier reading, with a taller input for longer writing.
 
-To go back to the Javis screen: click **‹ Shrink** in the Chat page title bar.
+To go back to the graph: open **Knowledge > Neurons**.
 
-It is still **one single conversation**: chatting on the Javis screen or on the Chat page is the same thread, the same model bar, the same attachment area. Since version 0.12.4, the enlarge button no longer opens a separate overlay; before that there were two nearly identical chat frames that behaved differently, which was easy to confuse.
+It is still **one single conversation**: chatting on the Neurons page or on the Chat page is the same thread, the same model bar, the same attachment area. Since version 0.12.4, the enlarge button no longer opens a separate overlay; before that there were two nearly identical chat frames that behaved differently, which was easy to confuse.
 
 ## Asking for business numbers
 
@@ -534,11 +533,10 @@ A Pro/Max plan keeps Claude Code's prompt cache for one hour. After a longer bre
 
 Below 860px wide, the interface changes to fit the screen:
 
-- Navigation collapses into a drawer: tap **☰** to open it, then tap the dimmed background, pick an item or press Esc to close.
+- The menu becomes a bar at the bottom of the screen: Today, Chat, Work, Customers and **More**. Tap **More** for AI team, Knowledge and Settings.
 - The **+** button (new conversation) moves into the header. The model chip stays in the input card next to the Effort chip, as on a computer.
-- The **System** group (brain picker, light/dark toggle, the SYSTEM and MCP strips) moves to the bottom of the navigation drawer.
+- The top of the screen has the brain's name (tap it to switch), the page search button and your picture. Tap the picture for notifications, light and dark, sound and language.
 - The input shortens its placeholder to "Speak or type to Javis…".
-- The **🕘 History** button in the header is hidden (the **Chat** page has the history built in).
 - There is no speaker button anywhere: the call (the mic button) decides whether Javis speaks out loud.
 - There is no mouse to hover with, so **tap a message** to reveal its button row; tapping elsewhere hides it again.
 - On the **Chat** page, the **🕘** button in the title bar opens and closes the history drawer sliding in from the left.
@@ -592,7 +590,7 @@ Keyboard shortcuts:
 - If you normally speak English, switch the interface language to English (**Settings → General**): Javis listens in the interface language.
 - Feel free to paste a whole long article into the chat box: Javis turns it into an attached `.txt` file and the chat stays tidy.
 - To reask a question with a few words changed: click **✎** on the old message, edit it in the input and send, instead of retyping.
-- The **⛶** button on the CONVERSATION panel and the **Chat** item in the Assistant group lead to the same place; use whichever is closer.
+- The **⛶** button on the CONVERSATION panel and the **Chat** item in the menu lead to the same place; use whichever is closer.
 
 ## Common problems
 

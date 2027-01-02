@@ -4,7 +4,7 @@
 
 The **Recurring jobs** page is where you hand Javis work that runs while you are not at the computer: jobs that repeat on a cycle (called **loops**) and reminders at a set time. Each loop wakes on its cycle, does exactly the one task you described, verifies itself, writes a log entry and messages the result to you on Telegram.
 
-This page aggregates jobs from **every brain**, not just the one selected in the sidebar.
+This page aggregates jobs from **every brain**, not just the one selected at the top of the menu.
 
 ## What this feature is
 
@@ -26,8 +26,8 @@ Loops can be edited directly by opening the `.md` file in Obsidian or the [File 
 ## Where to find it in Javis
 
 1. Open the Javis dashboard (`http://localhost:7787` by default).
-2. In the left navigation rail, open the **Work** group.
-3. Click **Recurring jobs**.
+2. In the menu, click **Work**.
+3. Choose **ThinkOS's tasks**, then **Recurring**.
 
 The page opens with the subtitle "Recurring jobs + pending reminders". Top to bottom you see: a short introduction, the **+ Add job** and **■ Stop the running iteration** buttons, a search box, the job cards grouped by brain, and finally the **Recent log** block.
 
@@ -80,7 +80,7 @@ Under the form there is a reminder line: Full power (default) = does everything 
 
 ### Step 5: Pick the brain
 
-The **Brain (where the job is stored)** field picks which brain holds this job, defaulting to the one in your sidebar. When **editing** an existing loop, this field locks to its own brain. To move a job to another brain, use the **Move to brain…** picker on the card rather than changing it while editing.
+The **Brain (where the job is stored)** field picks which brain holds this job, defaulting to the one at the top of the menu. When **editing** an existing loop, this field locks to its own brain. To move a job to another brain, use the **Move to brain…** picker on the card rather than changing it while editing.
 
 ### Step 6: Save
 
@@ -123,7 +123,7 @@ From 0.204.0 the page has three tabs right under **+ Add job**. **Jobs** is the 
 
 ### Picking a brain
 
-The picker at the top of Jobs shows the jobs of **one brain**, by default the brain selected in your sidebar (marked **viewing**). Each brain shows its job count, for example `Brain Default (14)`. Pick **All brains** to see everything; each card then carries a small line naming its brain. The page remembers this choice.
+The picker at the top of Jobs shows the jobs of **one brain**, by default the brain selected at the top of the menu (marked **viewing**). Each brain shows its job count, for example `Brain Default (14)`. Pick **All brains** to see everything; each card then carries a small line naming its brain. The page remembers this choice.
 
 Next to it, three filters: **All**, **Repeating job** and **Reminder**.
 
@@ -168,7 +168,7 @@ If the previous run failed (for example the message could not be sent), the card
 
 ### The buttons on a card
 
-Every button targets that card's own brain, not the brain selected in the sidebar.
+Every button targets that card's own brain, not the brain selected at the top of the menu.
 
 On a loop card:
 
@@ -247,7 +247,7 @@ Both need the bot enabled, see [Telegram channel](11-telegram.md). Without it, j
 
 On the **Log** tab. Next to the title is a picker to filter:
 
-- **Log for the brain you are viewing**: every loop of the brain selected in the sidebar.
+- **Log for the brain you are viewing**: every loop of the brain selected at the top of the menu.
 - Or one specific job, shown as `<job name> · <brain name>`.
 
 Javis loads the 200 most recent entries and paginates **10 per page**, with **← Previous** and **Next →** buttons and a counter reading "Page 1/5 · 47 entries". With nothing yet it reads "No log entries."
@@ -277,7 +277,7 @@ Two hard safety rails on this path, which no parameter can change:
 
 Reminders run on the clock. A webhook runs on an **event**: a customer just filled the form on a landing page, just paid, or another app just has new data, and Javis starts at once instead of waiting for the next scheduled run.
 
-**Create a webhook:** from 0.204.0 webhooks have their own page: open the **Connections** group in the sidebar, choose **Webhook & API**, click **+ Add webhook**. Name it, pick a brain, then choose what runs:
+**Create a webhook:** from 0.204.0 webhooks have their own page: open **Settings > Advanced**, choose **Webhook & API**, click **+ Add webhook**. Name it, pick a brain, then choose what runs:
 
 - **A workflow**: pick an existing workflow in the brain. The event data becomes the workflow's input.
 - **A written job**: write what to do, for example "Call the customer back within 5 minutes and log them in the CRM".

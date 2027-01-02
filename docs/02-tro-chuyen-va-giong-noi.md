@@ -25,9 +25,9 @@ Trong lúc Javis suy nghĩ, một chip hoạt động hiện ngay cuối khung c
 
 Có **hai** chỗ chat, dùng chung một cuộc hội thoại nên chuyển qua lại không mất gì.
 
-### Màn chính "Javis"
+### Trang "Nơ-ron"
 
-Rail điều hướng bên trái, nhóm **Trợ lý** → mục **Javis**. Đây cũng là màn hình mặc định khi mở dashboard (mặc định ở cổng 7787), mở trang lên là đã ở đây.
+Mở **Tri thức > Nơ-ron**. Trang này có đồ thị ghi chú ở giữa và khung chat ở cột phải. Mở ThinkOS lên thì vào trang **Hôm nay**, xem [Bắt đầu](01-bat-dau-thiet-lap.md).
 
 | Khu vực | Vị trí | Nội dung |
 |---|---|---|
@@ -36,17 +36,16 @@ Rail điều hướng bên trái, nhóm **Trợ lý** → mục **Javis**. Đây
 | HỘI THOẠI | Cột phải | Lịch sử chat, badge engine, nút **⛶** sang trang Trò chuyện |
 | Khung nhập | Dưới cùng | Một thẻ bo tròn: file đính kèm, ô gõ chữ, rồi hàng nút **＋**, chip model, chip Effort, tia sét Fast mode, chip thư mục đang ghim (nếu có), mic và nút gửi (đang chạy thì thành nút dừng) |
 
-Cột trái **không còn** bảng thẻ số liệu kinh doanh; đó là Vault explorer, bấm một note là mở ra sửa ngay trên màn hình (xem [Quản lý tệp tin](05-quan-ly-tep-tin.md)). Bấm vào số AGENTS / SKILLS / WORKFLOWS thì nhảy thẳng sang trang tương ứng trong nhóm **Năng lực**.
+Cột trái **không còn** bảng thẻ số liệu kinh doanh; đó là Vault explorer, bấm một note là mở ra sửa ngay trên màn hình (xem [Quản lý tệp tin](05-quan-ly-tep-tin.md)). Bấm vào số AGENTS / SKILLS / WORKFLOWS thì nhảy thẳng sang trang tương ứng trong mục **Đội AI**.
 
 ### Trang "Trò chuyện" riêng
 
-Rail, nhóm **Trợ lý** → mục **Trò chuyện**. Đây là một trang chat toàn màn hình, không có quả cầu và không có cây vault:
+Bấm **Trò chuyện** trên menu. Đây là một trang chat toàn màn hình, không có quả cầu và không có cây vault:
 
 - Cột trái là **lịch sử hội thoại** (mở lại, tìm, đổi tên, xoá phiên cũ).
-- Thanh trên cùng ghi **Trò chuyện với Javis**, bên phải là badge engine.
-- Phần chat, chip file đính kèm, thanh model và thanh nhập là **chính** những thứ ở màn Javis được mượn sang, nên tin nhắn, file đang đính kèm và lượt đang chạy vẫn nguyên vẹn.
+- Phần chat, chip file đính kèm, thanh model và thanh nhập là **chính** những thứ ở trang Nơ-ron được mượn sang, nên tin nhắn, file đang đính kèm và lượt đang chạy vẫn nguyên vẹn.
 
-Dùng trang này khi bạn muốn màn hình rộng chỉ để chat. Muốn xem quả cầu và cây thư mục thì quay lại mục **Javis**.
+Dùng trang này khi bạn muốn màn hình rộng chỉ để chat. Muốn xem quả cầu và cây thư mục thì mở **Tri thức > Nơ-ron**.
 
 ## Cách dùng (từng bước)
 
@@ -509,11 +508,11 @@ Các ô dưới đây đã bỏ khỏi trang vì máy tự quyết được:
 
 ## Phóng to khung chat
 
-Khi làm việc lâu trong chat ở màn **Javis**, bấm nút **⛶** ở góc mục HỘI THOẠI để sang thẳng trang **Trò chuyện** - khung chat toàn màn hình, cột trái là **lịch sử hội thoại** (mở lại/tìm/đổi tên/xoá phiên cũ - xem [Phiên hội thoại](04-phien-hoi-thoai.md)), cột phải là nội dung chat căn giữa cho dễ đọc, ô nhập cao hơn để gõ dài.
+Khi làm việc lâu trong chat ở trang **Nơ-ron**, bấm nút **⛶** ở góc mục HỘI THOẠI để sang thẳng trang **Trò chuyện** - khung chat toàn màn hình, cột trái là **lịch sử hội thoại** (mở lại/tìm/đổi tên/xoá phiên cũ - xem [Phiên hội thoại](04-phien-hoi-thoai.md)), cột phải là nội dung chat căn giữa cho dễ đọc, ô nhập cao hơn để gõ dài.
 
-Về lại màn Javis: bấm nút **‹ Thu nhỏ** trên thanh tiêu đề của trang Trò chuyện.
+Muốn về lại đồ thị: mở **Tri thức > Nơ-ron**.
 
-Đây vẫn là **một cuộc trò chuyện duy nhất**: chat ở màn Javis hay ở trang Trò chuyện đều là cùng một mạch, cùng một thanh model, cùng chỗ đính file. Từ bản 0.12.4, nút phóng to không còn mở một lớp nổi riêng nữa - trước đây có hai khung chat trông gần giống nhau mà hành xử khác nhau, dễ nhầm.
+Đây vẫn là **một cuộc trò chuyện duy nhất**: chat ở trang Nơ-ron hay ở trang Trò chuyện đều là cùng một mạch, cùng một thanh model, cùng chỗ đính file. Từ bản 0.12.4, nút phóng to không còn mở một lớp nổi riêng nữa - trước đây có hai khung chat trông gần giống nhau mà hành xử khác nhau, dễ nhầm.
 
 ## Hỏi số liệu kinh doanh
 
@@ -551,11 +550,10 @@ Gói Pro/Max giữ bộ nhớ đệm của Claude Code 1 giờ. Nghỉ quá 1 gi
 
 Dưới 860px chiều ngang, giao diện đổi hẳn cho vừa màn hình:
 
-- Điều hướng thu thành ngăn kéo: bấm nút **☰** để mở, bấm nền mờ, chọn một mục hoặc nhấn Esc để đóng.
+- Menu thành thanh ở cuối màn hình: Hôm nay, Trò chuyện, Công việc, Khách hàng và **Thêm**. Bấm **Thêm** để thấy Đội AI, Tri thức và Cài đặt.
 - Nút **+** (hội thoại mới) dời lên header. Chip model vẫn ở trong khung nhập, cạnh chip Effort, như trên máy tính.
-- Nhóm **Hệ thống** (chọn brain, nút đổi tông sáng/tối, dải HỆ THỐNG và MCP) dời xuống đáy ngăn kéo điều hướng.
+- Đầu màn hình có tên bộ não (bấm để đổi), nút tìm trang và ảnh của bạn. Bấm ảnh để xem thông báo, đổi sáng tối, âm thanh và ngôn ngữ.
 - Ô nhập rút gọn lời nhắc thành "Nói hoặc gõ cho Javis…".
-- Nút **🕘 Lịch sử** ở header bị ẩn (trang **Trò chuyện** có sẵn lịch sử).
 - Không có nút loa ở đâu cả: cuộc gọi bằng nút mic quyết định Javis có nói thành tiếng hay không.
 - Không có chuột để rê, nên **chạm vào một tin nhắn** để hiện hàng nút của đúng tin đó; chạm ra chỗ khác thì ẩn đi.
 - Trong trang **Trò chuyện**, nút **🕘** ở thanh tiêu đề mở/đóng ngăn lịch sử trượt từ trái.
@@ -615,7 +613,7 @@ Phím tắt:
 - Nếu bạn quen nói tiếng Anh, đổi ngôn ngữ giao diện sang tiếng Anh (**Cài đặt → Chung**): Javis nghe theo ngôn ngữ giao diện.
 - Dán nguyên một bài dài vào ô chat cứ dán thoải mái: Javis tự biến thành file `.txt` đính kèm, khung chat vẫn gọn.
 - Hỏi lại một câu đã hỏi mà muốn đổi vài chữ: bấm **✎** trên tin cũ, sửa trong ô nhập rồi gửi, khỏi gõ lại từ đầu.
-- Nút **⛶** trên mục HỘI THOẠI và mục **Trò chuyện** trong nhóm Trợ lý dẫn tới cùng một chỗ, dùng đường nào tiện hơn thì dùng.
+- Nút **⛶** trên mục HỘI THOẠI và mục **Trò chuyện** trên menu dẫn tới cùng một chỗ, dùng đường nào tiện hơn thì dùng.
 
 ## Sự cố thường gặp
 

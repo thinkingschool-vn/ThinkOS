@@ -17,7 +17,7 @@ Related: choosing an agent model in [Models & engines](10-models-and-engines.md)
 
 ## Where to find it in Javis
 
-Open **Work > Partners** in the dashboard sidebar (port 7787 by default). The page has **Agents | Workflows** tabs. Skills and Plugins remain in Capabilities.
+Open **AI team** in the menu. The **Partners** tab holds the agents and the **Workflows** tab holds the workflows. Skills and Plugins are two tabs next to them.
 
 - Left: choose a tab, search or filter by tag (workflows: by group), then select a partner. Recently used agents and workflows appear first.
 - Centre: chat with the selected partner.
@@ -359,7 +359,7 @@ Only the owner (or background work the owner scheduled) can give a Team a job. C
 ## Related
 
 - [Skills](06-skills.md) - creating, enabling and assigning skills to agents.
-- [Plugins](20-plugins.md) - an item in the Capabilities group, for tools that run real code.
+- [Plugins](20-plugins.md) - a tab under AI team, for tools that run real code.
 - [Models & engines](10-models-and-engines.md) - picking the main model, the auxiliary model and the providers.
 - [Work / Kanban](21-kanban-work.md) - where workflows run automatically in the background per task.
 - [Second Brain: memory, Wiki, INGEST](13-second-brain.md) - telling an agent's private memory apart from Javis's shared memory.

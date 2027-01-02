@@ -34,7 +34,7 @@ Nói ngắn: skill là **tri thức cách làm**, plugin là **mã chạy thật
 
 ## Mở ở đâu trong Javis
 
-Mở dashboard (mặc định tại cổng 7787), nhìn thanh điều hướng bên trái, bấm nhóm **Năng lực** để mở ra, rồi bấm mục **Plugins**. Trang mở thẳng vào danh sách plugin.
+Mở dashboard (mặc định tại cổng 7787), mở **Đội AI**, chọn tab **Công cụ**. Trang mở thẳng vào danh sách plugin.
 
 Ngay dưới tiêu đề là ba khối giới thiệu:
 
@@ -76,7 +76,7 @@ Thẻ của plugin không chạy sẽ hiển thị mờ đi. Nếu plugin lỗi,
 
 ### Bước 1: Xem plugin nào đang chạy
 
-Vào **Năng lực > Plugins**. Nhìn cột trạng thái bên phải mỗi thẻ. Chỉ những thẻ ghi **● đang chạy** mới thực sự có tool bơm ra cho engine. Thẻ mờ là không dùng được lúc này.
+Vào **Đội AI > Công cụ**. Nhìn cột trạng thái bên phải mỗi thẻ. Chỉ những thẻ ghi **● đang chạy** mới thực sự có tool bơm ra cho engine. Thẻ mờ là không dùng được lúc này.
 
 ### Bước 2: Bật hoặc tắt một plugin
 
@@ -133,17 +133,17 @@ Từng cái làm được gì:
 - **Facebook Trang (Graph API)**: quản lý Trang/Fanpage. Đọc danh sách Trang, bài và bình luận là chỉ-đọc; đăng bài, đăng ảnh, đăng album, đăng video, sửa chữ, xoá bài, trả lời bình luận là hành động **thật, công khai** và cần mức toàn quyền. Dùng Fanpage đã nối ở thẻ Facebook Messenger trang Ứng dụng (hoặc kết nối "Facebook Trang" trong Kho nếu đã cài từ trước).
 - **Theo dõi Facebook (Apify)** không còn nằm sẵn trong Javis (từ 12/11/2026): tool `fb_monitor` đi cùng gói **Theo dõi Facebook (Apify)** trong Kho cài đặt. Đã cài gói đó từ trước thì bấm cập nhật gói là có lại; chưa cài thì cài gói rồi dán Personal API token của apify.com ở trang Ứng dụng.
 - **Nhật ký dùng tool**: đếm số lần **mỗi** tool được engine gọi (qua hook `post_tool_call`) rồi cho xem thống kê tool hay dùng nhất. Đây là ví dụ minh hoạ cơ chế hook, nên mặc định để tắt; bật ở trang Plugins, chat vài lượt có gọi tool, rồi hỏi Javis "tool nào hay dùng nhất".
-- **ThinkOS Business**: mời người khác vào dùng chung ThinkOS, chia team, cấp quyền và đặt hạn mức chi tiêu mỗi ngày. Không thêm tool nào cho AI; bật lên thì menu Hệ thống có mục **Nhân viên**. Xem [ThinkOS Business](39-thinkos-business.md).
+- **ThinkOS Business**: mời người khác vào dùng chung ThinkOS, chia team, cấp quyền và đặt hạn mức chi tiêu mỗi ngày. Không thêm tool nào cho AI; bật lên thì **Cài đặt** có tab **Nhân viên**. Xem [ThinkOS Business](39-thinkos-business.md).
 
 Lưu ý về cột "Quyền tối thiểu": đó là mức khai báo cho **cả plugin** và là cái hiển thị trên thẻ. Từng tool bên trong vẫn có mức riêng. Ví dụ `meta-pages-graph` ghi "toàn quyền" trên thẻ, nhưng ba tool đọc bài/bình luận của nó chỉ cần mức chỉ-đọc, còn các tool đăng và xoá mới cần toàn quyền.
 
 ## Plugin đến từ một Gói
 
-Từ 0.55.23, một **Gói** cài ở trang **Năng lực > Kho cài đặt** mang theo được cả plugin, tức cả công cụ mới, chứ không chỉ dịch vụ kết nối. Thẻ của chúng hiện ở trang này với nhãn nguồn **Từ gói**.
+Từ 0.55.23, một **Gói** cài ở trang **Cài đặt > Store** mang theo được cả plugin, tức cả công cụ mới, chứ không chỉ dịch vụ kết nối. Thẻ của chúng hiện ở trang này với nhãn nguồn **Từ gói**.
 
 Khác ba nguồn kia ở ba điểm:
 
-- **Bật, tắt và gỡ đều làm ở Kho cài đặt**, không làm ở đây. Plugin đi theo cả gói, nên tách ra bật lẻ chỉ gây nhầm. Thẻ ở trang này có nút dẫn thẳng sang đó.
+- **Bật, tắt và gỡ đều làm ở Store**, không làm ở đây. Plugin đi theo cả gói, nên tách ra bật lẻ chỉ gây nhầm. Thẻ ở trang này có nút dẫn thẳng sang đó.
 - **Biến môi trường `JAVIS_ENABLE_USER_PLUGINS` không áp cho gói.** Gói đi qua trình cài, tức bạn đã xem màn hình liệt kê từng tệp mã rồi mới bấm đồng ý, và chữ ký mã được đối chiếu mỗi lần nạp.
 - **Mã trong gói bị khoá theo nội dung.** Lúc cài, Javis ghi lại một dấu vân tay của toàn bộ mã trong gói. Mỗi lần nạp, nó tính lại và đối chiếu: lệch một byte là plugin **không chạy**, và thẻ nói rõ "mã trong gói đã đổi so với lúc bạn đồng ý cài". Muốn dùng tiếp thì cài lại ở Kho cài đặt để xem và xác nhận lại.
 
@@ -346,8 +346,9 @@ def register(ctx):
 
 ### Một mục trên menu bên trái (từ 2026-12-17)
 
-Plugin có trang riêng được thêm **một** mục vào một trong năm nhóm sẵn có của menu (Làm việc, Bộ não, Năng lực, Kết
-nối, Hệ thống). Bấm vào là trang của plugin mở ngay trong khung Javis: thanh trên cùng, chuông và menu vẫn còn.
+Plugin có trang riêng được thêm **một** chỗ trên menu. `group` quyết định chỗ đó: `viec` thành một mục riêng ngay dưới
+Khách hàng; `nang_luc` thành tab cuối của Đội AI; `bo_nao` thành tab cuối của Tri thức; `ket_noi` và `he_thong` thành tab
+cuối của Cài đặt. Bấm vào là trang của plugin mở ngay trong khung ThinkOS, menu vẫn còn.
 
 ```yaml
 page: ""
@@ -370,7 +371,7 @@ strings:
   cho đường `/ext/<slug>/...`).
 
 **Mở khoá một mục có ổ khoá (từ 2026-12-21).** Bản lõi hiện vài mục có ổ khoá cho tính năng trả phí
-(`server/locked_slots.py`), hiện giờ chỉ có `staff` (Nhân viên, nhóm Hệ thống, ngay dưới Cài đặt). Chỉ chủ máy thấy.
+(`server/locked_slots.py`), hiện giờ chỉ có `staff` (Nhân viên, tab trong Cài đặt, ngay sau tab Chung). Chỉ chủ máy thấy.
 Bấm vào mở trang giới thiệu: chưa có gói trên Store thì nút "Báo tôi khi ra mắt" (Javis báo một lần vào chuông khi Store
 liệt kê gói), có rồi thì nút "Nâng cấp" mở `listing.purchase_url` hay `homepage` của mục đó trong danh mục. Mục đó là
 gói trả phí bán ngay trên thẻ Store (trường `paid` trong danh mục, từ 2026-12-22) thì "Nâng cấp" mở thẳng thẻ của gói

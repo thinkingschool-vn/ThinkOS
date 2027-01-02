@@ -30,9 +30,11 @@ Worker dùng chung **engine nền** với các tính năng chạy ngầm khác, 
 
 ## Mở ở đâu trong Javis
 
-Ở thanh điều hướng bên trái, mở nhóm **Làm việc** rồi bấm mục **Việc**. Tiêu đề trang là **Việc (Kanban)** với dòng phụ "AI tự đặc tả, điều phối và chạy task nền".
+Trên menu, bấm **Công việc**. Trang mở ở **Việc của ThinkOS**, là việc giao cho AI. Bấm **Việc của tôi** để xem việc của chính bạn.
 
-Bảng gắn với **brain đang chọn** ở đầu dashboard. Đổi brain là đổi luôn bảng việc, mỗi brain một hàng đợi riêng.
+Việc nào chờ bạn duyệt hay trả lời thì cũng hiện ở trang **Hôm nay**, phần **Cần bạn**. Bạn bấm nút ngay ở đó, không cần mở trang Công việc. Số cạnh chữ Hôm nay trên menu cho biết còn mấy việc đang chờ. Mục Công việc không có số.
+
+Bảng gắn với **brain đang chọn** ở đầu menu. Đổi brain là đổi luôn bảng việc, mỗi brain một hàng đợi riêng.
 
 Ngay dưới tiêu đề có một chấm tròn và dòng chữ về dispatcher:
 
@@ -230,7 +232,7 @@ Ai nhận tin, nhận ở đâu:
 
 ### Việc nào làm chuông kêu (từ 0.52.7)
 
-Chuông **Thông báo** trên thanh trên chỉ nổi chấm đỏ (và chỉ đẩy thông báo ra ngoài trình duyệt) cho việc **cần bạn ra tay**:
+Mục **Thông báo** nằm trong menu ở tên bạn. Ảnh của bạn chỉ nổi chấm đỏ (và chỉ đẩy thông báo ra ngoài trình duyệt) cho việc **cần bạn ra tay**:
 
 | Việc kết thúc ở | Kết quả về khung chat | Vào hòm thư | Chấm đỏ + thông báo đẩy |
 |---|---|---|---|
@@ -369,7 +371,7 @@ Việc giao trong chat web phải mang theo mã phiên chat thì kết quả m�
 Đó là lời hứa suông và đã bị cấm từ 0.9.289: lượt trả lời của Javis kết thúc ngay khi nó nói xong, không có cơ chế nào đánh thức nó dậy để tổng hợp. Việc nền chỉ tự đẩy kết quả **thô** về khung chat. Muốn có bản tổng hợp, giao thêm một việc chuyên đi tổng hợp (dùng `deps` trỏ vào các việc trước), hoặc nhắn lại một câu sau khi kết quả đã về.
 
 **Bảng trống trơn dù hôm qua còn việc.**
-Ba khả năng, theo thứ tự hay gặp: bạn đang đứng ở **brain khác** (đổi brain ở đầu dashboard), việc đã kết thúc quá 3 ngày nên tự lưu trữ, hoặc ai đó đã gọi endpoint dọn bảng.
+Ba khả năng, theo thứ tự hay gặp: bạn đang đứng ở **brain khác** (đổi brain ở đầu menu), việc đã kết thúc quá 3 ngày nên tự lưu trữ, hoặc ai đó đã gọi endpoint dọn bảng.
 
 **Việc nền chiếm hết hạn mức của bạn.**
 Mỗi việc là một phiên AI thật. Hạ số worker song song bằng `JAVIS_KANBAN_MAX_WORKERS=1`, hoặc đặt chế độ về **Tắt** khi không cần. Theo dõi lượng tiêu thụ ở trang [Mức dùng](23-muc-dung-token.md), chỗ tách riêng "Javis tự chạy" với "Bạn gõ tay".

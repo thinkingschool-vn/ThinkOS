@@ -31,7 +31,7 @@ Token này **không hết hạn** cho tới khi bạn tự đặt lại trong Za
 
 ## Bật kênh
 
-1. Mở dashboard, nhóm **Kết nối**, mục **Kênh**.
+1. Trên menu, mở **Cài đặt**, chọn tab **Kênh Admin**.
 2. Kéo xuống thẻ **Zalo**.
 3. Tích **Bật bot Zalo**, dán token vào ô Bot token.
 4. **Ô "Chat ID được phép dùng" cứ để trống.** Bấm **Lưu & bật**.

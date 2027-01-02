@@ -17,7 +17,7 @@ Liên quan: chọn model cho agent xem [Models & engine](10-models-va-engine.md)
 
 ## Mở ở đâu trong Javis
 
-Mở **Làm việc > Cộng sự** trên thanh bên của dashboard (mặc định tại cổng 7787). Trang có hai tab **Trợ lý | Quy trình**. Skills và Plugins vẫn nằm trong nhóm Năng lực.
+Mở **Đội AI** trên menu. Tab **Cộng sự** là các trợ lý, tab **Quy trình** là các quy trình. Kỹ năng và Công cụ là hai tab cạnh đó.
 
 - Cột trái: chọn tab, tìm theo tên hoặc lọc theo tag (quy trình: theo nhóm), rồi chọn cộng sự. Trợ lý vừa trò chuyện và quy trình vừa chạy được xếp lên đầu.
 - Cột giữa: khung chat của cộng sự đang chọn.
@@ -376,7 +376,7 @@ Chỉ chủ (hoặc việc nền chủ đã lên lịch) mới giao được. Bo
 ## Liên quan
 
 - [Skills](06-skills.md) - tạo, bật/tắt và gán kỹ năng cho agent.
-- [Plugins](20-plugins.md) - mục trong nhóm Năng lực, dành cho tool chạy code thật.
+- [Plugins](20-plugins.md) - tab **Công cụ** trong mục Đội AI, dành cho tool chạy code thật.
 - [Models & engine](10-models-va-engine.md) - chọn model chính, model phụ và các nhà cung cấp.
 - [Việc / Kanban](21-viec-kanban.md) - nơi workflow chạy nền tự động theo task.
 - [Second Brain: bộ nhớ, Wiki, INGEST](13-second-brain-bo-nho-wiki.md) - phân biệt bộ nhớ riêng của agent với bộ nhớ chung của Javis.

@@ -19,9 +19,9 @@ It is a plugin that comes with ThinkOS and is **off by default**. As long as you
 
 ## 1. Turn it on
 
-1. Open **Capabilities > Plugins**, choose **Off** and press **ThinkOS Business**.
+1. Open **AI team > Plugins**, choose **Off** and press **ThinkOS Business**.
 2. Turn the switch on.
-3. The **System** menu now has **Staff**. Only the owner and managers see it.
+3. **Settings** now has a **Staff** tab, right after General. Only the owner and managers see it.
 
 ## 2. Choose the company brain
 
@@ -131,7 +131,7 @@ Reminders and loops come to you turned off, in the brain they were in. To turn o
 
 ## 12. Turn ThinkOS Business off
 
-In **Capabilities > Plugins**, turn the switch off. ThinkOS asks first and says how many accounts will not be able to sign in. Everybody but you is stopped. Their accounts, rights, chats and brains stay: turn it on and they can sign in and chat again.
+In **AI team > Plugins**, turn the switch off. ThinkOS asks first and says how many accounts will not be able to sign in. Everybody but you is stopped. Their accounts, rights, chats and brains stay: turn it on and they can sign in and chat again.
 
 **Reminders and loops are different:** those that come due while it is off are paused. Once it is on again, each person has to open their Tasks page and turn them on.
 
@@ -158,5 +158,5 @@ Right after the server was restarted, this question may not appear.
 | A person reads "You have used up today's limit" | Raise their limit, or wait until midnight |
 | A model you want to give is missing | On the Models page open that card and press its model box, then come back to the rights |
 | Somebody on another machine cannot open the invite link | Open ThinkOS at its domain and make a new link |
-| A person reads "ThinkOS is paused for your account", "This account is paused" or "This account cannot chat right now" | ThinkOS Business is off, or their account is locked. If it is off, turn it on in Capabilities > Plugins. A page they have open goes on by itself within a minute |
+| A person reads "ThinkOS is paused for your account", "This account is paused" or "This account cannot chat right now" | ThinkOS Business is off, or their account is locked. If it is off, turn it on in AI team > Plugins. A page they have open goes on by itself within a minute |
 | The Staff page says the file of staff and rights is damaged | Nobody but you can come in until it is repaired. Restore `.business_people.json` from one of the saved copies next to it, then press **Try again** |

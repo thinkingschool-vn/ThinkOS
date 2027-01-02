@@ -35,28 +35,28 @@ How to set environment variables is in [.env configuration](16-env-configuration
 ## Where to find it in Javis
 
 1. Open the Javis dashboard (port 7787 by default).
-2. In the left navigation rail, open the **Brain** group and click **Files**.
+2. In the menu, open **Knowledge** and choose the **Files** tab.
 3. The page shows a search box on top, a toolbar under it, then the file and folder list. On first entry, Javis shows the root of the selected brain.
 
 If the list reports something like "The Javis server does not have the Files feature", restart the server (run `stop-javis.bat` then `start-javis.vbs`) and reload the page. See [Troubleshooting & FAQ](17-troubleshooting.md).
 
 ## Choosing the brain you work in
 
-The file manager always acts on the selected brain. You switch brains in the picker at the left of the dashboard top bar:
+The file manager always acts on the selected brain. You switch brains in the picker at the top of the menu:
 
-1. Find the brain picker in the top bar (default: "Brain Default").
+1. Find the brain picker at the top of the left menu, or at the top of the screen on a phone (default: "Brain Default").
 2. Click it and choose the brain you want. Each brain shows as "🧠 brain name" (with a note count when available).
 3. The Files page **reloads itself** for the new brain as soon as you switch, with no ↻ and no F5 needed. The vault tree in the left column refreshes too.
 
-Next to the brain picker sit three small buttons:
+The list that opens also has:
 
 | Button | Meaning |
 |---|---|
-| ➕ | Create a new brain in the brains folder |
-| 🗑 | Delete the selected brain (you must type its exact name to confirm) |
-| 📁 | Pick a brain from any external folder |
+| **New brain** | Create a new brain in the brains folder |
+| **Delete** (on each brain's row) | Delete that brain (you must type its exact name to confirm) |
+| **Open an outside folder** | Pick a brain from any external folder |
 
-Three things to remember about 🗑:
+Three things to remember about **Delete**:
 
 - For a real brain (🧠): it deletes the **whole** brain, not one file. The confirmation says the brain goes into the **RECYCLE BIN (kept 30 days, then permanently deleted)** and that the deletion **SYNCS to every other machine**. You must type the brain name exactly.
 - For an external folder entry (📁): it only **removes it from the picker**, touching no data on disk. The confirmation says so explicitly.

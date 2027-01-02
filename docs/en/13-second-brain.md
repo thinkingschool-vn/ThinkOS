@@ -39,32 +39,32 @@ The starting brain is named **Brain Default** and lives at `brains/Brain Default
 
 ## Where to open it in Javis
 
-The Second Brain does not live on one dedicated page but is spread across several places on the dashboard (default port `7787`). The left navigation rail groups pages, so you have to open a group to see its items:
+The Second Brain does not live on one dedicated page but is spread across several places on the dashboard (default port `7787`).:
 
-1. **Top bar, left corner**: the brain selector plus 3 small buttons ➕ 🗑 📁. This is where you create, choose and delete brains.
-2. **The chat box** (the **Javis** screen or the **Chat** page, **Assistant** group): where you drop files to INGEST and say "remember this".
-3. **The Self-learning page** (**Brain** group): number of memories learned, the learn-now button, the Curator cleanup, and the block that syncs the brain to GitHub. See [Self-learning](22-self-learning.md).
-4. **The Files page** (**Brain** group): browse, edit, upload and download every file in the brain. See [File manager](05-file-manager.md).
-5. **The Recurring jobs page** (**Work** group): set up a loop so Javis digests sources on a schedule. See [Recurring jobs and reminders](08-recurring-jobs.md).
-6. **The Settings page** (**System** group): the **Interface and Brain** group, item **Brain structure**, to normalise the folders.
+1. **Top of the left menu**: the brain selector. Click it to choose, create, rename or delete a brain.
+2. **The chat box** (the **Chat** page, or **Knowledge > Neurons**): where you drop files to INGEST and say "remember this".
+3. **Knowledge > Self-learning**: number of memories learned, the learn-now button, the Curator cleanup, and the block that syncs the brain to GitHub. See [Self-learning](22-self-learning.md).
+4. **Knowledge > Files**: browse, edit, upload and download every file in the brain. See [File manager](05-file-manager.md).
+5. **Work**, the **Recurring** list: set up a loop so Javis digests sources on a schedule. See [Recurring jobs and reminders](08-recurring-jobs.md).
+6. **Settings > General**: the **Interface and Brain** group, item **Brain structure**, to normalise the folders.
 
 ## Multi-brain: several brains in one Javis
 
 You can keep several separate brains, for example one for the business and one for personal study. Each brain is an independent second brain: sources, wiki, memory, skills and agents are all its own.
 
-The brain selector sits in the left corner of the top bar. Next to it are 3 buttons:
+The brain selector is at the top of the left menu, or at the top of the screen on a phone. The list that opens has:
 
-| Button | Label (hover to see) | What it does |
-|---|---|---|
-| ➕ | Create a new brain in the brains folder | Creates a new second brain |
-| 🗑 | Delete the selected brain (confirm by typing the exact name) | Moves the selected brain to the trash (kept 30 days) |
-| 📁 | Pick a brain from any external folder | Points at an existing folder of `.md` notes on the machine |
+| Button | What it does |
+|---|---|
+| **New brain** | Creates a new second brain |
+| **Delete** (on each brain's row) | Moves that brain to the trash (kept 30 days). You must type its exact name to confirm |
+| **Open an outside folder** | Points at a folder of `.md` notes already on the machine |
 
 The starting brain is named **Brain Default** and cannot be deleted (it is the "root brain").
 
 ### Choosing the working brain
 
-1. Click the brain selector in the left corner of the top bar.
+1. Click the brain selector at the top of the menu.
 2. Pick the brain you want. Each row shows the brain's name with its note count underneath (the `.md` notes Javis counted). If the count hits the counting ceiling (5000) a `+` is appended, meaning "at least this many" rather than the true total. On a computer the list drops down under the button; on a phone it slides up from the bottom of the screen. A long list gets a search box.
 3. All of Javis (chat, graph, memory, agents) switches to that brain immediately. No page reload needed.
 
@@ -82,7 +82,7 @@ Each brain is a corner of its own. The coworkers, chatbots and background work o
 
 To let coworkers of the other brains read one:
 
-1. Click the brain's name in the left corner of the top bar.
+1. Click the brain's name at the top of the menu.
 2. Press the pencil on the row of the brain to open.
 3. Tick **Let coworkers of other brains read this one**. It takes effect at once, without Save. Untick it to close the brain again.
 
@@ -144,7 +144,7 @@ For an external folder (📁), the 🗑 button behaves entirely differently: it 
 
 If a brain has the old structure (notes under `Javis/agents`, `Memory` capitalised, skills in `.claude/skills`), you can collapse it into the uniform flat layout:
 
-1. Go to **Settings** (**System** group on the rail).
+1. Go to **Settings > General**.
 2. Open the **Interface and Brain** group and scroll to **Brain structure**.
 3. Click **Normalise the selected brain**, then confirm the dialog, which explains it moves `Javis/agents`→`agents`, `Javis/workflows`→`workflows`, `Memory`→`memory`, with a git backup.
 
@@ -196,7 +196,7 @@ Two more things worth knowing:
 
 ### Seeing how many memories were learned
 
-The memory count is on the **Metrics** line of the **Self-learning** page (**Brain** group), shaped like `Metrics · Memories: 87 · Wiki: 42 · MEMORY.md: 18363B ...`. The "Memories" number is exactly the file count in `memory/facts/` for the selected brain; switch brains and the number follows.
+The memory count is on the **Metrics** line of the **Knowledge > Self-learning** page, shaped like `Metrics · Memories: 87 · Wiki: 42 · MEMORY.md: 18363B ...`. The "Memories" number is exactly the file count in `memory/facts/` for the selected brain; switch brains and the number follows.
 
 The old "LONG-TERM MEMORY" widget in the chat column has been removed; everything about learning and memory now lives on the Self-learning page.
 
@@ -227,7 +227,7 @@ INGEST is the process that turns a raw file (an article, a screenshot, a note) i
 
 ### How to use it (step by step)
 
-1. Open the chat box (the **Javis** screen or the **Chat** page).
+1. Open the **Chat** page.
 2. Drop a file into the chat input (drag and drop, the drop zone reads "📎 Drop files here → saved to Sources"), or click the paperclip attach button next to the input (tooltip "Attach a file (image, text, document) → saved to Sources"). Images and text files both work. The file uploads and waits in the staging area.
 3. By default Javis **only reads the file and answers**, saving nothing anywhere. If you just want a quick summary, type your question normally.
 4. To make Javis save and digest it, say one of these phrases in the message: **"save to source"**, **"ingest"**, or **"write to the second brain"**.
@@ -242,7 +242,7 @@ Remember the cache rule above: the original image in `attachments/` expires afte
 
 If you have piled up unprocessed sources, you can hand Javis a **loop** running in the background:
 
-1. Go to **Recurring jobs** (**Work** group on the rail).
+1. Go to **Work**, choose **ThinkOS's tasks**, then **Recurring**.
 2. Click **+ Add job**.
 3. Under **Job type**, keep **🔁 Loop**.
 4. Set a **Name** (for example "Digest new sources").
@@ -272,9 +272,9 @@ The index lives in Javis's state folder (the file `wiki_recall.db`), not in the 
 
 Once the Wiki is thick, you should audit it periodically. LINT only **reads and lists problems**, it never fixes anything, so it is very safe.
 
-The standalone "LINT Wiki" button of old is gone. LINT now runs inside the **Curator** on the **Self-learning** page (**Brain** group), described on screen as: clean the index, LINT the Wiki (suggestions only), compact MEMORY.md. Nothing is deleted.
+The standalone "LINT Wiki" button of old is gone. LINT now runs inside the **Curator** on the **Knowledge > Self-learning** page, described on screen as: clean the index, LINT the Wiki (suggestions only), compact MEMORY.md. Nothing is deleted.
 
-1. Go to **Self-learning** in the **Brain** group on the rail.
+1. Go to **Knowledge > Self-learning**.
 2. Click **🧹 Curator now** to run one pass immediately. The button changes to "Cleaning...".
 3. Or click the status button under **Curator (periodic maintenance)** to flip it from "○ Off" to "● On", then click **💾 Save configuration** so Javis runs it on a cycle (the Curator is off by default, and the cycle when on is 24 hours).
 
@@ -284,19 +284,19 @@ The result changes nothing, it only pours into the **Learning log** block as "Wi
 
 | You want to | Go to | Click |
 |---|---|---|
-| Switch the working brain | Top bar, left corner | The brain selector (`🧠 Brain name · note count`) |
-| Create a new brain | Top bar, left corner | ➕ |
-| Delete a brain (30-day trash) | Top bar, left corner | 🗑, then type the exact brain name |
-| Point at an existing Obsidian vault | Top bar, left corner | 📁 |
-| Remove an external folder from the menu | Select the external folder, then click | 🗑 (does not touch the disk) |
-| See memory count and Wiki page count | Brain group → Self-learning | Read the **Metrics** line |
-| Force one learning pass now | Brain group → Self-learning | **▶ Learn now** |
-| Lint the Wiki | Brain group → Self-learning | **🧹 Curator now** |
-| Undo the latest learning run | Brain group → Self-learning | **↶ Undo the latest learning run** |
-| Back the brain up to GitHub | Brain group → Self-learning | The **⇅ Sync brain with GitHub (two-way)** block |
-| Browse/edit files in the brain | Brain group → Files | The folder tree on the left |
-| Assign a loop that digests sources | Work group → Recurring jobs | **+ Add job** |
-| Normalise brain folders | System group → Settings | **Normalise the selected brain** |
+| Switch the working brain | Top of the menu | The brain selector (`🧠 Brain name · note count`) |
+| Create a new brain | Brain selector | **New brain** |
+| Delete a brain (30-day trash) | Brain selector | **Delete** on the brain's row, then type the exact brain name |
+| Point at an existing Obsidian vault | Brain selector | **Open an outside folder** |
+| Remove an external folder from the menu | Brain selector | **Remove from the list** on the folder's row (does not touch the disk) |
+| See memory count and Wiki page count | Knowledge > Self-learning | Read the **Metrics** line |
+| Force one learning pass now | Knowledge > Self-learning | **▶ Learn now** |
+| Lint the Wiki | Knowledge > Self-learning | **🧹 Curator now** |
+| Undo the latest learning run | Knowledge > Self-learning | **↶ Undo the latest learning run** |
+| Back the brain up to GitHub | Knowledge > Self-learning | The **⇅ Sync brain with GitHub (two-way)** block |
+| Browse/edit files in the brain | Knowledge > Files | The folder tree on the left |
+| Assign a loop that digests sources | Work, the Recurring list | **+ Add job** |
+| Normalise brain folders | Settings > General | **Normalise the selected brain** |
 
 ## Tips
 
@@ -309,7 +309,7 @@ The result changes nothing, it only pours into the **Learning log** block as "Wi
 
 ## Common problems
 
-- **The "LONG-TERM MEMORY" section or the "Learn from conversation now" button is missing from the chat column.** That widget was removed. Everything about learning and memory is now on the **Self-learning** page (**Brain** group): the memory count on the **Metrics** line, manual learning through **▶ Learn now**.
+- **The "LONG-TERM MEMORY" section or the "Learn from conversation now" button is missing from the chat column.** That widget was removed. Everything about learning and memory is now on the **Knowledge > Self-learning** page: the memory count on the **Metrics** line, manual learning through **▶ Learn now**.
 - **The memory count is still 0 after a lot of chatting.** A memory is only written when durable, memorable information appears, or when you say "remember this", or after a learning pass runs. Small talk creates no memories. Also check on the Self-learning page whether self-learning is on and whether the write mode is **Write automatically**.
 - **A dropped file never appears in Sources.** That is by design: reading only is the default. You have to include "save to source" or "ingest" in the message for Javis to create the `.md` in `sources/`.
 - **Old images in a conversation turn into a grey "Image expired" box.** By design: `attachments/` is a cache and images over 30 days are cleared. Content already extracted into an `.md` in `sources/` at ingest time is still there.

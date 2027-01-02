@@ -6,7 +6,7 @@ Tính năng này đồng bộ **TẤT CẢ brain trong thư mục brains** (mọ
 
 > Nên để **mọi brain nằm trong thư mục brains** (tạo brain mới qua nút ➕ là tự vào đó). Đồng bộ lấy nguyên thư mục brains làm một khối, nên brain nào nằm ngoài (chọn folder ngoài bằng nút 📁) sẽ KHÔNG được đồng bộ chung - hãy chuyển nó vào brains.
 
-Mở tại: trang **Tự học** (nhóm **Bộ não** trên thanh nav trái), kéo xuống mục **⇅ Đồng bộ brain với GitHub (2 chiều)**.
+Mở tại: **Tri thức > Tự học**, kéo xuống mục **⇅ Đồng bộ brain với GitHub (2 chiều)**.
 
 ## Vì sao nên bật
 

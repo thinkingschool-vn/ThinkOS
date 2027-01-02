@@ -80,7 +80,7 @@ Security details and how to set a password: [Security and accounts](14-security-
 
 When you run the Claude engine, Javis runs Claude Code on a **long-lived token** taken from the Claude Code card: connect once and it lasts a year, survives every restart and update, and is never signed out midway. If Javis does not answer or reports it is not signed in:
 
-1. **In the interface:** open **Models** (the **Connections** group on the left nav rail). On the Claude Code card, the status line reads **○ Not signed in**. Click **Connect Claude**, the app shows a link; open it to sign in to claude.ai; if the page shows a code, paste it into the box and click **Confirm code** (on a machine with a browser there may be no code, and the card finishes by itself in a few seconds). When it finishes, the status changes to **● Connected**. There is a **↻ Check again** button to refresh the status.
+1. **In the interface:** open **Settings > AI**. On the Claude Code card, the status line reads **○ Not signed in**. Click **Connect Claude**, the app shows a link; open it to sign in to claude.ai; if the page shows a code, paste it into the box and click **Confirm code** (on a machine with a browser there may be no code, and the card finishes by itself in a few seconds). When it finishes, the status changes to **● Connected**. There is a **↻ Check again** button to refresh the status.
 2. **A token made elsewhere:** run `claude setup-token` on any machine (on Windows this is how to get a long-lived token, in PowerShell), then on the Claude Code card click **Paste a token**, paste the token (it starts with `sk-ant-oat01-`) and click **Save token**.
 3. **Fallback by command:** run `claude auth login --claudeai` once (on Docker, run it in the **App terminal**), open the link, paste the code. This is the old kind of sign-in, which can run out midway.
 
@@ -94,7 +94,7 @@ A machine still on the old sign-in shows a **Switch to a long-lived token** butt
 
 ## The Files page errors at "Loading..."
 
-If you open **Files** (**Brain** group) and the file list errors instead of appearing, the server is usually running an old build with no Files endpoint (a 404). The interface itself says so: **restart the server** (Windows: `stop-javis.bat` then `start-javis.vbs`) then **reload the page** with Ctrl+Shift+R.
+If you open **Knowledge > Files** and the file list errors instead of appearing, the server is usually running an old build with no Files endpoint (a 404). The interface itself says so: **restart the server** (Windows: `stop-javis.bat` then `start-javis.vbs`) then **reload the page** with Ctrl+Shift+R.
 
 If it reports an expired session (a 401), just reload the page and sign in again. The full Files guide is at [File manager](05-file-manager.md).
 
@@ -152,9 +152,9 @@ If all three attempts fail, Javis reports the provider's error verbatim with the
 
 There are several places, depending on what you want to see:
 
-1. **The log of Javis running in the background**: open the **Work** group on the left nav rail, choose **Recurring jobs**, and scroll to **Recent log**. This is where turns of Javis waking to do a job are recorded, filterable per loop. See [Recurring jobs and reminders](08-recurring-jobs.md).
-2. **The self-learning log**: the **Self-learning** page (**Brain** group) has two separate panels, **What Javis taught itself (latest commit)** and **Learning log**. See [Self-learning](22-self-learning.md).
-3. **The Updates page** (**System** group): this is where you see the running version and the feature history per release. There is no separate "Logs" or "Activity log" page any more; the `logs` item on the rail is this page.
+1. **The log of Javis running in the background**: open **Work**, choose **ThinkOS's tasks** then **Recurring**, and scroll to **Recent log**. This is where turns of Javis waking to do a job are recorded, filterable per loop. See [Recurring jobs and reminders](08-recurring-jobs.md).
+2. **The self-learning log**: the **Knowledge > Self-learning** page has two separate panels, **What Javis taught itself (latest commit)** and **Learning log**. See [Self-learning](22-self-learning.md).
+3. **Settings > General**, inner tab **Updates**: this is where you see the running version and the feature history per release. There is no separate "Logs" or "Activity log" page any more.
 4. **The server's technical log** (when you need to dig into an error):
    - Windows running in the background through `start-javis.vbs`: the log is at `server\javis.log`.
    - Docker / VPS: `docker compose logs javis` (add `-f` to follow: `docker compose logs -f`).
@@ -169,7 +169,7 @@ No, if you run Docker. Every note, brain, setting and even the Claude login toke
 
 ### How does in-app updating work?
 
-Open **System → Settings → Updates**; the **Javis OS** card shows the running version and checks GitHub for a newer one. If there is one, the status line reads **🆕 New version available** with a **What's new** panel, and the **⬆ Update now** button appears when the environment supports it. Click it, confirm, and the app runs through the 6 steps shown on the progress bar (Prepare, Download code, Install libraries, Restart, Health check, Done) then reloads the page. If the new build is broken, Javis **rolls back by itself** and reports **↩ The new build failed, rolled back**. Below the card is the update-log timeline of released versions.
+Open **Settings > General**, inner tab **Updates**; the **Javis OS** card shows the running version and checks GitHub for a newer one. If there is one, the status line reads **🆕 New version available** with a **What's new** panel, and the **⬆ Update now** button appears when the environment supports it. Click it, confirm, and the app runs through the 6 steps shown on the progress bar (Prepare, Download code, Install libraries, Restart, Health check, Done) then reloads the page. If the new build is broken, Javis **rolls back by itself** and reports **↩ The new build failed, rolled back**. Below the card is the update-log timeline of released versions.
 
 An install directly on the machine (Windows, Linux, macOS) can always update itself. The Docker build only updates in place when the **Watchtower** container is running.
 

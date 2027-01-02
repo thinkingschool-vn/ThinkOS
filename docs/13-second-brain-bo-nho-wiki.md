@@ -39,32 +39,32 @@ Biến `BRAIN_PATH` chỉ còn là biến cũ từ thời Javis có một brain 
 
 ## Mở ở đâu trong Javis
 
-Second Brain không nằm gọn trong một trang riêng mà rải ở vài chỗ trên dashboard (cổng mặc định `7787`). Rail điều hướng bên trái gom các trang thành nhóm, phải mở nhóm mới thấy mục con:
+Second Brain không nằm gọn trong một trang riêng mà rải ở vài chỗ trên dashboard (cổng mặc định `7787`).:
 
-1. **Thanh trên cùng, góc trái**: ô chọn brain cùng 3 nút nhỏ ➕ 🗑 📁. Đây là nơi tạo, chọn, xoá brain.
-2. **Khung chat** (màn **Javis** hoặc trang **Trò chuyện**, nhóm **Trợ lý**): nơi thả file để INGEST và ra lệnh "nhớ điều này".
-3. **Trang Tự học** (nhóm **Bộ não**): số ký ức đã học, nút học ngay, Curator dọn dẹp, và khối đồng bộ brain lên GitHub. Xem [Tự học](22-tu-hoc.md).
-4. **Trang Tệp tin** (nhóm **Bộ não**): duyệt, sửa, tải lên/tải về mọi file trong brain. Xem [Quản lý tệp tin](05-quan-ly-tep-tin.md).
-5. **Trang Việc định kỳ** (nhóm **Làm việc**): đặt việc lặp để Javis tự tiêu hoá nguồn theo lịch. Xem [Việc định kỳ & Nhắc hẹn](08-viec-dinh-ky.md).
-6. **Trang Cài đặt** (nhóm **Hệ thống**): nhóm **Giao diện & Brain**, mục **Cấu trúc brain**, để chuẩn hoá thư mục.
+1. **Đầu menu bên trái**: ô chọn brain. Bấm vào là chọn, tạo, đổi tên hoặc xoá brain.
+2. **Khung chat** (trang **Trò chuyện**, hoặc **Tri thức > Nơ-ron**): nơi thả file để INGEST và ra lệnh "nhớ điều này".
+3. **Tri thức > Tự học**: số ký ức đã học, nút học ngay, Curator dọn dẹp, và khối đồng bộ brain lên GitHub. Xem [Tự học](22-tu-hoc.md).
+4. **Tri thức > Tệp tin**: duyệt, sửa, tải lên/tải về mọi file trong brain. Xem [Quản lý tệp tin](05-quan-ly-tep-tin.md).
+5. **Công việc**, danh sách **Lặp lại**: đặt việc lặp để Javis tự tiêu hoá nguồn theo lịch. Xem [Việc định kỳ & Nhắc hẹn](08-viec-dinh-ky.md).
+6. **Cài đặt > Chung**: nhóm **Giao diện & Brain**, mục **Cấu trúc brain**, để chuẩn hoá thư mục.
 
 ## Đa-brain: nhiều bộ não trong một Javis
 
 Bạn có thể nuôi nhiều brain tách biệt, ví dụ một brain cho công việc kinh doanh, một brain cho học tập cá nhân. Mỗi brain là một second brain độc lập: sources, wiki, bộ nhớ, skills, agents đều riêng.
 
-Ô chọn brain nằm ở góc trái thanh trên cùng. Bên cạnh nó có 3 nút:
+Ô chọn brain nằm ở đầu menu bên trái, trên điện thoại là ở đầu màn hình. Trong danh sách mở ra có:
 
-| Nút | Nhãn (di chuột để xem) | Việc nó làm |
-|---|---|---|
-| ➕ | Tạo brain mới trong thư mục brains | Tạo một second brain mới |
-| 🗑 | Xoá brain đang chọn (xác nhận gõ đúng tên) | Đưa brain đang chọn vào thùng rác (giữ 30 ngày) |
-| 📁 | Chọn brain từ folder ngoài bất kỳ | Trỏ tới một thư mục ghi chú `.md` sẵn có trên máy |
+| Nút | Việc nó làm |
+|---|---|
+| **Tạo bộ não** | Tạo một second brain mới |
+| **Xoá** (ở hàng của từng brain) | Đưa brain đó vào thùng rác (giữ 30 ngày). Phải gõ đúng tên để xác nhận |
+| **Mở thư mục ngoài** | Trỏ tới một thư mục ghi chú `.md` sẵn có trên máy |
 
 Brain khởi đầu tên **Brain Default**, không xoá được (đây là "não gốc").
 
 ### Chọn brain đang làm việc
 
-1. Bấm vào ô chọn brain ở góc trái thanh trên.
+1. Bấm vào ô chọn brain ở đầu menu.
 2. Chọn tên brain muốn dùng. Mỗi dòng hiện tên brain và số ghi chú bên dưới (số note `.md` Javis đếm được). Nếu số đó chạm trần đếm (5000) sẽ có thêm dấu `+`, nghĩa là "ít nhất ngần này" chứ không phải tổng thật. Trên máy tính danh sách thả xuống dưới nút, trên điện thoại nó trượt lên từ đáy màn hình; nhiều brain thì có ô tìm.
 3. Toàn bộ Javis (chat, đồ thị, bộ nhớ, agents) lập tức chuyển sang brain đó. Không cần tải lại trang.
 
@@ -82,7 +82,7 @@ Mỗi bộ não là một góc riêng. Cộng sự, chatbot và việc chạy n�
 
 Muốn cộng sự ở bộ não khác đọc được một bộ não:
 
-1. Bấm vào tên bộ não ở góc trái thanh trên cùng.
+1. Bấm vào tên bộ não ở đầu menu.
 2. Bấm cây bút ở hàng của bộ não muốn mở.
 3. Tích **Cho cộng sự ở bộ não khác đọc**. Có hiệu lực ngay, không cần Lưu. Bỏ tích là kín lại.
 
@@ -144,7 +144,7 @@ Với folder ngoài (📁), nút 🗑 làm việc khác hẳn: nó hỏi 'Bỏ f
 
 Nếu một brain có cấu trúc cũ (ví dụ ghi chú nằm trong `Javis/agents`, `Memory` viết hoa, skill nằm trong `.claude/skills`), bạn có thể gom về dạng phẳng đồng nhất:
 
-1. Vào **Cài đặt** (nhóm **Hệ thống** trên rail).
+1. Vào **Cài đặt > Chung**.
 2. Mở nhóm **Giao diện & Brain**, kéo tới mục **Cấu trúc brain**.
 3. Bấm **Chuẩn hóa brain đang chọn**, rồi xác nhận hộp thoại: "Chuẩn hóa cấu trúc brain đang chọn? (Di chuyển Javis/agents→agents, Javis/workflows→workflows, Memory→memory. Có git backup.)"
 
@@ -196,7 +196,7 @@ Hai điểm nữa đáng biết:
 
 ### Xem số ký ức đã học
 
-Số ký ức nằm ở dòng **Chỉ số** trên trang **Tự học** (nhóm **Bộ não**), dạng `Chỉ số · Ký ức: 87 · Wiki: 42 · MEMORY.md: 18363B ...`. Con số "Ký ức" chính là số file trong `memory/facts/` của brain đang chọn; đổi brain thì con số đổi theo.
+Số ký ức nằm ở dòng **Chỉ số** trên trang **Tri thức > Tự học**, dạng `Chỉ số · Ký ức: 87 · Wiki: 42 · MEMORY.md: 18363B ...`. Con số "Ký ức" chính là số file trong `memory/facts/` của brain đang chọn; đổi brain thì con số đổi theo.
 
 Widget "BỘ NHỚ DÀI HẠN" ở cột chat ngày trước đã được gỡ, mọi thứ liên quan tới học và bộ nhớ nay gom về trang Tự học.
 
@@ -227,7 +227,7 @@ INGEST là quy trình biến một file thô (bài viết, ảnh chụp, ghi ch�
 
 ### Cách dùng (từng bước)
 
-1. Mở khung chat (màn **Javis** hoặc trang **Trò chuyện**).
+1. Mở trang **Trò chuyện**.
 2. Thả file vào ô nhập chat (kéo thả, vùng thả ghi "📎 Thả file vào đây → lưu vào Sources"), hoặc bấm nút đính kèm hình cái ghim giấy cạnh ô nhập (tooltip "Đính kèm file (ảnh, text, tài liệu) → lưu vào Sources"). Ảnh và file văn bản đều được. File được tải lên và chờ ở khu tạm.
 3. Mặc định, Javis **chỉ đọc file rồi trả lời**, chưa lưu đi đâu. Nếu bạn chỉ cần tóm tắt nhanh thì gõ câu hỏi bình thường.
 4. Muốn Javis lưu và tiêu hoá, hãy nói rõ trong tin nhắn một trong các cụm: **"lưu vào source"**, **"ingest"**, hoặc **"ghi vào second brain"**.
@@ -242,7 +242,7 @@ Nhớ luật vùng cache ở trên: ảnh gốc trong `attachments/` sẽ hết 
 
 Nếu bạn dồn nhiều nguồn chưa xử lý, có thể giao cho Javis một **việc lặp** chạy nền:
 
-1. Vào **Việc định kỳ** (nhóm **Làm việc** trên rail).
+1. Vào **Công việc**, chọn **Việc của ThinkOS** rồi **Lặp lại**.
 2. Bấm **+ Thêm việc**.
 3. Ở **Loại việc**, giữ **🔁 Việc lặp**.
 4. Đặt **Tên** (ví dụ "Tiêu hoá nguồn mới").
@@ -272,9 +272,9 @@ Chỉ mục nằm trong thư mục state của Javis (file `wiki_recall.db`), kh
 
 Khi Wiki đã dày, bạn nên soát định kỳ. LINT chỉ **đọc và liệt kê vấn đề**, không tự sửa, nên rất an toàn.
 
-Nút "LINT Wiki" riêng lẻ ngày trước không còn nữa. LINT nay chạy bên trong **Curator** ở trang **Tự học** (nhóm **Bộ não**), với mô tả đúng chữ trên giao diện: "Dọn index, LINT Wiki (chỉ đề xuất), nén MEMORY.md. Không xoá."
+Nút "LINT Wiki" riêng lẻ ngày trước không còn nữa. LINT nay chạy bên trong **Curator** ở trang **Tri thức > Tự học**, với mô tả đúng chữ trên giao diện: "Dọn index, LINT Wiki (chỉ đề xuất), nén MEMORY.md. Không xoá."
 
-1. Vào **Tự học** ở nhóm **Bộ não** trên rail.
+1. Vào **Tri thức > Tự học**.
 2. Bấm **🧹 Curator ngay** để chạy một lượt liền. Nút đổi thành "Đang dọn...".
 3. Hoặc bấm nút trạng thái ở mục **Curator (bảo trì định kỳ)** cho nó chuyển từ "○ Tắt" sang "● Bật", rồi bấm **💾 Lưu cấu hình** để Javis tự chạy theo chu kỳ (mặc định Curator đang tắt, chu kỳ khi bật là 24 giờ).
 
@@ -284,19 +284,19 @@ Kết quả không sửa gì cả, chỉ đổ xuống khối **Nhật ký học
 
 | Bạn muốn | Vào đâu | Bấm gì |
 |---|---|---|
-| Đổi brain đang làm việc | Thanh trên cùng, góc trái | Ô chọn brain (`🧠 Tên brain · số note`) |
-| Tạo brain mới | Thanh trên cùng, góc trái | ➕ |
-| Xoá brain (vào thùng rác 30 ngày) | Thanh trên cùng, góc trái | 🗑, rồi gõ đúng tên brain |
-| Trỏ tới vault Obsidian sẵn có | Thanh trên cùng, góc trái | 📁 |
-| Gỡ folder ngoài khỏi menu | Chọn folder ngoài rồi bấm | 🗑 (không đụng ổ đĩa) |
-| Xem số ký ức, số trang Wiki | Nhóm Bộ não → Tự học | Đọc dòng **Chỉ số** |
-| Ép học một lượt ngay | Nhóm Bộ não → Tự học | **▶ Học ngay** |
-| Soát lỗi Wiki | Nhóm Bộ não → Tự học | **🧹 Curator ngay** |
-| Hoàn tác lần học gần nhất | Nhóm Bộ não → Tự học | **↶ Hoàn tác lần học gần nhất** |
-| Sao lưu brain lên GitHub | Nhóm Bộ não → Tự học | Khối **⇅ Đồng bộ brain với GitHub (2 chiều)** |
-| Duyệt/sửa file trong brain | Nhóm Bộ não → Tệp tin | Cây thư mục bên trái |
-| Giao việc lặp tiêu hoá nguồn | Nhóm Việc → Việc định kỳ | **+ Thêm việc** |
-| Chuẩn hoá thư mục brain | Nhóm Hệ thống → Cài đặt | **Chuẩn hóa brain đang chọn** |
+| Đổi brain đang làm việc | Đầu menu | Ô chọn brain (`🧠 Tên brain · số note`) |
+| Tạo brain mới | Ô chọn brain | **Tạo bộ não** |
+| Xoá brain (vào thùng rác 30 ngày) | Ô chọn brain | **Xoá** ở hàng của brain, rồi gõ đúng tên brain |
+| Trỏ tới vault Obsidian sẵn có | Ô chọn brain | **Mở thư mục ngoài** |
+| Gỡ folder ngoài khỏi menu | Ô chọn brain | **Bỏ khỏi danh sách** ở hàng của folder (không đụng ổ đĩa) |
+| Xem số ký ức, số trang Wiki | Tri thức > Tự học | Đọc dòng **Chỉ số** |
+| Ép học một lượt ngay | Tri thức > Tự học | **▶ Học ngay** |
+| Soát lỗi Wiki | Tri thức > Tự học | **🧹 Curator ngay** |
+| Hoàn tác lần học gần nhất | Tri thức > Tự học | **↶ Hoàn tác lần học gần nhất** |
+| Sao lưu brain lên GitHub | Tri thức > Tự học | Khối **⇅ Đồng bộ brain với GitHub (2 chiều)** |
+| Duyệt/sửa file trong brain | Tri thức > Tệp tin | Cây thư mục bên trái |
+| Giao việc lặp tiêu hoá nguồn | Công việc, danh sách Lặp lại | **+ Thêm việc** |
+| Chuẩn hoá thư mục brain | Cài đặt > Chung | **Chuẩn hóa brain đang chọn** |
 
 ## Mẹo
 
@@ -309,7 +309,7 @@ Kết quả không sửa gì cả, chỉ đổ xuống khối **Nhật ký học
 
 ## Sự cố thường gặp
 
-- **Không tìm thấy mục "BỘ NHỚ DÀI HẠN" hay nút "Học ngay từ hội thoại" ở cột chat.** Widget đó đã được gỡ. Mọi thứ về học và bộ nhớ nay ở trang **Tự học** (nhóm **Bộ não**): số ký ức ở dòng **Chỉ số**, học tay bằng nút **▶ Học ngay**.
+- **Không tìm thấy mục "BỘ NHỚ DÀI HẠN" hay nút "Học ngay từ hội thoại" ở cột chat.** Widget đó đã được gỡ. Mọi thứ về học và bộ nhớ nay ở trang **Tri thức > Tự học**: số ký ức ở dòng **Chỉ số**, học tay bằng nút **▶ Học ngay**.
 - **Số ký ức vẫn là 0 dù đã chat nhiều.** Ký ức chỉ được ghi khi có thông tin bền vững đáng nhớ, hoặc khi bạn nói "nhớ điều này", hoặc sau khi chạy một lượt học. Chat phiếm không sinh ký ức. Kiểm tra thêm ở trang Tự học xem tự học có đang bật và chế độ ghi có phải **Tự ghi** không.
 - **Thả file mà không thấy vào Sources.** Đúng như thiết kế: mặc định chỉ đọc. Phải gõ kèm "lưu vào source" / "ingest" trong tin nhắn thì Javis mới tạo file `.md` trong `sources/`.
 - **Ảnh cũ trong hội thoại thành ô xám "Ảnh đã hết hạn".** Đúng như thiết kế: `attachments/` là vùng cache, ảnh quá 30 ngày bị dọn. Nội dung ảnh đã được rút thành `.md` trong `sources/` lúc ingest thì vẫn còn.

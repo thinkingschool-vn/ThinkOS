@@ -21,7 +21,7 @@ Finally, Javis only allows writes into the brain's `memory/`, `Memory/`, `Wiki/`
 
 ## Where to open it in Javis
 
-On the left navigation rail, open the **Brain** group then click **Self-learning** (the 🧠 icon). The page opens straight on the **Enable self-learning** switch.
+In the menu, open **Knowledge** and choose the **Self-learning** tab. The page opens straight on the **Enable self-learning** switch.
 
 The page works on the **selected brain**. Switch brains at the top of the screen and come back, and every metric, commit and log follows the new brain.
 
@@ -169,7 +169,7 @@ Everything blocked appears in the Learning log under **Blocked**, with a specifi
 
 ## Ceilings against burning quota
 
-Self-learning runs on the **background work model**, not the main model. You choose that on the **Models** page (the **Connections** group), where the "◆ Background work model" block states plainly that it serves "loops · Kanban work · reminders · self-learning · digesting sources". Choosing a cheap model there makes self-learning cheap.
+Self-learning runs on the **background work model**, not the main model. You choose that in **Settings > AI**, where the "◆ Background work model" block states plainly that it serves "loops · Kanban work · reminders · self-learning · digesting sources". Choosing a cheap model there makes self-learning cheap.
 
 Javis sets **no daily ceiling** (since 11/2026): some people use a lot, some a little, and one number fits neither. What keeps self-learning cheap is the rhythm above (one batch per conversation, when you write again after a pause) plus these two:
 
@@ -264,7 +264,7 @@ Each entry has a timestamp, a kind (`learn` or `curator`), the run reason (`auto
 
 With nothing yet, the block reads "No learning log yet."
 
-The log is an ordinary markdown file, openable on the **Files** page (**Brain** group) if you want to read it in full rather than the last 10 entries.
+The log is an ordinary markdown file, openable in **Knowledge > Files** if you want to read it in full rather than the last 10 entries.
 
 ## Syncing the brain with GitHub
 

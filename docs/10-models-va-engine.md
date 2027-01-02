@@ -50,7 +50,7 @@ Nói ngắn gọn: **năng lực nằm ở Javis, không nằm ở model.** Ba e
 ## Mở ở đâu trong Javis
 
 1. Mở dashboard Javis (mặc định ở cổng `7787`).
-2. Ở thanh bên trái, mở nhóm **Kết nối**, rồi bấm mục **Models**.
+2. Trên menu, mở **Cài đặt**, chọn tab **AI**. Tài liệu này gọi trang đó là trang Models.
 3. Tab **Cloud Model** hiện 2 khối theo thứ tự: **◆ Thứ tự dùng** ("nhà đã đăng nhập, thẻ trên cùng là MAIN") và **◆ Model việc nền** ("loop · việc Kanban · nhắc hẹn · tự học"). Dưới cùng là nút **＋ Kết nối thêm nhà cung cấp (N)**, bấm vào mới hiện các nhà chưa kết nối. Từ 0.406.0, khi chưa có nhà nào đăng nhập (lần đầu vào), nút này lên **trên cùng** và danh sách các nhà mở sẵn để bắt đầu ngay. Mỗi khối có nút (i) bên cạnh tên, bấm để đọc giải thích ngắn.
 
 > **Trang Models gọn lại ở 0.351.0.** Trước đó trang có 4 khối (**◆ Main Model**, **◆ Providers**, **◆ Model việc nền**, **◆ Suy nghĩ**) cộng một ô Model Telegram. Nay Main Model và Providers gộp thành **Thứ tự dùng**, mức Suy nghĩ chung thay bằng chip **Effort** trên từng thẻ, còn Telegram đi theo MAIN (xem [Telegram](11-telegram.md) để ghim model cho riêng một cuộc trò chuyện bằng `/model`).
@@ -475,7 +475,7 @@ Kết luận thực dụng: để Javis "làm việc" trọn vẹn nhất, giữ
 
 ## Tiết kiệm token áp cho cả gói thuê bao
 
-Khối **Chế độ tiết kiệm token** ở đầu trang **Mức dùng** (nhóm Hệ thống) cho Javis gửi ít chữ hơn mỗi lượt: chỉ nạp phần bộ nhớ liên quan tới câu hỏi, chỉ nạp skill khi cần thay vì liệt kê hết.
+Khối **Chế độ tiết kiệm token** ở đầu trang **Mức dùng** (Cài đặt > Chung) cho Javis gửi ít chữ hơn mỗi lượt: chỉ nạp phần bộ nhớ liên quan tới câu hỏi, chỉ nạp skill khi cần thay vì liệt kê hết.
 
 Từ bản 0.12.4, phần này chạy được cho **cả ba loại bộ não**, không riêng bộ não dùng API key:
 

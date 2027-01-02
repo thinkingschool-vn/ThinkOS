@@ -31,7 +31,7 @@ The token **does not expire** until you reset it yourself in Zalo Bot Manager. K
 
 ## Turning the channel on
 
-1. Open the dashboard, the **Connections** group, the **Channels** item.
+1. In the menu, open **Settings** and choose the **Admin channels** tab.
 2. Scroll to the **Zalo** card.
 3. Tick **Enable the Zalo bot** and paste the token into the Bot token field.
 4. **Leave the "Allowed Chat IDs" field empty.** Click **Save and enable**.

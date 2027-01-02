@@ -25,7 +25,7 @@ Bot chuyên trách **làm việc thật được** nếu bạn nâng mức quy�
 
 ## Mở ở đâu trong Javis
 
-Thanh điều hướng bên trái, nhóm **Năng lực**, mục **Chatbot**, tab **Bot**. Trang chỉ có hai tab: **Hòm thư bot** và **Bot** (từ 0.65.9; trước đó là ba tab Hòm thư bot, Kênh của bot, Tạo chatbot, và người dùng phải nhảy qua lại giữa "thêm kênh" và "tạo bot"). Nói "mở chatbot" là tới thẳng tab Bot.
+Trên menu, bấm **Khách hàng**, chọn tab **Bot**. Nói "mở chatbot" là tới thẳng tab Bot.
 
 ## Chuẩn bị trước khi tạo bot
 

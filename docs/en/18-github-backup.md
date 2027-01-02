@@ -6,7 +6,7 @@ This feature syncs **EVERY brain in the brains folder** (all of them: notes, Wik
 
 > Keep **every brain inside the brains folder** (creating one with the ➕ button puts it there automatically). Sync takes the whole brains folder as one unit, so any brain outside it (an external folder picked with the 📁 button) is NOT synced along; move it into brains.
 
-Open it at: the **Self-learning** page (**Brain** group on the left nav rail), scrolling down to **⇅ Sync brain with GitHub (two-way)**.
+Open it at: **Knowledge > Self-learning**, scrolling down to **⇅ Sync brain with GitHub (two-way)**.
 
 ## Why turn it on
 

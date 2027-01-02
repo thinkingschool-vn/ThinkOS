@@ -34,7 +34,7 @@ In short: a skill is **know-how**, a plugin is **code that really runs**, an MCP
 
 ## Where to open it in Javis
 
-Open the dashboard (default port 7787), look at the left navigation rail, click the **Capabilities** group to open it, then click **Plugins**. The page opens straight on the list of plugins.
+Open the dashboard (default port 7787), open **AI team** and choose the **Plugins** tab. The page opens straight on the list of plugins.
 
 Right under the heading are three introductory blocks:
 
@@ -76,7 +76,7 @@ The card of a plugin that is not running is dimmed. If the plugin errored, the r
 
 ### Step 1: See which plugins are running
 
-Go to **Capabilities > Plugins**. Look at the status column on the right of each card. Only cards reading **● running** actually expose tools to the engine. A dimmed card is unusable right now.
+Go to **AI team > Plugins**. Look at the status column on the right of each card. Only cards reading **● running** actually expose tools to the engine. A dimmed card is unusable right now.
 
 ### Step 2: Enable or disable a plugin
 
@@ -131,13 +131,13 @@ What each one does:
 - **Facebook Pages (Graph API)**: manages Pages. Reading the Page list, posts and comments is read-only; posting, uploading photos, albums and videos, editing text, deleting posts and replying to comments are **real, public** actions and need the full-power level. Uses the Pages connected on the Facebook Messenger card on the Apps page (or the store's Facebook Pages connection if installed earlier).
 - **Facebook monitoring (Apify)** no longer ships inside Javis (since 2026-11-12): the `fb_monitor` tool comes with the **Facebook monitor (Apify)** pack in the Store. If you installed that pack before, update it and the tool is back; otherwise install the pack and paste your apify.com Personal API token on the Apps page.
 - **Tool usage log**: counts how many times **each** tool is called by the engine (through the `post_tool_call` hook) and lets you see the most-used ones. It is a demonstration of the hook mechanism, so it is off by default; enable it on the Plugins page, chat a few turns that call tools, then ask Javis which tool is used most.
-- **ThinkOS Business**: invite other people into your ThinkOS, make teams, give rights and set a daily spending limit. It adds no tool for the AI; once it is on, the System menu has **Staff**. See [ThinkOS Business](39-thinkos-business.md).
+- **ThinkOS Business**: invite other people into your ThinkOS, make teams, give rights and set a daily spending limit. It adds no tool for the AI; once it is on, **Settings** has a **Staff** tab. See [ThinkOS Business](39-thinkos-business.md).
 
 A note about the "Minimum level" column: that is the level declared for the **whole plugin** and what the card shows. Each tool inside still has its own level. For example `meta-pages-graph` says "full power" on the card, but its three post/comment reading tools only need read-only, and only the posting and deleting tools need full power.
 
 ## Plugins that come from a Package
 
-Since 0.55.23, a **Package** installed on the **Capabilities > Install store** page can bring plugins along, meaning new tools rather than only connection services. Their cards appear on this page with the source label **From a package**.
+Since 0.55.23, a **Package** installed on the **Settings > Store** page can bring plugins along, meaning new tools rather than only connection services. Their cards appear on this page with the source label **From a package**.
 
 They differ from the other three sources in three ways:
 

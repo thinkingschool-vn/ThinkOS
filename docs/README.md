@@ -6,23 +6,23 @@ Hướng dẫn sử dụng chi tiết từng chức năng của Javis OS. Mỗi 
 
 > Mới bắt đầu? Đọc [Cài đặt trong README](i18n/vi/README.md#-cài-đặt) trước, rồi qua [01 - Bắt đầu & thiết lập lần đầu](01-bat-dau-thiet-lap.md).
 
-Thanh điều hướng của dashboard gom **19 trang** thành **5 nhóm**: Bộ não · Năng lực · Việc · Kết nối · Hệ thống. Mục lục dưới đây xếp theo cùng logic đó.
+Menu của ThinkOS có **bảy mục**: Hôm nay · Trò chuyện · Công việc · Khách hàng · Đội AI · Tri thức · Cài đặt. Trong ngoặc là chỗ mở từng phần. Giới thiệu menu và trang Hôm nay nằm ở [bài 01](01-bat-dau-thiet-lap.md).
 
 ## Mục lục
 
 ### Bắt đầu
 - [01 - Bắt đầu & thiết lập lần đầu](01-bat-dau-thiet-lap.md) - tạo admin, đăng nhập bộ não, chọn engine/model, trang Cài đặt.
 
-### Dùng hằng ngày (nhóm Trợ lý & Bộ não)
+### Dùng hằng ngày (Trò chuyện & Tri thức)
 - [02 - Trò chuyện & giọng nói](02-tro-chuyen-va-giong-noi.md) - chat, nói rảnh tay, lệnh gạch chéo, nút trả lời nhanh, gửi file, tạo ảnh.
 - [03 - Đồ thị tri thức](03-do-thi-tri-thuc.md) - wikilink, màu danh mục, timelapse và công tắc đồ thị.
 - [04 - Phiên hội thoại](04-phien-hoi-thoai.md) - lưu, mở lại, đổi tên, xoá, tìm kiếm toàn văn, nén phiên dài.
 - [05 - Quản lý tệp tin](05-quan-ly-tep-tin.md) - duyệt brain, tìm file theo tên/nội dung, sửa .md/.txt trực tiếp, tải lên/về.
 
-### Terminal (nhóm Năng lực)
+### Terminal (Cài đặt > Nâng cao)
 - [27 - Terminal](27-tab-code-terminal.md) - dòng lệnh thật của máy chạy Javis, mở ngay trong dashboard, không cần SSH.
 
-### Mở rộng năng lực (nhóm Năng lực)
+### Mở rộng năng lực (Đội AI, Khách hàng & Cài đặt)
 - [06 - Skills](06-skills.md) - gom nhóm, tìm kiếm, bật/tắt, thêm/sửa/xoá, nhập/xuất skill.
 - [07 - Agents & Workflows](07-agents-va-workflows.md) - tạo trợ lý chuyên biệt + chuỗi tự động nhiều bước.
 - [20 - Plugins](20-plugins.md) - thêm tool/hook native cho mọi engine bằng một thư mục Python.
@@ -37,12 +37,12 @@ Thanh điều hướng của dashboard gom **19 trang** thành **5 nhóm**: Bộ
 - [33 - Cookies](33-kho-dang-nhap.md) - cất phiên đăng nhập riêng (cookie) để Javis đọc trang cần đăng nhập và canh trang đó.
 - [38 - Trình duyệt](38-trinh-duyet.md) - lướt web bằng Chromium thật trên máy chạy Javis ngay trong dashboard, đăng nhập rồi lưu phiên vào Cookies, có dấu trang và tiện ích Chrome, file tải về nằm trong brain.
 
-### Việc chạy nền (nhóm Làm việc & Bộ não)
+### Việc chạy nền (Công việc & Tri thức)
 - [08 - Việc định kỳ & Nhắc hẹn](08-viec-dinh-ky.md) - nhiều vòng lặp chạy nền + nhắc hẹn theo giờ hoặc cron.
 - [21 - Việc (Kanban)](21-viec-kanban.md) - giao goal bằng lời, AI tự đặc tả và chạy task nền.
 - [22 - Tự học](22-tu-hoc.md) - Javis tự rút ký ức, đúc Wiki và kỹ năng sau mỗi hội thoại, hoàn tác được.
 
-### Kết nối & kênh (nhóm Kết nối)
+### Kết nối & kênh (Cài đặt)
 - [09 - Kết nối & số liệu kinh doanh](09-mcp-va-so-lieu.md) - kho dịch vụ ngoài đa tài khoản, phân quyền, báo cáo số thật.
 - [11 - Kênh Telegram](11-telegram.md) - hỏi Javis qua điện thoại, gửi và nhận file.
 - [26 - Kênh Zalo Bot](26-kenh-zalo-bot.md) - hỏi Javis trên Zalo bằng API chính thức, ghép nối bằng một cú bấm.
@@ -56,7 +56,7 @@ Thanh điều hướng của dashboard gom **19 trang** thành **5 nhóm**: Bộ
 - [18 - Sao lưu brain lên GitHub](18-sao-luu-github.md) - đồng bộ 2 chiều lên repo riêng, khôi phục khi mất máy/VPS.
 - [19 - Task & Dataview trong note](19-task-va-dataview.md) - tick checkbox tự lưu kiểu Obsidian, khối ```dataview chạy thật.
 
-### Tài khoản, thương hiệu, cấu hình (nhóm Hệ thống)
+### Tài khoản, thương hiệu, cấu hình (Cài đặt)
 - [10 - Models & engine](10-models-va-engine.md) - đổi bộ não giữa Claude Code, ChatGPT/Codex, Antigravity CLI, OpenRouter, OpenAI, Gemini, Anthropic, Groq, Ollama mà không mất chức năng; mức suy nghĩ, model việc nền.
   - [37 - Muse (AI của Meta)](37-muse.md) - dùng Muse bằng API key của Meta (khuyên dùng) hoặc cookie tài khoản qua Muse Gateway (beta).
 - [39 - ThinkOS Business](39-thinkos-business.md) - mời người khác vào dùng chung: team, quyền, hạn mức chi tiêu mỗi ngày, khóa và cho nghỉ.

@@ -14,7 +14,7 @@ Cách dán cookie từ trình duyệt của bạn vẫn dùng được:
 
 1. Cài tiện ích **Cookie-Editor** cho Chrome hoặc Edge.
 2. Mở trang đã đăng nhập, bấm biểu tượng Cookie-Editor, chọn **Export** rồi **JSON**. Cookie được chép vào bộ nhớ tạm.
-3. Trong Javis vào thanh bên, nhóm **Kết nối**, mục **Cookies** (biểu tượng bánh quy). Bấm **Thêm cookie**.
+3. Trong ThinkOS mở **Cài đặt > Nâng cao**, bấm **Cookies**. Bấm **Thêm cookie**.
 4. Đặt tên dễ nhớ (ví dụ "Shopee bán hàng"), dán cookie vào ô, đọc dòng **cảnh báo rủi ro** ngay trên nút lưu, rồi bấm **Lưu và kiểm tra**.
 
 Đã có file cookie (Cookie-Editor xuất ra file JSON, hoặc `cookies.txt` từ tiện ích Get cookies.txt LOCALLY) thì bấm **Tải file lên** ở đầu trang, hoặc nút **Chọn file** trong form, hoặc kéo file thả vào ô. Javis đọc file ngay trên trình duyệt, tự điền tên theo tên file nếu ô Tên còn trống. File tối đa 1 MB.

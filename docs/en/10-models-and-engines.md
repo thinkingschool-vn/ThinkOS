@@ -50,7 +50,7 @@ In short: **capability lives in Javis, not in the model.** The three CLI engines
 ## Where to find it in Javis
 
 1. Open the Javis dashboard (port `7787` by default).
-2. In the left sidebar, open the **Connections** group and click **Models**.
+2. In the menu, open **Settings** and choose the **AI** tab. This guide calls it the Models page.
 3. The **Cloud Model** tab shows 2 blocks in order: **◆ Usage order** ("signed-in providers, the top card is MAIN") and **◆ Background model** ("loops · Kanban tasks · reminders · self-learning"). At the bottom is a **＋ Connect another provider (N)** button, which reveals the providers not yet connected. Since 0.406.0, when no provider is signed in yet (a first visit), this button moves to the **top** with the provider list already open. Each block has an (i) button next to its name for a short explanation.
 
 > **The Models page was slimmed down in 0.351.0.** Before that it had 4 blocks (**◆ Main Model**, **◆ Providers**, **◆ Background model**, **◆ Reasoning**) plus a Telegram model box. Main Model and Providers are now merged into **Usage order**, the global Reasoning level is replaced by an **Effort** chip on each card, and Telegram follows MAIN (see [Telegram](11-telegram.md) to pin a model for a single conversation with `/model`).
@@ -472,7 +472,7 @@ The practical conclusion: for the fullest "working" Javis, keep the **Claude Cod
 
 ## Token saving applies to subscriptions too
 
-The **Token saving mode** block at the top of the **Usage** page (System group) makes Javis send less text per turn: loading only the memory relevant to the question, and loading skills on demand rather than listing them all.
+The **Token saving mode** block at the top of the **Usage** page (Settings > General) makes Javis send less text per turn: loading only the memory relevant to the question, and loading skills on demand rather than listing them all.
 
 Since version 0.12.4 this works for **all three brain kinds**, not only API-key brains:
 

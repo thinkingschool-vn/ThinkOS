@@ -6,7 +6,7 @@ This page takes you from opening Javis for the first time to Javis being ready t
 
 ## What this covers
 
-Javis OS runs on your own machine or VPS. Connect AI during setup or choose a provider later in **Models**.
+Javis OS runs on your own machine or VPS. Connect AI during setup or choose a provider later in **Settings > AI**.
 
 Before it is usable, Javis needs three things:
 
@@ -21,14 +21,40 @@ Setup has four steps. Once your account exists, reloading the page resumes unfin
 - On a personal machine, open a browser at `http://localhost:7787` (7787 is the default port).
 - On a VPS or Docker, use the address your provider gave you, e.g. `http://<vps-ip>:7787` or an HTTPS link like `https://<app>.<vps>.hstgr.cloud`.
 
-Once setup is done, the related items sit on the navigation rail on the left. The rail has 7 groups, and **you have to open a group before its items appear**:
+### The menu has seven items
 
-| Group | Item | Used for |
-|---|---|---|
-| Connections | **Models** | Change the main model, sign providers in and out (see [Models & engines](../10-models-va-engine.md)) |
-| System | **Settings** | Five tabs: General, Voice, Mascot, Usage, Updates |
-| Work | **Sharing** | Everything shared with other people: public links, and what a plugin shared with a team or one person. Revoke on each row |
-| System | **Account** | Change the password, sign out, disable login (see [Security & accounts](../14-bao-mat-tai-khoan.md)) |
+On a computer the menu is on the left. Click an item to open it. When an item holds several pages, they are a row of tabs at the top.
+
+| Item | What is in it |
+|---|---|
+| **Today** | What waits for you, today's schedule, what is running, what just finished |
+| **Chat** | The chat and your past conversations |
+| **Work** | Work given to the AI, your own tasks, recurring jobs |
+| **Customers** | Customer messages, bots, channels, statistics |
+| **AI team** | Partners, Teams, Workflows, Skills, Plugins |
+| **Knowledge** | Files, Neurons (the graph of your notes), Self-learning, Sharing |
+| **Settings** | General, AI, Apps, Admin channels, Store, Account, Advanced |
+
+- **Choose a brain:** click the brain's name at the top of the menu.
+- **Find a page:** click **Search or go to**, or press Ctrl K (on a Mac: Cmd K), then type the page's name. Old names work too.
+- **Notifications, light and dark, sound, language:** click your name at the bottom of the menu.
+- **On a phone:** the menu is the bar at the bottom of the screen. What does not fit is under **More**. The brain's name, the search button and your picture are at the top.
+
+### The Today page
+
+ThinkOS opens on this page. Staff accounts open on Chat.
+
+- **The first line** says how many things wait for you. The same number is next to Today in the menu, so you see it on every page.
+- **The "Give work or ask" box:** type and send. ThinkOS opens a new chat with exactly those words.
+- **Needs you:** what waits for you to approve, answer or fix. Press the button right on the card, with no other page to open. What has waited longest comes first.
+- **Today's schedule:** the day's tasks and appointments, by the clock.
+- **Running** and **Just finished:** what the AI is doing, and what it finished in the last 24 hours.
+
+An approval or a message cannot be taken back, so read before you press.
+
+On a new install this page shows three steps to get started: **Connect an AI**, **Connect calendar and email**, **Give your first job**.
+
+Reloading keeps you on the page you are on. Opening ThinkOS in a new browser tab opens Today.
 
 ## Step by step
 
@@ -46,7 +72,7 @@ Choose a username and enter your password twice (at least eight characters). You
 
 ### Step 3. Connect AI
 
-Sign in to ChatGPT or Claude, save an OpenRouter API key or choose an installed Ollama model on the Javis host. All four options support the full set of Javis features. You can **Skip** this step and connect later in **Models**.
+Sign in to ChatGPT or Claude, save an OpenRouter API key or choose an installed Ollama model on the Javis host. All four options support the full set of Javis features. You can **Skip** this step and connect later in **Settings > AI**.
 
 ### Step 4. Finish
 
@@ -54,9 +80,9 @@ Review your choices. Select **Start using Javis** to enter the dashboard or **Se
 
 ### Step 5: Connect Claude as the brain
 
-If you skipped Claude in step 3, connect it later in **Models**.
+If you skipped Claude in step 3, connect it later in **Settings > AI**.
 
-1. Open **Models** on the left rail.
+1. Open **Settings > AI**.
 2. Find the **Claude Code** card. It starts at "○ Not signed in".
 3. Type a name in the **Account name** box so it is never mixed up later, then press **Connect Claude**. Javis runs `claude setup-token` itself.
 4. Javis shows a link. Open it (in a new tab) and sign in at claude.ai.
@@ -73,7 +99,7 @@ The Javis Claude engine runs through the **Claude Agent SDK**, but the SDK still
 
 ### Step 6: Choose the main model and the background-work model
 
-Once signed in, check and choose models on the **Models** page:
+Once signed in, check and choose models on the **Settings > AI** page:
 
 - **◆ Main Model** shows the model used for conversations. Press **Change model ▾** to pick another.
 - **◆ Providers** lists all providers: Claude Code, OpenAI OAuth (ChatGPT), xAI Grok Build CLI, Google Antigravity CLI, OpenRouter, Anthropic (API), OpenAI (ChatGPT API), Google Gemini (API), Groq (API) and Ollama Cloud. Cards that need a key have a key box and **Connect** / **Change key** / **Disconnect** buttons.
@@ -86,7 +112,7 @@ Full detail on each provider and model: [Models & engines](../10-models-va-engin
 
 ## The Settings page: five tabs
 
-Open **Settings** (**System** group on the rail). The page has five tabs: **General**, **Voice**, **Mascot**, **Usage**, **Updates**. Account remains a separate System menu item; Sharing sits in the Work group. On a phone, swipe the tab row horizontally to reach the remaining tabs.
+Open **Settings > General**. The page has five inner tabs: **General**, **Voice**, **Mascot**, **Usage**, **Updates**. A new install starts without the mascot; turn it on in the **Mascot** tab. On a phone, swipe the tab row horizontally to reach the remaining tabs.
 
 ### General tab: System
 
@@ -108,7 +134,7 @@ Subtitle: "Graph performance and data structure". Three cards.
 **The Brain graph card** tells you whether the knowledge graph is on or off.
 
 - Press **Turn graph off** to cut load to a minimum; while off, the button becomes **Turn graph on**.
-- On a narrow screen (under 860px, i.e. a phone), Javis enters light mode automatically: the graph stops even with the switch on. The app still opens on the Javis screen as it does on a desktop - that screen already has the chat box, it simply does not draw the brain canvas.
+- On a narrow screen (under 860px, i.e. a phone), Javis enters light mode automatically: the graph stops even with the switch on. The Neurons page still opens, it simply does not draw the graph.
 
 Graph detail: [Knowledge graph](../03-do-thi-tri-thuc.md).
 
@@ -131,7 +157,7 @@ The **Language and timezone** block has two boxes: interface language and **Time
 The **Voice** tab is a single card for voice calls, and every field saves itself at once; there is no Save button. Interface language, avatar and domain settings live in **General**:
 
 - The **Using** line: the call path in use (ChatGPT Live, Live with an API key or Basic), plus the reason and what to do when Javis had to fall back to a lower path.
-- **Javis's voice**: the voice list for the call path; picking a voice also picks the provider (Edge, OpenAI or ElevenLabs), with a **▶ Preview** button. OpenAI voices need an OpenAI API key on the **Models** page.
+- **Javis's voice**: the voice list for the call path; picking a voice also picks the provider (Edge, OpenAI or ElevenLabs), with a **▶ Preview** button. OpenAI voices need an OpenAI API key on the **Settings > AI** page.
 - **Advanced**, with **Call path**, **Quick-reply brain** and its **Model** (Basic path only), **Speaking rate** (Basic path only), and the ElevenLabs API key and Voice ID (only when the ElevenLabs voice is picked). The listening language follows the interface language.
 - **AVATAR**: **Upload an image** or **Restore default**.
 - **DOMAIN & SSL**: enter a domain, press **Save & check**, watch the `DNS:` and `SSL:` labels, then **Enable SSL** or **Re-check**.
@@ -156,7 +182,7 @@ For the Second Brain (memory, Wiki, vault structure), see [Second Brain: memory,
 
 ## Updating the version
 
-This lives under **System → Settings → Updates**. The Javis OS panel at the top shows the running version and whether a newer one exists on GitHub.
+This lives under **Settings > General**, inner tab **Updates**. The Javis OS panel at the top shows the running version and whether a newer one exists on GitHub.
 
 - A new version: "🆕 New version **v...** available (running v...)" with an environment label (`Windows`, `Linux`, `macOS` or `Docker / VPS`), and a "What's new" block listing up to the two most recent releases.
 - Already current: "✅ Running the latest version (v...)".
@@ -221,15 +247,15 @@ From this version a first install needs no activation code: whoever opens the Ja
 | Button / label | Where | What it does |
 |---|---|---|
 | **Start using Javis** | Setup | Completes setup and opens Javis |
-| **Connect Claude** | Models, Claude Code card | Javis runs `claude setup-token` and shows the claude.ai link to get a long-lived token |
-| **Confirm code** | Models, after pressing Connect Claude | Submits the code taken from claude.ai |
-| **Paste a token** | Models, Claude Code card | Paste a token made elsewhere with `claude setup-token` |
-| **Get a new token** | Models, Claude Code card (connected) | Sign in to claude.ai once more for a token good for another year |
-| **↻ Check again** | Models, Claude Code card | Reloads the status while not connected |
-| **Disconnect** | Models | Signs the provider out of Javis |
-| **Change model ▾** | Models, Main Model and Background-work model | Opens the model picker |
-| **Reset to default** | Models, Background-work model | Returns background work to the Claude Code default |
-| "○ Not signed in" / "● Connected" | Models | Provider status |
+| **Connect Claude** | Settings > AI, Claude Code card | Javis runs `claude setup-token` and shows the claude.ai link to get a long-lived token |
+| **Confirm code** | Settings > AI, after pressing Connect Claude | Submits the code taken from claude.ai |
+| **Paste a token** | Settings > AI, Claude Code card | Paste a token made elsewhere with `claude setup-token` |
+| **Get a new token** | Settings > AI, Claude Code card (connected) | Sign in to claude.ai once more for a token good for another year |
+| **↻ Check again** | Settings > AI, Claude Code card | Reloads the status while not connected |
+| **Disconnect** | Settings > AI | Signs the provider out of Javis |
+| **Change model ▾** | Settings > AI, Main Model and Background-work model | Opens the model picker |
+| **Reset to default** | Settings > AI, Background-work model | Returns background work to the Claude Code default |
+| "○ Not signed in" / "● Connected" | Settings > AI | Provider status |
 | **Turn graph on** / **Turn graph off** | Settings, Brain graph card | Enables or disables the knowledge graph |
 | **Normalise the selected brain** | Settings, Normalise brain card | Flattens the brain folder structure |
 | **Keep the mark** / **Strip the mark** | Settings, AI image provenance card | Toggles the C2PA mark on generated images |
@@ -240,7 +266,7 @@ From this version a first install needs no activation code: whoever opens the Ja
 ## Tips
 
 - Save your admin password in a password manager.
-- If the app reports Claude is not signed in after you get in, go back to **Models** and press **Connect Claude** once.
+- If the app reports Claude is not signed in after you get in, go back to **Settings > AI** and press **Connect Claude** once.
 - Avatar and domain live under **Settings → General**; voice and speed under **Settings → Voice**.
 - If the interface does not change after a version update, press Ctrl+Shift+R for a clean reload.
 - Pick a cheap **Background-work model** from the start: loops, Kanban work, reminders, self-learning and source ingestion run a lot, and leaving them on an expensive model burns quota fast. Watch the real figures on the [Usage](../23-muc-dung-token.md) page.
@@ -249,8 +275,8 @@ From this version a first install needs no activation code: whoever opens the Ja
 
 - **"Password must be at least 8 characters":** use a password of 8 characters or more.
 - **"An account already exists - please sign in":** an admin was created earlier (through env vars, for instance). Use the sign-in screen with those credentials.
-- **Claude reports it is not signed in:** go to **Models**, on the Claude Code card press **Connect Claude**, open the link, paste the code if the page shows one and press **Confirm code**. On a machine still on the old sign-in, press **Switch to a long-lived token**. Fallback: run `claude auth login --claudeai` in the server terminal.
-- **Claude says the token expires soon or has expired:** go to **Models**, Claude Code card, press **Get a new token** and sign in to claude.ai once more.
+- **Claude reports it is not signed in:** go to **Settings > AI**, on the Claude Code card press **Connect Claude**, open the link, paste the code if the page shows one and press **Confirm code**. On a machine still on the old sign-in, press **Switch to a long-lived token**. Fallback: run `claude auth login --claudeai` in the server terminal.
+- **Claude says the token expires soon or has expired:** go to **Settings > AI**, Claude Code card, press **Get a new token** and sign in to claude.ai once more.
 - **Forgot the admin password:** press "Forgot password?" on the sign-in screen for instructions. On Windows double-click `reset-auth.bat` in the Javis install folder (Mac: `reset-auth.command`): the old password is gone, open Javis again and set a new one on the Account page. On a server change `JAVIS_ADMIN_PASSWORD` and restart. See [Security & accounts](../14-bao-mat-tai-khoan.md).
 - **Too many failed sign-ins, "Too many attempts":** Javis locks temporarily to stop password guessing. Wait a few minutes and try again.
 - **Update says "Already updating, hold on.":** another update is in flight. Wait for it to finish and try again.

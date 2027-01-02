@@ -19,9 +19,9 @@ ThinkOS Business cho bạn mời người khác vào dùng chung ThinkOS của m
 
 ## 1. Bật lên
 
-1. Mở **Năng lực > Công cụ**, chọn **Đang tắt**, bấm vào **ThinkOS Business**.
+1. Mở **Đội AI > Công cụ**, chọn **Đang tắt**, bấm vào **ThinkOS Business**.
 2. Gạt công tắc sang bật.
-3. Menu **Hệ thống** có thêm mục **Nhân viên**. Chỉ Chủ máy và Quản lý thấy mục này.
+3. **Cài đặt** có thêm tab **Nhân viên**, ngay sau tab Chung. Chỉ Chủ máy và Quản lý thấy tab này.
 
 ## 2. Chọn bộ não công ty
 
@@ -131,7 +131,7 @@ Nhắc hẹn và vòng lặp chuyển về bạn ở trạng thái tắt, vẫn 
 
 ## 12. Tắt ThinkOS Business
 
-Ở **Năng lực > Công cụ**, gạt công tắc sang tắt. ThinkOS hỏi lại và nói rõ bao nhiêu tài khoản sẽ không đăng nhập được. Tắt thì mọi người ngoài bạn dừng. Tài khoản, quyền, chat và bộ não của họ vẫn còn: bật lại là họ đăng nhập và chat tiếp được.
+Ở **Đội AI > Công cụ**, gạt công tắc sang tắt. ThinkOS hỏi lại và nói rõ bao nhiêu tài khoản sẽ không đăng nhập được. Tắt thì mọi người ngoài bạn dừng. Tài khoản, quyền, chat và bộ não của họ vẫn còn: bật lại là họ đăng nhập và chat tiếp được.
 
 **Nhắc hẹn và vòng lặp thì khác:** cái nào tới giờ trong lúc đang tắt sẽ bị tạm dừng. Bật lại rồi, từng người phải tự mở trang Nhiệm vụ và gạt công tắc cho chúng chạy lại.
 
@@ -158,5 +158,5 @@ Ngay sau khi khởi động lại máy chủ, hộp hỏi này có thể không 
 | Nhân viên thấy "Bạn đã dùng hết hạn mức hôm nay" | Nâng hạn mức của họ, hoặc đợi tới 0 giờ |
 | Thiếu model cần cấp | Ở trang Models, mở thẻ đó và bấm vào ô model, rồi quay lại trang quyền |
 | Người ở máy khác không mở được link mời | Mở ThinkOS bằng tên miền rồi tạo link mới |
-| Nhân viên thấy "ThinkOS đang tạm dừng cho tài khoản của bạn", "Tài khoản này đang tạm dừng" hoặc "Tài khoản này hiện không chat được" | ThinkOS Business đang tắt, hoặc tài khoản của họ bị khóa. Nếu đang tắt, bật lại ở Năng lực > Công cụ. Trang đang mở của họ tự chạy tiếp sau tối đa một phút |
+| Nhân viên thấy "ThinkOS đang tạm dừng cho tài khoản của bạn", "Tài khoản này đang tạm dừng" hoặc "Tài khoản này hiện không chat được" | ThinkOS Business đang tắt, hoặc tài khoản của họ bị khóa. Nếu đang tắt, bật lại ở Đội AI > Công cụ. Trang đang mở của họ tự chạy tiếp sau tối đa một phút |
 | Trang Nhân viên báo tệp nhân viên và quyền bị hỏng | Không ai ngoài bạn vào được cho tới khi sửa xong. Khôi phục tệp `.business_people.json` từ một bản lưu nằm cạnh nó, rồi bấm **Thử lại** |

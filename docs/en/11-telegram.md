@@ -20,7 +20,7 @@ For engines and models see [Models & engines](10-models-and-engines.md); for MCP
 ## Where to find it in Javis
 
 1. Open the Javis dashboard (`http://localhost:7787` by default).
-2. In the left navigation rail, open the **Connections** group and click **Channels**.
+2. In the menu, open **Settings** and choose the **Admin channels** tab.
 3. You will see the **Telegram** card with fields for enabling the bot, the Bot token, the allowed Chat IDs, and 2 buttons: **Save & enable** / **Send test**.
 
 ## Preparation: getting a Bot token and a Chat ID
@@ -47,7 +47,7 @@ To let other people (a partner, staff...) share the bot: have each of them do th
 
 ### Step 1: Configure and enable the bot
 
-1. Open **Admin channels** (the **Connections** group) on the dashboard and pick the **Telegram** tab.
+1. Open **Settings > Admin channels** on the dashboard and pick the **Telegram** tab.
 2. In step **1. Connect the bot**, paste the token into **Bot token**. (A saved token shows "✓ saved" next to the label; leave the field empty to keep it.)
 3. In step **2. Who can use it**, paste the Chat ID into **Allowed chat IDs**. For several people, separate IDs with commas, for example `123456789, 987654321`. To skip looking up a Chat ID, leave the field empty, turn the bot on and message it once: the bot answers with a pairing code, and the Telegram tab shows a row with your name and that code. Press **Allow** and you are done.
 4. Click **Save and turn on** at the bottom of the tab.
@@ -270,7 +270,7 @@ Telegram pieces older than **30 days** are archived so the list does not flood. 
 
 Two ways:
 
-1. On the dashboard: open **Admin channels** (the **Connections** group) and read the status on the Telegram tab (described in Step 2). This is the fastest and clearest way.
+1. On the dashboard: open **Settings > Admin channels** and read the status on the Telegram tab (described in Step 2). This is the fastest and clearest way.
 2. In Telegram: type `/status`. The bot reports the provider, model, brain in use, your session, and whether it is busy or idle.
 
 The **System** group at the top of the **Settings** page also shows Telegram as "On" or "Off" at a glance, with a button jumping to the **Admin channels** page; the detailed configuration stays there.

@@ -30,7 +30,7 @@ Underneath, each connection is an MCP (Model Context Protocol) pipe joining Javi
 ## Where to find it in Javis
 
 1. Open the dashboard (port `7787` by default).
-2. In the left sidebar, open the **Connections** group and click **Apps** (the four-squares icon, subtitled "Data sources & tools").
+2. In the menu, open **Settings** and choose the **Apps** tab.
 3. The page has 3 areas:
    - **◆ Connected** - the accounts you have wired, with a "Only use Javis connections (ignore the machine's own)" checkbox.
    - **◆ Available connections** - services present on the machine, ready to take an account, with a "Find a service…" box and filter buttons: **All**, App store, Sales, Messaging, Marketing, Office, Ads, Social, Creative. The six Google services collapse into ONE **Google** card reading "6 services"; click **Pick a service** on that card to see the sub-list.
@@ -235,7 +235,7 @@ Tick this box under Connected if you want Javis to use ONLY the connections decl
 
 ## Reading the numbers
 
-Unchanged from before: ask directly in chat ("how much did we sell today, compared with yesterday?"), Javis calls the right source and answers with the formula of numbers + comparison with the previous period + cause + recommendation, and pushes 3 to 6 metrics into the metrics panel in the left column of the Javis screen. Closed periods are cached in the brain's `05 - Data Cache/`. With several shops, name the shop; without a name Javis uses the default account.
+Unchanged from before: ask directly in chat ("how much did we sell today, compared with yesterday?"), Javis calls the right source and answers with the formula of numbers + comparison with the previous period + cause + recommendation, and pushes 3 to 6 metrics into the metrics panel in the left column of the Neurons page. Closed periods are cached in the brain's `05 - Data Cache/`. With several shops, name the shop; without a name Javis uses the default account.
 
 ## Tips
 

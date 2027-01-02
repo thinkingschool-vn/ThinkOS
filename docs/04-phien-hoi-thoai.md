@@ -102,15 +102,14 @@ Vì trên Telegram gần như không ai bấm bắt đầu cuộc mới, Javis t
 
 ## Mở ở đâu trong Javis
 
-Sidebar lịch sử nằm ở trang **Trò chuyện**. Có ba đường vào, đều dẫn tới đúng chỗ đó:
+Sidebar lịch sử nằm ở trang **Trò chuyện**. Có hai đường vào, đều dẫn tới đúng chỗ đó:
 
-- **Rail điều hướng.** Mở nhóm **Trợ lý** bên trái rồi bấm **Trò chuyện**.
-- **Nút ⛶** trên khung **HỘI THOẠI** ở màn hình chính Javis.
-- **Nút 🕘 Lịch sử** ở hàng nút góc trên bên phải màn hình.
+- **Menu.** Bấm **Trò chuyện**.
+- **Nút ⛶** trên khung **HỘI THOẠI** ở trang **Tri thức > Nơ-ron**.
 
 Trang có hai cột: cột trái là **sidebar Lịch sử** gồm nút **＋ Hội thoại mới** trên cùng, ô tìm kiếm, và danh sách các cuộc trò chuyện nhóm theo thời gian (**Hôm nay / Hôm qua / 7 ngày qua / Cũ hơn**); cột phải là khung chat với tiêu đề "Trò chuyện với Javis". Cuộc đang mở được tô sáng trong danh sách để bạn biết mình đang ở đâu.
 
-Nút **🕘** trên thanh tiêu đề (chú thích khi rê chuột: "Ẩn/hiện lịch sử") thu hoặc mở cột trái. Nút **‹ Thu nhỏ** đưa về lại màn Javis. Trên màn hình hẹp (dưới 860px), sidebar tự ẩn và mở dạng ngăn kéo nổi; chọn một cuộc là ngăn kéo tự đóng.
+Nút **🕘** trên thanh tiêu đề (chú thích khi rê chuột: "Ẩn/hiện lịch sử") thu hoặc mở cột trái. Trên màn hình hẹp (dưới 860px), sidebar tự ẩn và mở dạng ngăn kéo nổi; chọn một cuộc là ngăn kéo tự đóng.
 
 ## Cách dùng (từng bước)
 
@@ -200,7 +199,7 @@ Việc nén thường chạy nền sau mỗi lượt nên bạn không thấy ch
 
 ## Đổi bộ não giữa chừng
 
-Đổi bộ não ở ô chọn trên thanh trên cùng không chỉ đổi danh sách lịch sử, mà đổi cả khung chat:
+Đổi bộ não ở ô chọn đầu menu không chỉ đổi danh sách lịch sử, mà đổi cả khung chat:
 
 - Nội dung của bộ não cũ bị dọn khỏi khung chat ngay lập tức, để bạn không nhầm là đang nói chuyện trong bộ não mới.
 - Bộ não nào bạn đã xem trong lần tải trang này thì Javis mở lại đúng cuộc bạn đang dở ở đó.
@@ -211,10 +210,10 @@ Việc nén thường chạy nền sau mỗi lượt nên bạn không thấy ch
 
 | Thao tác | Nút / phím | Vị trí |
 |---|---|---|
-| Mở trang Trò chuyện (có sidebar lịch sử) | Mục `Trò chuyện` | Rail điều hướng, nhóm Trợ lý |
-| Mở trang Trò chuyện từ màn Javis | `⛶` hoặc `🕘 Lịch sử` | Khung HỘI THOẠI / hàng nút góc trên phải |
+| Mở trang Trò chuyện (có sidebar lịch sử) | Mục `Trò chuyện` | Menu |
+| Mở trang Trò chuyện từ trang Nơ-ron | `⛶` | Khung HỘI THOẠI |
 | Ẩn/hiện sidebar | `🕘` | Thanh tiêu đề "Trò chuyện với Javis" |
-| Về lại màn Javis | `‹ Thu nhỏ` | Thanh tiêu đề |
+| Về lại đồ thị | Tab `Nơ-ron` | Menu, mục Tri thức |
 | Tìm toàn văn | Ô "Tìm trong mọi hội thoại…" | Đầu sidebar |
 | Cuộc mới | `＋ Hội thoại mới` | Đầu sidebar |
 | Mở lại cuộc | Bấm vào dòng | Danh sách (cuộc đang mở được tô sáng) |

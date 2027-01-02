@@ -21,7 +21,7 @@ Cuối cùng, Javis chỉ cho phép ghi vào đúng các thư mục `memory/`, `
 
 ## Mở ở đâu trong Javis
 
-Ở thanh điều hướng bên trái, mở nhóm **Bộ não**, rồi bấm **Tự học** (biểu tượng 🧠). Trang mở thẳng vào công tắc **Bật tự học**.
+Trên menu, mở **Tri thức**, chọn tab **Tự học**. Trang mở thẳng vào công tắc **Bật tự học**.
 
 Trang làm việc trên **brain đang chọn**. Đổi brain ở đầu màn hình rồi quay lại đây thì mọi chỉ số, commit và nhật ký đều đổi theo brain mới.
 
@@ -171,7 +171,7 @@ Mọi thứ bị chặn đều xuất hiện trong Nhật ký học ở phần *
 
 ## Trần chống tốn hạn mức
 
-Tự học chạy bằng **model việc nền** chứ không phải model chính. Bạn chọn model đó ở trang **Models** (nhóm **Kết nối**), khối "◆ Model việc nền" có ghi rõ nó phục vụ "loop · việc Kanban · nhắc hẹn · tự học · tiêu hoá nguồn". Chọn model rẻ ở đó là tự học rẻ theo.
+Tự học chạy bằng **model việc nền** chứ không phải model chính. Bạn chọn model đó ở **Cài đặt > AI**, khối "◆ Model việc nền" có ghi rõ nó phục vụ "loop · việc Kanban · nhắc hẹn · tự học · tiêu hoá nguồn". Chọn model rẻ ở đó là tự học rẻ theo.
 
 Javis **không đặt trần theo ngày** (từ 11/2026): người dùng nhiều, người dùng ít, một con số chung không hợp với ai. Thứ giữ cho tự học không tốn là nhịp ở trên (một mẻ cho mỗi cuộc trò chuyện, khi bạn nhắn lại sau một lúc nghỉ) cùng hai điều sau:
 
@@ -268,7 +268,7 @@ Mỗi mục có mốc giờ, loại (`learn` hoặc `curator`), lý do chạy (`
 
 Chưa có gì thì khối hiện "Chưa có nhật ký học.".
 
-Nhật ký này là file markdown thường, mở được ở trang **Tệp tin** (nhóm **Bộ não**) nếu bạn muốn đọc đầy đủ thay vì 10 mục cuối.
+Nhật ký này là file markdown thường, mở được ở **Tri thức > Tệp tin** nếu bạn muốn đọc đầy đủ thay vì 10 mục cuối.
 
 ## Đồng bộ brain với GitHub
 

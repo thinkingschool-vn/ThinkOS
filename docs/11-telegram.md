@@ -20,7 +20,7 @@ Xem thêm engine và model ở [Models & engine](10-models-va-engine.md), công 
 ## Mở ở đâu trong Javis
 
 1. Mở dashboard Javis (mặc định `http://localhost:7787`).
-2. Nhìn thanh điều hướng bên trái, mở nhóm **Kết nối** rồi bấm mục **Kênh**.
+2. Trên menu, mở **Cài đặt**, chọn tab **Kênh Admin**.
 3. Bạn sẽ thấy thẻ **Telegram** với các ô: bật/tắt bot, Bot token, Chat ID được phép dùng, và 2 nút **Lưu & bật** / **Gửi test**.
 
 ## Chuẩn bị: lấy Bot token và Chat ID
@@ -47,7 +47,7 @@ Muốn cho người khác (vợ/chồng, nhân viên...) dùng chung bot: nhờ 
 
 ### Bước 1: Cấu hình và bật bot
 
-1. Vào **Kênh Admin** (nhóm **Kết nối**) trên dashboard, chọn tab **Telegram**.
+1. Vào **Cài đặt > Kênh Admin** trên dashboard, chọn tab **Telegram**.
 2. Ở bước **1. Kết nối bot**, dán chuỗi token vào ô **Bot token**. (Token đã lưu thì cạnh nhãn hiện "✓ đã lưu"; để trống ô này nếu không muốn đổi.)
 3. Ở bước **2. Ai được dùng**, dán Chat ID vào ô **Chat ID được phép**. Nhiều người dùng chung thì dán nhiều ID cách nhau dấu phẩy, ví dụ `123456789, 987654321`. Không muốn tra Chat ID thì để trống ô này, bật bot, nhắn cho bot một câu: bot đưa lại mã ghép nối, còn trên tab Telegram hiện một dòng có tên bạn và mã đó, bấm **Cho phép** là xong.
 4. Bấm **Lưu và bật kênh** ở cuối tab.
@@ -270,7 +270,7 @@ Các khúc Telegram cũ hơn **30 ngày** được tự cất vào kho lưu đ�
 
 Có 2 cách:
 
-1. Trên dashboard: vào **Kênh** (nhóm **Kết nối**), đọc dòng trạng thái dưới thẻ Telegram (mô tả ở Bước 2). Đây là cách nhanh nhất và dễ đọc nhất.
+1. Trên dashboard: vào **Cài đặt > Kênh Admin**, đọc dòng trạng thái dưới thẻ Telegram (mô tả ở Bước 2). Đây là cách nhanh nhất và dễ đọc nhất.
 2. Trong Telegram: gõ `/status`. Bot trả về provider, model, brain đang dùng, phiên của bạn, và cho biết đang xử lý hay đang rảnh.
 
 Nhóm **Hệ thống** ở đầu trang **Cài đặt** cũng hiện nhanh Telegram "Đang bật" hay "Đang tắt", kèm nút tắt sang thẳng trang **Kênh Admin**; cấu hình chi tiết vẫn nằm ở **Kênh Admin**.

@@ -89,7 +89,7 @@ You can still **Edit** a system skill. When you do, the copy in the brain become
 
 ## How a Skill differs from a Plugin
 
-These two are easy to confuse because both sit in the **Capabilities** group in the navigation.
+These two are easy to confuse because both sit under **AI team** in the menu, in the **Skills** and **Plugins** tabs.
 
 | | Skill | Plugin |
 |---|---|---|
@@ -102,7 +102,7 @@ How to choose: if you need **instructions** for working with existing tools, wri
 
 ## Where to find it in Javis
 
-Open the dashboard (port 7787 by default), look at the left navigation, open the **Capabilities** group and click **Skills**. That group has 4 items: Agents, Skills, Workflows, Plugins.
+Open the dashboard (port 7787 by default), open **AI team** in the menu and choose the **Skills** tab.
 
 The top of the page has a status line such as "7 skills · 7 on": the total and how many are switched on. Skills come from the current brain's `skills/` folder.
 
