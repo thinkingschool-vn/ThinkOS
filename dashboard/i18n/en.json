@@ -6183,7 +6183,7 @@
   "teams.people_out_yes": "Take out",
   "teams.people_of_team": "A group of the team {team}, made by {name}.",
   "teams.people_gone": "The team {team} cannot be found. It may have been deleted, or it cannot be checked right now.",
-  "teams.people_gone_wait": "Only you can open the group now. If the team is still on the Staff page, there is nothing to do yet.",
+  "teams.people_gone_wait": "Only you can open the group now. If ThinkOS Business is off, turn it on first: the team may exist.",
   "teams.people_detach_p": "Taken off the team, everybody still listed who can open the group's brain gets back in, also people who left the team.",
   "teams.people_detach": "Take off the team",
   "teams.people_detach_h": "Take the group off the team {team}?",

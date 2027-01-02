@@ -199,6 +199,8 @@ def signed_in(name, pw):
 
 
 owner = signed_in("admin", OWNER_PW)
+one = owner.get(f"/teams/{TID}", params={"brain": B}, headers=LOCAL).json()
+check("owner: with accounts a team opened says so, and its page asks who is in it", one.get("staff") is True, one.keys())
 clients = {uid: signed_in(uid, f"matkhau-{uid}-1") for uid in ("lan", "mai", "minh", "khoa")}
 
 r = owner.post(f"/teams/{TID}/people", params={"brain": B}, headers=LOCAL, json={"user_id": "lan"})

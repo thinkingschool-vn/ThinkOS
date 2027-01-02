@@ -28,3 +28,4 @@
 /* The state of an answer stands under the question: on the left under somebody else's. */
 .tm-replies.tp-replies { align-items: flex-start; padding-left: 36px; }
 .tm-info-members li.tp-ask .tp-box li { display: list-item; font-size: inherit; }
+.tp-id { color: var(--text2); font-size: 14px; }

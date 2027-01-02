@@ -1700,7 +1700,7 @@
       // @all: one chip for the whole team; its x takes "@all" out of the text.
       return '<span class="tm-calls-label">' + esc(tw("teams.calls")) + '</span><span class="tm-call">' +
         '<span class="tm-sug-all" aria-hidden="true">' + ic("users") + '</span><span class="tm-call-name">@' + ALL_TOKEN +
-        " (" + keys.length + ')</span><button type="button" class="tm-call-x" data-unmention="*all" aria-label="' +
+        " (" + splitCalls(keys).agents.length + ')</span><button type="button" class="tm-call-x" data-unmention="*all" aria-label="' +
         esc(tw("teams.uncall", { name: "@" + ALL_TOKEN })) + '">' + ic("x") + "</button></span>";
     }
     return '<span class="tm-calls-label">' + esc(tw("teams.calls")) + "</span>" + keys.map(function (k) {

@@ -288,6 +288,46 @@ check("many to choose from: a field to find them, accents or not", async () => {
   assert.ok(!p.$("[data-tp-nomatch]").hidden);
 });
 
+const LAN1 = { user_id: "lan", name: "Hà Lan" }, LAN2 = { user_id: "lan-2", name: " hà  LAN ".normalize("NFD") }, HA_LAN = { user_id: "halan", name: "Ha Lan" };
+check("two of one name, in the group or to be added: each with its id, everywhere the owner chooses", async () => {
+  const p = await open({ data: data({ people: [LAN1, AN], candidates: [LAN2, HA_LAN, BINH] }) });
+  const row = (uid) => p.$('[data-tp="out"][data-uid="' + uid + '"]').closest("li");
+  assert.ok(row("lan").querySelector(".tp-id").textContent === "lan" && !row("an").querySelector(".tp-id"), p.text());
+  assert.equal(p.$('[data-tp="out"][data-uid="lan"]').getAttribute("aria-label"), t("teams.people_out_of", { name: "Hà Lan (lan)" }));
+  assert.equal(p.$('[data-tp="out"][data-uid="an"]').getAttribute("aria-label"), t("teams.people_out_of", { name: "An" }));
+  await p.tap('[data-tp="out"][data-uid="lan"]');
+  assert.ok(p.$(".tp-box").textContent.includes(t("teams.people_out_h", { name: "Hà Lan (lan)" })), p.text());
+  await p.tap('[data-tp="no"]'); await p.tap('[data-tp="add"]');
+  const ids = p.$$('[data-tp="pick"]').map((e) => (e.querySelector(".tp-id") || { textContent: "" }).textContent);
+  assert.deepEqual(ids, ["lan-2", "", ""], "another accent is another name");
+  await p.tap('[data-tp="pick"][data-uid="lan-2"]');
+  const title = p.$(".tp-box strong").textContent;
+  assert.equal(title, t("teams.people_add_h", { name: LAN2.name + " (lan-2)" }));
+  assert.equal(p.$(".tp-box").getAttribute("aria-label"), title);
+  p.sv.data = data({ people: [LAN1, LAN2, AN], candidates: [] });
+  await p.tap('[data-tp="yes"]');
+  assert.ok(p.text().includes(t("teams.people_added", { name: LAN2.name + " (lan-2)" })), p.text());
+});
+check("an id looked for finds its person; a hostile id is text", async () => {
+  const evil = '"><b id="q">x</b>', many = Array.from({ length: 9 }, (x, i) => ({ user_id: "u" + i, name: "Người " + i }));
+  const p = await open({ data: data({ people: [LAN1, { user_id: evil, name: "Hà Lan" }], candidates: many.concat(LAN2) }) });
+  assert.ok(!p.$("#q") && p.text().includes(evil));
+  await p.tap(p.$$('[data-tp="out"]')[1]);
+  assert.ok(!p.$("#q") && p.$(".tp-box strong").textContent.includes(evil));
+  await p.tap('[data-tp="no"]'); await p.tap('[data-tp="add"]');
+  const shown = () => p.$$('[data-tp="pick"]').filter((e) => !e.hidden).map((e) => e.getAttribute("data-uid"));
+  p.$('[data-tp="find"]').type("lan-2");
+  assert.deepEqual(shown(), ["lan-2"]);
+  await p.tap('[data-tab="info"]');
+  assert.deepEqual(shown(), ["lan-2"], "drawn anew");
+});
+check("names are counted once per draw", () => {
+  let n = 0;
+  const people = Array.from({ length: 200 }, (x, i) => ({ user_id: "u" + i, get name() { n++; return "Người " + i; } }));
+  P.blockHtml(TEAM, data({ people, candidates: [] }), t);
+  assert.ok(n < 2000, n + " reads");
+});
+
 // ---- @ and sending ----
 check("@ offers people too; a person picked is called as a person, not as an assistant", async () => {
   const p = await open({ data: data({ people: [AN, HA] }) });
@@ -318,6 +358,8 @@ check("@all calls the assistants only; more than three are refused before sendin
 });
 check("@all sends no person", async () => {
   const p = await open({ data: data({ people: [AN] }) });
+  p.type("@all @An hi");
+  assert.ok(p.$(".tm-calls").textContent.includes("@all (2)"), p.$(".tm-calls").textContent);
   p.type("@all hi");
   await p.tap(".tm-send");
   const body = p.sent()[0].body;

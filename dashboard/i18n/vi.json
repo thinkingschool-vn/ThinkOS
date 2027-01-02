@@ -6183,7 +6183,7 @@
   "teams.people_out_yes": "Bớt khỏi nhóm",
   "teams.people_of_team": "Nhóm của team {team}, do {name} lập.",
   "teams.people_gone": "Không tìm thấy team {team}. Team có thể đã bị xóa, hoặc lúc này chưa kiểm tra được.",
-  "teams.people_gone_wait": "Hiện chỉ bạn vào được nhóm. Nếu team vẫn còn ở trang Nhân viên thì chưa cần làm gì.",
+  "teams.people_gone_wait": "Hiện chỉ bạn vào được nhóm. ThinkOS Business đang tắt thì bật lại trước: team có thể vẫn còn.",
   "teams.people_detach_p": "Gỡ khỏi team thì ai còn trong danh sách và mở được bộ não của nhóm đều vào lại được, kể cả người đã rời team.",
   "teams.people_detach": "Gỡ khỏi team",
   "teams.people_detach_h": "Gỡ nhóm khỏi team {team}?",

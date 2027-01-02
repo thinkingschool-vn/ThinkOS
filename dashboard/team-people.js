@@ -28,6 +28,25 @@
   }
   function ic(name) { return root && root.ic ? root.ic(name) : ""; }
   function fold(s) { return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\u0111/g, "d").replace(/\u0110/g, "D").toLowerCase().trim(); }
+  // Two people of one name are told apart by their id. Equal is what looks equal: spaces, capitals and how an accent is
+  // stored make no difference. Counted once per draw, over who is in the group and who can be added.
+  var twins = {};
+  function looks(name) { return String(name || "").normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase(); }
+  function countNames(data) {
+    var seen = new Map(), ids = {};
+    inside(data).concat(data.candidates || []).forEach(function (p) {
+      if (ids["u" + p.user_id]) return;
+      ids["u" + p.user_id] = true;
+      var n = looks(p.name);
+      seen.set(n, (seen.get(n) || []).concat(p.user_id));
+    });
+    twins = {};
+    seen.forEach(function (who) { if (who.length > 1) who.forEach(function (id) { twins["u" + id] = true; }); });
+  }
+  function idOf(p) { return twins["u" + p.user_id] ? p.user_id : ""; }
+  function label(p) { return p.name + (idOf(p) ? " (" + idOf(p) + ")" : ""); }
+  function nameHtml(p) { return "<span>" + esc(p.name) + (idOf(p) ? ' <small class="tp-id">' + esc(idOf(p)) + "</small>" : "") + "</span>"; }
+
   function inside(x) { return (x && x.people) || []; }
   function find(list, uid) { return (list || []).filter(function (p) { return p.user_id === uid; })[0] || null; }
 
@@ -126,10 +145,9 @@
     }
     var hits = 0;
     h += '<div class="tp-picks">' + list.map(function (p) {
-      var hit = fold(p.name).indexOf(fold(ui.find)) >= 0;
+      var hit = fold(p.name + " " + idOf(p)).indexOf(fold(ui.find)) >= 0;
       if (hit) hits++;
-      return '<button type="button" class="tp-pick" data-tp="pick" data-uid="' + esc(p.user_id) + '"' + (hit ? "" : " hidden") + ">" + face(p.name) +
-        "<span>" + esc(p.name) + "</span></button>";
+      return '<button type="button" class="tp-pick" data-tp="pick" data-uid="' + esc(p.user_id) + '"' + (hit ? "" : " hidden") + ">" + face(p.name) + nameHtml(p) + "</button>";
     }).join("") + "</div>" + '<p class="tm-sub" data-tp-nomatch' + (hits ? " hidden" : "") + ">" + esc(t("teams.people_no_match")) + "</p>";
     return h + '<div class="tp-acts">' + button("no", t("teams.people_close")) + "</div></div>";
   }
@@ -162,7 +180,11 @@
   }
 
   function innerHtml(team, data, t) {
+    countNames(data);
     keepStep(team, data);
+    // A second one of that name may have come since they were picked. Gone from both lists: the name as it was.
+    var picked = ui.uid && (find(inside(data), ui.uid) || find(data.candidates, ui.uid));
+    if (picked) ui.name = label(picked);
     var people = inside(data), of = data.business_team, open = team.status !== "archived";
     var h = '<div class="tm-info-sechead"><h4>' + esc(t("teams.people_h", { n: people.length })) + "</h4>" +
       (open ? button("add", t("teams.people_add"), { icon: ic("plus") + " " }) : "") + "</div>";
@@ -174,8 +196,8 @@
     if (ui.step === "detach" || ui.step === "archive" || ui.step === "pick" || ui.step === "add") h += stepHtml(team, data, t);
     h += people.length ? '<ul class="tm-info-members tp-list">' + people.map(function (p) {
       var asked = ui.step === "out" && ui.uid === p.user_id;
-      return "<li>" + face(p.name) + "<span>" + esc(p.name) + "</span>" +
-        (asked ? "" : button("out", t("teams.people_out"), { uid: p.user_id, cls: " tp-out", label: t("teams.people_out_of", { name: p.name }) })) + "</li>" +
+      return "<li>" + face(p.name) + nameHtml(p) +
+        (asked ? "" : button("out", t("teams.people_out"), { uid: p.user_id, cls: " tp-out", label: t("teams.people_out_of", { name: label(p) }) })) + "</li>" +
         (asked ? '<li class="tp-ask">' + stepHtml(team, data, t) + "</li>" : "");
     }).join("") + "</ul>" : ui.step ? "" : '<p class="tm-sub">' + esc(t("teams.people_nobody")) + "</p>";
     return h + '<p class="tm-sub tp-said" role="status">' + esc(ui.said) + "</p>";
