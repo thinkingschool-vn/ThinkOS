@@ -1666,6 +1666,10 @@ def _make_call(tool: dict, ctx: PluginContext, mode: str):
         # provider grants background work: what they create records the account and every run is stamped with it
         # (account_background.py); the plugin asks per call what the account may create.
         # A look-alike name from another plugin stays refused.
+        # In a group chat with people no plugin tool runs, whoever asks (group_turn.py).
+        import group_turn
+        if group_turn.current():
+            return group_turn.REFUSAL
         import identity
         import account_inbox
         import account_background

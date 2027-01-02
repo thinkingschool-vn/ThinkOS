@@ -288,6 +288,19 @@ class Store:
             self._db.commit()
             return dict(r) if cur.rowcount == 1 else None
 
+    def queue_return(self, qid: int) -> None:
+        """Put a taken job that could not start back at its place. It keeps `started_at`, which is how `queue_refused`
+        tells it from a job that only waits for its turn."""
+        with self._lock:
+            self._db.execute("UPDATE queue SET state='waiting' WHERE id=? AND state='started'", (int(qid),))
+            self._db.commit()
+
+    def queue_refused(self) -> List[str]:
+        """The chats whose next job was due and came back (`queue_return`)."""
+        with self._lock:
+            rows = self._db.execute("SELECT DISTINCT sid FROM queue WHERE state='waiting' AND started_at>0").fetchall()
+        return [str(r["sid"]) for r in rows]
+
     def queue_cancel(self, sid: str, qid: int) -> bool:
         with self._lock:
             cur = self._db.execute("UPDATE queue SET state='cancelled' WHERE sid=? AND id=? AND state='waiting'",
