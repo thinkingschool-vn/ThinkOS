@@ -177,6 +177,17 @@ def test_a_refused_run_lights_it_and_a_good_run_puts_it_out(monkeypatch):
     assert light()["ok"] is True
 
 
+def test_a_light_that_cannot_be_worked_out_never_fails_the_turn(monkeypatch):
+    def broken(*_a, **_k):
+        raise RuntimeError("account store")
+    told = []
+    monkeypatch.setattr(main.inbox, "add", lambda *_a, **_k: told.append(1))
+    monkeypatch.setattr(plan_accounts, "is_owners", broken)
+    main._note_signin_lost(GROK, text="Grok CLI is not signed in.")
+    assert main._SIGNED_OUT.get(GROK) and told == [1]      # the card rests and the owner is told all the same
+    assert turn(monkeypatch, {"_raw": "hello"})[-1] == {"type": "final", "content": "hello"}
+
+
 def test_a_failed_run_does_not_put_it_out(monkeypatch):
     signed_in(True)
     main._note_signin_lost(GROK, text="Grok CLI is not signed in.")

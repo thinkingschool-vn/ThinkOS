@@ -5204,9 +5204,12 @@ def _note_signin_lost(provider: str, account: str = None, now: float = None, tex
         print(f"[routing] {prov} lost its sign-in: turns use the next card for {int(signin_loss.RETRY_S)} s",
               file=sys.stderr)
     if prov == "grok-cli":      # Claude's engine says it itself
-        aid = account or _PLAN_ACCOUNT_LAST.get(prov, plan_accounts.MAIN)
-        if plan_accounts.is_owners(prov, aid) and not plan_accounts.owner_has_other(prov, aid):
-            connect_health.engine_refused(prov)
+        try:
+            aid = account or _PLAN_ACCOUNT_LAST.get(prov, plan_accounts.MAIN)
+            if plan_accounts.is_owners(prov, aid) and not plan_accounts.owner_has_other(prov, aid):
+                connect_health.engine_refused(prov)
+        except Exception as e:  # noqa: BLE001 - a missed light never fails the turn
+            print(f"[routing] sign-in light {prov}: {type(e).__name__}: {e}", file=sys.stderr)
     if now - float(_SIGNED_OUT_TOLD.get(prov, 0) or 0) < SIGNED_OUT_NOTICE_EVERY_S:
         return
     _SIGNED_OUT_TOLD[prov] = now

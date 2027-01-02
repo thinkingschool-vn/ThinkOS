@@ -1669,11 +1669,14 @@ class GrokCLI:
 
         if text:
             if not da_loi and not signin_loss.is_signin_answer(text):
-                # Not at the top: they pull in the connection stores and the settings.
-                import connect_health
-                import plan_accounts
-                if plan_accounts.is_owners("grok-cli", getattr(self, "account_id", "")):
-                    connect_health.engine_run_ok("grok-cli")
+                try:
+                    # Not at the top: they pull in the connection stores and the settings.
+                    import connect_health
+                    import plan_accounts
+                    if plan_accounts.is_owners("grok-cli", getattr(self, "account_id", "")):
+                        connect_health.engine_run_ok("grok-cli")
+                except Exception as e:  # noqa: BLE001 - a missed light never loses the answer
+                    print(f"[grok] sign-in light: {type(e).__name__}: {e}", file=sys.stderr)
             yield {"type": "final", "content": text}
         elif not da_loi:
             yield {"type": "error", "content": self._loi_trong(chan)}

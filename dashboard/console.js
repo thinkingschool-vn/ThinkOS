@@ -4505,15 +4505,9 @@
     const st = document.createElement("style"); st.id = "cp-css"; st.textContent = css; document.head.appendChild(st);
   }
 
-  // DỜI một node đang cuộn thì trình duyệt ĐẶT LẠI scrollTop về 0. Đây là lý do chủ repo báo
-  // (2026-08-12) "mở hội thoại cũ thì luôn bắt đầu từ câu hỏi đầu tiên": bấm một phiên ở cột
-  // Lịch sử → app.js nạp tin rồi cuộn xuống đáy → NGAY SAU ĐÓ trang Trò chuyện mượn #chatArea,
-  // và cú dời node xoá sạch vị trí vừa đặt. Không lỗi nào hiện ra, chỉ là mỗi lần mở đều rơi
-  // về đầu một hội thoại có khi dài hàng trăm tin.
-  //
-  // Nhớ theo PIXEL là sai: cột chat ở màn chính hẹp hơn khung ở trang Trò chuyện, nên cùng nội
-  // dung mà xuống dòng khác đi và scrollHeight đổi hẳn. Phải neo vào MỘT TIN NHẮN cụ thể rồi
-  // đặt lại đúng tin đó về đúng chỗ cũ trên màn hình.
+  // Moving a scrolled node sets its scrollTop back to 0, so an old chat opened at its first question once the Chat page
+  // borrowed #chatArea. A pixel position is no use: the two columns differ in width, so the text wraps differently. The
+  // place is kept as ONE MESSAGE, put back where it stood on the screen.
   function _neoCuon() {
     const ca = document.getElementById("chatArea");
     if (!ca) return null;
@@ -4556,14 +4550,9 @@
   // Mượn node y như cách trang này mượn #chatArea: cùng một cây (tìm, tạo file, tạo thư mục, tô sáng file đang mở),
   // chỉ đổi chỗ đứng. Dựng cây thứ hai thì hai bản trôi lệch nhau.
   // ===== Trình sửa file đứng TRÊN khung chat khi mở file từ tab Thư mục =====
-  // Ở màn chính, trình sửa là lớp nổi đè lên visual não - chỗ đó rỗng nên đè là hợp lý. Ở
-  // trang Trò chuyện, desktop XẾP CHỒNG: trình sửa trên, khung chat rút gọn ở dưới - chủ
-  // repo đổi ý 27/08 (trước đó muốn ẩn hẳn): vừa sửa file vừa nhắn Javis về file đó.
-  // Màn hẹp vẫn ẩn hẳn khung chat vì không đủ chỗ. Xem khối CSS .chatpage-main.edit-on.
-  // Vẫn MƯỢN chính #noteEditor chứ không dựng trình sửa thứ hai - cùng lý do với cây Vault.
-  // `into` = khung sẽ mượn trình sửa. Bỏ trống = khung của trang Trò chuyện (#chatPageEdit).
-  // Từ 0.33.4 trang Tệp tin cũng mượn chính node này (#fmEdit) thay vì bật popup riêng - một
-  // trình sửa duy nhất cho cả app, không có bản nghèo hơn ở góc nào nữa.
+  // On the graph page the editor floats over the graph. On the Chat page of a computer it stands above a shorter chat, to
+  // edit a file and talk about it at once; a narrow screen hides the chat (CSS .chatpage-main.edit-on). Every page borrows
+  // the one #noteEditor: `into` is the frame that takes it, by default the Chat page's (#chatPageEdit); Files: #fmEdit.
   let _neSlot = null;
   // ============================================================
   // Cột trái của .chatpage: MỘT bản luật cho mọi trang dùng khung này

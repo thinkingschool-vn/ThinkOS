@@ -5088,16 +5088,11 @@ function clearAttachments() {
   renderChips();
 }
 
-// Tải file lên khung chat. Chủ repo báo 2026-09-24: "thi thoảng gửi ảnh hoặc file lên nó cứ
-// bị quay mãi", không biết do máy chủ hay do mạng nhà mình. Bản cũ dùng một `fetch` trơn: chip
-// chỉ ghi "đang tải..." không có số nào, kết nối chết giữa đường (Wi-Fi chuyển sóng, proxy giữ
-// kết nối cũ đã đứt) thì cứ quay đủ 3 phút mới chịu báo lỗi, và báo xong thì phải gỡ ra đính lại.
-// Nay:
-//   1. Chip hiện PHẦN TRĂM đã gửi, và tách hẳn hai khúc: "đang gửi 45%" (việc của mạng) với
-//      "máy chủ đang lưu" (việc của máy chủ). Nhìn là biết kẹt ở đâu.
-//   2. Canh KẸT thay cho trần cứng 3 phút: file to trên mạng chậm vẫn đi hết miễn còn nhích;
-//      còn đứng im JavisUpload.STALL_MS không nhích byte nào thì cắt và TỰ THỬ LẠI (tối đa TAI_THU_LAI lần).
-//   3. Hỏng hẳn thì chip có nút tải lại, bấm là gửi lại đúng file đó, không phải chọn lại.
+// Uploading a file to the chat:
+//   1. the chip shows the percent sent, then "the server is saving": which of the two is slow is plain to see;
+//   2. no fixed time limit: a slow line goes on as long as it moves. No byte for JavisUpload.STALL_MS: cut and tried
+//      again by itself (at most TAI_THU_LAI times);
+//   3. after that the chip has a button that sends the same file again.
 // The XHR with progress and the stall watch live in chat-upload.js (JavisUpload.send, shared with the Team chat); errors
 // carry `kind`: "stall" (network stopped mid way), "server" (sent but no answer), "net" (dropped), "client" (browser).
 const TAI_THU_LAI = window.JavisUpload.RETRIES;   // automatic retries after a stall or a dropped connection
