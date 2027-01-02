@@ -29,6 +29,7 @@ The classes:
           that is not the owner the provider is asked about that exact path, never covered by a blanket grant.
 - public  no sign-in needed. Must agree with the paths the auth guard lets through.
 """
+import contextlib
 import decimal
 import json
 import math
@@ -235,6 +236,24 @@ def set_loader(fn: Optional[Callable[[], None]]) -> None:
     _loader = fn
 
 
+@contextlib.contextmanager
+def one_batch():
+    """Many questions asked at once, as one per person of a group: the plugins are looked at only once, before the first.
+    That look is most of what a question costs. The file of the accounts is read once as well (accounts.one_batch). Every
+    question is still asked, and the next batch looks again. For code that runs straight through on one thread: never hold
+    it over an await."""
+    if getattr(_loading, "batch", False):
+        yield
+        return
+    import accounts
+    _loading.batch, _loading.looked = True, False
+    try:
+        with accounts.one_batch():
+            yield
+    finally:
+        _loading.batch = _loading.looked = False
+
+
 def _current_provider() -> Optional[Callable[[dict], bool]]:
     """The provider, after making sure the plugins that could install one have been loaded (see _current_slot)."""
     return _current_slot()[0]
@@ -249,10 +268,11 @@ def _current_slot() -> tuple:
     plugin is no longer loaded (turned off, removed, refused). A load already running on this thread (a plugin's
     `register` asking a question) is not started again; the slot is read as it is."""
     fn = _loader
-    if fn is not None and not getattr(_loading, "busy", False):
+    if fn is not None and not getattr(_loading, "busy", False) and not getattr(_loading, "looked", False):
         _loading.busy = True
         try:
             fn()
+            _loading.looked = getattr(_loading, "batch", False)
         except Exception as e:  # noqa: BLE001 - a failed load leaves the slot as it is
             _in_doubt()
             print(f"[access] loading plugins failed: {type(e).__name__}: {e}", file=sys.stderr)

@@ -30,12 +30,15 @@ Rules this module holds:
   (main._auth_guard); `change_own_password` clears it. An invite link (invites.py) is the other way in: the account has
   no password until the person sets one through the link, and nobody else ever sees it.
 """
+import contextlib
+import functools
 import json
 import os
 import secrets
 import sys
 import threading
 import time
+from typing import Optional
 
 import config as cfgmod
 import identity
@@ -107,15 +110,25 @@ def _load() -> tuple:
     if not _adopt_first_name():
         return {}, False
     try:
-        data = json.loads(path().read_text(encoding="utf-8"))
+        records = _records_in(path().read_text(encoding="utf-8"))
     except FileNotFoundError:
         return {}, True
     except (OSError, ValueError) as e:
         print(f"[accounts] cannot read {path().name}: {e}", file=sys.stderr)
         return {}, False
-    if not isinstance(data, dict) or not isinstance(data.get("accounts"), list):
+    if records is None:
         print(f"[accounts] {path().name} is not an account store", file=sys.stderr)
         return {}, False
+    return {user_id: dict(rec) for user_id, rec in records.items()}, True
+
+
+@functools.lru_cache(maxsize=1)
+def _records_in(text: str) -> Optional[dict]:
+    """The accounts in the text of the store, None when it is not one. The file is read at every question, and this is
+    worked out again only when its text is another one: a group asks about each of its people."""
+    data = json.loads(text)
+    if not isinstance(data, dict) or not isinstance(data.get("accounts"), list):
+        return None
     out = {}
     for rec in data["accounts"]:
         if not isinstance(rec, dict):
@@ -140,7 +153,7 @@ def _load() -> tuple:
             # exactly true reads as not set.
             "must_change_password": rec.get("must_change_password") is True and bool(rec.get("password_hash")),
         }
-    return out, True
+    return out
 
 
 def _avatar_name(value) -> str:
@@ -151,12 +164,39 @@ def _avatar_name(value) -> str:
 _STORE = kept.Value(lambda: _load(), key=lambda: str(path()), name=".accounts.json")
 
 
+_batch = threading.local()
+_writes = [0]
+
+
+@contextlib.contextmanager
+def one_batch():
+    """For access.one_batch: this thread reads the file once for many questions. A change made by this server counts at the
+    next question all the same (`forget`)."""
+    if getattr(_batch, "on", False):
+        yield
+        return
+    _batch.on, _batch.seen = True, None
+    try:
+        yield
+    finally:
+        _batch.on, _batch.seen = False, None
+
+
+def _now() -> tuple:
+    if not getattr(_batch, "on", False):
+        return _STORE.get() or ({}, True)
+    writes = _writes[0]             # before the read: a write during it makes the next question read again
+    if _batch.seen is None or _batch.seen[0] != writes:
+        _batch.seen = (writes, _STORE.get() or ({}, True))
+    return _batch.seen[1]
+
+
 def _all() -> dict:
-    return (_STORE.get() or ({}, True))[0]
+    return _now()[0]
 
 
 def _readable() -> bool:
-    return bool((_STORE.get() or ({}, True))[1])
+    return bool(_now()[1])
 
 
 def _read_to_change() -> dict:
@@ -170,6 +210,7 @@ def _read_to_change() -> dict:
 
 def forget() -> None:
     """Read the file again on the next call (after a write, and for tests that swap the state folder)."""
+    _writes[0] += 1
     _STORE.drop()
 
 

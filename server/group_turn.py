@@ -100,7 +100,8 @@ def present(team_id: str) -> Optional[list]:
     if not team_id or _present is None:
         return None
     try:
-        people = _present(team_id)
+        with access.one_batch():
+            people = _present(team_id)
     except Exception as e:  # noqa: BLE001 - in doubt, nobody knows
         print(f"[group turn] cannot tell who is present: {type(e).__name__}", file=sys.stderr)
         return None
@@ -124,8 +125,9 @@ def shared(team_id: str, conn: dict) -> bool:
 
 def shared_ids(team_id: str, conns) -> tuple:
     """The ids of those of `conns` that are `shared`, sorted. Asks once who is present."""
-    people = present(team_id)
-    return tuple(sorted(str(c["id"]) for c in conns if _held_by_all(people, c)))
+    with access.one_batch():
+        people = present(team_id)
+        return tuple(sorted(str(c["id"]) for c in conns if _held_by_all(people, c)))
 
 
 # ---- which tools ----
@@ -187,8 +189,9 @@ def call_open(team_id: str, connector: Optional[dict], conn: dict, tool: str, sc
     if (not tool_open(connector, conn, tool, schema) or not set(args or {}) <= set(schema["properties"])
             or _takes_address(args, False, str(conn.get("connector_id") or ""))):
         return False
-    people, asker = present(team_id), identity.turn_user(turn_context.current())
-    return people is not None and (asker == identity.OWNER_ID or asker in people) and _held_by_all(people, conn)
+    with access.one_batch():
+        people, asker = present(team_id), identity.turn_user(turn_context.current())
+        return people is not None and (asker == identity.OWNER_ID or asker in people) and _held_by_all(people, conn)
 
 
 # ---- what an answer used ----
