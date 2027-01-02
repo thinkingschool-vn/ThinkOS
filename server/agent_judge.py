@@ -69,7 +69,7 @@ RELEASED_STALE_S = 120.0
 SILENCE_CODES = ("no_signal", "code_only", "policy_error", "timeout", "bad_json", "engine_unavailable", "judge_busy",
                  "judge_cap", "server_ceiling", "below_threshold", "not_selected", "k_zero", "batch_full",
                  "rejudge_limit", "wait_expired", "depth_limit", "loop", "self", "waiting_quota", "no_sender",
-                 "turn_blocked", "model_silent", "wait_cancelled", "react_only")
+                 "turn_blocked", "model_silent", "wait_cancelled", "react_only", "people_in_team")
 
 
 class EngineUnavailable(RuntimeError):
@@ -526,6 +526,8 @@ class Judge:
     - `history(context_ref)`: tin gần đây CHỈ của ngữ cảnh đó, [{who, text}].
     - `agent_meta(agent_key)`: {name, role_text} cho chat riêng.
     - `try_spend(agent_key, purpose)`: trần `agent_daily_calls` (phần L).
+    - `quiet(context_ref)`: nothing is judged there now (a team with people in it). The team runner sets it when the
+      host gave none.
     """
 
     def __init__(self, *, store: Any, ledger: Optional[Callable[[], Any]] = None, wake: Optional[Callable[[], Any]] = None,
@@ -535,6 +537,7 @@ class Judge:
                  history: Optional[Callable[[str], list]] = None, agent_meta: Optional[Callable[[str], dict]] = None,
                  try_spend: Optional[Callable[[str, str], tuple]] = None,
                  policy_change: Optional[Callable[[str, str, dict], Any]] = None,
+                 quiet: Optional[Callable[[str], bool]] = None,
                  clock: Callable[[], float] = time.time, timeout_s: float = JUDGE_TIMEOUT_S,
                  concurrency: int = JUDGE_CONCURRENCY):
         if isinstance(store, JudgeStore):
@@ -552,6 +555,7 @@ class Judge:
         self.agent_meta = agent_meta or (lambda key: {})
         self.try_spend = try_spend or _default_try_spend
         self.policy_change = policy_change or _default_policy_change
+        self.quiet = quiet
         self.clock = clock
         self.timeout_s = float(timeout_s)
         self.concurrency = int(concurrency)
@@ -740,9 +744,19 @@ class Judge:
         if prep and not prep.get("done") and prep.get("cid") is not None and prep.get("ledger") is not None:
             prep["ledger"].refund(prep["cid"])
 
-    async def _ask(self, prompt: str, ask: AskFn, marker: LoopMarker, on_cancel: Callable[[], Awaitable[Any]]) -> tuple:
+    def _is_quiet(self, context_ref: str) -> bool:
+        if self.quiet is None or not str(context_ref).startswith("team:"):
+            return False
+        try:
+            return bool(self.quiet(str(context_ref)))
+        except Exception as ex:  # noqa: BLE001 - in doubt, nothing is judged
+            log.warning("judge quiet check failed: %s: %s", type(ex).__name__, ex)
+            return True
+
+    async def _ask(self, prompt: str, ask: AskFn, marker: LoopMarker, on_cancel: Callable[[], Awaitable[Any]],
+                   context_ref: str = "") -> tuple:
         """Phần chờ model: chỗ trong tối đa `concurrency` lô, hạn `timeout_s`. Trả (kết cục, raw). Kết cục: ok,
-        judge_busy, engine_unavailable, timeout, policy_error. Bị huỷ: nhả chỗ, chạy `on_cancel()` (ghi sổ ở luồng phụ)
+        judge_busy, engine_unavailable, timeout, policy_error, people_in_team (`quiet`, asked right before the model). Bị huỷ: nhả chỗ, chạy `on_cancel()` (ghi sổ ở luồng phụ)
         rồi ném lại."""
         sem = _slots(self.concurrency)
         try:
@@ -754,6 +768,8 @@ class Judge:
             raise
         held = True
         try:
+            if self.quiet is not None and await run_io(self._is_quiet, context_ref):
+                return "people_in_team", None
             raw = await asyncio.wait_for(ask(prompt, "agent_judge", marker), timeout=self.timeout_s)
         except EngineUnavailable:
             return "engine_unavailable", None
@@ -773,7 +789,7 @@ class Judge:
         return "ok", raw
 
     async def _run_engine(self, prompt: str, cid: Optional[int], ask: Optional[AskFn], ledger: Any = None,
-                          label: Optional[tuple] = None) -> tuple:
+                          label: Optional[tuple] = None, context_ref: str = "") -> tuple:
         """Gọi model với tối đa `concurrency` lô đồng thời và hạn `timeout_s`. Trả (raw | None, mã lỗi). Mọi ghi sổ lượt
         (hoàn, mốc engine, chốt) chạy ở luồng phụ; `ledger`/`label` do bước chuẩn bị (luồng phụ) đưa sang."""
         if ledger is None and cid is not None:
@@ -795,13 +811,13 @@ class Judge:
                 await run_io_quiet(ledger.settle if marker.marked else ledger.refund,
                                    *((cid, "interrupted") if marker.marked else (cid,)))
 
-        outcome, raw = await self._ask(prompt, ask, marker, on_cancel)
+        outcome, raw = await self._ask(prompt, ask, marker, on_cancel, context_ref)
         await marker.wait()
         if outcome == "policy_error" and not marker.marked:
             # Lỗi ném TRƯỚC `started()` (engine sai chữ ký, dựng engine hỏng): model chưa được gọi, nên lượt được hoàn như
             # engine chưa sẵn sàng (review T3 J P1), không tính vào trần nào.
             outcome = "engine_unavailable"
-        if outcome in ("judge_busy", "engine_unavailable"):
+        if outcome in ("judge_busy", "engine_unavailable", "people_in_team"):
             if has and not marker.marked:
                 await run_io(ledger.refund, cid)
             return None, outcome
@@ -832,7 +848,7 @@ class Judge:
         if prep.get("done"):
             return prep["out"]
         raw, err = await self._run_engine(prep["prompt"], prep["cid"], ctx.get("ask") or self.ask,
-                                          ledger=prep["ledger"], label=prep["label"])
+                                          ledger=prep["ledger"], label=prep["label"], context_ref=prep["cref"])
         return await run_io(self._team_finish, prep, raw, err)
 
     def _team_record(self, prep: dict, m: dict, verdict: str, *, code: str = "", score=None, thr=None,
@@ -1090,7 +1106,7 @@ class Judge:
         if prep.get("done"):
             return prep["out"]
         raw, err = await self._run_engine(prep["prompt"], prep["cid"], engine or self.ask, ledger=prep["ledger"],
-                                          label=prep["label"])
+                                          label=prep["label"], context_ref=context_ref)
         return await run_io(self._proactive_finish, prep, raw, err)
 
     def _proactive_record(self, prep: dict, verdict: str, *, code: str = "", score=None, thr=None, reason: str = "",
@@ -1118,6 +1134,9 @@ class Judge:
                 "label": None}
         thr, eag, _off = self._threshold(st, agent_key, context_ref, now)
         prep["thr"] = thr
+        if self._is_quiet(context_ref):
+            prep.update(done=True, out=self._proactive_record(prep, "silent", code="people_in_team", thr=thr))
+            return prep
         if is_dm and not rejudge_of:
             # Tin mới của lượt xem xét reaction (phần L) tiêu hạn mức ở mức ưu tiên reaction_review (dùng 2 lượt giữ
             # riêng), không ở mức chủ động: lượt xem xét đã chạy thì tin của nó không mất vì hết chỗ (review T3 L P2-1).

@@ -43,8 +43,8 @@ import team_approval
 import team_gate
 import turn_context
 from sessions import GROUP_ANSWER, PERSON_MADE, QUOTES_PERSON, owner_words
-from team_store import (CAP_MAX, DEFAULT_CAPS, FIXED_CAPS, OWNER_CAPS, REACTION_EMOJI, STEP_OPEN, UNLIMITED_CAPS,
-                        QuoteHeld, TeamError, TurnCapReached)
+from team_store import (CAP_MAX, DEFAULT_CAPS, FIXED_CAPS, OWNER_CAPS, PEOPLE_JOINED, REACTION_EMOJI, STEP_OPEN,
+                        UNLIMITED_CAPS, QuoteHeld, TeamError, TurnCapReached)
 
 log = logging.getLogger("javis.team_runner")
 LEASE_REQUEUE_MAX = 2   # số lần một bước được chạy lại vì mất quyền giữ trợ lý trước khi chặn việc
@@ -521,6 +521,10 @@ class ToolTurnOutcome(TextOnlyOutcome):
         super().note(ev)
 
 
+class PeopleJoined(RuntimeError):
+    """Somebody is in the team now: a chat turn with the owner's rights must not reach the model."""
+
+
 class TeamRunner:
     def __init__(self, *, teams, tasks, sessions, engine_for: Callable[[dict, str, str], tuple],
                  agent_info: Callable[[str, str], Optional[dict]], publish: Optional[Callable[[dict], Any]] = None,
@@ -576,6 +580,8 @@ class TeamRunner:
         self._bg_tasks: set = set()
         if judge is not None and hasattr(judge, "register_team_handler"):
             judge.register_team_handler(self._judge_team_waits)
+        if judge is not None and getattr(judge, "quiet", False) is None:
+            judge.quiet = self.quiet_context
         # T3 phần L (thiết kế 8.1, 8.2): bài học có phạm vi và góp ý của đồng đội (`agent_lessons.TeamLearning`). None:
         # lượt nhóm như trước (test cũ).
         self.learning = learning
@@ -629,6 +635,10 @@ class TeamRunner:
         # 18/11/2026: reply turns of this process by (team_id, agent_key), so a newer owner message can stop an older
         # reply that has not produced its answer yet and answer both at once (`_absorb_earlier`).
         self._live_replies: dict = {}
+        # Model calls of chat turns running now, team_id -> futures. `person_arrived` stops them; `_cut` holds the ones
+        # it stopped, so the turn can tell that from being cancelled itself.
+        self._chat_calls: dict = {}
+        self._cut: set = set()
         # 18/11/2026: tool steps running now by (team_id, agent_key) -> steer_inbox key, so an owner message for that
         # member reaches the running step at its next tool call (`_steer_into_step`). Reads mark the reply here.
         self._steer_turns: dict = {}
@@ -876,6 +886,82 @@ class TeamRunner:
                 out[m["agent_key"]] = b["team_id"]
         return out
 
+    # ───────────── people in the team ─────────────
+    # While a person is in the team, nothing starts a turn with the owner's rights except a job the owner gave. Each path
+    # asks `people_in` where it is chosen and again right before its model call and its post.
+
+    def people_in(self, team_id: str) -> bool:
+        """Is anybody in this team (a locked account counts). When it cannot be read: yes."""
+        try:
+            return bool(self.teams.has_people(team_id))
+        except Exception as ex:  # noqa: BLE001 - in doubt the team counts as one with people
+            log.warning("team people check failed for %s: %s: %s", team_id, type(ex).__name__, ex)
+            return True
+
+    def quiet_context(self, context_ref: str) -> bool:
+        """`people_in` for a context reference; a private chat with an assistant is never quiet."""
+        kind, _, team_id = str(context_ref or "").partition(":")
+        return kind == "team" and self.people_in(team_id)
+
+    @contextlib.contextmanager
+    def people_lock(self, team_id: str):
+        """Held to add or remove a person, and to check and act for the mandate: the mandate's lock, then `accept_lock`.
+        Always in this order (MandateEngine takes `accept_lock` under its own lock)."""
+        import team_mandate
+        with team_mandate.team_lock(team_id), self.accept_lock:
+            yield
+
+    def _mandates(self):
+        import team_mandate
+        return team_mandate.MandateStore(self.teams.path, clock=self.clock)
+
+    def mandate_active(self, team_id: str) -> bool:
+        return (self._mandates().get(team_id) or {}).get("status") == "active"
+
+    def pause_mandate(self, team_id: str) -> bool:
+        """Pause an active mandate because people are in the team. Only the owner turns it on again."""
+        with self.people_lock(team_id):
+            # Read again, and only a real yes pauses: a store that cannot be read must not switch a mandate off for good.
+            if not self.teams.has_people(team_id) or not self.mandate_active(team_id):
+                return False
+            self._mandates().set_status(team_id, "paused", by="people")
+        self._state(team_id)
+        return True
+
+    def person_arrived(self, team_id: str) -> None:
+        """The team just got its first person. The mandate pauses; the owner's chat replies that wait or are being
+        written end as `people_joined` and never post. Jobs already given go on. Call it under `people_lock`, in the
+        same hold as adding the person."""
+        with self.people_lock(team_id):
+            self._on_loop(self._cut_chat_calls, team_id)
+            for mid in self.teams.drop_open_replies(team_id, PEOPLE_JOINED):
+                self._publish_replies(team_id, mid)
+            self.pause_mandate(team_id)
+
+    def _cut_chat_calls(self, team_id: str) -> None:
+        for call in list(self._chat_calls.get(team_id) or ()):
+            if not call.done():
+                self._cut.add(call)
+                call.cancel()
+
+    async def _chat_call(self, team_id: str, coro: Any, limit: Any) -> Any:
+        """The model call of a chat turn. Raises PeopleJoined when `person_arrived` stopped it."""
+        call = asyncio.ensure_future(coro)
+        self._chat_calls.setdefault(team_id, set()).add(call)
+        try:
+            return await asyncio.wait_for(call, timeout=limit)
+        except asyncio.CancelledError:
+            me = asyncio.current_task()
+            if call in self._cut and not (me is not None and me.cancelling()):
+                raise PeopleJoined() from None
+            raise
+        finally:
+            self._cut.discard(call)
+            live = self._chat_calls.get(team_id) or set()
+            live.discard(call)
+            if not live:
+                self._chat_calls.pop(team_id, None)
+
     # ───────────── tin của chủ nhóm ─────────────
 
     def quote_source(self, team_id: str, quote_of: Optional[int], as_job: bool, client_msg_id: str = "") -> int:
@@ -974,7 +1060,8 @@ class TeamRunner:
             # 0.191.0: the attached files (already team documents) for the bubble to show as chips.
             meta["files"] = [{"name": str(f.get("name") or ""), "path": str(f.get("path") or ""),
                               "image": bool(f.get("image"))} for f in files][:10]
-        hint = self._judge_hint(team, text, valid)
+        quiet = not as_job and self.people_in(team_id)
+        hint = None if quiet else self._judge_hint(team, text, valid)
         if hint:
             # "Sao em không trả lời?": chỉ GỢI Ý quyết định im gần nhất (thiết kế 7.6); chủ xác nhận trong lịch sử quyết định.
             meta["judge_hint"] = hint
@@ -985,6 +1072,11 @@ class TeamRunner:
         if created:
             self._judge_release(team_id, {"kind": "owner_message", "message_id": int(mid)})
         self._publish({"type": "team_message", "team_id": team_id, "message": self.sessions.team_message(sid, mid)})
+        if quiet:
+            # With people in the team the leader, the router and the judge stay silent: only an assistant called by name
+            # answers, in the group's own lane.
+            out["notes"].extend(["people_no_mention"] if not wanted else ["people_wait"] if valid else [])
+            return out
         if created:
             for key in valid:
                 self._pulse("pulse_wake", key, f"team:{team_id}", "new_job" if as_job else "direct_call")
@@ -1417,7 +1509,8 @@ class TeamRunner:
 
     # Lý do lỗi của lượt trả lời (mã ngắn lưu bền; dashboard dịch sang lời thường).
     _REPLY_REASON = {"cap": "cap", "busy_long": "busy", "team_paused": "team_paused", "member_left": "member_left",
-                     "superseded": "superseded", "server_ceiling": "server_ceiling", "lease_lost": "lease_lost"}
+                     "superseded": "superseded", "server_ceiling": "server_ceiling", "lease_lost": "lease_lost",
+                     PEOPLE_JOINED: PEOPLE_JOINED}
 
     def _settle_reply_out(self, team_id: str, mid: int, key: str, attempt: int, out: dict, reason: str = "") -> None:
         st = out.get("status")
@@ -1448,6 +1541,11 @@ class TeamRunner:
         team = self._team(team_id)
         if team["status"] == "archived":
             raise TeamError("nhóm đã lưu trữ")
+        if self.people_in(team_id):
+            raise TeamError(localefmt.chu(
+                "Nhóm đang có người nên không thử lại lượt này được. Bạn hãy nhắn lại và gọi @trợ lý.",
+                "There are people in this group, so this reply cannot be tried again. Send the message again and call the "
+                "assistant with @."))
         msg = self.sessions.team_message(team["session_id"], int(message_id))
         if not msg or (msg.get("author_kind") != "owner"
                        and not (msg.get("author_kind") == "agent" and self._volunteered(team_id, int(message_id),
@@ -1680,7 +1778,7 @@ class TeamRunner:
 
     def _judge_message_ctx(self, team_id: str, mid: int, text: str, addressed: list) -> Optional[dict]:
         team = self.teams.get(team_id)
-        if not team or team["status"] != "active":
+        if not team or team["status"] != "active" or self.people_in(team_id):
             return None
         self._judge_direct(team, mid, text, addressed)
         msg = self.sessions.team_message(team["session_id"], int(mid)) or {}
@@ -1695,9 +1793,9 @@ class TeamRunner:
 
     def _route_ctx(self, team_id: str, mid: int) -> Optional[dict]:
         """What the router reads (worker thread): the members with one role line each and the last few messages. None
-        when there is nothing to choose (team paused, fewer than two members, no leader)."""
+        when there is nothing to choose (team paused, people in it, fewer than two members, no leader)."""
         team = self.teams.get(team_id)
-        if not team or team["status"] != "active" or not team.get("leader_key"):
+        if not team or team["status"] != "active" or not team.get("leader_key") or self.people_in(team_id):
             return None
         members = []
         for m in self.teams.members(team_id):
@@ -1719,7 +1817,7 @@ class TeamRunner:
         """Hand the queued reply to the member the router picked (worker thread). Returns who answers, None when the
         leader's reply already left the queue (it answers, at its own level)."""
         team = self.teams.get(team_id)
-        if not team or team["status"] != "active":
+        if not team or team["status"] != "active" or self.people_in(team_id):
             return None
         leader, key = team["leader_key"], pick["agent_key"]
         if key != leader:
@@ -1816,7 +1914,7 @@ class TeamRunner:
 
     def _judge_reactions_apply(self, team_id: str, mid: int, picks: list) -> list:
         team = self.teams.get(team_id)
-        if not team or team["status"] != "active":
+        if not team or team["status"] != "active" or self.people_in(team_id):
             return []
         cap = int(self._judge_caps(team).get("react_k") or 0)
         if cap <= 0:
@@ -1865,6 +1963,9 @@ class TeamRunner:
             if not d or not (d.get("volunteer") or d.get("kind") == "clarify"):
                 continue
             key = d["agent_key"]
+            if await self._io(self.people_in, team_id):
+                await self._io(self.judge.demote, d["decision_id"], "turn_blocked")
+                continue
             await self._io(self.teams.queue_replies, team_id, int(source_mid), [key])
             att = await self._io(self.teams.claim_reply, team_id, int(source_mid), key)
             if att is None:
@@ -1940,7 +2041,7 @@ class TeamRunner:
             root = f"msg:{src[0]}" if src else (f"task:{task['id']}" if task else f"msg:{mid}")
             depth, via = 1, ""
         self.judge.set_chain(cref, mid, root, depth, agent_key, via)
-        if not out.get("applied"):
+        if not out.get("applied") or self.people_in(team_id):
             return
         team = self._team(team_id)
         receivers = self._related_receivers(team, agent_key, task, step, mid, out.get("ask_peer") or [])
@@ -1975,7 +2076,7 @@ class TeamRunner:
 
     def _judge_related_ctx(self, team_id: str, mid: int, author_key: str, allowed: list, root: str) -> Optional[dict]:
         team = self.teams.get(team_id)
-        if not team or team["status"] != "active":
+        if not team or team["status"] != "active" or self.people_in(team_id):
             return None
         msg = self.sessions.team_message(team["session_id"], int(mid)) or {}
         if msg.get("author_kind") in PERSON_MADE:
@@ -2022,7 +2123,7 @@ class TeamRunner:
                                                   "reply_to": int((w.get("payload") or {}).get("message_id") or 0)}})
             self.judge._close_reasons([rid_of.get(w["id"]) for w in ws], self.clock())
 
-        if not team or team["status"] != "active":
+        if not team or team["status"] != "active" or self.people_in(team_id):
             cancel(waits)
             return None
         first = waits[0]
@@ -2082,7 +2183,7 @@ class TeamRunner:
         clarify = str(d0.get("ask_clarify") or "")
         asked = [d for d in await self._io(st.root_decisions, cref, w.get("root_ref") or "", ["clarify"])
                  if d["agent_key"] == w["agent_key"]]
-        live = bool(team and team.get("status") == "active" and mid
+        live = bool(team and team.get("status") == "active" and mid and not await self._io(self.people_in, team_id)
                     and await self._io(self.teams.is_active_member, team_id, w["agent_key"]))
         if clarify and not asked and live:
             did = await self._io(st.add_decision, {
@@ -2409,6 +2510,8 @@ class TeamRunner:
         admin = self.admin
         try:
             if kind == "open_job":
+                if self.people_in(team_id):
+                    raise TeamError("nhóm đang có người nên chỉ chủ nhóm giao việc mới")
                 title = re.sub(r"\s+", " ", str(op.get("title") or "")).strip()[:120]
                 if not title:
                     raise TeamError("mở việc cần tiêu đề")
@@ -3165,6 +3268,8 @@ class TeamRunner:
         # bước của việc dừng ở điểm điều phối trong run_job.
         if pre == "done" and role in REPLY_ROLES and team.get("status") != "active":
             pre = "team_paused"
+        if pre == "done" and task is None and self.people_in(team_id):
+            pre = PEOPLE_JOINED
         if pre != "done":
             return {"pre": pre}
         engine, model, fn = self.engine_for(team, agent_key, role)
@@ -3287,7 +3392,17 @@ class TeamRunner:
                 # 2026-12-21: how hard the router found the message; the host lowers the turn's thinking level by it.
                 req["effort"] = effort
 
+            async def still_open() -> None:
+                # A turn without a job is a chat turn with the owner's rights: somebody may have come in since.
+                if task is None and await self._io(self.people_in, team_id):
+                    raise PeopleJoined()
+
             async def engine_started(engine: Optional[str] = None, model: Optional[str] = None) -> None:
+                # The real engine calls this right before its model call.
+                await still_open()
+                await reached_engine(engine, model)
+
+            async def reached_engine(engine: Optional[str] = None, model: Optional[str] = None) -> None:
                 nonlocal marked
                 if not marked:
                     await self._io(self._mark_engine, turn_id, str(engine or prep["engine"]),
@@ -3302,8 +3417,8 @@ class TeamRunner:
             req["engine_started"] = engine_started
             # 0.207.0: a tool step of a gated team runs behind its tool gate (team_gate.py). The gate id rides in the turn
             # (turn_context), so the hub can find it from the turn key; what it refused becomes the step's approval.
-            if not getattr(fn, "marks_engine", False):
-                await engine_started()
+            if not getattr(fn, "marks_engine", False) and task is not None:
+                await reached_engine()
             gate = None
             ctx_tok = None
             if req.get("tool_turn") and req.get("work_mode") != team_gate.FULL and self.approvals is None:
@@ -3332,7 +3447,12 @@ class TeamRunner:
                     if req.get("tool_turn"):
                         # 18/11/2026: the owner's messages to this member reach the step while it runs.
                         held.enter_context(self._steer_open(team_id, agent_key, req))
-                    res = await asyncio.wait_for(fn(req), timeout=limit or None)
+                    if task is None:
+                        if not getattr(fn, "marks_engine", False):
+                            await engine_started()
+                        res = await self._chat_call(team_id, fn(req), limit or None)
+                    else:
+                        res = await asyncio.wait_for(fn(req), timeout=limit or None)
                     if on_result is not None:
                         on_result()
             except asyncio.TimeoutError:
@@ -3349,6 +3469,12 @@ class TeamRunner:
                 else:
                     await self._io(self._refund_if_unmarked, turn_id)
                 raise
+            except PeopleJoined:
+                if marked:
+                    await self._io(self._settle_turn, turn_id, "interrupted")
+                else:
+                    await self._io(self._refund_if_unmarked, turn_id)
+                return {"status": PEOPLE_JOINED, "turn_id": turn_id, "before_engine": not marked}
             except Exception as ex:  # noqa: BLE001
                 if not marked:
                     # Chưa tới mốc gọi model (engine chưa dựng được): hoàn đúng một lần, bước thành lỗi để Chạy lại.
@@ -3373,7 +3499,7 @@ class TeamRunner:
                     turn_context.reset(ctx_tok)
                 gate_out = team_gate.close_gate(gate.gate_id) if gate is not None else None
             if not marked:
-                await engine_started()
+                await reached_engine()
             res = dict(res or {})
             if gate_out is not None:
                 res["gate"] = gate_out
@@ -3483,6 +3609,16 @@ class TeamRunner:
 
     def _accept(self, team_id: str, agent_key: str, role: str, task: Optional[dict], step: Optional[dict],
                 turn_id: str, res: dict, reply_to, vet, lease_lost: Optional[str] = None) -> dict:
+        if task is not None:
+            return self._accept_output(team_id, agent_key, role, task, step, turn_id, res, reply_to, vet, lease_lost)
+        # A chat answer: nobody can come in between this check and the post, people are added under the same lock.
+        with self.accept_lock:
+            if self.people_in(team_id):
+                return {"status": PEOPLE_JOINED, "applied": False, "turn_id": turn_id}
+            return self._accept_output(team_id, agent_key, role, task, step, turn_id, res, reply_to, vet, lease_lost)
+
+    def _accept_output(self, team_id: str, agent_key: str, role: str, task: Optional[dict], step: Optional[dict],
+                       turn_id: str, res: dict, reply_to, vet, lease_lost: Optional[str] = None) -> dict:
         """Pha chấp nhận đầu ra (luồng phụ). Kiểm còn hợp lệ và ghi bài học bền nằm trong cùng `accept_lock` (R3): đầu
         ra đến muộn (thành viên rời, huỷ, sửa yêu cầu, đổi trưởng nhóm, agent đã xoá hay tạo lại cùng slug) chỉ là bằng
         chứng trên tin nhóm, không ghi gì vào bộ nhớ agent. Bài học ghi đúng một lần mỗi lượt (`claim_commit`)."""
