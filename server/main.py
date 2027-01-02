@@ -27785,7 +27785,7 @@ def _group_author(team, msg) -> str:
     """The name a group message is quoted under."""
     kind, ref = msg.get("author_kind"), str(msg.get("author_ref") or "")
     if kind == "member":
-        return team_people.display_name(ref)
+        return team_people.names_of(_TEAM_API.teams(), team["team_id"])(ref, msg.get("ts"))
     if kind == "owner":
         return _group_asker(identity.OWNER_ID)
     if kind in ("agent", GROUP_ANSWER) and ref:
@@ -42854,10 +42854,18 @@ async def _team_notify(session_id, text, ref=""):
 
 async def _team_person_notify(user_id, text, dedup, urgent=True):
     """G1: a person named in a team message gets one notice in their own inbox (D13), never the owner's. `urgent`
-    False (the same sender named them again within a minute): an important notice that does not ring."""
+    False (the same sender named them again within a minute): an important notice that does not ring. None: something to
+    know, as being put in a group."""
     await _bo_vao_hom_thu("", text, kind="report", label=localefmt.chu("Team", "Team"), source="team",
-                          group="question" if urgent else "team", level="urgent" if urgent else "important",
+                          group="question" if urgent else "team",
+                          level="info" if urgent is None else "urgent" if urgent else "important",
                           dedup=str(dedup or ""), user_id=user_id)
+
+
+async def _team_owner_notify(text, dedup):
+    """Something about a group the owner should know, in the owner's bell, whoever did it."""
+    await _bo_vao_hom_thu("", text, kind="report", label=localefmt.chu("Team", "Team"), source="team", group="team",
+                          level="info", dedup=str(dedup or ""), user_id=identity.OWNER_ID)
 
 
 async def _team_notice_done(ref):
@@ -43477,6 +43485,7 @@ _TEAM_API = team_api.register(app, team_api.TeamApiDeps(
     report=_notify_owner, job_done=_team_job_done, skill_block=_team_skill_block,
     member_brain=lambda uid, brain_id: _member_brain(uid, brain_id)[1],
     member_publish=lambda uid, frame: _member_send(uid, frame), member_notify=_team_person_notify,
+    owner_notify=_team_owner_notify,
     group_answer=_group_answer, group_running=_group_running, group_hold=_group_hold, group_release=_group_release,
     group_made=_group_queue_made, member_agent=_group_member_agent))
 

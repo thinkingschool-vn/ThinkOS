@@ -19,6 +19,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import contextvars
+import hashlib
 import re
 import sys
 import threading
@@ -30,6 +31,7 @@ from typing import Any, Callable, Dict, Optional
 from fastapi import Request
 from fastapi.responses import JSONResponse
 
+import access
 import avatar_upload
 import group_queue
 import group_routes
@@ -177,8 +179,11 @@ class TeamApiDeps:
     member_brain: Optional[Callable[[str, str], str]] = None
     # (user_id, frame) -> awaitable: one live frame to every open socket of that account (main._member_send).
     member_publish: Optional[Callable[[str, dict], Any]] = None
-    # (user_id, text, dedup, urgent=bool) -> awaitable: one notice in that account's own inbox.
+    # (user_id, text, dedup, urgent=bool or None) -> awaitable: one notice in that account's own inbox, a plain one for
+    # None.
     member_notify: Optional[Callable[..., Any]] = None
+    # (text, dedup) -> awaitable: one plain notice in the owner's own inbox.
+    owner_notify: Optional[Callable[[str, str], Any]] = None
     # Assistants that answer in a group with people (group_queue.py), all of them or none. None: they never answer
     # there, and a message that calls one is only stored.
     # async (GroupAsk) -> GroupResult: writes one answer (main._group_answer).
@@ -216,6 +221,22 @@ def _regs_of(rs, root: str, members) -> dict:
     if callable(batch):
         return batch(root, keys)
     return {k: rs.agent_by_key(root, k) for k in keys}
+
+
+def request_key(by: str, client_req_id: Any) -> str:
+    """The id a request to make a group is known by. A staff member's has their id in front: two people who send the same
+    one, or one of them and the owner, never get each other's group."""
+    req = str(client_req_id or "").strip()
+    if by != identity.OWNER_ID and req:
+        req = f"u:{by}:{req}"
+        # create_team keeps 80 characters: a longer one is hashed, or two that start alike would be one.
+        req = req if len(req) <= 80 else "h:" + hashlib.sha256(req.encode("utf-8")).hexdigest()
+    return req[:80]
+
+
+def _in_notice(name: Any) -> str:
+    """A name for a notice: one line, and no mark the bell would read as its own (notice_text.split_block)."""
+    return " ".join(str(name or "").replace("<!--", " ").replace("-->", " ").split())
 
 
 class TeamApi:
@@ -280,7 +301,7 @@ class TeamApi:
                 if self.deps.broadcast is not None:
                     seen = ev
                     if ev.get("type") == "team_replies":
-                        seen = dict(ev, replies=group_routes.owner_rows(ev.get("replies"), self.owner_name()))
+                        seen = dict(ev, replies=self.owner_rows(str(ev.get("team_id") or ""), ev.get("replies")))
                     self._spawn(self.deps.broadcast(seen))
                 self.fan_out(ev)
 
@@ -427,7 +448,6 @@ class TeamApi:
         always. Raises when it cannot be told: a code ends an answer that is running (GroupQueue.sweep)."""
         if asker == identity.OWNER_ID:
             return ""
-        import access
         import accounts
         doubts, why = access.doubts(), ""
         row = self.teams().person(team["team_id"], asker)
@@ -564,10 +584,32 @@ class TeamApi:
             return ""
 
     def person_message(self, team: dict, msg: Optional[dict], viewer: str) -> Optional[dict]:
-        return team_people.clean_message(msg, viewer, lambda key: self.runner()._name(team, key), self.owner_name())
+        return team_people.clean_message(msg, viewer, lambda key: self.runner()._name(team, key), self.owner_name(),
+                                         self.names(team["team_id"]))
 
     def person_answers(self, team: dict, rows: list, viewer: str) -> list:
-        return group_routes.answers(rows, viewer, lambda key: self.runner()._name(team, key), self.owner_name())
+        return group_routes.answers(rows, viewer, lambda key: self.runner()._name(team, key), self.owner_name(),
+                                    self.names(team["team_id"]))
+
+    def owner_rows(self, team_id: str, rows: Any) -> list:
+        return group_routes.owner_rows(rows, self.owner_name(), self.names(team_id))
+
+    def names(self, team_id: str) -> team_people.PersonName:
+        return team_people.names_of(self.teams(), team_id)
+
+    def created_by_name(self, team: dict) -> str:
+        """The name of who made the group."""
+        return team_people.asker_name({"meta": {"asker": team["created_by"]}, "ts": team["created_at"]}, self.owner_name(),
+                                      self.names(team["team_id"]))
+
+    @staticmethod
+    def business_team_view(team: dict) -> Optional[dict]:
+        """The team this group belongs to, for the owner's page, None for a group of the owner's. `gone`: there is no such
+        team now, or that cannot be told. It is a word on a page and nothing may be done because of it."""
+        if not team["business_team"]:
+            return None
+        now = access.team_chat_team(team["business_team"])
+        return {"name": now["name"] if now else team["business_team_name"], "gone": now is None}
 
     def person_unread(self, team: dict, person: dict) -> dict:
         return self.deps.session_store().team_unread_for(team["session_id"], person.get("read_msg_id") or 0,
@@ -600,13 +642,53 @@ class TeamApi:
                if r["id"] not in here and team_people.may_be_added(r["id"], team, self.deps.member_brain)]
         return sorted(out, key=lambda r: r["name"].casefold())
 
-    def add_person(self, team_id: str, user_id: str) -> None:
+    def add_person(self, team_id: str, user_id: str, by: str = identity.OWNER_ID) -> bool:
         """Put a person in the team. Everything that runs there with the owner's rights, but for jobs, stops in the same
-        hold of the lock (TeamRunner.person_arrived)."""
+        hold of the lock (TeamRunner.person_arrived). False when they were in it already."""
         runner = self.runner()
         with runner.people_lock(team_id):
-            self.teams().add_person(team_id, user_id)
+            was = self.teams().person(team_id, user_id)
+            self.teams().add_person(team_id, user_id, by)
             runner.person_arrived(team_id)
+        return not was or was["status"] != "active"
+
+    def _send_notice(self, send: Callable, *args, **kw) -> None:
+        """What was done stands whether or not its notice goes out."""
+        try:
+            res = send(*args, **kw)
+            if asyncio.iscoroutine(res):
+                self._spawn(res)
+        except Exception as ex:  # noqa: BLE001
+            print(f"[team] a notice about a group: {type(ex).__name__}", file=sys.stderr)
+
+    def notify_added(self, team: dict, user_id: str, by: str) -> None:
+        """Tell a person that `by` put them in this group: once for each time they came in, in their language. Nobody is
+        told of what they did themselves, nor of a group they may not enter."""
+        if self.deps.member_notify is None or user_id == by:
+            return
+        row = self.teams().person(team["team_id"], user_id)
+        if not row or not self.may_enter(user_id, team):
+            return
+        self._send_notice(lambda: self.deps.member_notify(
+            user_id, self._read_as(user_id, lambda: localefmt.chu(
+                "{ai} thêm bạn vào nhóm {nhom}.", "{ai} added you to the group {nhom}.", ai=self._notice_name(team, by),
+                nhom=_in_notice(team["name"]))),
+            f"group-added:{team['team_id']}:{user_id}:{row['joined_at']}", urgent=None))
+
+    def notify_made(self, team: dict) -> None:
+        """Tell the owner, in the owner's language, of a group that somebody else made."""
+        by = team["created_by"]
+        if self.deps.owner_notify is None or by == identity.OWNER_ID:
+            return
+        # An empty context: this runs in the request of who made it, which carries their language.
+        self._send_notice(lambda: self.deps.owner_notify(contextvars.Context().run(
+            localefmt.chu, "{ai} lập nhóm {nhom} cho team {team}.", "{ai} made the group {nhom} for the team {team}.",
+            ai=self._notice_name(team, by), nhom=_in_notice(team["name"]), team=_in_notice(team["business_team_name"])),
+            f"group-made:{team['team_id']}"))
+
+    def _notice_name(self, team: dict, user_id: str) -> str:
+        return _in_notice(team_people.asker_name({"meta": {"asker": user_id}}, self.owner_name(),
+                                                 self.names(team["team_id"])))
 
     def notify_people(self, team: dict, author: str, message_id: int, text: str, people: list) -> int:
         """One inbox notice for each person a message names, at most once per (team, message, person), none for a
@@ -727,7 +809,7 @@ class TeamApi:
         m = msgs[-1]
         author = self.runner()._name(team, m["author_ref"]) if m.get("author_kind") == "agent" and m.get("author_ref") else ""
         if m.get("author_kind") == "member":
-            author = team_people.display_name(m.get("author_ref") or "")
+            author = self.names(team["team_id"])(m.get("author_ref") or "", m.get("ts"))
         names = self.runner().answer_names(team, m)
         if names:
             author = names["author_name"]
@@ -752,7 +834,7 @@ class TeamApi:
         q = self.deps.task_store().team_queue(team["team_id"])
         meta = self.deps.agents_meta(team["brain_id"]) or []
         return dict(team, members=self.member_views(team, meta), authors=self.authors(team, meta),
-                    creator=self.creator(team),
+                    creator=self.creator(team), created_by_name=self.created_by_name(team),
                     counts={"running": len(q["running"]), "waiting": len(q["waiting"]), "blocked": len(q["blocked"])},
                     running=[{"id": t["id"], "title": t["title"]} for t in q["running"]],
                     busy=self.runner().busy_view(team["team_id"]),
@@ -773,14 +855,18 @@ class TeamApi:
 
     def creator(self, team: dict) -> dict:
         """Người tạo, quản lý nhóm (0.142.0): người thật, không phải trợ lý. Javis có một tài khoản chủ máy nên mọi nhóm,
-        kể cả nhóm tạo trước 0.142.0, thuộc chủ đó; tên lấy từ cấu hình đăng nhập của server, không từ client."""
+        kể cả nhóm tạo trước 0.142.0, thuộc chủ đó; tên lấy từ cấu hình đăng nhập của server, không từ client.
+
+        The page draws the owner's own row from `name`, also in a group a manager made (`kind` is then their id, `you`
+        False); who made it is `created_by_name` of `view`."""
         name = ""
         if self.deps.owner_name is not None:
             try:
                 name = str(self.deps.owner_name() or "")[:80]
             except Exception:  # noqa: BLE001
                 name = ""
-        return {"kind": str(team.get("created_by") or "owner"), "you": True, "name": name}
+        kind = str(team.get("created_by") or "owner")
+        return {"kind": kind, "you": kind == identity.OWNER_ID, "name": name}
 
     def register_agent(self, root: str, slug: str) -> dict:
         return self.deps.resonance_store().agent_register(RS.Principal("owner", "owner", root), slug)
@@ -953,8 +1039,14 @@ class TeamOps:
     # ───────────── thao tác ─────────────
 
     def create(self, brain: str, root: str, name: str, members: list, leader: str = "", description: str = "",
-               client_req_id: str = "") -> dict:
-        """Tạo nhóm. Trả {"team": dòng nhóm, "duplicate": bool}."""
+               client_req_id: str = "", by: str = identity.OWNER_ID, business_team: str = "",
+               business_team_name: str = "", people: Any = ()) -> dict:
+        """Tạo nhóm. Trả {"team": dòng nhóm, "duplicate": bool}.
+
+        `by`: the account that makes it. One that is not the owner is in the group it makes, and may make one without an
+        assistant. `business_team`: the team of people it belongs to (its uid, access.py), `business_team_name` what that
+        is called now. `people`: account ids, all of them in or no group at all; they are told, and so is the owner of a
+        group somebody else made. Whether `by` may do this is the caller's question."""
         name = str(name or "").strip()
         members = [str(s) for s in (members or []) if str(s or "").strip()]
         leader = str(leader or "").strip()
@@ -963,7 +1055,7 @@ class TeamOps:
         if leader and leader not in members:
             members.append(leader)
         # Nhóm cần ít nhất một trợ lý (0.142.0): người tạo là người thật, không tính là thành viên AI.
-        if not members:
+        if not members and by == identity.OWNER_ID:
             raise OpError(400, "Chọn ít nhất một trợ lý", "Pick at least one assistant")
         have = self.slugs(root)
         missing = [s for s in members if s not in have]
@@ -971,18 +1063,28 @@ class TeamOps:
             raise OpError(400, f"Không có trợ lý: {', '.join(missing)}", f"No such assistant: {', '.join(missing)}")
         teams = self.api.teams()
         # Bấm Tạo hai lần hay mạng chậm gửi lại cùng mã: trả nhóm đã tạo, không tạo phiên hay nhóm thứ hai.
-        req = str(client_req_id or "").strip()[:80]
+        req = request_key(by, client_req_id)
+        people = list(dict.fromkeys(([] if by == identity.OWNER_ID else [by]) + [str(p) for p in people or ()]))
         old = teams.find_by_request(root, req) if req else None
-        if old is not None:
+        if old is not None and not self._half_made(old, people):
             return {"team": old, "duplicate": True}
+        new = {"brain_id": root, "business_team": business_team}
+        outside = [p for p in people if not team_people.may_be_added(p, old or new, self.deps.member_brain)]
+        if outside:
+            raise OpError(400, "Có người không thêm vào nhóm này được.", "Somebody cannot be put in this group.", who=outside)
+        if old is not None:
+            return {"team": self._seat(old, people, by), "duplicate": True}
         keys = {slug: self.api.register_agent(root, slug)["agent_key"] for slug in dict.fromkeys(members)}
         tid = team_store.new_team_id()
-        sid = self.deps.session_store().create_session(brain=brain, channel=f"team:{tid}", title=name[:120])
-        # Người tạo: luôn là chủ máy đã qua cổng đăng nhập của server (Javis có một tài khoản), không đọc từ client.
+        # The chat of a group is the owner's whoever makes the group: one of their own would be a private chat to them.
+        sid = self.deps.session_store().create_session(brain=brain, channel=f"team:{tid}", title=name[:120],
+                                                       user_id=identity.OWNER_ID)
+        # Người tạo: tài khoản đã qua cổng đăng nhập của server, không đọc từ client.
         try:
             team = teams.create_team(root, name, str(description or ""), sid, team_id=tid,
                                      members=[(keys[s], s) for s in keys], leader_key=keys[leader] if leader else None,
-                                     client_req_id=req or None, by="owner")
+                                     client_req_id=req or None, by=by, business_team=business_team,
+                                     business_team_name=business_team_name)
         except Exception:
             # Không tạo được nhóm (kho bận quá lâu...): phiên vừa mở không gắn nhóm nào thì bỏ, không để mồ côi.
             self._drop_session(sid)
@@ -990,7 +1092,13 @@ class TeamOps:
         if team["team_id"] != tid:
             # Hai yêu cầu cùng mã chạy song song: yêu cầu kia thắng, phiên vừa mở không gắn nhóm nào thì bỏ.
             self._drop_session(sid)
-            return {"team": team, "duplicate": True}
+            return {"team": self._seat(team, people, by) if self._half_made(team, people) else team, "duplicate": True}
+        try:
+            self._seat(team, people, by, tell=False)
+        except Exception:
+            # Without its people it would be a group the owner's assistants run by themselves.
+            self._unmake(team)
+            raise
         # 2026-11-12 (owner, after a customer: "tốn token xíu cũng ok, mục tiêu đã ghép team là phải giải quyết được
         # việc"): a NEW team has no cap on the replies and steps of one job, so a job runs to its end instead of
         # stopping at 12 replies or 8 steps to wait for "Cho thêm lượt". The daily cap of the team, the stop at two
@@ -1000,7 +1108,35 @@ class TeamOps:
             team = teams.set_caps(tid, {k: None for k in NEW_TEAM_UNCAPPED}, by="host")
         except Exception as ex:  # noqa: BLE001 - the team exists; it only keeps the default caps
             print(f"[team] new team {tid}: per-job caps kept at their defaults ({type(ex).__name__}: {ex})", file=sys.stderr)
+        self._tell(team, people, by)
         return {"team": team, "duplicate": False}
+
+    def _half_made(self, team: dict, people: list) -> bool:
+        """Was this group made without the people it was asked for: the server stopped in between."""
+        return bool(people) and team["status"] != "archived" and not self.api.teams().ever_had_people(team["team_id"])
+
+    def _seat(self, team: dict, people: list, by: str, tell: bool = True) -> dict:
+        """Put the first people in a new group, all in one hold of the lock."""
+        with self.api.runner().people_lock(team["team_id"]):
+            for uid in people:
+                self.api.add_person(team["team_id"], uid, by)
+        if tell:
+            self._tell(team, people, by)
+        return team
+
+    def _tell(self, team: dict, people: list, by: str) -> None:
+        for uid in people:
+            self.api.notify_added(team, uid, by)
+        self.api.notify_made(team)
+
+    def _unmake(self, team: dict) -> None:
+        """Take back a group that was not finished. Never raises: what went wrong before it is what counts."""
+        try:
+            self.api.teams().update(team["team_id"], status="archived")
+            self.api.teams().delete_team(team["team_id"])
+            self._drop_session(team["session_id"])
+        except Exception as ex:  # noqa: BLE001
+            print(f"[team] an unfinished group could not be taken back: {type(ex).__name__}", file=sys.stderr)
 
     def update(self, root: str, team_id: str, **fields) -> dict:
         """Đổi tên, mô tả, ảnh nhóm, trạng thái (`active`/`paused`/`archived`). Lưu trữ huỷ việc đang chờ hay bị chặn;
@@ -1580,15 +1716,15 @@ def register(app, deps: TeamApiDeps) -> TeamApi:
                     titles[tid] = tk.get("title") or ""
             for m in page["messages"]:
                 if m.get("author_kind") == "member":
-                    m["author_name"] = team_people.display_name(m.get("author_ref") or "")
-                    m["author_avatar"] = team_people.avatar_url(m.get("author_ref") or "")
+                    m["author_name"] = api.names(team_id)(m.get("author_ref") or "", m.get("ts"))
+                    m["author_avatar"] = team_people.avatar_url(m.get("author_ref") or "", m.get("ts"))
                 m.update(api.runner().answer_names(team, m))
                 if m.get("task_id") in titles:
                     m["task_title"] = titles[m["task_id"]]
                 m["reaction"] = got.get(int(m["id"]))
                 m["agent_reactions"] = api.runner().agent_reactions_view(team, agents.get(int(m["id"])))
                 if replies.get(int(m["id"])):
-                    m["replies"] = group_routes.owner_rows(replies[int(m["id"])], api.owner_name())
+                    m["replies"] = api.owner_rows(team_id, replies[int(m["id"])])
             return dict(page, ok=True)
         return await api.io(_do)
 
@@ -1736,7 +1872,7 @@ def register(app, deps: TeamApiDeps) -> TeamApi:
             except TeamError as ex:
                 return _team_err(ex, 409)
             return {"ok": True, "retried": done,
-                    "replies": group_routes.owner_rows(api.teams().replies_of(team_id, message_id), api.owner_name())}
+                    "replies": api.owner_rows(team_id, api.teams().replies_of(team_id, message_id))}
         return await api.io(_do)
 
     @app.post("/teams/{team_id}/messages/{message_id}/accept")
@@ -2265,7 +2401,8 @@ def _register_people(app, api: "TeamApi") -> None:
             if err:
                 return err
             return {"ok": True, "people": api.people_view(team_id), "will_stop": api.will_stop(team_id),
-                    "candidates": api.candidates(team)}
+                    "candidates": api.candidates(team), "business_team": api.business_team_view(team),
+                    "created_by_name": api.created_by_name(team)}
         return await api.io(_do)
 
     @app.post("/teams/{team_id}/people")
@@ -2279,13 +2416,19 @@ def _register_people(app, api: "TeamApi") -> None:
             if team["status"] == "archived":
                 return _err(409, "Nhóm đã lưu trữ", "The team is archived")
             if not team_people.may_be_added(uid, team, deps.member_brain):
+                if team["business_team"]:
+                    return _err(400, "Chỉ thêm được người đang hoạt động, đang ở trong team của nhóm này và đã được cấp brain "
+                                "của nhóm.", "Only an active user who is in this group's team and is granted its brain can "
+                                "be added.")
                 return _err(400, "Chỉ thêm được người dùng đang hoạt động đã được cấp brain của nhóm này.",
                             "Only an active user who is granted this team's brain can be added.")
             try:
-                api.add_person(team_id, uid)
+                added = api.add_person(team_id, uid)
             except TeamError as ex:
                 return _team_err(ex)
             api.runner()._publish({"type": "team_state", "team_id": team_id})
+            if added:
+                api.notify_added(team, uid, identity.OWNER_ID)
             return {"ok": True, "people": api.people_view(team_id)}
         return await api.io(_do)
 
@@ -2296,7 +2439,7 @@ def _register_people(app, api: "TeamApi") -> None:
             if err:
                 return err
             with api.runner().people_lock(team_id):
-                gone = api.teams().remove_person(team_id, user_id)
+                gone = api.teams().remove_person(team_id, user_id, name=team_people.account_name(user_id))
             try:
                 lane = api.group_queue() if gone else None
                 if lane is not None:

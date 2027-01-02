@@ -365,8 +365,13 @@ check("6. the read event goes to that person only, never to the owner",
 # ---- 7. mentions ----
 
 
+def mentions(uid):
+    """The notices of this account about a message that names them, not those about being put in a group."""
+    return [x for x in inbox.danh_sach(200, include_hidden=True, user=uid) if str(x.get("dedup")).startswith("team-mention:")]
+
+
 def mai_items():
-    return [x for x in inbox.danh_sach(200, include_hidden=True, user="mai") if x.get("source") == "team"]
+    return mentions("mai")
 
 
 def owner_items():
@@ -382,8 +387,7 @@ got = mai_items()
 check("7. the person named gets exactly one notice in her own inbox", len(got) == 1 and "Lan" in got[0]["body"]
       and got[0].get("user_id") == "mai", got)
 check("7. nobody outside the team and not the sender is notified, nor the owner",
-      not [x for x in inbox.danh_sach(200, include_hidden=True, user="minh") if x.get("source") == "team"]
-      and not [x for x in inbox.danh_sach(200, include_hidden=True, user="lan") if x.get("source") == "team"]
+      mentions("minh") == [] and mentions("lan") == []
       and len(owner_items()) == o_before)
 check("7. the stored message names only people of the team", ss.team_message(SID, r.json()["message_id"])["meta"]
       == {"people": ["mai"]})

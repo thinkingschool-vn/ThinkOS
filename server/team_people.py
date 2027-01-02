@@ -6,15 +6,19 @@ everywhere:
 
 - `may_enter(user_id, team, store, brain_check)`: the owner always. A person only while their account is open
   (access.account_open), they have an active row in `team_people`, and they may open the team's brain
-  (`brain_check(user_id, brain_id) == ""`, main.py wires member_chat.brain_refusal through `_member_brain`). Asked on
-  every call of a person's route and for every live frame sent to them, so taking any of the three back works at once.
+  (`brain_check(user_id, brain_id) == ""`, main.py wires member_chat.brain_refusal through `_member_brain`), and, when
+  the chat belongs to a team of ThinkOS Business (`business_team`), they are in that team now
+  (access.team_chat_member). Somebody who left the team stays in `team_people` and is in again when they come back.
+  Asked on every call of a person's route and for every live frame sent to them, so taking any of these back works at
+  once.
   No brain check given: no.
 - `clean_message(msg, ...)`: what a person sees of one message. Content, author name and time, nothing the owner's own
   page adds (reactions, reply outcomes, job titles, judge hints, notes) and no file paths. An agent's internal key stays
   out (`author_ref` is kept only for a person, their account id). A system line keeps its stored text only for a kind
   in SAFE_SYSTEM_KINDS; any other kind, an unknown one included, becomes a short generic line: system lines can carry
   engine errors, plan names, paths and checker output, which belong to the owner and the server log only.
-- `display_name(user_id)`: the account's display name for the owner's page and for people's pages.
+- `display_name(user_id)`: the account's display name for the owner's page and for people's pages. `names_of` gives the
+  name of who wrote something: an id can be taken again, and the words of a removed account keep the name it had.
 
 What people do NOT get: an agent never answers a person's message, and people's messages never reach an agent or judge
 prompt (TeamRunner reads with `people=False`): agent turns run with the owner's rights, so a person's words must not
@@ -23,6 +27,7 @@ same way; `clean_message` shows it as the assistant's, with the name of who aske
 """
 from __future__ import annotations
 
+import sys
 from typing import Any, Callable, Optional
 
 import access
@@ -82,10 +87,47 @@ def display_name(user_id: str) -> str:
         return uid
 
 
-def avatar_url(user_id: str) -> str:
-    """Where the owner's Teams page loads this person's own profile picture from (profile_picture.url), "" when they
-    have none. Never raises."""
+def _account_then(user_id: str, at: Any) -> Optional[dict]:
+    """The account that had this id at the time `at` (no time: has it now), None when it is gone or not to be read. One
+    made later under the same id is somebody else."""
     try:
+        import accounts
+        rec = accounts.get(identity.clean_user_id(user_id))
+        return rec if rec and (not at or float(rec.get("created") or 0) <= float(at)) else None
+    except Exception:  # noqa: BLE001 - a name is decoration
+        return None
+
+
+def account_name(user_id: str) -> str:
+    """The name of the account that has this id now, "" when there is none."""
+    return str((_account_then(user_id, None) or {}).get("name") or "")
+
+
+# (account id, when they wrote or asked; None for now) -> their name.
+PersonName = Callable[[str, Any], str]
+
+
+def names_of(store: Any, team_id: str) -> PersonName:
+    """Who wrote something in this group: the account's name, or the one the group kept (`name_then`) once that account is
+    gone, or the id. Never raises."""
+    def name(user_id: str, at: Any = None) -> str:
+        rec = _account_then(user_id, at)
+        if rec:
+            return str(rec.get("name") or user_id)
+        try:
+            return (store.person(team_id, user_id) or {}).get("name_then") or str(user_id or "")
+        except Exception as e:  # noqa: BLE001
+            print(f"[team people] a name that was kept: {type(e).__name__}", file=sys.stderr)
+            return str(user_id or "")
+    return name
+
+
+def avatar_url(user_id: str, at: Any = None) -> str:
+    """Where the owner's Teams page loads this person's own profile picture from (profile_picture.url), "" when they
+    have none, or the account that wrote at the time `at` is gone. Never raises."""
+    try:
+        if at and _account_then(user_id, at) is None:
+            return ""
         import profile_picture
         return profile_picture.url(user_id)
     except Exception:  # noqa: BLE001 - a picture is decoration
@@ -120,20 +162,24 @@ def may_enter(user_id: str, team: Optional[dict], store: Any,
         row = store.person(team["team_id"], uid) if store is not None else None
         if not row or row.get("status") != "active":
             return False
-        if brain_check is None:
-            return False
-        return brain_check(uid, str(team.get("brain_id") or "")) == ""
+        return _may_join(uid, team, brain_check)
     except Exception:  # noqa: BLE001
         return False
 
 
+def _may_join(uid: str, team: dict, brain_check: Optional[Callable[[str, str], str]]) -> bool:
+    """May this account open the group's brain, and is it in the group's team. A group without a team asks nobody."""
+    if brain_check is None or brain_check(uid, str(team.get("brain_id") or "")) != "":
+        return False
+    return not team.get("business_team") or access.team_chat_member(uid, team["business_team"])
+
+
 def may_be_added(user_id: str, team: dict, brain_check: Optional[Callable[[str, str], str]]) -> bool:
-    """May the owner put `user_id` in `team`: a person whose account is open and who may already open its brain."""
+    """May `user_id` be put in `team`, whoever does it: a person whose account is open, who may already open its brain
+    and who is in the team the group belongs to, if any."""
     try:
         uid = str(user_id or "")
-        if not is_person(uid) or not access.account_open(uid) or brain_check is None:
-            return False
-        return brain_check(uid, str(team.get("brain_id") or "")) == ""
+        return is_person(uid) and access.account_open(uid) and _may_join(uid, team, brain_check)
     except Exception:  # noqa: BLE001
         return False
 
@@ -148,12 +194,12 @@ def clean_meta(meta: Any) -> dict:
     return out
 
 
-def asker_name(msg: dict, owner_name: str = "") -> str:
-    """The name of who a group answer replies to, "" when it does not say."""
+def asker_name(msg: dict, owner_name: str = "", person_name: Optional[PersonName] = None) -> str:
+    """The name of who a group answer replies to, "" when it does not say. `person_name`: `names_of` the group."""
     uid = str((msg.get("meta") or {}).get("asker") or "")
     if uid == identity.OWNER_ID:
         return owner_name or localefmt.chu("Chủ team", "Owner")
-    return display_name(uid)
+    return person_name(uid, msg.get("ts")) if person_name and uid else display_name(uid)
 
 
 def answer_for_everybody(msg: dict) -> bool:
@@ -172,14 +218,14 @@ def may_read_answer(msg: dict, viewer: str) -> bool:
 
 
 def clean_message(msg: Optional[dict], viewer: str, name_of_agent: Optional[Callable[[str], str]] = None,
-                  owner_name: str = "") -> Optional[dict]:
-    """What a person (`viewer`) sees of one team message, or None for no message."""
+                  owner_name: str = "", person_name: Optional[PersonName] = None) -> Optional[dict]:
+    """What a person (`viewer`) sees of one team message, or None for no message. `person_name`: `names_of` the group."""
     if not msg:
         return None
     kind = str(msg.get("author_kind") or "")
     ref = str(msg.get("author_ref") or "")
     if kind == "member":
-        name = display_name(ref)
+        name = person_name(ref, msg.get("ts")) if person_name else display_name(ref)
     elif kind in ("agent", GROUP_ANSWER):
         try:
             name = name_of_agent(ref) if name_of_agent and ref else ""
@@ -196,7 +242,7 @@ def clean_message(msg: Optional[dict], viewer: str, name_of_agent: Optional[Call
            "author_ref": ref if kind == "member" else "", "author_name": name,
            "reply_to": msg.get("reply_to"), "meta": clean_meta(msg.get("meta"))}
     if kind == GROUP_ANSWER:
-        out["answer_to"] = asker_name(msg, owner_name)
+        out["answer_to"] = asker_name(msg, owner_name, person_name)
         if not may_read_answer(msg, viewer):
             out.update(hidden=True, meta={}, content=localefmt.chu("Câu trả lời này không dành cho bạn.",
                                                                    "This answer is not for you."))

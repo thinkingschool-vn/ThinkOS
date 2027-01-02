@@ -960,6 +960,7 @@
 "POST /teams/import": "owner",
 "POST /teams/{team_id}/approvals/{approval_id}/decide": "owner",
 "POST /teams/{team_id}/authority": "owner",
+"POST /teams/{team_id}/business-team": "owner",
 "POST /teams/{team_id}/caps": "owner",
 "POST /teams/{team_id}/files": "owner",
 "POST /teams/{team_id}/leader": "owner",

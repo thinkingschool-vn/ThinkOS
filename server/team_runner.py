@@ -526,6 +526,14 @@ class PeopleJoined(RuntimeError):
     """Somebody is in the team now: a chat turn with the owner's rights must not reach the model."""
 
 
+def prompt_name(team: dict) -> str:
+    """What a group is called in a prompt that runs with the owner's rights. A name that somebody else gave it is their
+    words, which never go there."""
+    if team.get("business_team") or str(team.get("created_by") or identity.OWNER_ID) != identity.OWNER_ID:
+        return "nhóm chat"
+    return str(team.get("name") or "")
+
+
 class TeamRunner:
     def __init__(self, *, teams, tasks, sessions, engine_for: Callable[[dict, str, str], tuple],
                  agent_info: Callable[[str, str], Optional[dict]], publish: Optional[Callable[[dict], Any]] = None,
@@ -1892,7 +1900,7 @@ class TeamRunner:
         self._judge_direct(team, mid, text, addressed)
         msg = self.sessions.team_message(team["session_id"], int(mid)) or {}
         src = f"msg:{int(mid)}"
-        return {"team_id": team_id, "team_name": team["name"], "context_ref": f"team:{team_id}", "kind": "message",
+        return {"team_id": team_id, "team_name": prompt_name(team), "context_ref": f"team:{team_id}", "kind": "message",
                 "source_event": src, "root_ref": src, "reply_to": int(mid),
                 "message": {"id": int(mid), "text": text, "author_kind": "owner",
                             "mentions": list((msg.get("meta") or {}).get("mentions") or [])},
@@ -1959,7 +1967,7 @@ class TeamRunner:
         if ctx is None:
             return
         team = ctx["team"]
-        ask = team_router.prompt(team["name"], text, ctx["recent"], ctx["members"], team["leader_key"])
+        ask = team_router.prompt(prompt_name(team), text, ctx["recent"], ctx["members"], team["leader_key"])
         raw = await asyncio.wait_for(self.router(team, ask), team_router.TIMEOUT_S)
         pick = team_router.parse(raw, ctx["members"])
         if pick is None:
@@ -2195,7 +2203,7 @@ class TeamRunner:
         for m in self._judge_members(team, only=set(rel)):
             a = rel[m["agent_key"]]
             members.append(dict(m, relation=a.get("relation") or "", reason_id=a.get("reason_id")))
-        return {"team_id": team_id, "team_name": team["name"], "context_ref": f"team:{team_id}", "kind": "related",
+        return {"team_id": team_id, "team_name": prompt_name(team), "context_ref": f"team:{team_id}", "kind": "related",
                 "source_event": f"related:{int(mid)}", "root_ref": root, "reply_to": int(mid),
                 "message": {"id": int(mid), "text": str(msg.get("content") or ""), "author_kind": "agent",
                             "author_key": author_key, "author_name": self._name(team, author_key)},
@@ -2251,7 +2259,7 @@ class TeamRunner:
         if gone:
             cancel(gone)
         author = msg.get("author_ref") if msg.get("author_kind") == "agent" else ""
-        return {"team_id": team_id, "team_name": team["name"], "context_ref": f"team:{team_id}", "kind": "wait",
+        return {"team_id": team_id, "team_name": prompt_name(team), "context_ref": f"team:{team_id}", "kind": "wait",
                 "source_event": "rejudge:" + "-".join(str(w["id"]) for w in waits), "root_ref": first["root_ref"],
                 "reply_to": mid, "via": author or "",
                 "message": {"id": mid, "text": owner_words(msg), "author_kind": msg.get("author_kind"),
@@ -2799,7 +2807,7 @@ class TeamRunner:
                         "task_id": m.get("task_id"), "snippet": snippet, **self.answer_names(team, m)})
             if m["author_kind"] == "member":
                 import team_people
-                out[-1]["author_name"] = team_people.display_name(m["author_ref"])
+                out[-1]["author_name"] = team_people.names_of(self.teams, team_id)(m["author_ref"], m.get("ts"))
         return out
 
     # ───────────── phản hồi (T2, spec mục 14) ─────────────
@@ -2899,7 +2907,8 @@ class TeamRunner:
         if msg.get("author_kind") != GROUP_ANSWER:
             return {}
         import team_people
-        return {"author_name": self._name(team, msg.get("author_ref") or ""), "answer_to": team_people.asker_name(msg)}
+        return {"author_name": self._name(team, msg.get("author_ref") or ""),
+                "answer_to": team_people.asker_name(msg, person_name=team_people.names_of(self.teams, team["team_id"]))}
 
     def message_view(self, team: dict, msg: dict, reaction: Any = _UNPINNED) -> dict:
         """Tin nhóm cho gói WS và trang tin: reaction của chủ, reaction của agent (chip riêng, chỉ đọc), `content_sha`."""
@@ -3115,7 +3124,7 @@ class TeamRunner:
         lúc giữ chỗ lượt (None: lượt bắt đầu ở Quyền giới hạn); khối Toàn quyền chỉ hiện khi đúng dòng đó còn hiệu lực,
         để lời nhắc không mời trưởng nhóm dùng một quyền mà pha áp dụng sẽ từ chối. Gọi không kèm ghim (`_UNPINNED`) thì
         dùng dòng đang hiệu lực như trước."""
-        lines = [f"# NHÓM: {team['name']}"]
+        lines = [f"# NHÓM: {prompt_name(team)}"]
         if team.get("description"):
             lines.append(f"Mô tả: {team['description']}")
         lines.append("Thành viên:")

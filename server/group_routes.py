@@ -1,5 +1,6 @@
 """The answers of assistants in a group chat with people, as each reader gets them, and the routes that stop one or ask
-it again (group_queue.py runs them, team_api.py stores the messages).
+it again (group_queue.py runs them, team_api.py stores the messages). Also the route that makes a group of a team the
+owner's.
 
 What a person gets of an answer is `answers`: who was asked, by whom, and how far it is. Why one failed is for its asker
 and the owner only. An assistant's internal key never reaches a person: they name an answer by its `slot`, its place
@@ -23,11 +24,12 @@ from team_store import TeamError
 _STATUS = {"queued": "waiting", "running": "running", "done": "done", "error": "failed"}
 
 
-def _asker_name(row: dict, owner_name: str) -> str:
-    return team_people.asker_name({"meta": {"asker": row["asker"]}}, owner_name)
+def _asker_name(row: dict, owner_name: str, person_name: Optional[team_people.PersonName]) -> str:
+    return team_people.asker_name({"meta": {"asker": row["asker"]}, "ts": row.get("created_at")}, owner_name, person_name)
 
 
-def answers(rows: list, viewer: str, name_of_agent: Callable[[str], str], owner_name: str = "") -> list:
+def answers(rows: list, viewer: str, name_of_agent: Callable[[str], str], owner_name: str = "",
+            person_name: Optional[team_people.PersonName] = None) -> list:
     """The answers one message asked for, as `viewer` (a person) may know them. Replies of the owner's own lane, from
     before there were people, are not among them."""
     out = []
@@ -36,7 +38,7 @@ def answers(rows: list, viewer: str, name_of_agent: Callable[[str], str], owner_
             continue
         mine, status = row["asker"] == viewer, _STATUS.get(row["status"], "failed")
         line = {"slot": int(row["seq"]), "agent_name": name_of_agent(row["agent_key"]),
-                "asker_name": _asker_name(row, owner_name), "status": status,
+                "asker_name": _asker_name(row, owner_name, person_name), "status": status,
                 "text_only": row.get("engine") in group_turn.TEXT_ONLY, "mine": mine,
                 "can_stop": mine and status in ("waiting", "running"), "can_retry": mine and status == "failed"}
         if mine and status == "failed":
@@ -45,9 +47,9 @@ def answers(rows: list, viewer: str, name_of_agent: Callable[[str], str], owner_
     return out
 
 
-def owner_rows(rows: list, owner_name: str = "") -> list:
+def owner_rows(rows: list, owner_name: str = "", person_name: Optional[team_people.PersonName] = None) -> list:
     """The same for the owner: the rows as they are, with the name of who asked on those of a group."""
-    return [dict(r, asker_name=_asker_name(r, owner_name)) if r.get("asker") else r for r in rows or []]
+    return [dict(r, asker_name=_asker_name(r, owner_name, person_name)) if r.get("asker") else r for r in rows or []]
 
 
 def owner_retry(api, team: dict, message_id: int, agent_key: str) -> Optional[bool]:
@@ -102,7 +104,7 @@ def _not_yours() -> JSONResponse:
 
 def register(app, api) -> None:
     """POST /me/teams/{id}/messages/{message_id}/answers/{slot}/stop and /retry (class "member"), and the owner's
-    POST /teams/{id}/messages/{message_id}/replies/{agent_key}/stop."""
+    POST /teams/{id}/messages/{message_id}/replies/{agent_key}/stop and POST /teams/{id}/business-team."""
 
     def _answer(uid: str, team_id: str, message_id: int, slot: int) -> tuple:
         """(the row, its team, None) of an answer this person asked for and may still read, else (None, None, the
@@ -164,4 +166,27 @@ def register(app, api) -> None:
                 return no_answer()
             lane = api.group_queue()
             return {"ok": True, "stopped": bool(lane and lane.stop(team_id, message_id, agent_key, identity.OWNER_ID))}
+        return await api.io(_do)
+
+    @app.post("/teams/{team_id}/business-team")
+    async def teams_business_team(team_id: str, request: Request, brain: str = "brain"):
+        """{"detach": true}, the only thing to do here: the group is the owner's from now on. Its people stay in it, and
+        each may enter whenever they may open its brain, those who had left the team too. Done whether or not the team
+        still exists, and only ever here: a team nobody can name may just be one nobody can read (team_chat_team)."""
+        try:
+            body = await request.json()
+        except Exception:  # noqa: BLE001
+            body = None
+
+        def _do():
+            _team, err = api.owner_team(team_id, brain)
+            if err:
+                return err
+            if not isinstance(body, dict) or set(body) != {"detach"} or body["detach"] is not True:
+                return _refuse(400, "Ở đây chỉ gỡ được nhóm khỏi team.", "This only takes the group off its team.")
+            # An answer looks at who is there and is posted in one hold of this lock: who comes in now comes after it.
+            with api.runner().people_lock(team_id):
+                team = api.teams().detach_business_team(team_id)
+            api.runner()._publish({"type": "team_state", "team_id": team_id})
+            return {"ok": True, "team": api.view(team)}
         return await api.io(_do)

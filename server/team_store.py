@@ -178,6 +178,12 @@ _STEP_DEP_COLS = (
 # An answer in a chat with people (group_queue.py): who asked, an account id or "owner". Empty: the owner's own lane
 # (TeamRunner). Each lane claims and retries only its own rows.
 _REPLY_COLS = (("team_replies", "asker", "TEXT NOT NULL DEFAULT ''"),)
+# 2027-01-02. `business_team`: the team of people (access.team_chat_member) this group belongs to, by its random uid;
+# empty for a group of the owner's. `business_team_name`: what that team was called when the group was made, shown once
+# the team is gone. `name_then`: what the account was called when it left the group, for its messages once it is removed.
+_BUSINESS_COLS = (("teams", "business_team", "TEXT NOT NULL DEFAULT ''"),
+                  ("teams", "business_team_name", "TEXT NOT NULL DEFAULT ''"),
+                  ("team_people", "name_then", "TEXT NOT NULL DEFAULT ''"))
 _T2_REACTION_COLS = (
     ("team_reactions", "source_kind", "TEXT NOT NULL DEFAULT 'owner'"),
     ("team_reactions", "axis", "TEXT NOT NULL DEFAULT ''"),
@@ -276,7 +282,7 @@ class TeamStore:
                       'set_at REAL NOT NULL, event_id INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(team_id,cap))')
             if 'event_id' not in {r[1] for r in c.execute('PRAGMA table_info(team_cap_settings)')}:
                 c.execute('ALTER TABLE team_cap_settings ADD COLUMN event_id INTEGER NOT NULL DEFAULT 0')
-            for table, col, decl in _T2_REACTION_COLS + _STEP_DEP_COLS + _REPLY_COLS:
+            for table, col, decl in _T2_REACTION_COLS + _STEP_DEP_COLS + _REPLY_COLS + _BUSINESS_COLS:
                 if col not in {r[1] for r in c.execute(f"PRAGMA table_info({table})").fetchall()}:
                     c.execute(f"ALTER TABLE {table} ADD COLUMN {col} {decl}")
             c.execute("CREATE INDEX IF NOT EXISTS team_reaction_log_effect ON team_reaction_log(effect_state)")
@@ -371,7 +377,8 @@ class TeamStore:
                 # A new team counts from its creation: nothing in it is unread until someone writes.
                 "read_at": (r["read_at"] if "read_at" in r.keys() else None) or r["created_at"],
                 "muted": bool(r["muted"]) if "muted" in r.keys() else False,
-                "work_mode": (r["work_mode"] if "work_mode" in r.keys() else "") or "gated"}
+                "work_mode": (r["work_mode"] if "work_mode" in r.keys() else "") or "gated",
+                "business_team": r["business_team"], "business_team_name": r["business_team_name"]}
 
     def _event(self, c, team_id: str, kind: str, by: str, before: Any = None, after: Any = None) -> None:
         c.execute("INSERT INTO team_events(team_id,kind,by,before_json,after_json,created_at) VALUES(?,?,?,?,?,?)",
@@ -379,7 +386,7 @@ class TeamStore:
 
     def create_team(self, brain_id: str, name: str, description: str, session_id: str, by: str = "owner",
                     team_id: Optional[str] = None, members: Optional[list] = None, leader_key: Optional[str] = None,
-                    client_req_id: Optional[str] = None) -> dict:
+                    client_req_id: Optional[str] = None, business_team: str = "", business_team_name: str = "") -> dict:
         """`team_id` cho trước khi phiên hội thoại đã tạo với kênh `team:<team_id>` (xem `new_team_id`).
 
         `members` [(agent_key, slug)] và `leader_key` ghi trong CÙNG giao dịch với nhóm (0.142.0): không còn nhóm nửa
@@ -398,9 +405,9 @@ class TeamStore:
                     tid = dup["team_id"]
             if dup is None:
                 c.execute("INSERT INTO teams(team_id,brain_id,name,description,session_id,created_at,updated_at,"
-                          "created_by,client_req_id) VALUES(?,?,?,?,?,?,?,?,?)",
+                          "created_by,client_req_id,business_team,business_team_name) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
                           (tid, brain_id, name[:120], str(description or "")[:2000], session_id, now, now,
-                           str(by or "owner")[:80], req))
+                           str(by or "owner")[:80], req, str(business_team or ""), str(business_team_name or "")[:120]))
                 self._event(c, tid, "created", by, None, {"name": name})
                 for key, slug in dict.fromkeys((str(k), str(s)) for k, s in (members or [])):
                     c.execute("INSERT OR IGNORE INTO team_members(team_id,agent_key,slug_at_join,role,status,joined_at) "
@@ -526,6 +533,16 @@ class TeamStore:
             if "tags" in fields:
                 fields = dict(fields, tags=clean_tags(fields["tags"]))
             self._event(c, team_id, "updated", by, before, fields)
+        return self.get(team_id)
+
+    def detach_business_team(self, team_id: str, by: str = "owner") -> dict:
+        """The group belongs to no team of people any more: it is the owner's. A group that has none is left as it is."""
+        with self._Tx(self) as c:
+            r = c.execute("SELECT business_team_name FROM teams WHERE team_id=? AND business_team != ''", (team_id,)).fetchone()
+            if r is not None:
+                c.execute("UPDATE teams SET business_team='', business_team_name='', updated_at=? WHERE team_id=?",
+                          (time.time(), team_id))
+                self._event(c, team_id, "business_team_detached", by, {"business_team_name": r["business_team_name"]}, None)
         return self.get(team_id)
 
     # Bảng gắn với một nhóm, xoá khi chủ xoá hẳn nhóm (0.173.0). `team_events` cũng xoá: nhóm đã mất thì không còn chỗ xem.
@@ -1686,7 +1703,7 @@ class TeamStore:
     def _person(r) -> dict:
         return {"team_id": r["team_id"], "user_id": r["user_id"], "status": r["status"], "added_by": r["added_by"],
                 "joined_at": r["joined_at"], "left_at": r["left_at"], "read_msg_id": int(r["read_msg_id"] or 0),
-                "muted": bool(r["muted"])}
+                "muted": bool(r["muted"]), "name_then": r["name_then"]}
 
     def add_person(self, team_id: str, user_id: str, by: str = "owner") -> dict:
         """Put a signed-in person in the team. Already active: unchanged. Removed before: active again, joined now (they
@@ -1708,21 +1725,25 @@ class TeamStore:
             return self._person(c.execute("SELECT * FROM team_people WHERE team_id=? AND user_id=?",
                                           (team_id, user_id)).fetchone())
 
-    def remove_person(self, team_id: str, user_id: str, by: str = "owner") -> bool:
-        """Take a person out of the team. Their messages stay, with their id as the author. False when not active."""
+    def remove_person(self, team_id: str, user_id: str, by: str = "owner", name: str = "") -> bool:
+        """Take a person out of the team. Their messages stay, with their id as the author. False when not active.
+        `name`: what their account is called, kept as `name_then`."""
         with self._Tx(self) as c:
             r = c.execute("SELECT 1 FROM team_people WHERE team_id=? AND user_id=? AND status='active'",
                           (team_id, user_id)).fetchone()
             if r is None:
                 return False
-            c.execute("UPDATE team_people SET status='removed', left_at=? WHERE team_id=? AND user_id=?",
-                      (time.time(), team_id, user_id))
+            c.execute("UPDATE team_people SET status='removed', left_at=?, "
+                      "name_then=COALESCE(NULLIF(?, ''), name_then) WHERE team_id=? AND user_id=?",
+                      (time.time(), str(name or ""), team_id, user_id))
             self._event(c, team_id, "person_removed", by, {"user_id": user_id}, None)
             return True
 
-    def remove_person_everywhere(self, user_id: str, by: str = "owner") -> int:
+    def remove_person_everywhere(self, user_id: str, by: str = "owner", name: str = "", since: float = 0) -> int:
         """The account was removed (accounts.remove): take it out of every team it is active in, with its mute and read
-        cursor reset, so a later account with the same id starts in no team. Its messages stay. Returns how many.
+        cursor reset, so a later account with the same id starts in no team. Its messages stay, and so does `name`, what
+        it was called (`name_then`), on the rows it had since it was made (`since`): one from before is of an earlier
+        account under this id. Returns how many.
 
         It runs on a store of its own, without TeamRunner.people_lock: accounts.py knows no runner. That is safe, since
         taking people out stops nothing and starts nothing: what checked a moment ago saw a team with people."""
@@ -1732,6 +1753,9 @@ class TeamStore:
         with self._Tx(self) as c:
             teams = [r["team_id"] for r in c.execute("SELECT team_id FROM team_people WHERE user_id=? AND status='active'",
                                                      (uid,)).fetchall()]
+            if name:
+                c.execute("UPDATE team_people SET name_then=? WHERE user_id=? AND joined_at>=?",
+                          (str(name), uid, float(since or 0)))
             c.execute("UPDATE team_people SET status='removed', left_at=COALESCE(left_at, ?), muted=0, read_msg_id=0 "
                       "WHERE user_id=?", (time.time(), uid))
             for team_id in teams:
@@ -1757,13 +1781,14 @@ class TeamStore:
         with closing(self._conn()) as c:
             rows = c.execute("SELECT p.user_id AS _uid, p.status AS _pstatus, p.added_by AS _added_by, "
                              "p.joined_at AS _joined_at, p.left_at AS _left_at, p.read_msg_id AS _read_msg_id, "
-                             "p.muted AS _pmuted, t.* FROM team_people p JOIN teams t ON t.team_id=p.team_id "
+                             "p.muted AS _pmuted, p.name_then AS _name_then, t.* FROM team_people p JOIN teams t ON t.team_id=p.team_id "
                              "WHERE p.user_id=? AND p.status='active' ORDER BY t.updated_at DESC",
                              (str(user_id or ""),)).fetchall()
         return [{"team": self._team(r),
                  "person": {"team_id": r["team_id"], "user_id": r["_uid"], "status": r["_pstatus"],
                             "added_by": r["_added_by"], "joined_at": r["_joined_at"], "left_at": r["_left_at"],
-                            "read_msg_id": int(r["_read_msg_id"] or 0), "muted": bool(r["_pmuted"])}}
+                            "read_msg_id": int(r["_read_msg_id"] or 0), "muted": bool(r["_pmuted"]),
+                            "name_then": r["_name_then"]}}
                 for r in rows]
 
     def set_person_read(self, team_id: str, user_id: str, message_id: int) -> int:
