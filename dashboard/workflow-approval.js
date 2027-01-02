@@ -7,6 +7,8 @@
  *                        main: the first one is the main button (the Today page gives that to one card itself)
  *   jobHtml(brain, wait) the same for the card of a Kanban job whose workflow waits (`wait`: agent_jobs.ask_of), with an
  *                        Approve button that answers the job through the card's own box. Filled in once it has been read
+ *   jobAskHtml(brain, ask) what the card of a Kanban job adds to its question (agent_jobs.ask_of): the above, or the button
+ *                        that runs the workflow again when that is the question
  *   decide(w, what)      what: "approve" | "stop". {ok} or {ok: false, late, error}. late: it was decided already
  *
  * A wait is known by its run, so two runs of one chat and a run without a chat are never mixed up. Its code is kept in the
@@ -43,7 +45,13 @@
 
   // What the jobs on screen ask to approve, by wait. Each is read once; one that could not be read is asked for again.
   var jobs = {}, asking = {};
-  function jobInner(w) { return bodyHtml(w) + (w.problem ? "" : '<div class="wfa-acts"><button type="button" class="ws-btn" data-wfa-job>' + esc(t("studio.approve")) + "</button></div>"); }
+  function jobButton(key) { return '<div class="wfa-acts"><button type="button" class="ws-btn" data-wfa-job="' + key + '">' + esc(t(key)) + "</button></div>"; }
+  function jobInner(w) {
+    if (!w.problem) return bodyHtml(w) + jobButton("studio.approve");
+    return '<div class="wfa"><p>' + esc(t(w.problem === "changed" ? "wfa.job_changed" : "wfa.job_gone")) + "</p>" +
+      ((w.worked || []).length ? "<p>" + esc(t("wfa.worked", { steps: w.worked.join(", ") })) + "</p>" : "") + "</div>" + jobButton("wfa.restart");
+  }
+  function jobAskHtml(brain, ask) { return !ask ? "" : ask.restart ? '<div class="wfa-job">' + jobButton("wfa.restart") + "</div>" : jobHtml(brain, ask.wait); }
   function jobHtml(brain, wait) {
     if (!wait) return "";
     if (!jobs[wait] && !asking[wait]) {
@@ -56,13 +64,13 @@
     }
     return '<div class="wfa-job" data-wfa-wait="' + esc(wait) + '">' + (jobs[wait] || "") + "</div>";
   }
-  // Approve on a job's card is the answer "approve" sent through the box of that card, which names the wait it shows.
+  // A button on a job's card is its own words sent through the box of that card, which names the wait it shows.
   document.addEventListener("click", function (e) {
     var b = e.target && e.target.closest && e.target.closest("[data-wfa-job]"), card = b && b.closest("form, li");
     var box = card && card.querySelector("textarea"), send = card && card.querySelector('[data-aj-ask-send], [type="submit"]');
     if (!box || !send || send.disabled) return;
     e.preventDefault();
-    box.value = t("studio.approve");
+    box.value = t(b.dataset.wfaJob);
     box.dispatchEvent(new Event("input", { bubbles: true }));
     send.click();
   });
@@ -79,5 +87,5 @@
   }
   function said(w, what) { return t(what === "approve" ? "wfa.approved" : "wfa.stopped", { step: w.node, name: w.name }); }
 
-  window.JavisWorkflowApproval = { load: load, bodyHtml: bodyHtml, buttonsHtml: buttonsHtml, jobHtml: jobHtml, decide: decide, said: said };
+  window.JavisWorkflowApproval = { load: load, bodyHtml: bodyHtml, buttonsHtml: buttonsHtml, jobHtml: jobHtml, jobAskHtml: jobAskHtml, decide: decide, said: said };
 })();

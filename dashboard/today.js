@@ -390,7 +390,7 @@
       var open = ' data-open="' + esc(item.key) + '"', fixes = job.fix === "models";
       if (w) job = Object.assign({}, job, { result: "" });   // the card shows the whole text to approve instead
       html = AJ.askHtml(job, Object.assign({}, ui, { name: item.who.name }), { title: AJ.titleText(job), lines: [item.who.name],
-        why: job.last_error || "", link: w ? WA.bodyHtml(w) : (job.ask || {}).wait ? WA.jobHtml(S.brain, job.ask.wait) : "", roles: "", resume: "", prio: "", cancel: "",
+        why: job.last_error || "", link: w ? WA.bodyHtml(w) : WA.jobAskHtml(S.brain, job.ask), roles: "", resume: "", prio: "", cancel: "",
         fix: w ? WA.buttonsHtml(w, !!ui.busy[item.key]) : fixes ? button(' data-go="models"', "today.fix_ai") : "",
         open: item.ask || w ? button(open, "today.view_job") : button(open, "today.open_to_decide", !fixes) });
     }

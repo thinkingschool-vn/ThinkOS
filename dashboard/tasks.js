@@ -1071,7 +1071,7 @@
       // Which wait of a workflow this question is, so "approve" typed here is taken for that one only (ask_of, agent_jobs.py).
       var asked = (((it.raw && it.raw.metadata) || {}).qa || []).slice(-1)[0] || {}, wf = asked.a ? null : asked.wf_wait;
       var waits = wf ? (wf.task_id || "") + ":" + wf.node : "";
-      h += '<form class="nv-sec2 nv-answer" data-wait="' + esc(waits) + '" data-answer="' + esc(it.id) + '">' + (waits && typeof window !== "undefined" && window.JavisWorkflowApproval ? window.JavisWorkflowApproval.jobHtml(brain(), waits) : "") + '<label class="nv-cap" for="nvAns">' + esc(tw("nv.answer")) + '</label><textarea id="nvAns" class="nv-ta" required></textarea><div class="nv-acts"><button type="submit" class="nv-btn pri">' + esc(tw("nv.send")) + "</button></div></form>";
+      h += '<form class="nv-sec2 nv-answer" data-wait="' + esc(waits) + '" data-answer="' + esc(it.id) + '">' + (typeof window !== "undefined" && window.JavisWorkflowApproval ? window.JavisWorkflowApproval.jobAskHtml(brain(), { wait: waits, restart: !asked.a && !!asked.wf_restart }) : "") + '<label class="nv-cap" for="nvAns">' + esc(tw("nv.answer")) + '</label><textarea id="nvAns" class="nv-ta" required></textarea><div class="nv-acts"><button type="submit" class="nv-btn pri">' + esc(tw("nv.send")) + "</button></div></form>";
     }
     var info = "";
     if (!isRep && it.date) info += kv(tw("nv.k.when"), esc(dayLabel(it.date) + (it.time ? ", " + it.time : "")));

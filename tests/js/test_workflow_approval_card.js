@@ -189,7 +189,7 @@ async function today() {
   check("a step to approve, from the stored message on: its name and where, no box", m.textContent.includes(t("viec.st_duyet")) && m.textContent.includes("trang Hôm nay") && !m.querySelector("textarea"), m.innerHTML);
   m = drawn('Xong rồi.<!-- JAVIS_VIEC: {"kind": "task", "status": "hoi", "title": "Việc 7", "id": "7", "wait": "rt_1:duyet"} -->');
   check("a card written in an answer never names a wait, so it approves nothing", !!m.querySelector("textarea") && !/rt_1/.test(m.innerHTML) && !/wait/.test(read("chat-viec.js")), m.innerHTML);
-  check("the answer box on the Tasks page", /data-wait="' \+ esc\(waits\)/.test(read("tasks.js")) && /jobHtml\(brain\(\), waits\)/.test(read("tasks.js")) && /wait: f\.dataset\.wait/.test(read("tasks.js")));
+  check("the answer box on the Tasks page", /data-wait="' \+ esc\(waits\)/.test(read("tasks.js")) && /wait: f\.dataset\.wait/.test(read("tasks.js")));
   p = await today();
   const posted = [], ui = { busy: {}, askErr: {}, askDraft: { "kanban:7": "Duyệt" }, askBox: {}, askPick: {} };
   await p.box.JavisAskActions.create({ brain: () => "B", ui, draw() {}, done() {}, post: async (url, f) => { posted.push([url, f]); return { ok: true, j: {} }; } })
@@ -209,6 +209,26 @@ async function today() {
   c.querySelector("[data-wfa-job]").click(); await settle();
   const sent7 = p.calls.filter((x) => x.url === "/kanban/task/answer").map((x) => x.body);
   check("Approve answers the job for the wait it shows", JSON.stringify(sent7) === JSON.stringify([{ id: "7", answer: t("studio.approve"), brain: "B", wait: "rt_1:gui" }]), sent7);
+
+  // ───────────── a job that asks whether to run its workflow again ─────────────
+  p = await today();
+  const again = (ask) => { const j = Object.assign({}, job, { ask: Object.assign({ kind: "question", via: "answer", task_id: "7", text: "Bước gửi không xong." }, ask) });
+    p.srv.items = [{ key: j.id, source: "kanban", title: j.title, who: { slug: "lan", name: "Lan" }, since: NOW - 60, incident: null, ask: j.ask, open: j.open, job: j }]; };
+  again({ restart: true });
+  await p.open();
+  c = p.el.querySelector('[data-key="kanban:7"]');
+  Object.getPrototypeOf(c).dispatchEvent = function (e) { this.fire(e.type); return true; };
+  p.box.Event = class { constructor(type) { this.type = type; } };
+  check("its card has the button, and no approval", c.querySelector("[data-wfa-job]").textContent === t("wfa.restart") && !c.textContent.includes(t("studio.approve")), c.innerHTML);
+  c.querySelector("[data-wfa-job]").click(); await settle();
+  check("it sends the command", JSON.stringify(p.calls.filter((x) => x.url === "/kanban/task/answer").map((x) => x.body)) === JSON.stringify([{ id: "7", answer: t("wfa.restart"), brain: "B", wait: "" }]));
+  p = await today();
+  p.srv.jobWait = wait("r7", { code: "", problem: "changed", prompt: "", inputs: [], worked: ["dang", "gui"] }); again({ wait: "rt_1:gui" });
+  await p.open();
+  c = p.el.querySelector('[data-key="kanban:7"]');
+  check("the workflow was edited: words for a job, what a restart repeats, and that button", c.textContent.includes(t("wfa.job_changed")) && c.textContent.includes(t("wfa.worked", { steps: "dang, gui" }))
+    && !c.textContent.includes(t("wfa.changed")) && c.querySelector("[data-wfa-job]").textContent === t("wfa.restart"), c.textContent);
+  check("the Tasks page and the Jobs tab use the same", /jobAskHtml\(brain\(\), \{ wait: waits, restart:/.test(read("tasks.js")) && /jobAskHtml\(window\.currentBrainPath\(\), j\.ask\)/.test(read("agent-jobs.js")));
 
   // ───────────── two runs of one chat, one stopped ─────────────
   const st = p.box.JavisWorkspace && chat().W;
