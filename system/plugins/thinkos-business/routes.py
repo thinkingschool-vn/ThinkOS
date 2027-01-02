@@ -14,6 +14,7 @@ import identity
 import security_log
 
 from . import live, pages
+from .activity import Activity
 from .errors import Refused
 from .own_ai import OwnAi
 from .people import Actions
@@ -35,6 +36,8 @@ def register(ctx) -> None:
     for path, view in GETS.items():
         ctx.register_http(path, _get(view))
     ctx.register_http("api/owned", _owned)
+    ctx.register_http("api/activity", _activity)
+    ctx.register_http("api/activity-team", _activity_team)
     ctx.register_http("api/ai", _ai)
     ctx.register_http("api/ai-remove", _ai_remove, methods=("POST",))
     for path, action in POSTS.items():
@@ -55,6 +58,19 @@ def _get(view: str):
 def _owned(request, ctx):
     views = Views(_actions(request, ctx), ctx)
     return _answer(lambda: views.owned(request.query_params.get("id") or ""))
+
+
+def _activity(request, ctx):
+    return _answer(lambda: _activity_of(request, ctx).overview(request.query_params.get("days")))
+
+
+def _activity_team(request, ctx):
+    asked = request.query_params
+    return _answer(lambda: _activity_of(request, ctx).team(asked.get("id"), asked.get("days"), asked.get("person")))
+
+
+def _activity_of(request, ctx) -> Activity:
+    return Activity(_actions(request, ctx), live.of(ctx), ctx)
 
 
 def _own_ai(request, ctx) -> OwnAi:

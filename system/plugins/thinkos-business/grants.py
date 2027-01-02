@@ -120,6 +120,11 @@ def team_brains(data: Mapping, team: str) -> tuple:
     return tuple(dict.fromkeys([*given, *([company] if company else [])]))
 
 
+def team_connections(data: Mapping, team: str) -> tuple:
+    """The connections a team gives its people, at any level."""
+    return tuple(_source(team, _map(_map(data.get("teams")).get(team))).connections)
+
+
 # ---- the sum ----
 
 def _sources(data: Mapping, record: Mapping) -> Iterator[_Source]:

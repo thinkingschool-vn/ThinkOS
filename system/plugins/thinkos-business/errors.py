@@ -8,6 +8,8 @@ CODES = {
     "bad_body": (400, "Yêu cầu không đọc được.", "The request could not be read."),
     "unknown_field": (400, "Yêu cầu có mục không hiểu được: {field}.",
                       "The request has a field that is not known: {field}."),
+    "bad_value": (400, "Yêu cầu có giá trị không hợp lệ ở mục {field}.",
+                  "The request has a value that is not valid at {field}."),
     "no_rev": (400, "Yêu cầu thiếu số bản đang xem.", "The request does not say which version the page saw."),
     "stale": (409, "Có người vừa đổi dữ liệu này. Hãy tải lại trang rồi làm lại.",
               "Somebody just changed this. Load the page again and repeat it."),

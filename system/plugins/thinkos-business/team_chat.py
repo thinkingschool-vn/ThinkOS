@@ -48,6 +48,11 @@ def _team(view: Mapping, uid) -> Optional[str]:
     return found[0] if len(found) == 1 else None
 
 
+def teams_by_uid(view: Mapping) -> dict:
+    """{uid: team id} of the teams whose groups can be told apart from those of another."""
+    return {uid: team_id for team_id, row in view["teams"].items() if (uid := _uid(row)) and _team(view, uid) == team_id}
+
+
 def _name(view: Mapping, team_id: str) -> str:
     return str(view["teams"][team_id].get("name") or team_id)
 
