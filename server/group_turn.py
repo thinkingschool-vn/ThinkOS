@@ -28,6 +28,7 @@ from dataclasses import dataclass
 from typing import Callable, NamedTuple, Optional
 
 import access
+import identity
 import localefmt
 import mcp_catalog
 import member_chat
@@ -182,9 +183,12 @@ def tool_open(connector: Optional[dict], conn: dict, tool: str, schema: dict) ->
 
 def call_open(team_id: str, connector: Optional[dict], conn: dict, tool: str, schema: dict, args) -> bool:
     """Both halves, asked at a call. An argument the tool did not declare, or an address inside one, is refused as
-    well."""
-    return (tool_open(connector, conn, tool, schema) and set(args or {}) <= set(schema["properties"])
-            and not _takes_address(args, False, str(conn.get("connector_id") or "")) and shared(team_id, conn))
+    well, and so is an asker who may not enter the group any more."""
+    if (not tool_open(connector, conn, tool, schema) or not set(args or {}) <= set(schema["properties"])
+            or _takes_address(args, False, str(conn.get("connector_id") or ""))):
+        return False
+    people, asker = present(team_id), identity.turn_user(turn_context.current())
+    return people is not None and (asker == identity.OWNER_ID or asker in people) and _held_by_all(people, conn)
 
 
 # ---- what an answer used ----

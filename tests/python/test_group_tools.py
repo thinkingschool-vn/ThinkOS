@@ -398,9 +398,21 @@ def rules():
     for schema in ({}, {"type": "object"}, {"$ref": "#/$defs/A", "$defs": {"A": PLAIN}}, {"anyOf": [PLAIN]}, {"properties": []}):
         check(f"2. a schema that does not say its arguments is closed {schema}",
               not group_turn.tool_open(con, conn, "list_mail", schema))
+
+    def called_by(user_id, args):
+        tok = turn_context.bind(group(user_id))
+        try:
+            return group_turn.call_open(TEAM, con, conn, "list_mail", PLAIN, args)
+        finally:
+            turn_context.reset(tok)
+
     check("2. nor does an argument the schema does not say get through",
-          not group_turn.call_open(TEAM, con, conn, "list_mail", PLAIN, {"other": "x"})
-          and group_turn.call_open(TEAM, con, conn, "list_mail", PLAIN, {"q": "x"}))
+          not called_by(AN, {"other": "x"}) and called_by(AN, {"q": "x"}))
+    HERE["people"] = [HA]
+    check("2. nor a call for somebody who is not in the group any more; the owner always is",
+          not called_by(AN, {"q": "x"}) and called_by(OWNER, {"q": "x"}))
+    HERE["people"] = [AN, HA]
+    check("2. nor a call no turn stands behind", not group_turn.call_open(TEAM, con, conn, "list_mail", PLAIN, {"q": "x"}))
     gsc, site = mcp_catalog.get("google-search-console"), {"id": "g", "connector_id": "google-search-console"}
     check("2. Search Console's siteUrl is the one exemption, by exact name", group_turn.tool_open(
         gsc, site, "search_analytics", takes("siteUrl", "days")) and not any(
