@@ -60,7 +60,7 @@ Người ở nhiều team: quản lý của mỗi team thấy tổng số lượ
 
 Quyền được hỏi lại ở mỗi lần gọi. Hai team trùng mã ngẫu nhiên thì cả hai không có số, như luật chặng 2. Người vừa thôi quản lý nhận câu từ chối như ở các route khác của trang Nhân viên.
 
-**Báo cho nhân viên:** câu cố định: "Chủ và quản lý team của bạn thấy bạn dùng AI và kết nối nào, bao nhiêu, và ngày gần nhất, kể cả việc cho team khác. Quản lý không thấy nội dung chat riêng." Trang nhận lời mời hiện câu này khi lời mời do ThinkOS Business tạo; lời mời của nhà cấp quyền khác không đổi. Người đã có tài khoản nhận một thông báo ở chuông khi plugin khởi động lần đầu sau khi cập nhật.
+**Báo cho nhân viên:** câu cố định: "Chủ và quản lý team của bạn thấy bạn dùng AI và kết nối nào, bao nhiêu, và lần dùng gần nhất, kể cả việc cho team khác. Quản lý không thấy nội dung chat riêng." Trang nhận lời mời hiện câu này khi lời mời do ThinkOS Business tạo; lời mời của nhà cấp quyền khác không đổi. Người đã có tài khoản nhận một thông báo ở chuông khi plugin khởi động lần đầu sau khi cập nhật.
 
 Việc đã báo ghi theo từng người và từng lần lập tài khoản. Chưa báo được cho ai thì số của riêng người đó bị ẩn, trang ghi "Chưa báo được cho 1 người", và lần sau gửi lại.
 

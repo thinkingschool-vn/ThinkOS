@@ -18,10 +18,10 @@ import user_prefs
 from . import dates, rules
 from .store import Unreadable
 
-VI = ("Chủ và quản lý team của bạn thấy bạn dùng AI và kết nối nào, bao nhiêu, và ngày gần nhất, kể cả việc cho team "
-      "khác. Quản lý không thấy nội dung chat riêng.")
-EN = ("The owner and the managers of your team see which AI and connections you use, how much, and the last day, work "
-      "for other teams included. Managers do not see what you write in private chats.")
+VI = ("Chủ và quản lý team của bạn thấy bạn dùng AI và kết nối nào, bao nhiêu, và lần dùng gần nhất, kể cả việc "
+      "cho team khác. Quản lý không thấy nội dung chat riêng.")
+EN = ("The owner and the managers of your team see which AI and connections you use, how much, and when you last did, "
+      "work for other teams included. Managers do not see what you write in private chats.")
 TITLE = {"vi": "Ai thấy việc bạn dùng AI", "en": "Who sees how you use AI"}
 REQUEST_S = 2.0     # how long a request tells people; whoever is left is told by the next one
 
