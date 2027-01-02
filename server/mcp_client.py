@@ -1510,6 +1510,9 @@ async def call_route(route, fn, arguments):
             # through the full guarded route (same permission, audit, owner-only filter), and a name that
             # really is missing still gets its hint to search first.
             return await lazy["call"]({"name": fn, "args": arguments or {}})
+        import group_turn
+        if group_turn.current():
+            return group_turn.REFUSAL       # a closed tool and one that does not exist answer the same there
         return f"ERROR: tool '{fn}' không tồn tại"
     try:
         if ent.get("call"):

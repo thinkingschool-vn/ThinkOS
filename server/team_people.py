@@ -18,7 +18,8 @@ everywhere:
 
 What people do NOT get: an agent never answers a person's message, and people's messages never reach an agent or judge
 prompt (TeamRunner reads with `people=False`): agent turns run with the owner's rights, so a person's words must not
-steer them. Calling agents with the caller's rights is later work.
+steer them. An answer to a person is a message of its own kind (sessions.GROUP_ANSWER), kept out of those prompts the
+same way; `clean_message` shows it as the assistant's, with the name of who asked, and only to the people it is for.
 """
 from __future__ import annotations
 
@@ -27,6 +28,7 @@ from typing import Any, Callable, Optional
 import access
 import identity
 import localefmt
+from sessions import GROUP_ANSWER
 
 # A person's message: the longest text taken, and the most people one message may name.
 TEXT_MAX = 8000
@@ -146,6 +148,29 @@ def clean_meta(meta: Any) -> dict:
     return out
 
 
+def asker_name(msg: dict, owner_name: str = "") -> str:
+    """The name of who a group answer replies to, "" when it does not say."""
+    uid = str((msg.get("meta") or {}).get("asker") or "")
+    if uid == identity.OWNER_ID:
+        return owner_name or localefmt.chu("Chủ team", "Owner")
+    return display_name(uid)
+
+
+def answer_for_everybody(msg: dict) -> bool:
+    """May everybody in the team read this group answer: it says who asked and names no `audience`. An answer always
+    stores who asked, so one without it has a meta that could not be read, and is nobody's."""
+    meta = msg.get("meta") if isinstance(msg.get("meta"), dict) else {}
+    return bool(meta.get("asker")) and "audience" not in meta
+
+
+def may_read_answer(msg: dict, viewer: str) -> bool:
+    """May `viewer` read this group answer. An `audience` that is not a list of ids naming them: no."""
+    if answer_for_everybody(msg):
+        return True
+    meta = msg.get("meta") if isinstance(msg.get("meta"), dict) else {}
+    return isinstance(meta.get("audience"), list) and bool(viewer) and viewer in meta["audience"]
+
+
 def clean_message(msg: Optional[dict], viewer: str, name_of_agent: Optional[Callable[[str], str]] = None,
                   owner_name: str = "") -> Optional[dict]:
     """What a person (`viewer`) sees of one team message, or None for no message."""
@@ -155,7 +180,7 @@ def clean_message(msg: Optional[dict], viewer: str, name_of_agent: Optional[Call
     ref = str(msg.get("author_ref") or "")
     if kind == "member":
         name = display_name(ref)
-    elif kind == "agent":
+    elif kind in ("agent", GROUP_ANSWER):
         try:
             name = name_of_agent(ref) if name_of_agent and ref else ""
         except Exception:  # noqa: BLE001
@@ -164,11 +189,17 @@ def clean_message(msg: Optional[dict], viewer: str, name_of_agent: Optional[Call
         name = owner_name
     else:
         name = ""
-    content = system_text(msg) if kind not in ("member", "agent", "owner") else str(msg.get("content") or "")
+    written = ("member", "agent", "owner", GROUP_ANSWER)
+    content = system_text(msg) if kind not in written else str(msg.get("content") or "")
     out = {"id": int(msg.get("id") or 0), "ts": msg.get("ts") or 0, "content": content,
-           "author_kind": kind if kind in ("member", "agent", "owner") else "system",
+           "author_kind": "agent" if kind == GROUP_ANSWER else kind if kind in written else "system",
            "author_ref": ref if kind == "member" else "", "author_name": name,
            "reply_to": msg.get("reply_to"), "meta": clean_meta(msg.get("meta"))}
+    if kind == GROUP_ANSWER:
+        out["answer_to"] = asker_name(msg, owner_name)
+        if not may_read_answer(msg, viewer):
+            out.update(hidden=True, meta={}, content=localefmt.chu("Câu trả lời này không dành cho bạn.",
+                                                                   "This answer is not for you."))
     if kind == "member" and ref == viewer:
         out["mine"] = True
         cmid = own_client_id(viewer, msg.get("client_msg_id"))

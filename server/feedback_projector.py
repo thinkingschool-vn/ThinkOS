@@ -25,6 +25,7 @@ import time
 from typing import Any, Callable, Optional
 
 import reaction_values as RV
+from sessions import PERSON_MADE
 
 log = logging.getLogger("javis.feedback_projector")
 
@@ -526,6 +527,8 @@ class FeedbackProjector:
         if ss is not None:
             msg = (ss.message_row(row["session_id"], int(row["message_id"])) if kind == "dm"
                    else ss.team_message(row["session_id"], int(row["message_id"])))
+            if {(msg or {}).get("role"), (msg or {}).get("author_kind")} & set(PERSON_MADE):
+                return None   # written from a person's words: nothing an assistant may learn from
             text = str((msg or {}).get("content") or "")
         return {"source_ref": src, "kind": kind, "log_id": log_id, "session_id": row["session_id"],
                 "message_id": int(row["message_id"]), "reactor": row["reactor"], "team_id": row.get("team_id") or "",

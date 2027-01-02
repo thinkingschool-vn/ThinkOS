@@ -100,6 +100,7 @@ _EMPTY_SLOT: tuple = (None, "", frozenset())
 _slot: tuple = _EMPTY_SLOT
 _loader: Optional[Callable[[], None]] = None   # loads the plugins that may fill the slot (plugins_host)
 _loading = threading.local()
+_doubt = threading.local()                     # .n: the answers of this thread that were "no" because asking failed
 
 
 def route_key(method, template) -> str:
@@ -137,6 +138,16 @@ def route_class(method, template) -> str:
     if m == "HEAD":
         m = "GET"
     return table().get(route_key(m, template), OWNER)
+
+
+def doubts() -> int:
+    """How many questions of this thread got a "no" only because they could not be answered. Every such "no" stands; a
+    caller that would end something running compares this before and after, to tell it from a real one."""
+    return getattr(_doubt, "n", 0)
+
+
+def _in_doubt() -> None:
+    _doubt.n = doubts() + 1
 
 
 # ---- the provider slot ----
@@ -239,6 +250,7 @@ def _current_slot() -> tuple:
         try:
             fn()
         except Exception as e:  # noqa: BLE001 - a failed load leaves the slot as it is
+            _in_doubt()
             print(f"[access] loading plugins failed: {type(e).__name__}: {e}", file=sys.stderr)
         finally:
             _loading.busy = False
@@ -263,6 +275,7 @@ def account_open(user_id) -> bool:
         import accounts
         return accounts.usable(user_id)
     except Exception as e:  # noqa: BLE001
+        _in_doubt()
         print(f"[access] cannot tell whether an account is open, answering no: {type(e).__name__}: {e}", file=sys.stderr)
         return False
 
@@ -333,6 +346,7 @@ def _own_sub_brain(user_id, brain) -> bool:
         import own_sub_brain
         return own_sub_brain.is_own(user_id, brain)
     except Exception as e:  # noqa: BLE001 - in doubt, not its own
+        _in_doubt()
         print(f"[access] cannot tell whose Sub Brain this is, answering no: {type(e).__name__}: {e}", file=sys.stderr)
         return False
 
@@ -387,6 +401,7 @@ def brain_allowed(user_id, brain, /, **about) -> bool:
             return claim == principal.user_id and _own_sub_brain(principal.user_id, brain)
         return _ask_brain(principal, brain, "brain", about)
     except Exception as e:  # noqa: BLE001
+        _in_doubt()
         print(f"[access] cannot tell whether a brain is granted, answering no: {type(e).__name__}: {e}", file=sys.stderr)
         return False
 
@@ -916,6 +931,7 @@ def agent_allowed(who, what, action, brain, item="", /, **about) -> bool:
                 "brain_kind": own_sub_brain.kind_of_name(brain), "item": str(item or "")}
         return ask({**{k: v for k, v in about.items() if k not in base}, **base}) is True
     except Exception as e:  # noqa: BLE001
+        _in_doubt()
         print(f"[access] cannot tell whether an agent is granted, answering no: {type(e).__name__}: {e}",
               file=sys.stderr)
         return False

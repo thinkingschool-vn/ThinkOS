@@ -39,6 +39,7 @@ import default_brain
 import config
 import doc_text
 import hub_trace
+import group_turn      # a turn that answers in a group chat with people: reads everybody there was granted
 import identity
 import job_recipes
 import kept
@@ -504,9 +505,26 @@ _small_lock = threading.Lock()
 _SHAPE_POOL = ThreadPoolExecutor(max_workers=3, thread_name_prefix="javis-shape")
 
 
+def _shape(text, tool, conn_id, scope):
+    """tool_result_shaper.shape for the turn that is running. A group turn has no javis_query, so its result is neither
+    stored nor pointed to. Without that the shaper sets no limit, so a result over the usual one is cut here."""
+    if not group_turn.current():
+        return tool_result_shaper.shape(text, tool=tool, conn_id=conn_id, scope=scope)
+    shaped = tool_result_shaper.shape(text, tool=tool, conn_id=conn_id, scope=scope, can_read_back=False)
+    sizes = tool_result_shaper.settings()
+    whole = len(shaped.text)
+    if shaped.kind not in tool_result_shaper.MODEL_KINDS or whole <= int(sizes["inline"]):
+        return shaped
+    keep = min(int(sizes["budget"]), int(sizes["inline"]) - 300)
+    return tool_result_shaper.Shaped(
+        shaped.text[:keep] + f"\n[Cut here: {whole - keep} of {whole} characters not shown, and a group chat cannot read "
+        "the rest. Ask for less: a shorter period, fewer rows or fields. Do not add up or count what is shown as if it "
+        "were all.]", shaped.raw_chars, "text_preview")
+
+
 def _shape_and_log(text, fn, conn, tool, scope):
     """Worker-thread half of `_shaped_call`: parse, maybe store, and write the sizes line."""
-    shaped = tool_result_shaper.shape(text, tool=fn, conn_id=conn["id"], scope=scope)
+    shaped = _shape(text, fn, conn["id"], scope)
     with _small_lock:
         small_calls, small_chars = _small_tally["calls"], _small_tally["chars"]
         _small_tally["calls"] = _small_tally["chars"] = 0
@@ -532,7 +550,7 @@ CODE_MODE_HINT = (" javis_code(code): a Python script that chains tool reads (wr
 def _shape_view(result, name, scope):
     """An explicit `result_view` of javis_run_tool, shaped like any result and counted as what the model read (the
     inner call was logged as read-for-itself, with nothing sent)."""
-    shaped = tool_result_shaper.shape(result, tool=name, scope=scope)
+    shaped = _shape(result, name, "", scope)
     _sizes_append({"ts": datetime.now().isoformat(timespec="seconds"), "conn_id": "javis-view", "label": "result_view",
                    "tool": name, "raw_chars": 0, "sent_chars": shaped.sent_chars, "shape": "query"})
     return shaped.text
@@ -554,7 +572,8 @@ def _shaped_call(call, ent, fn, scope):
     async def _call(args):
         audience = tool_result_shaper.audience()
         # Inside a model's turn an image the tool returns is saved in this brain and shown in the chat (tool_images).
-        with tool_images.saving_to(scope if audience else "", tool):
+        # A group turn writes nothing, so there the image stays out of the brain.
+        with tool_images.saving_to(scope if audience and not group_turn.current() else "", tool):
             result = await call(args)
         if audience == "":
             return result                       # an internal caller: exactly as before, and not measured
@@ -602,8 +621,20 @@ def _hub_account() -> str:
     """The account this hub call runs for when it is NOT the owner's: its id. "" for the owner, for a turn that names
     no account (a customer bot's) and for a call no turn stands behind, which all keep the rules they always had. A
     turn stamped with nobody gives identity.NO_ACCOUNT, which holds no connection.
-    Read from the turn the server bound (turn_context), never from a header the caller wrote."""
-    return identity.turn_account(turn_context.current())
+    Read from the turn the server bound (turn_context), never from a header the caller wrote.
+    A group turn (group_turn.py) that names no account is nobody's, never the owner's."""
+    turn = turn_context.current()
+    who = identity.turn_account(turn)
+    if not who and group_turn.of(turn) and identity.turn_user(turn) != identity.OWNER_ID:
+        return identity.NO_ACCOUNT
+    return who
+
+
+def _brain_reader() -> str:
+    """The account whose rules the file tools of this call follow: `_hub_account`, and the owner's id in a group turn
+    the owner asked for. Everybody in the group reads the answer, so the owner's private folders and other brains stay
+    closed there as they are to an account. "" for every call that keeps the owner's or a bot's own rules."""
+    return _hub_account() or (identity.OWNER_ID if group_turn.current() else "")
 
 
 def _account_level(who, conn) -> str:
@@ -622,8 +653,41 @@ def _gate_mode(mode) -> str:
     return "full" if mode == "write" else mode
 
 
-def _guard(ent, fn, mode):
-    """Bọc 1 route entry MCP thành async call có kiểm quyền + audit."""
+def _behind() -> tuple:
+    """(account, team of the group chat) behind this call. ("", None) for the owner's side and a customer bot."""
+    return _hub_account(), (group_turn.current() or {}).get("team_id")
+
+
+def _held(call, behind):
+    """A route made for the turn `behind` (`_behind`) runs only while such a turn stands behind the call: a call left over
+    from a turn that ended would otherwise pass for the owner's, and one made in another turn would act for the wrong
+    people. Asked again when the call is done, since the turn may end meanwhile."""
+    in_group = behind[1] is not None      # reads only, so nothing can have been done there
+    closed = group_turn.REFUSAL if in_group else (
+        "ERROR: the turn this tool was given to is over, or it is not this one. Nothing more is done for it.")
+    late = closed if in_group else (
+        "ERROR: the turn this tool was given to ended during the call. If the call changes or sends something, it may "
+        "already have been done: check before doing it again.")
+
+    async def _call(args):
+        if _behind() != behind:
+            return closed
+        result = await call(args)
+        return result if _behind() == behind else late
+    return _call
+
+
+def _hold(route, behind):
+    """The same route, every entry held to the turn `behind`. The lists of the owner's side and of bots stay as they
+    are."""
+    if behind == ("", None):
+        return route
+    return {fn: {**ent, "call": _held(ent["call"], behind)} if ent.get("call") else ent for fn, ent in route.items()}
+
+
+def _guard(ent, fn, mode, schema=None):
+    """Bọc 1 route entry MCP thành async call có kiểm quyền + audit.
+    schema: the tool's arguments, for the check of a group turn (group_turn.py)."""
     conn = ent["conn"]
     tool = ent["tool"]
     # Issue #1865: a server that enforces read-only itself (Supabase with read_only=true) may run a plain SELECT.
@@ -631,9 +695,19 @@ def _guard(ent, fn, mode):
                                                   {"url": (ent.get("spec") or {}).get("url") or conn.get("url")})
 
     async def _call(args):
-        # An account that is not the owner is checked again on every call, not only when the list was built: a level
-        # taken back or an account locked a moment ago must already hold here. It is capped at the level it was
-        # granted, and a tool nothing declares counts as a write for it.
+        # A turn that answers in a group chat with people, the owner's included: a declared read of a connection
+        # everybody there holds. Asked first and at every call, so a person added or a grant taken back closes it at once.
+        in_group, behind = group_turn.current(), _behind()
+        if in_group and not await asyncio.to_thread(group_turn.call_open, in_group["team_id"], connector, conn, tool,
+                                                    schema, args):
+            _audit_append({"ts": datetime.now().isoformat(timespec="seconds"), "conn_id": conn["id"],
+                           "connector": conn.get("connector_id"), "label": conn.get("label"), "tool": tool, "mode": mode,
+                           "cls": "", "ok": False, "ms": 0, "err": "closed in a group",
+                           "args_keys": sorted((args or {}).keys()),
+                           **({"user_id": _hub_account()} if _hub_account() else {}), **team_gate.audit_fields()})
+            return group_turn.REFUSAL
+        if in_group and _behind() != behind:
+            return group_turn.REFUSAL        # the turn ended during that check: below it would pass for the owner's
         if conn.get("owner_only") and not key_box.may_connect():
             # Asked on every call, not only when the list was built: the list is shared, a turn is not.
             return "ERROR: " + localefmt.chu(
@@ -641,6 +715,9 @@ def _guard(ent, fn, mode):
                 f"Connection '{conn.get('label')}' was made from the owner's private key; this turn may not use it.")
         if _not_ours(conn):
             return "ERROR: " + _not_ours(conn)
+        # An account that is not the owner is checked again on every call, not only when the list was built: a level
+        # taken back or an account locked a moment ago must already hold here. It is capped at the level it was
+        # granted, and a tool nothing declares counts as a write for it.
         who = _hub_account()
         # `strict` is passed on only for such an account, so the owner's calls are made exactly as before.
         perm, strict, whose = conn.get("perm"), (), {}
@@ -655,6 +732,8 @@ def _guard(ent, fn, mode):
                                "args_keys": sorted((args or {}).keys()), **whose, **team_gate.audit_fields()})
                 return "ERROR: " + why
             perm, strict = mcp_catalog.stricter(perm, granted), ("write",)
+        if in_group:
+            strict = ("write",)
         cls = mcp_catalog.classify(connector, tool, args, *strict)
         ok, why = mcp_catalog.allowed(connector, perm, mode, tool, args, *strict)
         gated_ask = False
@@ -684,8 +763,8 @@ def _guard(ent, fn, mode):
         t0 = time.time()
         # For a session in the Rust server, which judges the call once more when it sends it. With the account's level
         # already in `perm`, and with what was added to the connector's entry for this connection.
-        gate = {"rule": connector or {}, "perm": str(perm or ""), "mode": _gate_mode(mode), "account": bool(who),
-                "approved": gated_ask}
+        gate = {"rule": connector or {}, "perm": str(perm or ""), "mode": _gate_mode(mode),
+                "account": bool(who or in_group), "approved": gated_ask}
 
         async def _direct(a):
             with mcp_client.hub_gate(ent["spec"], tool, gate):
@@ -699,6 +778,10 @@ def _guard(ent, fn, mode):
                 return await zalo_sent_ledger.sending(conn["id"], tool, a, _direct)
             return await _direct(a)
 
+        if in_group:
+            # Before the call goes out and whatever comes back: an error reply carries the server's own text to the
+            # model too. Asked about once more before the answer is posted.
+            group_turn.note_used(conn)
         if cls == "read":
             result = await _send(args)
         else:
@@ -1009,7 +1092,7 @@ _OWNER_JOB_CHANNELS = frozenset({"background", "reminder", "kanban", "loop", "te
 def _owner_side_turn() -> bool:
     """The owner's own chat, the owner's background work, or a call no turn stands behind. False for another account's
     turn and for a turn that answers someone else (a customer bot, a member's channel chat)."""
-    if _hub_account():
+    if _hub_account() or group_turn.current():
         return False
     try:
         turn = turn_context.current()
@@ -1142,9 +1225,10 @@ def _vung_nhan_file():
 
 def _own_upload(path) -> bool:
     """Is `path` a file of the upload area that belongs to the account this turn runs for (staging_area.py): the
-    owner's turn reads the folder itself but never `accounts/`, an account's turn only `accounts/<its id>`."""
+    owner's turn reads the folder itself but never `accounts/`, an account's turn only `accounts/<its id>`. A group turn
+    has none: what one person uploaded is not the group's."""
     stage = _vung_nhan_file()
-    return bool(stage) and staging_area.holds(stage, _hub_account(), path)
+    return bool(stage) and not group_turn.current() and staging_area.holds(stage, _hub_account(), path)
 
 
 def owner_upload(path) -> bool:
@@ -1459,9 +1543,9 @@ def _account_read_closed(vault_root) -> str:
     open the turn's brain, asked again at every read (2026-12-17). A turn of the API engines builds its hub tools once
     and runs up to 500 tool rounds, so without this a lock or a brain taken back would not reach a running turn's
     reads. "" for every other turn."""
-    who = _hub_account()
-    if not who:
-        return ""
+    who = _brain_reader()
+    if not who or who == identity.OWNER_ID:
+        return ""                # the owner may open every brain; a group turn's brain is fixed by `_account_vault`
     if who == identity.NO_ACCOUNT:
         return _ACCOUNT_CLOSED
     turn = turn_context.current() or {}
@@ -1478,8 +1562,9 @@ def _account_read_closed(vault_root) -> str:
 
 def _account_read_refusal(p, vault_root, checked=False) -> str:
     """For an account's turn: `_account_read_closed`, then a refusal when `p` is in one of the owner's private folders
-    of the brain (`account_private_rel`). "" for every other turn and every other path."""
-    who = _hub_account()
+    of the brain (`account_private_rel`). The same in a group turn, the owner's included. "" for every other turn and
+    every other path."""
+    who = _brain_reader()
     if not who:
         return ""
     closed = "" if checked else _account_read_closed(vault_root)
@@ -1493,7 +1578,9 @@ def _account_read_refusal(p, vault_root, checked=False) -> str:
 def _account_write_refusal(p, vault_root, workspace_root) -> str:
     """Refusal text when the turn of an account that is not the owner writes into a brain it may only read, or where
     the owner's turns take instructions from (`_ACCOUNT_READ_ONLY`, and every protected path), "" otherwise and for
-    every other turn."""
+    every other turn. A group turn writes nowhere."""
+    if group_turn.current():
+        return group_turn.REFUSAL
     who = _hub_account()
     if not who:
         return ""
@@ -1556,9 +1643,10 @@ def _account_item_path(p, vault_root):
 
 
 def _account_item_read(p, vault_root):
-    """For an account's turn reading an agent or workflow file: its own draft when it has one, else None."""
+    """For an account's turn reading an agent or workflow file: its own draft when it has one, else None. In a group turn
+    the brain's file: a draft is its author's until the owner approves it."""
     who = _hub_account()
-    if not who:
+    if not who or group_turn.current():
         return None
     rel = _rel_trong_goc(p, vault_root, None)
     if rel is None:
@@ -1579,8 +1667,8 @@ _OWNER_DISCUSSION = contextvars.ContextVar("javis_hub_owner_discussion", default
 def _customer_turn(for_bot) -> bool:
     """A tool call of a customer bot: the bot's tool list (`for_bot`), no account behind it, and not the owner's own
     discussion with an assistant in the inbox (above). A bot's list with nothing known behind it counts as a
-    customer's."""
-    if not for_bot or _hub_account() or _OWNER_DISCUSSION.get():
+    customer's. A group turn is not one: it follows an account's rules (`_brain_reader`)."""
+    if not for_bot or _brain_reader() or _OWNER_DISCUSSION.get():
         return False
     try:
         turn = turn_context.current()
@@ -1963,7 +2051,7 @@ def _builtin_tools(mode, vault_root, include_ambient=False, hidden=None, lang=""
                     + (f" (bộ não và thư mục làm việc: {_ten_goc(workspace_root)})." if workspace_root else
                        " (bộ não đang làm việc)."))
         hien_thi = _goc_cua(dich) or (str(vault_root) if vault_root else str(dich))
-        who = _hub_account()
+        who = _brain_reader()
         skip = None
         if who:
             # The owner's private folders are left out of an account's search, file by file (no ripgrep: its globs
@@ -2063,6 +2151,8 @@ def _builtin_tools(mode, vault_root, include_ambient=False, hidden=None, lang=""
         # bump có I/O đĩa + fsync trong lock (chặn) → đẩy qua thread để không chẹn event
         # loop (WebSocket/telegram poller/loop scheduler đều chạy chung loop này).
         # bump tự nuốt lỗi → sidecar hỏng không bao giờ làm gãy việc nạp skill.
+        if group_turn.current():
+            return text          # a group turn writes nothing into the brain, and nobody learns from it
         await asyncio.to_thread(skill_usage.bump, vault_root, asset.slug)
         # Skill routing learns from what was loaded after what was suggested (skill_finder): a hit counts for the
         # suggestion, a miss teaches the skill this turn's request. Owner turns only (session_key is "" otherwise).
@@ -2725,6 +2815,8 @@ def _lazy_tools_and_route(visible_tools, visible_route, pool, full_route, top_k,
             return f"ERROR: thiếu 'name'. Dùng {_LAZY_SEARCH} để tìm tên tool trước."
         if name in (_LAZY_SEARCH, _LAZY_RUN):
             return f"ERROR: '{name}' là meta-tool, không gọi qua {_LAZY_RUN}."
+        if name not in full_route and group_turn.current():
+            return group_turn.REFUSAL       # one sentence, whether the tool is closed there or does not exist
         if name not in full_route:
             # A name without its source prefix ("zalo_get_history") or with a typo used to end here with
             # "search again". When exactly one tool of this list carries that name, it is the one meant;
@@ -2895,18 +2987,47 @@ async def discover_all(mode="full", vault_root=None, include_plugins=True, inclu
                        force_refresh=False, force_lazy=False, staging=False, workspace_root=None,
                        coding_ctx_cua_phien=None, for_bot=False, tool_allowlist=None, use_pins=True):
     """(tools_spec, route) for one mode: the shared, cached list (`_discover_all_cached`). See there for the
-    arguments."""
-    if _hub_account():
+    arguments.
+    ([], {}) when the turn of an account or a group turn ends while its list is built: what is built after that no longer
+    knows whose it is."""
+    behind = _behind()
+    if behind[0]:
         # The turn of an account that is not the owner always gets a customer bot's list, whatever its caller passed:
         # no coding folder (so no terminal and no run_command), no browser, and no writes into plugins/, Javis/ (loops,
         # scripts), .git or .claude (`_ghi_vung_bao_ve`). It reads its own uploads (A2, 2026-12-15): only its part of
         # the chat upload area, `_own_upload`. Read from the turn the server bound, so no header and no caller can
         # widen it.
         for_bot, staging, workspace_root, coding_ctx_cua_phien = True, True, None, None
-    return await _discover_all_cached(
+    if behind[1] is not None:
+        # A turn that answers in a group chat with people gets one list whoever asks: no plugin, no upload area, no
+        # connector of the engine's own account, the lowest level, and the group's brain or none. No pinned tools: its
+        # calls do not count for the brain's pins. What is left of the connections is decided in `_discover_all_cached`.
+        mode, for_bot, staging, workspace_root, coding_ctx_cua_phien = group_turn.MODE, True, False, None, None
+        include_plugins, include_ambient, use_pins = False, False, False
+        if vault_root and not (await asyncio.to_thread(_account_vault, str(vault_root), _brain_reader()))[0]:
+            vault_root = None
+        if _behind() != behind:
+            return [], {}
+    found = await _discover_all_cached(
         mode, vault_root, include_plugins, include_ambient, force_refresh=force_refresh, force_lazy=force_lazy,
         staging=staging, workspace_root=workspace_root, coding_ctx_cua_phien=coding_ctx_cua_phien, for_bot=for_bot,
         tool_allowlist=tool_allowlist, use_pins=use_pins)
+    return found if _behind() == behind else ([], {})
+
+
+def _group_shared(team_id) -> tuple:
+    """The ids of the switched-on connections everybody in the group was granted. Blocking: call it in a thread."""
+    return group_turn.shared_ids(team_id, [c for c in mcp_store.list_connections() if c.get("enabled")])
+
+
+def _group_only(tools, route):
+    """What a group turn keeps of a list whose connection tools were already chosen: those and the reading tools of
+    ThinkOS itself (group_turn.BUILTIN_TOOLS). A group nobody can name, or an asker nobody can name, gets nothing."""
+    who, team_id = _behind()
+    if not team_id or who == identity.NO_ACCOUNT:
+        return [], {}
+    kept_route = {fn: ent for fn, ent in route.items() if ent.get("conn") or fn in group_turn.BUILTIN_TOOLS}
+    return [t for t in tools if t.get("fn") in kept_route], kept_route
 
 
 _private_at = (None, False)      # (store mtime, whether a connection was made from a saved key then)
@@ -2971,7 +3092,8 @@ async def _discover_all_cached(mode="full", vault_root=None, include_plugins=Tru
     pins = tool_pins.pinned(pins_key) if use_pins else None
     # An account that is not the owner gets its own list: only the connections it was granted, each at its level.
     # The connectors of the owner's Claude account are never part of it.
-    who = _hub_account()
+    behind = _behind()
+    who = behind[0]
     if who:
         include_ambient = False
     key = (mode, str(vault_root or ""), bool(include_plugins), _ambient_kind(include_ambient),
@@ -2986,6 +3108,14 @@ async def _discover_all_cached(mode="full", vault_root=None, include_plugins=Tru
     # Connections made from a saved key: in this turn's list or not. A background refresh runs outside the turn it was
     # started in, so it is told (`private`) and does not ask.
     private = key_box.may_connect() if private is None else private
+    # A group turn: a list of its own per group and per set of connections everybody there holds, never one made for a
+    # private chat.
+    in_group = group_turn.current()
+    shared = ()
+    if in_group:
+        private = False
+        shared = await asyncio.to_thread(_group_shared, in_group["team_id"])
+        key = key[:-1] + (("group", in_group["team_id"], shared),) + key[-1:]
     if private and _any_private(mt):
         key = key[:-1] + ("private",) + key[-1:]
     from improvement_task_skill_scope import current, ScopeUnavailable
@@ -2998,13 +3128,16 @@ async def _discover_all_cached(mode="full", vault_root=None, include_plugins=Tru
         if task_scope is not None:
             task_scope.manifests(lang)  # fresh enabled/source checks on a private cache hit
         return ent["tools"], ent["route"]
-    if (not force_refresh and ent and task_scope is None and ent["mtime"] == mt and ent.get("epoch") == epoch
-            and _stale_servable(ent)):
+    # Not for a group turn: the refresh may outlive the turn, and then nothing says whose list it is.
+    if (not force_refresh and ent and task_scope is None and not in_group and ent["mtime"] == mt
+            and ent.get("epoch") == epoch and _stale_servable(ent)):
         if key not in _refreshing:
             _refreshing.add(key)
 
             async def _refresh():
                 try:
+                    if _behind() != behind:
+                        return       # the account's turn is over: this would build a list for somebody else
                     await _discover_all_cached(mode, vault_root, include_plugins, include_ambient,
                                                force_refresh=True, force_lazy=force_lazy, staging=staging,
                                                workspace_root=workspace_root,
@@ -3031,6 +3164,8 @@ async def _discover_all_cached(mode="full", vault_root=None, include_plugins=Tru
     conns = await asyncio.to_thread(mcp_store.for_brain, conns, lambda: _vault_brain(vault_root))
     if any(made_by.of(c) is not None for c in conns):
         conns = await asyncio.to_thread(lambda ds: [c for c in ds if not _not_ours(c)], conns)
+    if in_group:
+        conns = [c for c in conns if c["id"] in shared]      # what somebody there lacks is not even dialled
     bo_qua = set()
     raw_tools, raw_route = await mcp_client.discover_resolved(conns, bo_qua=bo_qua)
 
@@ -3057,6 +3192,8 @@ async def _discover_all_cached(mode="full", vault_root=None, include_plugins=Tru
                 continue     # not granted: for this account the connection is not there, not even as a hidden tool
         connector = mcp_catalog.with_server_read_only(mcp_catalog.get(conn.get("connector_id")),
                                                       {"url": (raw.get("spec") or {}).get("url") or conn.get("url")})
+        if in_group and not group_turn.tool_open(connector, conn, raw["tool"], t.get("schema")):
+            continue             # closed in a group, and not told as a hidden tool either
         # A gated Team step (0.207.0) lists like full: an outside action must be callable so the gate can stop it and
         # turn it into an approval request, and run it once approved. The call itself is still capped (`_guard`).
         if made_by.of(conn) is not None:      # whose it is, also for the model that only meets it through the tool search
@@ -3075,7 +3212,7 @@ async def _discover_all_cached(mode="full", vault_root=None, include_plugins=Tru
         theo_lenh = mcp_catalog.call_rule(connector, raw["tool"]) is not None
         multiplexed = bool(rules.get("param") and rules["param"] in props) or theo_lenh
         cls = ("read" if multiplexed and not theo_lenh
-               else mcp_catalog.classify(connector, raw["tool"], None, *(("write",) if who else ())))
+               else mcp_catalog.classify(connector, raw["tool"], None, *(("write",) if who or in_group else ())))
         # Lọc lúc LIST: readonly ẩn tool ghi/nguy hiểm tĩnh; safe ẩn tool nguy hiểm tĩnh.
         if (eff == "readonly" and cls in ("write", "danger")) or (eff == "safe" and cls == "danger"):
             h = hidden.setdefault(conn["id"], {"perm": eff, "ns": conn.get("namespace"), "tools": []})
@@ -3083,7 +3220,7 @@ async def _discover_all_cached(mode="full", vault_root=None, include_plugins=Tru
             continue
         tools_spec.append(t)
         route[t["fn"]] = {
-            "call": _guard(raw, t["fn"], mode), "conn": conn, "tool": raw["tool"],
+            "call": _guard(raw, t["fn"], mode, t.get("schema")), "conn": conn, "tool": raw["tool"],
             # Metadata dùng bởi Registry/Resolver shadow; không tham gia dispatch.
             "source_type": "mcp", "source_id": conn.get("id") or conn.get("namespace"),
             "effect": cls,
@@ -3136,6 +3273,9 @@ async def _discover_all_cached(mode="full", vault_root=None, include_plugins=Tru
         tools_spec.append(w_spec)
         route[w_spec["fn"]] = w_entry
 
+    # Held before the plugin hooks wrap them: a hook may wait, and the turn may end while it does.
+    route = _hold(route, behind)
+
     # PLUGIN: tool do plugin đăng ký (bundled + vault) → mọi engine, tôn trọng min_mode.
     # Trùng tên tool đã có (MCP/builtin) → BỎ QUA (không cho plugin shadow tool lõi).
     try:
@@ -3174,7 +3314,7 @@ async def _discover_all_cached(mode="full", vault_root=None, include_plugins=Tru
                     print(f"[hub] plugin tool '{fn}' trùng tool đã có - bỏ qua", file=sys.stderr)
                     continue
                 tools_spec.append(t)
-                route[fn] = p_route[fn]
+                route[fn] = _hold({fn: p_route[fn]}, behind)[fn]
                 if route[fn].get("effect") == "danger" and route[fn].get("call"):
                     route[fn]["call"] = _outside_plugin_call(fn, route[fn]["call"])
         # HOOK pre/post_tool_call: bọc MỌI tool call (chỉ khi có plugin đăng ký hook → 0 overhead khi không).
@@ -3193,6 +3333,10 @@ async def _discover_all_cached(mode="full", vault_root=None, include_plugins=Tru
         tools_spec = [t for t in tools_spec if t.get("fn") not in hide]
         for fn in hide:
             route.pop(fn, None)
+
+    # The same place for a group turn, for the same reason: nothing closed may sit behind the tool search.
+    if in_group:
+        tools_spec, route = _group_only(tools_spec, route)
 
     # Snapshot ĐẦY ĐỦ trước lazy cho Capability Registry Phase 2. Registry chỉ dùng metadata;
     # model vẫn nhận đúng danh sách sau lazy như trước.
@@ -3224,6 +3368,8 @@ async def _discover_all_cached(mode="full", vault_root=None, include_plugins=Tru
         # invalidate_cache() ran while this dial was out (0.382.0: a background refresh makes that likelier): the
         # list may predate the change, so hand it to this caller only and do not store it.
         return tools_spec, route
+    elif _behind() != behind:
+        return [], {}                # the turn ended meanwhile: part of this list was made for nobody
     missing = frozenset(str(x) for x in bo_qua)
     prev = cache.get(key)
     streak = 0
@@ -3496,7 +3642,9 @@ def _account_vault(raw, who):
     stamped with, the one its chat or channel checked against the account's grants, and nothing else. A header naming
     another brain, even one of the brain list, is refused, and a call with no header never falls back to the brain the
     owner had open last. The grant is asked again by the turn's brain name at every call, so a brain taken away stops
-    at once. A turn stamped with nobody, or with no brain, gets none."""
+    at once. A turn stamped with nobody, or with no brain, gets none.
+    Also for a group turn the owner asked for (`who` is the owner's id): the group's brain and no other. The owner needs
+    no grant, and may have a brain outside the list."""
     turn = turn_context.current() or {}
     stamped = str(turn.get("brain") or "").strip()
     folder = None
@@ -3504,14 +3652,14 @@ def _account_vault(raw, who):
         try:
             written = Path(stamped).expanduser()
             here = written.resolve()
-            if here.is_dir() and brain_scope.usable(written, _brains_dir(), who):
+            if here.is_dir() and brain_scope.usable(written, _brains_dir(), "" if who == identity.OWNER_ID else who):
                 folder = here
         except Exception:  # noqa: BLE001 - when in doubt, another account gets no folder
             folder = None
     # A turn stamped without the brain's name (a Kanban job) is asked about by the list's name for its folder; a
     # folder with no single name in the list gets no grant, so it stays closed (review of D10).
     name = str(turn.get("brain_name") or "") or (brain_scope.name(folder, _brains_dir()) if folder is not None else "")
-    if folder is not None and not (name and access.brain_allowed(who, name)):
+    if folder is not None and who != identity.OWNER_ID and not (name and access.brain_allowed(who, name)):
         folder = None
     if raw:
         same = False
@@ -3551,7 +3699,7 @@ def resolve_vault(raw_vault):
     header_hong = ""
     # brain_scope.py: the turn of another account than the owner uses only a brain of the list, named in the header
     # or not. D10: and only the very brain its turn was stamped with (`_account_vault`).
-    who = _hub_account()
+    who = _brain_reader()
     if who:
         return _account_vault(raw, who)
     refused = False
@@ -3826,7 +3974,12 @@ async def handle_http(request):
         own_key = auth[7:].strip() if auth[:7].lower() == "bearer " else ""
         # Only the key of a turn that runs for such an account opens the hub. The owner's and a customer bot's turn
         # keys are handed around more freely (Codex puts one in its command line) and must stay worth nothing alone.
-        _for = identity.turn_account(turn_context.resolve_key(own_key)) if own_key else ""
+        # 2027-01-02: one exception, the owner's turn that answers in a group chat with people. Its engine is held to
+        # the group's list, so it is handed this key too, never the install's token.
+        _turn = turn_context.resolve_key(own_key) if own_key else None
+        _for = identity.turn_account(_turn)
+        if not _for and group_turn.of(_turn) and identity.turn_user(_turn) == identity.OWNER_ID:
+            _for = identity.OWNER_ID
         if not _for or _for == identity.NO_ACCOUNT:
             return JSONResponse({"error": "unauthorized"}, status_code=401)
         # 2026-12-17: an account's engine that has read the install's token somewhere (Grok's own read tools, D8) must

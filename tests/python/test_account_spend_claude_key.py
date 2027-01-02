@@ -379,7 +379,7 @@ check("... account 1 on the server's key has its figure", asyncio.run(usage_of()
 del os.environ["ANTHROPIC_API_KEY"], FakeClaude.account_id
 src = (SERVER / "main.py").read_text(encoding="utf-8")
 passed = "".join(src.split()).count('ev.get("output",0),ev.get("cost"),account=ev.get("account"))')
-check("every reader of such an event passes the figure and the account on", passed == 6, passed)
+check("every reader of such an event passes the figure and the account on", passed == 7, passed)
 check("so does everyone who records a Claude Code engine's turn",
       src.count('account=getattr(cli, "account_id", None))') == 2 and src.count('account=getattr(eng, "account_id", None))') == 1)
 
