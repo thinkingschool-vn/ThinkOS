@@ -35,6 +35,7 @@ window.JavisChatLive = {
 const SESSION_KEY = "javis.session.v1";
 let convo = [];            // [{role:"user"|"javis", text, atts}]
 let savedSessionId = null; // session_id của Claude để resume sau khi F5
+let _unsavedSid = null;    // a chat whose id was made here and that the server has said nothing about: it has no row yet
 // Typed messages the server has not confirmed yet (chat_ack), kept in localStorage so a page the phone killed in the
 // background still sends them after it reloads. See _trackUnacked.
 const UNACKED_KEY = "javis.unacked.v1";
@@ -1392,6 +1393,7 @@ function handleMessage(data) {
   // Định tuyến theo session_id: sự kiện của phiên ĐANG XEM thì render trực tiếp; phiên nền thì
   // chỉ tích luỹ vào buffer + đánh dấu "đang chạy" ở Lịch sử (server đã tự lưu vào DB).
   const sid = data.session_id || null;
+  if (sid && sid === _unsavedSid) _unsavedSid = null;
   const isActive = !!sid && sid === savedSessionId;
   // CHỈ khung của một LƯỢT mới được dựng bộ đệm và đánh dấu phiên "đang chạy". Khung NGOÀI
   // lượt (push của việc nền, inbox...) tuyệt đối không được: `turn_done` đã xoá turns[sid] khi
@@ -1820,12 +1822,8 @@ let _sendEpoch = 0;   // callbacks queued in an old voice/chat context may not s
 // người dùng vừa nói biến mất không dấu vết. Nên đợi `turn_done` rồi gửi, kèm lưới thời gian
 // phòng khi lượt cũ chết mà không kịp báo.
 //
-// Lưới ấy từng là 1,5 giây (0.57.17) và đó là một trong hai "trục trặc nhỏ lúc chèn câu" chủ
-// dự án báo 15/09: engine CLI bị giết có khi mất hơn thế mới thật sự dừng, lưới nổ trước
-// `turn_done` là tin gửi đi đúng lúc server còn job và bị trả về lời từ chối; hoặc gửi được
-// rồi `turn_done` của lượt CŨ mới về và xoá sạch trạng thái lượt MỚI (chữ stream không hiện,
-// loa câm). Nay lưới rộng 5 giây, `turn_done` vẫn là tín hiệu chính, và lượt cũ được đánh dấu
-// (xem _luotDaDung) để turn_done muộn của nó không đụng vào lượt mới.
+// The net is 5 seconds: a CLI engine can take longer than 1.5 to stop, and the message was refused. `turn_done` stays the
+// main signal; the old turn is marked (_luotDaDung), so its late turn_done does not touch the new one.
 let _tinChoLuot = null, _tinChoTimer = null;
 let _tinChoOpts = null;
 function datTinCho(text, opts) {
@@ -1896,16 +1894,9 @@ function baoDutMang(dut) {
 }
 
 // ---- Tin gửi lúc WebSocket đang đứt ----
-// Chỗ này TRƯỚC ĐÂY là một `return` trần, và đó là một lỗi mất chữ im lặng: đứt socket thì
-// câu vừa nói biến mất không dấu vết. Trên iPhone nó xảy ra thường xuyên, vì Safari đóng
-// WebSocket mỗi lần trang bị ẩn hay bị đóng băng nền (xem chú thích ở connect()), và người
-// dùng chỉ đổi khung chat là dính. Tệ hơn nữa: trạng thái "ĐANG KẾT NỐI LẠI" nằm trên orb,
-// mà orb bị ẩn hẳn khi đang ở trang Trò chuyện (body.on-chat .hud-body{visibility:hidden}) -
-// nên không có một dấu hiệu nào cho biết vì sao câu nói bốc hơi. Đúng lỗi chủ repo báo 15/09.
-//
-// Nay: giữ câu lại, báo NGAY trong khung chat (chỗ này thì trang nào cũng thấy), gửi khi nối
-// lại được. Quá lâu thì TRẢ CHỮ VỀ ô nhập - thà bắt người dùng bấm gửi lại còn hơn để họ
-// tưởng đã gửi rồi ngồi đợi một câu trả lời không bao giờ tới.
+// Safari on an iPhone closes the socket whenever the page is hidden (see connect()). A message sent then is kept, said at
+// once in the chat (the orb is not on screen there) and sent on reconnect. After too long its words go back to the box,
+// better than waiting for an answer that never comes.
 const CHO_NOI_LAI_MS = 25000;
 let _tinDutMang = [], _tinDutMangTimer = null;
 function giuTinKhiDutMang(msg) {
@@ -2214,6 +2205,7 @@ function sendMessage(text, opts) {
   let modelSaved = true, modelClaim;
   if (!savedSessionId) {
     savedSessionId = newSid();                           // hội thoại mới → mint id để định tuyến
+    _unsavedSid = savedSessionId;
     // Claim the project before sending so its instructions and repositories apply to turn one.
     let _projClaim = null;
     try { if (window.JavisProjects) _projClaim = window.JavisProjects.claim(savedSessionId) || null; } catch (e) {}
@@ -3107,6 +3099,7 @@ function _veLaiPhien(id, sess, ticket, capNhat) {
     // 0.188.0: a chat of another brain (opened from the bell, history, a link) says whose it is.
     if (sess.brain_ui && sess.brain_ui !== graphSource.value) veNhanBrain(sess.brain_name || "", sess.brain_ui);
     savedSessionId = id;          // lượt gửi tiếp theo → server resume đúng phiên này
+    _unsavedSid = null;
     try { if (window.JavisInbox) window.JavisInbox.docPhien(id); } catch (e) {}
     // Phiên này đang generate NỀN → gắn bong bóng SỐNG (kèm phần đã stream) để xem tiếp trực tiếp.
     const t = turns[id];
@@ -3186,7 +3179,7 @@ function newChat() {
 }
 // older, hold: for chat-search-jump.js. hold() stops the open's pin to the bottom and the follow of the end.
 window.JavisSessions = { open: openStoredSession, new: newChat, blank: blankChat, brain: () => currentBrainPath(),
-                         current: () => savedSessionId, prefetch: prefetchSession, prefetchMany: prefetchMany,
+                         current: () => savedSessionId, unsaved: () => !!_unsavedSid && _unsavedSid === savedSessionId, prefetch: prefetchSession, prefetchMany: prefetchMany,
                          older: loadOlderPage, hold: () => { _pinStop = sessionOpenSeq; chatScroll.setStuck(false); } };
 // Báo các UI khác (sidebar Lịch sử trong chat workspace) biết phiên/danh sách vừa đổi
 // Performance (2026-11-05): `reason` "open" = only WHICH chat is on screen changed (a switch), no message was added.
@@ -3236,17 +3229,8 @@ function nguonGate(text) {
 
 // Gỡ mấy khối đó ra để lấy lại ĐÚNG câu người dùng đã gõ.
 //
-// Vì sao cần: lúc gõ, `appendUserMessage` nhận chữ sạch nên bong bóng đúng. Nhưng mở lại hội
-// thoại cũ (F5, bấm vào một cuộc trong danh sách) thì `loadSession` dựng bong bóng từ chữ
-// SERVER LƯU - tức là bản đã kèm khối. Và khối "file đang ghim" được gửi lại MỖI LƯỢT, nên
-// hội thoại càng dài thì càng nhiều bong bóng chỉ toàn chữ máy, còn thanh mốc hội thoại thành
-// một dãy dòng giống hệt nhau "[FILE ĐANG MỞ trong trình sửa..." - không nhìn ra câu nào với
-// câu nào. Đó đúng là cảnh chủ repo chụp lại (2026-08-12).
-//
-// Cắt ở ĐÂY chứ không ở từng nơi gọi: hàm này là cửa duy nhất dựng bong bóng người dùng, nên
-// mọi đường (gõ mới, F5, mở hội thoại cũ) đi qua cùng một chỗ. Và vì `dataset.text` cũng sạch
-// theo, ba thứ đọc ké nó được sửa luôn: thanh mốc hội thoại, nút gửi lại, nút sửa câu hỏi -
-// trước đây "gửi lại" một câu cũ là gửi kèm nguyên khối rồi bị chèn thêm khối mới lần nữa.
+// The server stores the message with its blocks, so an old chat drawn from it showed them in every bubble. Cut here, the
+// one door every user bubble goes through; `dataset.text` is clean too, so the timeline, resend and edit are as well.
 function chuNguoiGo(text) {
   let s = String(text == null ? "" : text);
   for (let vong = 0; vong < 4; vong++) {   // ghim + đính kèm có thể lồng nhau
@@ -3652,10 +3636,10 @@ function showActivity(html, wrap) {
   if (!activityEl.isConnected || newMsgBtn.previousSibling !== activityEl) chatAppend(activityEl);
   scrollBottom();
 }
-// Drawn before the dictionary came: put the words in.
+// Drawn before the dictionary came, so without words: say what the turn does now.
 window.addEventListener("javis:i18n", () => {
   const el = activityEl?.querySelector(".act-text");
-  if (el) el.innerHTML = el.innerHTML.replace(/app\.act_\w+/, (k) => window.t(k));
+  if (el && !el.textContent) el.innerHTML = turns[savedSessionId]?.text ? Icons.msg("pen-line", window.t("app.act_writing")) : window.t("app.act_thinking");
 });
 // Khoi tien trinh cua MOT luot: danh sach cong cu da goi, nam ngay tren bong bong tra loi.
 // Khac chip o tren: chip chi co mot dong (buoc moi ghi de buoc cu, het luot la xoa), con khoi
@@ -4397,6 +4381,7 @@ vbInit.addEventListener("click", async () => {
   vbInit.disabled = false;
 });
 
+window.addEventListener("javis:i18n", () => { if (vaultBanner.classList.contains("show")) checkVault(); });
 document.getElementById("vbClose").addEventListener("click", () => vaultBanner.classList.remove("show"));
 
 // Đổi tông: bảng màu danh mục đổi theo, mà chữ "% Vault" đã gắn màu inline lúc dựng
@@ -5103,16 +5088,11 @@ function clearAttachments() {
   renderChips();
 }
 
-// Tải file lên khung chat. Chủ repo báo 2026-09-24: "thi thoảng gửi ảnh hoặc file lên nó cứ
-// bị quay mãi", không biết do máy chủ hay do mạng nhà mình. Bản cũ dùng một `fetch` trơn: chip
-// chỉ ghi "đang tải..." không có số nào, kết nối chết giữa đường (Wi-Fi chuyển sóng, proxy giữ
-// kết nối cũ đã đứt) thì cứ quay đủ 3 phút mới chịu báo lỗi, và báo xong thì phải gỡ ra đính lại.
-// Nay:
-//   1. Chip hiện PHẦN TRĂM đã gửi, và tách hẳn hai khúc: "đang gửi 45%" (việc của mạng) với
-//      "máy chủ đang lưu" (việc của máy chủ). Nhìn là biết kẹt ở đâu.
-//   2. Canh KẸT thay cho trần cứng 3 phút: file to trên mạng chậm vẫn đi hết miễn còn nhích;
-//      còn đứng im JavisUpload.STALL_MS không nhích byte nào thì cắt và TỰ THỬ LẠI (tối đa TAI_THU_LAI lần).
-//   3. Hỏng hẳn thì chip có nút tải lại, bấm là gửi lại đúng file đó, không phải chọn lại.
+// Uploading a file to the chat:
+//   1. the chip shows the percent sent, then "the server is saving": which of the two is slow is plain to see;
+//   2. no fixed time limit: a slow line goes on as long as it moves. No byte for JavisUpload.STALL_MS: cut and tried
+//      again by itself (at most TAI_THU_LAI times);
+//   3. after that the chip has a button that sends the same file again.
 // The XHR with progress and the stall watch live in chat-upload.js (JavisUpload.send, shared with the Team chat); errors
 // carry `kind`: "stall" (network stopped mid way), "server" (sent but no answer), "net" (dropped), "client" (browser).
 const TAI_THU_LAI = window.JavisUpload.RETRIES;   // automatic retries after a stall or a dropped connection
@@ -5615,11 +5595,7 @@ const ENGINE_LABEL = {
 // bấm "Tắt" - gọi nó là "cũ" vừa nghe như đang xin lỗi, vừa làm người ta tưởng máy đang hỏng.
 // Tên ở đây khớp tên nút bên trang Mức dùng để nhìn một dòng là biết mình đang ở đâu.
 //
-// Engine+model đứng ĐẦU dòng này từ 0.52.13. Trước đó nó là một badge riêng ở đầu khung hội
-// thoại, và badge ấy có hai vấn đề: nó chiếm chỗ để lặp lại thứ thanh model ngay dưới ô chat
-// đã nói, và nó chỉ nói về LƯỢT CUỐI - cuộn ngược lên một hội thoại từng đổi model, hay từng
-// bị đẩy sang model dự phòng lúc model chính quá tải, thì badge nói sai về mọi tin phía trên.
-// Gắn vào TỪNG TIN thì mỗi tin tự khai đúng bộ não đã sinh ra nó, và đầu khung được trả lại.
+// Engine and model come first on the line of EACH message: a chat may change model, or fall back to another, midway.
 const CTX_PATH_LABEL = {
   legacy: "app.ctx_legacy", sources: "app.ctx_sources", fast: "app.ctx_fast",
   readonly: "app.ctx_readonly", orchestrator: "app.ctx_orchestrator", write: "app.ctx_write",

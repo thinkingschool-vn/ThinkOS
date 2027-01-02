@@ -356,16 +356,17 @@ Ouvrez Javis et l'assistant de configuration vous guide, dans la langue de votre
 
 ## 📖 Utiliser Javis
 
-Le rail de gauche regroupe les pages en **6 groupes**. Chaque page dispose d'un guide dans [docs/en/](../../../docs/en/README.md).
+Le rail de gauche regroupe les pages en **7 groupes**. Chaque page dispose d'un guide dans [docs/en/](../../../docs/en/README.md).
 
 | Groupe | Pages | Guides |
 |---|---|---|
-| **Brain** | Graph, Chat, Files, Self-learning | [Chat et voix](../../../docs/en/02-chat-and-voice.md) · [Graphe de connaissances](../../../docs/en/03-knowledge-graph.md) · [Sessions](../../../docs/en/04-sessions.md) · [Gestionnaire de fichiers](../../../docs/en/05-file-manager.md) · [Auto-apprentissage](../../../docs/en/22-self-learning.md) |
-| **Code** | Terminal, Coding | [Terminal de code](../../../docs/en/27-code-terminal.md) |
-| **Capabilities** | Partners (agents et workflows), Chatbot, Skills, Plugins | [Agents et workflows](../../../docs/en/07-agents-and-workflows.md) · [Chatbots](../../../docs/en/25-chatbots.md) · [Conversations clients](../../../docs/en/28-customer-conversations.md) · [Skills](../../../docs/en/06-skills.md) · [Plugins](../../../docs/en/20-plugins.md) |
-| **Work** | Tasks, Scheduled | [Tâches (Kanban)](../../../docs/en/21-kanban-work.md) · [Tâches récurrentes et rappels](../../../docs/en/08-recurring-jobs.md) |
-| **Connections** | Apps, Javis Store, Channels, Models | [Connexions et données métier](../../../docs/en/09-connections-and-business-data.md) · [Telegram](../../../docs/en/11-telegram.md) · [Zalo](../../../docs/en/12-zalo-agent-mcp.md) · [Modèles et moteurs](../../../docs/en/10-models-and-engines.md) |
-| **System** | Settings, Share links, Account | [Prise en main](../../../docs/en/01-getting-started.md) · [Sécurité et comptes](../../../docs/en/14-security-and-accounts.md) · [Consommation et coût](../../../docs/en/23-usage-and-cost.md) · [Javis CLI](../../../docs/en/24-cli.md) |
+| **Today** | Today | [Prise en main](../../../docs/en/01-getting-started.md) |
+| **Chat** | Chat | [Chat et voix](../../../docs/en/02-chat-and-voice.md) · [Sessions](../../../docs/en/04-sessions.md) |
+| **Work** | Tasks | [Tâches (Kanban)](../../../docs/en/21-kanban-work.md) · [Tâches récurrentes et rappels](../../../docs/en/08-recurring-jobs.md) |
+| **Customers** | Chatbot | [Chatbots](../../../docs/en/25-chatbots.md) · [Conversations clients](../../../docs/en/28-customer-conversations.md) |
+| **AI team** | Partners, Teams, Workflows, Skills, Plugins | [Agents et workflows](../../../docs/en/07-agents-and-workflows.md) · [Skills](../../../docs/en/06-skills.md) · [Plugins](../../../docs/en/20-plugins.md) |
+| **Knowledge** | Files, Neurons, Self-learning, Sharing | [Gestionnaire de fichiers](../../../docs/en/05-file-manager.md) · [Graphe de connaissances](../../../docs/en/03-knowledge-graph.md) · [Auto-apprentissage](../../../docs/en/22-self-learning.md) |
+| **Settings** | General, AI, Apps, Admin channels, Store, Account, Advanced | [Modèles et moteurs](../../../docs/en/10-models-and-engines.md) · [Connexions et données métier](../../../docs/en/09-connections-and-business-data.md) · [Telegram](../../../docs/en/11-telegram.md) · [Zalo](../../../docs/en/12-zalo-agent-mcp.md) · [Sécurité et comptes](../../../docs/en/14-security-and-accounts.md) · [Consommation et coût](../../../docs/en/23-usage-and-cost.md) · [Terminal de code](../../../docs/en/27-code-terminal.md) · [Javis CLI](../../../docs/en/24-cli.md) |
 
 Et aussi : [Second Brain : mémoire, Wiki et INGEST](../../../docs/en/13-second-brain.md) · [Sauvegarde GitHub](../../../docs/en/18-github-backup.md) · [Tâches et Dataview dans les notes](../../../docs/en/19-tasks-and-dataview.md) · [Personnalisation et domaines personnalisés](../../../docs/en/15-branding-and-domains.md) · [Dépannage](../../../docs/en/17-troubleshooting.md)
 
@@ -374,7 +375,7 @@ Et aussi : [Second Brain : mémoire, Wiki et INGEST](../../../docs/en/13-second-
 - **Demander des chiffres :** *"Comment est le chiffre d'affaires aujourd'hui par rapport à hier ?"* Javis appelle la bonne connexion et répond avec de vrais chiffres, accompagnés de suggestions.
 - **Digérer des connaissances :** déposez un fichier ou une note. Javis le résume, en extrait les idées clés, les écrit dans le Wiki et propose des tâches.
 - **Confier du travail en arrière-plan :** **Tasks** → **+ Assign goal** → *"résume les ventes de la semaine, repère les stocks qui tournent lentement, rédige trois légendes pour les écouler"*. L'IA en fait la spécification, l'exécute et vous rend compte.
-- **Planifier quelque chose :** *"rappelle-moi chaque jour de semaine à 8 h 30 de vérifier le budget publicitaire"*, dans le chat ou sur la page **Scheduled**.
+- **Planifier quelque chose :** *"rappelle-moi chaque jour de semaine à 8 h 30 de vérifier le budget publicitaire"*, dans le chat ou sur la page **Work > Recurring**.
 - **Utiliser votre voix :** appuyez sur le micro (ou activez le mode mains libres), parlez, et Javis répond à voix haute.
 
 <div align="center">

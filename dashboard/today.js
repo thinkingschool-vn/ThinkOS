@@ -144,7 +144,11 @@
     if (st.startRead) return;
     st.startRead = true;
     var mine = turn(st, "start"), got = await Promise.all([
-      getJson("/sessions?brain=" + enc(st.brain) + "&limit=1").then(function (j) { return (j.sessions || []).length; }, function () { return null; }),
+      // Every kind of chat: with a partner, a workflow or a team, by a bot, archived. Opening a partner makes an empty one.
+      getJson("/sessions?brain=" + enc(st.brain) + "&channel=*&limit=20").then(function (j) {
+        var all = j.sessions || [], full = all.length >= 20;   // a full list may leave out an older chat that is not empty
+        return (full ? all.length : all.filter(function (s) { return s.msg_count !== 0; }).length) + (j.archived_count || 0);
+      }, function () { return null; }),
       getJson("/connect/health").then(function (j) { return Object.keys(j.engines || {}).some(function (k) { return j.engines[k].ok === true; }); }, function () { return null; })]);
     if (!mine()) return;
     st.chats = got[0];
@@ -541,7 +545,7 @@
     var st = S;
     if (!st) return;
     window.JavisAttention.set(st.errors.attention ? null : waiting(st), st.brain);   // the menu shows this page's number
-    var v = view(st), aiDown = window.JavisAiHealth.down(), start = MODEL.isNewUser({ aiDown: aiDown, sessions: st.chats, tasks: count(st) });
+    var v = view(st), aiDown = window.JavisAiHealth.down(), start = MODEL.isNewUser({ sessions: st.chats, tasks: count(st) });
     var failed = Object.keys(v.errors).some(function (k) { return v.errors[k].length; });
     // A page with nothing on it but the three steps; work that waits is never hidden by them.
     var bare = start && !!st.tasks && v.headline.kind === "clear" && !failed && !(v.schedule.length + v.running.length + v.done.length + v.boardOff + st.kept.length);

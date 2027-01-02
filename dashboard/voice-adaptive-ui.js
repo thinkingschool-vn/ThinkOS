@@ -61,7 +61,7 @@
     const box=document.createElement('div'); box.id='adaptiveDraftControls'; box.className='adaptive-draft-controls'; box.hidden=true;
     const status=document.createElement('span'); status.dataset.status=''; status.setAttribute('role','status'); box.appendChild(status);
     [['send',()=>actions(controller.submit(),true)],['resume',resume],['discard',()=>{d.cancelCapture();cancel(false);d.draft('');}]].forEach(([key,fn])=>{
-      const b=document.createElement('button'); b.type='button'; b.dataset[key]=''; b.className='js-btn'; b.textContent=root.t('app.adaptive_'+key); b.onclick=fn; box.appendChild(b);
+      const b=document.createElement('button'); b.type='button'; b.dataset[key]=''; b.className='js-btn'; b.dataset.i18n='app.adaptive_'+key; b.textContent=root.t('app.adaptive_'+key); b.onclick=fn; box.appendChild(b);
     });
     document.getElementById('chatArea').after(box);
     controller.pace='balanced';

@@ -2047,6 +2047,20 @@ def _page_avatar(request) -> str:
         return ""
 
 
+def _page_language(request) -> str:
+    """The language a signed-in account that is not the owner picked for itself (else the one its sign-in was made in),
+    "" when it has none or the app no longer offers it. The page starts in it (dashboard/i18n/index.js)."""
+    if not _page_member(request):
+        return ""
+    uid = identity.of(request).user_id
+    try:
+        mine = user_prefs.get(uid).get("ui_lang") or accounts.default_language(uid)
+        return mine if mine in {x["ma"] for x in _ui_lang_choices()} else ""
+    except Exception as e:  # noqa: BLE001 - the page then guesses from the browser, as for somebody new
+        print(f"[page] language of {uid}: {type(e).__name__}: {e}", file=sys.stderr)
+        return ""
+
+
 def _night_logo(html: str, look) -> str:
     """Marks the logo of the dark blue screens when it is not the default white one, so it gets a white plate
     (.night-logo.is-own, style.css)."""
@@ -2129,6 +2143,7 @@ async def root(request: Request = None):
     html = _inject_brand_theme(html)
     member = _page_member(request)
     me_avatar = await asyncio.to_thread(_page_avatar, request)
+    me_lang = await asyncio.to_thread(_page_language, request)
     moc = ('<script id="javis-fresh" type="application/json">'
            # `up` (2026-11-09): seconds since this server process started; the start-up screen says a fresh restart
            # can take a little longer (boot-splash.js).
@@ -2137,6 +2152,7 @@ async def root(request: Request = None):
            # what to draw: every route still checks on the server.
            + json.dumps({"version": ver, "assets": fps, "up": int(time.time() - _PROCESS_STARTED),
                          **({"member": True} if member else {}),
+                         **({"me_lang": me_lang} if me_lang else {}),
                          # `me_avatar` (2026-12-20): where the signed-in person's own profile picture loads from, for
                          # the Account item of the menu (account-mode.js). Absent when they have none.
                          **({"me_avatar": me_avatar} if me_avatar else {})}, ensure_ascii=False)
@@ -5189,6 +5205,13 @@ def _note_signin_lost(provider: str, account: str = None, now: float = None, tex
     if first:
         print(f"[routing] {prov} lost its sign-in: turns use the next card for {int(signin_loss.RETRY_S)} s",
               file=sys.stderr)
+    if prov == "grok-cli":      # Claude's engine says it itself
+        try:
+            aid = account or _PLAN_ACCOUNT_LAST.get(prov, plan_accounts.MAIN)
+            if plan_accounts.is_owners(prov, aid) and not plan_accounts.owner_has_other(prov, aid):
+                connect_health.engine_refused(prov)
+        except Exception as e:  # noqa: BLE001 - a missed light never fails the turn
+            print(f"[routing] sign-in light {prov}: {type(e).__name__}: {e}", file=sys.stderr)
     if now - float(_SIGNED_OUT_TOLD.get(prov, 0) or 0) < SIGNED_OUT_NOTICE_EVERY_S:
         return
     _SIGNED_OUT_TOLD[prov] = now
@@ -9745,6 +9768,7 @@ def grok_login_poll():
     if d.get("connected") and _GROK_MAIN_LOGIN_PENDING:
         _GROK_MAIN_LOGIN_PENDING = False
         _plan_main_signed_in("grok-cli")
+        connect_health.engine_reconnected("grok-cli")
     return d
 
 
@@ -9769,6 +9793,7 @@ async def grok_logout():
         await asyncio.to_thread(_drop)
     except Exception as e:  # noqa: BLE001 - the logout itself already happened
         print(f"[routing] grok logout: {type(e).__name__}: {e}", file=sys.stderr)
+    await asyncio.to_thread(connect_health.engine_reconnected, "grok-cli")     # asks the sign-in file again
     return out
 
 
@@ -9832,6 +9857,15 @@ async def routing_retry(provider: str = Form(...)):
     return {"ok": True, "lifted": await asyncio.to_thread(_clear_pin_limit, provider)}
 
 
+def _grok_light(check: dict) -> None:
+    """The light after "Check again" on the Grok card, which is a real run of account 1."""
+    if check.get("ok"):
+        connect_health.engine_run_ok("grok-cli")
+    elif check.get("refused") and not plan_accounts.owner_has_other("grok-cli"):
+        connect_health.engine_refused("grok-cli", *(
+            ["Tài khoản Grok này không có quyền dùng Grok Build."] if check["refused"] == "plan" else []))
+
+
 @app.post("/grok/check")
 async def grok_check(brain: str = "brain"):
     """Chạy thử MỘT lượt thật, VÀ soát lại xem hub MCP đã vào cấu hình của `grok` chưa.
@@ -9851,6 +9885,7 @@ async def grok_check(brain: str = "brain"):
     except Exception as e:
         print(f"[grok check] ghi cấu hình MCP: {e}", file=__import__('sys').stderr)
     d = await asyncio.to_thread(grok_cli.kiem_tra_nhanh)
+    await asyncio.to_thread(_grok_light, d)
     try:
         mcp = grok_cli.trang_thai_mcp(root)
         mcp["hub_bat"] = _hub_enabled()
@@ -31907,7 +31942,8 @@ async def _chat_socket(ws):
                 brain = payload.get("brain", "brain")
                 _cfg_luot = cfgmod.read_settings()
                 mcfg = _cfg_luot.get("model", {})
-                _bound_row = await asyncio.to_thread(cloud_runner.execution_row, store, _cmid_sid, bool(payload.get("execution")))
+                _bound_row = await asyncio.to_thread(lambda: cloud_runner.execution_row(
+                    store, _cmid_sid, bool(payload.get("execution")), _brain_key(brain)))
                 if _bound_row is not None:
                     _route_now = _chat_provider_for_session(mcfg, _bound_row)
                     if await cloud_runner.intercept(
@@ -44402,7 +44438,7 @@ async def agent_jobs_assign(slug: str, request: Request, brain: str = "brain"):
         # Ưu tiên phiên chưa lưu trữ và đã có tin (review trước phát hành 0.142.0).
         sid = agent_jobs.report_session(key, slug, _brain_keys(brain), ss, _resonance_store())
         if not sid:
-            sid = ss.create_session(brain=brain, channel=f"agent:{slug}", title=name[:120])
+            sid = ss.create_session(brain=_brain_key(brain), channel=f"agent:{slug}", title=name[:120])
         tid = tasks_feature.enqueue(brain, agent_jobs.assign_title(name, text), prep["content"], chat_id=f"web:{sid}",
                                     idempotency_key=agent_jobs.assign_key(key, slug, nonce, kind, link),
                                     dedupe_title=False)
@@ -44694,7 +44730,7 @@ def _pulse_dm_session(key):
     ss = get_store()
     sid = agent_jobs.report_session(key, slug, _brain_keys(root), ss, _resonance_store())
     if not sid:
-        sid = ss.create_session(brain=root, channel=f"agent:{slug}", title=slug[:120])
+        sid = ss.create_session(brain=_brain_key(root), channel=f"agent:{slug}", title=slug[:120])
     return sid, slug
 
 

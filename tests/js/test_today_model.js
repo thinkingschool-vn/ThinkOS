@@ -114,7 +114,9 @@ check("each part names its own failed sources", broken.need.join() === "" && bro
 check("nothing loaded yet is not an error and has no rows", (() => { const e = T.build({ attention: null, tasks: null, mine: null, errors: {}, now: NOW });
   return !e.schedule.length && !e.running.length && !e.done.length && e.boardOff === 0 && !e.errors.done.length; })());
 
-check("new user without AI", T.isNewUser({ aiDown: true, sessions: 9, tasks: 9 }) === true);
+check("the AI is down in a used brain: not new", T.isNewUser({ aiDown: true, sessions: 9, tasks: 9 }) === false
+  && T.isNewUser({ aiDown: true, sessions: null, tasks: null }) === false);
+check("... in a brain never used: new", T.isNewUser({ aiDown: true, sessions: 0, tasks: 0 }) === true);
 check("quiet but used brain is not new", T.isNewUser({ aiDown: false, sessions: 3, tasks: 0 }) === false
   && T.isNewUser({ aiDown: false, sessions: 0, tasks: 2 }) === false);
 check("never used: new", T.isNewUser({ aiDown: false, sessions: 0, tasks: 0 }) === true);

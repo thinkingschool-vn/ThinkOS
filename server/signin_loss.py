@@ -28,7 +28,7 @@ _PATTERNS = (
     "401 unauthorized", "token_invalidated", "token has been invalidated", "sign in again", "signing in again",
     "refresh token has expired", "refresh token was revoked",
     # Grok Build
-    "not authenticated",
+    "not authenticated", "grok cli chưa đăng nhập",     # the second: Javis's own sentence (grok_cli._doi_su_kien)
     # Antigravity CLI (antigravity_cli._la_loi_chua_dang_nhap; with no session it opens its sign-in menu instead)
     "not signed in", "login required", "unauthenticated", "select login method",
     # Javis's own sentences for a ChatGPT turn with no usable token (engine.py, the bot paths in main.py)
@@ -44,6 +44,11 @@ ANSWER_MAX_CHARS = 400      # a sign-in refusal printed as the answer is one sho
 ERROR_SCAN_CHARS = 2000
 
 
+def own_lines(text) -> list:
+    """The lines of an engine's error, lower case, without those about a connector (`_NOT_THE_PLAN`)."""
+    return [line for line in str(text or "").lower().splitlines() if not any(skip in line for skip in _NOT_THE_PLAN)]
+
+
 def is_signin_error(text, answer: bool = False) -> bool:
     """Whether `text` says the plan's sign-in is gone.
 
@@ -56,9 +61,7 @@ def is_signin_error(text, answer: bool = False) -> bool:
         return False
     if answer and (len(raw) > ANSWER_MAX_CHARS or raw.count("\n") > 2):
         return False
-    for line in raw[:ERROR_SCAN_CHARS].lower().splitlines():
-        if any(skip in line for skip in _NOT_THE_PLAN):
-            continue
+    for line in own_lines(raw[:ERROR_SCAN_CHARS]):
         if _HTTP_401.search(line) or any(p in line for p in _PATTERNS):
             return True
     return False

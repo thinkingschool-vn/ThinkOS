@@ -68,6 +68,9 @@ _EN = {
     "Phiên đăng nhập Claude Code đã hết hạn và không tự làm mới được.":
         "The Claude Code session has expired and could not refresh itself.",
     "Chưa kết nối ChatGPT (OAuth).": "ChatGPT (OAuth) is not connected.",
+    "Chưa đăng nhập Grok Build trên máy này.": "Grok Build is not signed in on this machine.",
+    "Chưa cài Grok CLI trên máy này.": "The Grok CLI is not installed on this machine.",
+    "Tài khoản Grok này không có quyền dùng Grok Build.": "This Grok account has no access to Grok Build.",
     "Token dài hạn của Claude đã hết hạn.": "The long-lived Claude token has expired.",
     "Đang khởi động (lần chạy đầu có thể phải tải gói cài đặt) - chưa phải lỗi. Chờ một lát rồi "
     "bấm Kiểm tra.":
@@ -431,11 +434,13 @@ _ENGINE_AUTH_PATTERNS = ("failed to authenticate", "oauth session expired",
 ENGINE_FIX = {
     "claude": "Vào trang Models để kết nối lại.",
     "codex": "Vào trang Models để kết nối lại ChatGPT.",
+    "grok-cli": "Vào trang Models để đăng nhập lại Grok.",
 }
 ENGINE_FIX_DEFAULT = "Vào trang Models để kết nối và sử dụng ThinkOS."
 ENGINE_FIX_EN = {
     "claude": "Go to the Models page to reconnect.",
     "codex": "Go to the Models page to reconnect ChatGPT.",
+    "grok-cli": "Go to the Models page to sign in to Grok again.",
 }
 ENGINE_FIX_DEFAULT_EN = "Go to the Models page to connect and use ThinkOS."
 
@@ -487,7 +492,8 @@ def looks_like_error_line(text) -> bool:
     return bool(t) and len(t) <= 300 and t.count("\n") <= 2
 
 
-def _set_engine(name, ok, message="", source="probe"):
+def _set_engine(name, ok, message="", source="probe", tell=True):
+    """`tell=False`: only the light, no notice outside."""
     prev = _engines.get(name) or {}
     rec = {"ok": ok, "message": message, "source": source, "ts": time.time(),
            "notified": bool(prev.get("notified")) or bool(_engine_notified_saved().get(name))}
@@ -495,7 +501,7 @@ def _set_engine(name, ok, message="", source="probe"):
         rec["notified"] = False   # hồi sinh → lần chết sau lại được báo
         _engine_notified_set(name, False)
     _engines[name] = rec
-    if not ok and not rec["notified"] and on_engine_down:
+    if tell and not ok and not rec["notified"] and on_engine_down:
         # Chỉ báo Telegram khi bộ não này ĐANG là Main Model. Đèn của bộ não khác (vd lượt
         # chạy việc nền bằng Claude phát hiện mất đăng nhập trên máy Main Codex) vẫn được
         # ghi lại, nhưng câu "Javis chưa dùng được" là SAI với người dùng đó - việc nền đã
@@ -564,8 +570,13 @@ def flag_engine_auth_error(name, raw) -> bool:
                 return True
         except Exception as e:  # noqa: BLE001 - the light below still tells the owner
             print(f"[engine health] login to token: {type(e).__name__}: {e}", file=sys.stderr)
-    _set_engine(name, False, "Hết phiên đăng nhập (phát hiện khi chạy).", "run")
+    engine_refused(name)
     return True
+
+
+def engine_refused(name, message: str = "Hết phiên đăng nhập (phát hiện khi chạy).") -> None:
+    """A real run was refused. For a caller that already read the error itself (Grok Build: main._note_signin_lost)."""
+    _set_engine(name, False, message, "run")
 
 
 def engine_run_ok(name) -> None:
@@ -702,6 +713,8 @@ def probe_engines() -> None:
                             "" if ok else "Chưa kết nối ChatGPT (OAuth).", "probe")
         except Exception:
             pass
+    if "grok-cli" in live:
+        _probe_grok()
     if "claude" not in live:
         return
     # Gói Claude Code chạy bằng API KEY (chọn ở trang Models) thì không có "phiên đăng nhập
@@ -735,6 +748,28 @@ def probe_engines() -> None:
     if ok and cur.get("source") == "run" and not cur.get("ok"):
         return   # đèn đỏ do lượt chạy thật - chờ engine_run_ok tắt, probe không đè
     _set_engine("claude", ok, msg, "probe")
+
+
+def _probe_grok() -> None:
+    """Grok Build keeps its sign-in in a file: read it, never start `grok`. What a real run said weighs more, both ways:
+    the file stays after the session died, and a CLI that renamed its file still answers. A file is a guess, so it only
+    lights the strip: the notice outside waits for a run that was refused. A file nobody can read lights nothing."""
+    if (_engines.get("grok-cli") or {}).get("source") == "run":
+        return
+    try:
+        import grok_cli
+        import plan_accounts
+        state = grok_cli.sign_in_state()
+        if state in ("out", "unknown") and plan_accounts.owner_has_other("grok-cli"):
+            state = "in"
+    except Exception as e:  # noqa: BLE001 - unknown is not signed out
+        print(f"[engine health] grok: {type(e).__name__}: {e}", file=sys.stderr)
+        return
+    if state == "unknown":
+        _engines.pop("grok-cli", None)
+        return
+    _set_engine("grok-cli", state == "in", {"out": "Chưa đăng nhập Grok Build trên máy này.",
+                                            "none": "Chưa cài Grok CLI trên máy này."}.get(state, ""), "probe", tell=False)
 
 
 def engine_reconnected(name) -> None:

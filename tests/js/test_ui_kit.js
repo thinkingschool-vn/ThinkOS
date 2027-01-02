@@ -57,9 +57,10 @@ function el(tag) {
   return node;
 }
 const body = el("body");
+body.appendChild(el("div")).setAttribute("role", "status");   // index.html #toastHost
 const timers = new Map();
 let seq = 0;
-const ctx = { window: { t: (k) => "T:" + k, addEventListener() {}, removeEventListener() {} }, document: { body, createElement: el, querySelectorAll: () => [], elementsFromPoint: () => [] },
+const ctx = { window: { t: (k) => "T:" + k, addEventListener() {}, removeEventListener() {} }, document: { body, createElement: el, getElementById: (id) => (id === "toastHost" ? body.kids[0] : null), querySelectorAll: () => [], elementsFromPoint: () => [] },
   setTimeout: (f, ms) => { timers.set(++seq, { f, ms }); return seq; }, clearTimeout: (id) => timers.delete(id) };
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(ROOT, "dashboard", "ui-kit.js"), "utf8"), ctx);
@@ -162,6 +163,11 @@ check("reveal: visible tab stays put", strip.scrollLeft === 180, strip.scrollLef
 W.revealTab({ querySelector: () => null });
 check("reveal: no tabs, no error", true);
 
+// A live region made and filled in one step may not be read out: it is in the page from the start, empty.
+const page = fs.readFileSync(path.join(ROOT, "dashboard", "index.html"), "utf8");
+check("the toast's live region is in the page before any toast", /<div id="toastHost" role="status"><\/div>/.test(page)
+  && body.kids.length === 1 && page.indexOf('id="toastHost"') < page.indexOf("/static/ui-kit.js"));
+
 const css = viTri("ui-kit.css"), js = viTri("ui-kit.js");
 check("index.html loads the kit css after style.css", css > viTri("style.css"));
 check("index.html loads the kit js after icons.js", js > viTri("icons.js") && js < 1e9);
@@ -181,6 +187,10 @@ function tall(selector) {
   }
   return px;
 }
+// A disabled button does not answer the pointer, and the rule that says so adds no weight (:where), so variants still win.
+const hovers = [...desktop.matchAll(/([^{}]+)\{[^{}]*\}/g)].flatMap((m) => m[1].split(",")).map((x) => x.trim()).filter((x) => /^\.uk-(btn|chip|row)[^ ]*:hover$/.test(x));
+check("every hover of a button, chip or row leaves a disabled one alone", hovers.length >= 7 && hovers.every((x) => x.includes(":where(:not(:disabled)):hover")), hovers);
+
 for (const control of [".uk-tab", ".uk-seg-btn", ".uk-chip", ".uk-btn", ".uk-field", ".uk-row", ".uk-toast button"]) {
   check("phone target at least 44px: " + control, tall(control) >= 44, tall(control) + "px");
 }

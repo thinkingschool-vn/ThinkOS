@@ -65,12 +65,26 @@ function server() {
       teams: { kd: { name: "Kinh doanh", managers: ["ql"], grants: copy(NONE), spend_usd: null }, kt: { name: "Kế toán", managers: [], grants: copy(NONE), spend_usd: null } } },
     options: { ok: true, brains: [{ name: "Shop", label: "Cửa hàng" }, { name: "Cong-ty", label: "Công ty" }, { name: "Kho", label: "Kho" }], connections: [], ai_accounts: [], models: {}, unpriced: {}, levels: {}, max_limit_usd: 10000 } };
 }
-async function open(s = server(), hash = "#people/an") {
+// The dashboard around the page on a phone: the real Back handling of app-shell.js over a made-up history.
+function around() {
+  const shell = fs.readFileSync(path.resolve(__dirname, "../../dashboard/app-shell.js"), "utf8");
+  const code = shell.slice(shell.indexOf("  var backs = [];"), shell.indexOf("  // For a change to the history entry"));
+  const entries = [null], later = [], on = {}, top = { at: 0 };
+  const pop = () => (on.popstate || []).forEach((f) => f({ state: entries[top.at], stopImmediatePropagation() {} }));
+  const go = (n) => later.push(() => { top.at += n; pop(); });
+  const win = { matchMedia: () => ({ matches: true }), addEventListener(t, f) { (on[t] = on[t] || []).push(f); },
+    history: { pushState: (state) => { entries.splice(++top.at, entries.length, state); }, go } };
+  win.JavisShell = vm.runInNewContext("(function () { var afters = [], layered = function () { return true; }; " + code + " return { backCloses: backCloses }; })()",
+    { window: win, phone: { matches: true }, setTimeout: (f) => later.push(f) });
+  const run = async () => { while (later.length) later.shift()(); await settle(); };
+  return Object.assign(top, { win, later, settle: run, back: async () => { assert.ok(top.at > 0, "Back leaves the app"); go(-1); await run(); } });
+}
+async function open(s = server(), hash = "#people/an", phone = null) {
   const { doc, host } = document_(), timers = [], win = { on: {} };
   const answer = (status, d) => Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(copy(d)) });
-  Object.assign(win, { document: doc, location: { hash, origin: "https://x.example", host: "x.example" }, navigator: {}, history: { replaceState: (a, b, h) => { win.location.hash = h; }, pushState() {} },
-    matchMedia: () => ({ matches: false, addEventListener() {} }), addEventListener(t, f) { (win.on[t] = win.on[t] || []).push(f); }, scrollTo() {}, JavisUiKit: { toast() {} } });
-  const ctx = { window: win, document: doc, console, Promise, Object, setTimeout: () => 0, FormData: class { append() {} }, encodeURIComponent,
+  Object.assign(win, { document: doc, location: { hash, origin: "https://x.example", host: "x.example" }, navigator: {}, history: { replaceState: (a, b, h) => { win.location.hash = h; }, pushState: (a, b, h) => { win.location.hash = h; win.pushed++; } },
+    parent: phone && phone.win, pushed: 0, matchMedia: () => ({ matches: !!phone, addEventListener() {} }), addEventListener(t, f) { (win.on[t] = win.on[t] || []).push(f); }, scrollTo() {}, JavisUiKit: { toast() {} } });
+  const ctx = { window: win, document: doc, console, Promise, Object, setTimeout: (f) => (phone ? phone.later.push(f) : 0), FormData: class { append() {} }, encodeURIComponent,
     setInterval: (f, ms) => { timers.push([f, ms]); }, fetch: (url, o) => {
       if (!o || o.method !== "POST") {
         if (s.status >= 400) return answer(s.status, { ok: false });
@@ -191,6 +205,53 @@ async function open(s = server(), hash = "#people/an") {
     await p.press("Bắt đầu", p.host); assert.equal(p.last()[1].rev, 5);
     assert.equal(name().value, "Mây"); assert.match(p.host.textContent, /Có người vừa đổi/);
     await p.press("Bắt đầu", p.host); assert.equal(p.last()[1].rev, 6);
+  });
+
+  // ---- Back on a phone, inside the dashboard ----
+  const row = async (p, id) => { p.host.querySelectorAll("button").find((b) => b.attrs["data-k"] === "person-" + id).click(); await settle(); };
+  await check("Back closes the dialog, then the person, and the page is left with nothing behind", async () => {
+    const d = around(), p = await open(server(), "#people", d);
+    await row(p, "an"); assert.equal(d.at, 1); assert.equal(p.win.pushed, 0, "no entry of the frame's own");
+    await p.press("Khóa"); assert.equal(d.at, 2);
+    await d.back(); assert.equal(p.dlg(), null); assert.equal(p.win.location.hash, "#people/an");
+    await d.back(); assert.equal(p.win.location.hash, "#people"); assert.equal(d.at, 0);
+  });
+  await check("closing by its own button, or leaving the page, takes the entry out", async () => {
+    const d = around(), p = await open(server(), "#people", d);
+    await p.press("Mời người"); assert.equal(d.at, 1);
+    await p.press("Hủy"); await d.settle(); assert.equal(d.at, 0);
+    await row(p, "an"); await p.press("Khóa"); assert.equal(d.at, 2);
+    p.win.on.pagehide.forEach((f) => f({ persisted: true })); await d.settle(); assert.equal(d.at, 2, "put aside by the browser: nothing changed");
+    p.win.on.pagehide.forEach((f) => f({ persisted: false })); await d.settle(); assert.equal(d.at, 0);
+  });
+  await check("the back button of the page counts like Back", async () => {
+    const d = around(), p = await open(server(), "#people", d);
+    await row(p, "an"); p.host.querySelector(".st-back").querySelector("button").click(); await d.settle();
+    assert.equal(p.win.location.hash, "#people"); assert.equal(d.at, 0);
+  });
+  await check("what was typed is asked about, and the next Back asks again", async () => {
+    const d = around(), p = await open(server(), "#people", d);
+    await row(p, "an"); await p.press("Sửa quyền và hạn mức"); p.tick("Nhắc hẹn");
+    await d.back(); assert.ok(p.dlg(), "still open"); assert.equal(d.at, 2);
+  });
+  await check("after an invite Back closes the link first, then the person", async () => {
+    const d = around(), s = server(), p = await open(s, "#people", d);
+    await p.press("Mời người"); p.type(p.dlg().querySelector("input"), "Lan"); await p.press("Tạo lời mời"); await d.settle();
+    assert.match(p.dlg().textContent, /link/i); assert.equal(p.win.location.hash, "#people/lan"); assert.equal(d.at, 2);
+    await d.back(); assert.equal(p.dlg(), null); assert.equal(p.win.location.hash, "#people/lan");
+    await d.back(); assert.equal(p.win.location.hash, "#people");
+  });
+  await check("on its own, or in a page it may not look at, it works as before", async () => {
+    const closed = {}; Object.defineProperty(closed, "matchMedia", { get() { throw new Error("cross-origin"); } });
+    for (const win of [{ matchMedia: () => ({ matches: true }) }, closed]) {
+      const p = await open(server(), "#people", { win, later: [] });
+      await row(p, "an"); assert.equal(p.win.pushed, 1); await p.press("Khóa"); await p.press("Hủy"); assert.equal(p.dlg(), null);
+    }
+  });
+  await check("no password yet: the button leads to where it is set", async () => {
+    const s = server(); s.state.needs_password = true;
+    const p = await open(s, "#people");
+    assert.equal(p.host.querySelector("a").attrs.href, "/#p=account"); assert.match(p.host.textContent, /Mở Tài khoản/);
   });
 
   // ---- a quiet look ----

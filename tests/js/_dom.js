@@ -59,7 +59,7 @@ module.exports = function makeDocument() {
         remove: (...c) => { this.attrs.class = list().filter((x) => !c.includes(x)).join(" "); },
         toggle: (c, on) => this.classList[(on === undefined ? !list().includes(c) : on) ? "add" : "remove"](c) };
     }
-    get id() { return this.attrs.id || ""; }
+    get id() { return this.attrs.id || ""; } set id(v) { this.attrs.id = String(v); }
     get className() { return this.attrs.class || ""; } set className(v) { this.attrs.class = v; }
     get children() { return this.childNodes.filter((c) => c instanceof El); }
     get firstElementChild() { return this.children[0] || null; }
@@ -125,7 +125,11 @@ module.exports = function makeDocument() {
     focus() {
       if (!this.isConnected || this.disabled) return;
       if (!/^(INPUT|TEXTAREA|BUTTON|SELECT|A)$/.test(this.tagName) && !("tabindex" in this.attrs)) return;
+      const was = doc.activeElement;
+      if (was === this) return;
       doc.activeElement = this;
+      if (was && was !== doc.body && was.isConnected) was.fire("focusout", { relatedTarget: this });
+      this.fire("focusin", { relatedTarget: was });
     }
     blur() { if (doc.activeElement === this) doc.activeElement = doc.body; }
     // What a person does. `fire` goes from the element up to the document, as the browser hands an event on.

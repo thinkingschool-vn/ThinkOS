@@ -32,7 +32,7 @@ const PLUGIN = { id: "ext:team", path: "/ext/team/", label: "Team", group: "viec
 function page({ session = null, hash = "", search = "", inbox = false, member = null, plugins = [], phone = false, saved = {}, before = null } = {}) {
   const on = {}, drawn = [], replaced = [], hold = [], bodyEl = { innerHTML: "", classList: { add() {}, remove() {} }, querySelector: () => ({ addEventListener() {} }) };
   const store = (o) => ({ data: o, getItem: (k) => (k in o ? o[k] : null), setItem: (k, v) => { o[k] = String(v); }, removeItem: (k) => { delete o[k]; } });
-  const el = () => ({ innerHTML: "", classList: { toggle() {}, add() {}, remove() {} }, querySelector: () => null, querySelectorAll: () => [], setAttribute() {}, addEventListener() {} });
+  const el = () => ({ innerHTML: "", classList: { toggle() {}, add() {}, remove() {} }, querySelector: () => null, querySelectorAll: () => [], setAttribute() {}, removeAttribute() {}, addEventListener() {} });
   const answer = (j) => new Promise((res) => hold.push(() => res({ ok: true, status: 200, json: async () => j })));
   const box = { console, setTimeout, clearTimeout, Promise, JSON, Object, Array, String, RegExp, parseInt, decodeURIComponent, Number, Date,
     sessionStorage: store(session === null ? {} : { javis_page: session }), localStorage: store({ ...saved }),

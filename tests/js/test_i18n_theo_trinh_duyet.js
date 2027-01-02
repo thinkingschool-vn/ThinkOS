@@ -30,10 +30,11 @@ const EN = JSON.parse(fs.readFileSync(path.join(ROOT, "dashboard/i18n/en.json"),
 const KHOA = Object.keys(VI).find((k) => k in EN && VI[k] !== EN[k] && !/[{}]/.test(VI[k]));
 
 /* Dựng môi trường mới rồi nạp lại index.js. `tuDien` quyết định file nào "có trên server". */
-function nap({ trinhDuyet = [], luu = "", tuDien = { vi: VI, en: EN }, treVi = 0 } = {}) {
+function nap({ trinhDuyet = [], luu = "", tuDien = { vi: VI, en: EN }, treVi = 0, page = null } = {}) {
   const kho = { v: luu };
   global.localStorage = { getItem: () => kho.v, setItem: (k, v) => { kho.v = v; } };
-  global.document = { documentElement: { setAttribute() {} }, querySelectorAll: () => [] };
+  global.document = { documentElement: { setAttribute() {} }, querySelectorAll: () => [],
+    getElementById: (id) => (id === "javis-fresh" && page ? { textContent: JSON.stringify(page) } : null) };
   global.window = { addEventListener() {}, dispatchEvent() {} };
   global.CustomEvent = function () {};
   // Node 21+ có sẵn `navigator` dạng getter chỉ đọc (language luôn "en-US"): gán thẳng thì
@@ -96,6 +97,21 @@ const cho = (ms = 30) => new Promise((r) => setTimeout(r, ms));
   check("saved language with no dictionary any more -> English", I.lang() === "en", I.lang());
   check("the saved choice is left alone (a failed download must not wipe it)", k2.v === "de", k2.v);
   check("its text is English", I.t(KHOA) === EN[KHOA], I.t(KHOA));
+
+  // A member's page names the language of that account. It wins over the browser and over what the owner saved on a
+  // shared device, and it is not saved here: the next person on this browser keeps their own.
+  for (const luu of ["", "vi"]) {
+    ({ I, kho } = nap({ trinhDuyet: ["vi-VN"], luu, page: { member: true, me_lang: "en" } }));
+    await cho();
+    check("a member who picked English stays in English" + (luu && " where the owner saved Vietnamese"), I.lang() === "en", I.lang());
+    check("... and nothing is saved on the browser", kho.v === luu, kho.v);
+  }
+  ({ I } = nap({ trinhDuyet: ["vi-VN"], page: { member: true } }));
+  await cho();
+  check("a member with no language follows the browser", I.lang() === "vi", I.lang());
+  ({ I } = nap({ trinhDuyet: ["vi-VN"], page: { me_lang: "en" } }));
+  await cho();
+  check("the owner's page never takes it", I.lang() === "vi", I.lang());
 
   // Chọn đúng ngôn ngữ đang đoán: vẫn phải ghi lại thành lựa chọn.
   ({ I, kho } = nap({ trinhDuyet: ["en-US"] }));

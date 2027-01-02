@@ -139,18 +139,21 @@
   // writes the browser's shared key (the owner's on a shared device).
   function memberLang(me) {
     const I = window.JavisI18n, langs = (me && me.ui_langs) || [];
-    const mine = String(((me || {}).prefs || {}).ui_lang || (me || {}).default_language || "");
-    if (I && mine && langs.some(l => l.ma === mine) && mine !== I.lang()) I.init(mine);
+    let mine = String(((me || {}).prefs || {}).ui_lang || (me || {}).default_language || "");
+    const use = () => { if (mine !== I.lang()) I.init(mine); };
+    if (I && mine && langs.some(l => l.ma === mine)) {   // before ready(), lang() is only the default
+      if (I.ready()) use(); else window.addEventListener("javis:i18n", use, { once: true });
+    }
     const wrap = document.getElementById("railLangWrap"), sel = document.getElementById("railLang");
     if (!wrap || !sel || langs.length < 2) return;
     const cur = mine || (I && I.lang()) || "vi";
     sel.innerHTML = langs.map(l => `<option value="${esc(l.ma)}"${l.ma === cur ? " selected" : ""}>${esc(l.ten)}</option>`).join("");
     sel.onchange = async () => {
-      const pick = sel.value;
+      const pick = mine = sel.value;
       try { if (I) await I.init(pick); } catch (e) { /* noop */ }
       // As picked: /me/prefs checks the same list, only the dashboard reads it (no uiLangForServer).
       fetch("/me/prefs", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ui_lang: pick }) }).catch(() => {});
+        body: JSON.stringify({ ui_lang: pick }), keepalive: true }).catch(() => {});
     };
     wrap.hidden = false;
   }
@@ -3983,7 +3986,7 @@
         || (_secFilter === "warn" ? e.level !== "info" : SEC_EVENT_GROUP[e.event] === _secFilter));
       lb.innerHTML = evs.length ? evs.slice(0, 100).map(e => {
         const key = "sec.ev." + e.event;
-        const name = t(key) === key ? e.event : t(key);
+        const name = ["", key].includes(t(key)) ? e.event : t(key);
         const meta = [secWhen(e.ts), e.ip, e.ua ? secDevice(e.ua) : "", e.user, secDetail(e.detail)].filter(Boolean).join(" · ");
         return `<div class="sec-item sec-lv-${esc(e.level || "info")}">
           <div class="sec-item-main"><b>${e.level === "info" ? "" : WARN_ICON + " "}${esc(name)}</b><span class="sec-meta">${esc(meta)}</span></div></div>`;
@@ -4502,15 +4505,9 @@
     const st = document.createElement("style"); st.id = "cp-css"; st.textContent = css; document.head.appendChild(st);
   }
 
-  // DỜI một node đang cuộn thì trình duyệt ĐẶT LẠI scrollTop về 0. Đây là lý do chủ repo báo
-  // (2026-08-12) "mở hội thoại cũ thì luôn bắt đầu từ câu hỏi đầu tiên": bấm một phiên ở cột
-  // Lịch sử → app.js nạp tin rồi cuộn xuống đáy → NGAY SAU ĐÓ trang Trò chuyện mượn #chatArea,
-  // và cú dời node xoá sạch vị trí vừa đặt. Không lỗi nào hiện ra, chỉ là mỗi lần mở đều rơi
-  // về đầu một hội thoại có khi dài hàng trăm tin.
-  //
-  // Nhớ theo PIXEL là sai: cột chat ở màn chính hẹp hơn khung ở trang Trò chuyện, nên cùng nội
-  // dung mà xuống dòng khác đi và scrollHeight đổi hẳn. Phải neo vào MỘT TIN NHẮN cụ thể rồi
-  // đặt lại đúng tin đó về đúng chỗ cũ trên màn hình.
+  // Moving a scrolled node sets its scrollTop back to 0, so an old chat opened at its first question once the Chat page
+  // borrowed #chatArea. A pixel position is no use: the two columns differ in width, so the text wraps differently. The
+  // place is kept as ONE MESSAGE, put back where it stood on the screen.
   function _neoCuon() {
     const ca = document.getElementById("chatArea");
     if (!ca) return null;
@@ -4553,14 +4550,9 @@
   // Mượn node y như cách trang này mượn #chatArea: cùng một cây (tìm, tạo file, tạo thư mục, tô sáng file đang mở),
   // chỉ đổi chỗ đứng. Dựng cây thứ hai thì hai bản trôi lệch nhau.
   // ===== Trình sửa file đứng TRÊN khung chat khi mở file từ tab Thư mục =====
-  // Ở màn chính, trình sửa là lớp nổi đè lên visual não - chỗ đó rỗng nên đè là hợp lý. Ở
-  // trang Trò chuyện, desktop XẾP CHỒNG: trình sửa trên, khung chat rút gọn ở dưới - chủ
-  // repo đổi ý 27/08 (trước đó muốn ẩn hẳn): vừa sửa file vừa nhắn Javis về file đó.
-  // Màn hẹp vẫn ẩn hẳn khung chat vì không đủ chỗ. Xem khối CSS .chatpage-main.edit-on.
-  // Vẫn MƯỢN chính #noteEditor chứ không dựng trình sửa thứ hai - cùng lý do với cây Vault.
-  // `into` = khung sẽ mượn trình sửa. Bỏ trống = khung của trang Trò chuyện (#chatPageEdit).
-  // Từ 0.33.4 trang Tệp tin cũng mượn chính node này (#fmEdit) thay vì bật popup riêng - một
-  // trình sửa duy nhất cho cả app, không có bản nghèo hơn ở góc nào nữa.
+  // On the graph page the editor floats over the graph. On the Chat page of a computer it stands above a shorter chat, to
+  // edit a file and talk about it at once; a narrow screen hides the chat (CSS .chatpage-main.edit-on). Every page borrows
+  // the one #noteEditor: `into` is the frame that takes it, by default the Chat page's (#chatPageEdit); Files: #fmEdit.
   let _neSlot = null;
   // ============================================================
   // Cột trái của .chatpage: MỘT bản luật cho mọi trang dùng khung này
@@ -5421,11 +5413,11 @@
     _vtWire();
     tree.hidden = false;
     const results = document.getElementById("vaultResults"); if (results) results.hidden = true;
-    tree.innerHTML = `<div class="vt-info pg-loading">${esc(window.t("common.loading"))}</div>`;
+    tree.innerHTML = `<div class="vt-info pg-loading" data-i18n="common.loading">${esc(window.t("common.loading"))}</div>`;
     const pins = window.JavisVaultPins, fresh = !(opts && opts.keepState);
     const [items, prefs] = await Promise.all([_vtList(null), pins.load(fbrain(), fresh)]);
     tree.innerHTML = "";
-    if (!items.length) { tree.innerHTML = `<div class="vt-info">${esc(window.t("cs.vt_vault_empty"))}</div>`; return; }
+    if (!items.length) { tree.innerHTML = `<div class="vt-info" data-i18n="cs.vt_vault_empty">${esc(window.t("cs.vt_vault_empty"))}</div>`; return; }
     const home = _vtHome || "";
     const parts = pins.splitRoot(items, prefs, home);
     if (parts.pinned.length) {
@@ -5900,16 +5892,8 @@
   // ============================================================
   // LÙI / TIẾN giữa các note - vệt đường đi kiểu trình duyệt
   //
-  // Vì sao cần: bấm một [[wikilink]] là rời khỏi note đang đọc, và trước bản này KHÔNG có
-  // đường về - phải đi tìm lại file cũ trong cây. Đọc wiki là đi theo chuỗi liên kết, nên
-  // thiếu nút Lùi thì mỗi cú bấm link là một quyết định một chiều.
-  //
-  // Ba lựa chọn thiết kế, cả ba đều theo hướng "quen tay hơn là thông minh":
-  //   1. Nút nằm BÊN TRÁI tên file, hình mũi tên ‹ › - đúng chỗ mọi trình duyệt đặt nó.
-  //   2. Hết chỗ để đi thì nút MỜ ĐI chứ không biến mất. Nút ẩn hiện làm thanh tiêu đề nhảy
-  //      và người dùng không bao giờ học được là có nút đó.
-  //   3. Tooltip GỌI TÊN file sẽ tới ("Lùi về: Bát Giác Offer.md"), không phải chữ "Lùi" trơn.
-  //      Đi sâu bốn năm tầng link thì nhớ được mình từ đâu tới là chuyện không dễ.
+  // Reading a wiki is following links, so there is a way back: arrows left of the file's name, dimmed (not hidden) with
+  // nowhere to go, whose tooltip names the file they lead to.
   // ============================================================
   // Luật đi vệt, tách riêng và THUẦN (không đụng DOM, không đụng biến ngoài) để test chạy
   // được thẳng vào nó. Ba luật, và luật thứ hai là thứ dễ bị sửa hỏng nhất về sau.
@@ -6363,7 +6347,7 @@
     const [name, rec] = _engineDead[0] || ["", null];
     const message = (rec && rec.message) || "", title = window.t("cs.ai_down_title");
     const why = rec ? window.t("cs.eng_dead", { ten: name, loi: message || window.t("cs.eng_noresp") }) : "";
-    const html = rec && title !== "cs.ai_down_title"
+    const html = rec && title && title !== "cs.ai_down_title"
       ? WARN_ICON + '<p title="' + esc(why) + '"><strong>' + esc(title) + "</strong> " + esc(window.t("cs.ai_down_text"))
         + '</p><button type="button" class="uk-btn">' + esc(window.t("cs.ai_reconnect")) + "</button>"
       : "";
