@@ -78,11 +78,22 @@ class Guard:
         names = self.stopped or self._asked
         return {**without(old, names), **(self._seen if self.stopped else self._old)} if names else old
 
+    def before_snapshot(self) -> None:
+        """The mirror has the files of the repository for a brain that waits. Back to what both had: a file here that cannot
+        be read now stays in the mirror as it is there, and must not count as the one of the repository."""
+        if self._asked:
+            files = {**without(sync_merge.tree(self._mirror, "HEAD"), self._asked), **self._old}
+            done = git_brain._git(str(self._mirror), "read-tree", "--reset", "-u", sync_merge.write_tree(self._mirror, files),
+                                  timeout=git_brain.BULK_GIT_TIMEOUT)
+            if done.returncode:
+                raise RuntimeError("git read-tree: " + (done.stderr or "").strip()[:200])
+
     # ---- what came out ----
 
     def look(self, result: dict, mine: dict, other: dict, old: dict) -> tuple:
         """(the paths that the owner wants to keep, whether brains are kept apart now). Then the merge is done again."""
-        lost = [(path, side) for side, files in (("here", other), ("there", mine)) for path in files.keys() - result.keys()]
+        lost = [(path, side) for side, files in (("here", other), ("there", mine)) for path in files.keys() - result.keys()
+                if self._in_scope(path)]
         first = not self.stopped
         if first:
             self.fresh = {brain_of(path) for path, entry in only(other, self._asked).items() if entry != self._old.get(path)}
@@ -118,7 +129,7 @@ class Guard:
                                               "--name-only", sync_merge.write_tree(self._mirror, files), made,
                                               timeout=git_brain.BULK_GIT_TIMEOUT)
                 for path in gone:
-                    if brain_of(path) in names:
+                    if brain_of(path) in names and self._in_scope(path):
                         out[brain_of(path)][side][path] = files[path]
         return out
 
