@@ -386,9 +386,7 @@
     if (_cho && _cho.tab && TABS.indexOf(chuanTab(_cho.tab)) >= 0) _tab = chuanTab(_cho.tab);
     host.innerHTML =
       '<div class="cview-section ht-page">' +
-        // Từ 0.65.10 đầu trang chung (tiêu đề + dòng phụ đề, cao khoảng 90px) bị ẩn cho trang này: tiêu đề nằm cùng hàng với hai tab.
         '<div class="ht-top">' +
-          '<div class="ht-title">' + ic("messages-square") + ' <span>' + esc(window.t("page.conversations.label")) + '</span></div>' +
           '<div class="ht-tabs"></div>' +
         '</div>' +
         '<div class="ht-tab-body"></div>' +
@@ -437,6 +435,7 @@
     if (!body) return;
     closeRowMenu(false);
     body.innerHTML = "";
+    if (window.JavisShell) window.JavisShell.setAction("conversations", "");   // the Bot tab sets its own (chatbots.js)
     if (_tab === "bot") return renderBot(body);
     if (_tab === "kenh") return renderSub(body, window.JavisInboxChannels, "inbox-channels.js");
     if (_tab === "thongke") return renderSub(body, window.JavisInboxStats, "inbox-stats.js");

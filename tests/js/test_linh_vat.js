@@ -146,7 +146,8 @@ check("console.js: pet có trong VIEW_META",
 check("console.js: renderPage định tuyến pet", /if \(id === "pet"\) return CS\.renderPetPage\(el\);/.test(console_js));   // 2026-12-13: through console-settings.js
 check("ui-actions.js: pet trong PAGES", trongDanhSach(uiActions, "PAGES", "pet"));
 check("ui_targets.py: pet trong PAGES", trongDanhSach(uiTargets, "PAGES", "pet"));
-check("ui_targets.py: bí danh 'linh vat' trỏ về pet", /"linh vat": "pet"/.test(uiTargets));
+// The page alias table moved to page-aliases.json, which ui_targets.py and the page finder both read.
+check("page-aliases.json: bí danh 'linh vat' trỏ về pet", JSON.parse(read("dashboard/page-aliases.json"))["linh vat"] === "pet");
 check("ui_targets.py: nhóm tro_ly đã bỏ", !/"tro_ly", "bo_nao"/.test(uiTargets));
 check("ui_targets.py: bí danh 'tro ly' của NHÓM nay trỏ sang bo_nao", /"tro ly": "bo_nao"/.test(uiTargets));
 
@@ -154,8 +155,11 @@ check("ui_targets.py: bí danh 'tro ly' của NHÓM nay trỏ sang bo_nao", /"tr
 check("console.js: không còn nhóm tro_ly", !/id: "tro_ly"/.test(console_js));
 // 2026-11-05 (owner): Chat stands alone as the first rail row; the Brain group keeps home, files, learn.
 // 2026-12-13: the share links joined the Brain group; 2026-12-21: Sharing moved on to the Work group.
-check("console.js: Chat đứng riêng ở đầu thanh bên, Bộ não còn home/files/learn",
-  /const RAIL_TOP = \["chat"\];/.test(console_js) && /ids: \["home", "files", "learn"\]/.test(console_js));
+// 2027-01-01: seven sections; Chat is one of its own and the brain's pages are under Knowledge.
+check("nav-map.js: Chat is a section of its own, home/files/learn are under Knowledge", (() => {
+  const tabs = (id) => require("../../dashboard/nav-map.js").SECTIONS.find((s) => s.id === id).tabs;
+  return tabs("chat").join() === "chat" && ["home", "files", "learn"].every((id) => tabs("knowledge").includes(id)) && !tabs("knowledge").includes("pet");
+})());
 check("i18n: không còn khoá nhóm tro_ly", vi["nav.group.tro_ly"] === undefined && en["nav.group.tro_ly"] === undefined);
 // 2026-11-05 (owner): "thay chữ đồ thị và biểu tượng đồ thị thành neural network (Mạng nơ-ron)".
 // 2026-12-13 (owner): the Vietnamese name is shortened to "Nơ-ron". Later the same day the English one became

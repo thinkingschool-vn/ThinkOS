@@ -25,15 +25,17 @@ const EN = JSON.parse(read("dashboard", "i18n", "en.json"));
 const CON = read("dashboard", "console.js");
 const CSS = read("dashboard", "console.css");
 const ICONS = read("dashboard", "vendor", "lucide-icons.js");
-const TARGETS = read("server", "ui_targets.py");
+// The page alias table: ui_targets.py and the page finder both read this file.
+const TARGETS = JSON.parse(read("dashboard", "page-aliases.json"));
 
 // 1. labels
 check("the Apps page label, both languages", VI["page.mcp.label"] === "Ứng dụng" && EN["page.mcp.label"] === "Apps");
 check("the Webhook & API page label, both languages",
   VI["page.webhooks.label"] === "Webhook & API" && EN["page.webhooks.label"] === "Webhook & API");
-check("the group keeps its name", VI["nav.group.ket_noi"] === "Kết nối" && EN["nav.group.ket_noi"] === "Connections");
-check("no item repeats its group's name",
-  VI["page.mcp.label"] !== VI["nav.group.ket_noi"] && EN["page.mcp.label"] !== EN["nav.group.ket_noi"]);
+// 2027-01-01: Apps is a tab of Settings; the old group names left the dictionaries with the groups.
+check("the old group names are gone", ["viec", "bo_nao", "nang_luc", "ket_noi"].every((g) => !(("nav.group." + g) in VI) && !(("nav.group." + g) in EN)));
+check("no item repeats its section's name",
+  VI["page.mcp.label"] !== VI["nav.section.settings"] && EN["page.mcp.label"] !== EN["nav.section.settings"]);
 
 // 2. icon
 check("the Apps page wears the grid icon", /\n\s+mcp: "layout-grid",/.test(CON));
@@ -45,7 +47,7 @@ const railW = Number((CSS.match(/--rail-w: (\d+)px;/) || [])[1]);
 check("the rail is at least 176px wide", railW >= 176);
 
 // 4. spoken and typed page names
-const alias = (k) => (TARGETS.match(new RegExp('"' + k + '": "([a-z]+)"')) || [])[1];
+const alias = (k) => TARGETS[k];
 check("new names open the Apps page", alias("ung dung") === "mcp" && alias("apps") === "mcp");
 check("the old name still opens the Apps page", alias("ket noi") === "mcp");
 check("new and old names open the Webhook & API page",

@@ -64,15 +64,14 @@ check("sidebar open/close: ok", A.validate({ action: "sidebar", target: "open" }
   && A.validate({ action: "sidebar", target: "close" }).ok);
 check("sidebar target lạ: chặn", !A.validate({ action: "sidebar", target: "half" }).ok);
 // Ba nơi phải cùng danh sách nhóm, y như PAGES.
-const grM = consoleJs.match(/const RAIL_GROUPS = \[([\s\S]*?)\n  \];/);
-const grail = grM ? (grM[1].match(/id: "([a-z_]+)"/g) || []).map(x => x.replace(/id: "|"/g, "")) : [];
-check("GROUPS của ui-actions == RAIL_GROUPS của console.js", JSON.stringify(grail) === JSON.stringify(A.GROUPS));
+// 2027-01-01: on screen each group is a section of the menu; nav-map.js says which.
+const grail = Object.keys(require("../../dashboard/nav-map.js").LEGACY_GROUP);
+check("GROUPS của ui-actions == các nhóm nav-map.js hiểu", JSON.stringify(grail) === JSON.stringify(A.GROUPS));
 const gpm = plugin.match(/GROUPS = \(([\s\S]*?)\)/);
 const pgroups = gpm ? gpm[1].match(/"([a-z_]+)"/g).map(x => x.replace(/"/g, "")) : [];
-check("GROUPS của ui_targets.py == RAIL_GROUPS", JSON.stringify(grail) === JSON.stringify(pgroups));
-// Mở trang bằng lời PHẢI bung luôn nhóm chứa nó: JavisNav.go đi qua store Alpine (store.go
-// mới có dòng `this.openGroup = gl`), gọi thẳng navigateTo thì thanh bên vẫn gập.
-check("JavisNav.go đi qua store Alpine để bung nhóm", /go\(id\) \{ const s = _navStore\(\);/.test(consoleJs));
+check("GROUPS của ui_targets.py == các nhóm nav-map.js hiểu", JSON.stringify(grail) === JSON.stringify(pgroups));
+// A page opened by voice goes through the Alpine store, like a tap on the menu.
+check("JavisNav.go đi qua store Alpine", /go\(id\) \{ const s = _navStore\(\);/.test(consoleJs));
 check("console.js xuất JavisNav.openGroup và setCollapsed",
   /openGroup\(groupId\)/.test(consoleJs) && /setCollapsed\(thu\)/.test(consoleJs));
 

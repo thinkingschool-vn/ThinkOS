@@ -16,30 +16,32 @@ use hyper::{
     body::Incoming,
     header::{HeaderValue, InvalidHeaderValue, UPGRADE},
     http::{
-        request,
+        Extensions, request,
         uri::{Authority, PathAndQuery, Scheme},
     },
-    rt::{Read, ReadBufCursor, Write},
 };
 use hyper_util::{
     client::legacy::{
         Client, Error,
-        connect::{Connected, Connection, capture_connection},
+        connect::{CaptureConnection, capture_connection},
     },
     rt::{TokioExecutor, TokioIo, TokioTimer},
 };
 use thinkos_config::SettingsReader;
-use tokio::{net::TcpStream, time::timeout};
 use tower_service::Service;
 
 use crate::{
     body::RequestBody,
+    gate::Place,
+    link::{Kept, Link, Links},
     reads::{Readers, Worker},
 };
 
-const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 /// Shorter than the 75 seconds of the Python side, so that no request goes out on a connection it is closing.
 const POOL_IDLE_TIMEOUT: Duration = Duration::from_secs(60);
+
+/// What is read ahead of an answer. Enough for the fastest line, and little for a thousand slow callers.
+const BUFFER: usize = 128 * 1024;
 
 /// One run of the Python side that is ready for requests.
 pub struct Upstream {
@@ -47,9 +49,10 @@ pub struct Upstream {
     key: HeaderValue,
     settings: SettingsReader,
     client: Client<Connector, RequestBody>,
-    /// For WebSockets, which end in order: one side can be done before the other.
+    /// For WebSockets.
     tunnels: Client<Connector, RequestBody>,
     worker: Arc<dyn Worker>,
+    links: Links,
 }
 
 impl fmt::Debug for Upstream {
@@ -65,13 +68,18 @@ impl Upstream {
     pub fn new(port: u16, key: &str, settings: SettingsReader) -> Result<Self, InvalidHeaderValue> {
         let mut key = HeaderValue::from_str(key)?;
         key.set_sensitive(true);
-        let client = |orderly| {
+        let links = Links::new(port);
+        let client = |is_tunnel| {
             Client::builder(TokioExecutor::new())
                 .pool_timer(TokioTimer::new())
                 .pool_idle_timeout(POOL_IDLE_TIMEOUT)
                 .http1_preserve_header_case(true)
+                .http1_max_buf_size(BUFFER)
                 .set_host(false)
-                .build(Connector { port, orderly })
+                .build(Connector {
+                    links: links.clone(),
+                    is_tunnel,
+                })
         };
         Ok(Self {
             authority: local_authority(port),
@@ -80,7 +88,14 @@ impl Upstream {
             client: client(false),
             tunnels: client(true),
             worker: Arc::new(Readers::default()),
+            links,
         })
+    }
+
+    /// Replaces how many connections without a caller are held before new ones wait.
+    pub fn with_most_held(self, most: usize) -> Self {
+        self.links.hold_at_most(most);
+        self
     }
 
     /// Replaces what carries out the plans of this run.
@@ -92,11 +107,17 @@ impl Upstream {
         Arc::clone(&self.worker)
     }
 
-    /// This run of Python is over: its databases are let go, also when a request still holds on to this value.
+    /// This run of Python is over: nobody connects to its port any more, and its databases are let go, also when a request
+    /// still holds on to this value.
     pub fn retire(&self) {
+        self.links.retire();
         let worker = self.worker();
         // Closing a database can block.
         tokio::task::spawn_blocking(move || worker.close());
+    }
+
+    pub(crate) fn is_retired(&self) -> bool {
+        self.links.is_retired()
     }
 
     pub fn key(&self) -> &HeaderValue {
@@ -112,6 +133,8 @@ impl Upstream {
     ///
     /// A request of which nothing was written yet may move to another connection. Anything else may have reached Python and
     /// is never sent twice, whatever the method.
+    ///
+    /// A [`Place`] among the extensions of `head` is kept after such an end until Python has taken the connection.
     pub async fn send(
         &self,
         mut head: request::Parts,
@@ -119,6 +142,7 @@ impl Upstream {
         body: RequestBody,
     ) -> Result<Response<Incoming>, Error> {
         head.uri = self.uri(target);
+        let place = head.extensions.remove::<Place>();
         let client = if head.headers.contains_key(UPGRADE) {
             &self.tunnels
         } else {
@@ -126,7 +150,13 @@ impl Upstream {
         };
         let mut request = Request::from_parts(head, body);
         let connection = capture_connection(&mut request);
-        let answer = client.request(request).await?;
+        let mut unanswered = Unanswered {
+            connection: &connection,
+            place,
+        };
+        let answer = client.request(request).await;
+        unanswered.place = None;
+        let answer = answer?;
         // After an error in a route uvicorn closes the connection without saying so. The next request on it could be lost.
         if answer.status().is_server_error()
             && let Some(connection) = connection.connection_metadata().as_ref()
@@ -146,92 +176,45 @@ impl Upstream {
     }
 }
 
-/// Opens connections to the one port of Python, whatever the address says.
-#[derive(Debug, Clone, Copy)]
-struct Connector {
-    port: u16,
-    orderly: bool,
+/// A request without an answer. When its caller leaves, its connection may be held for a while, and its place as long.
+struct Unanswered<'a> {
+    connection: &'a CaptureConnection,
+    place: Option<Place>,
 }
 
-/// A connection to Python. Unless it is `orderly` it is never shut down, only dropped, which resets it: closed the usual
-/// way, each would keep one port of this machine busy for minutes, and callers who hang up could use up all of them.
-/// The client lets go of a connection only when the exchange is over or nobody wants it any more.
-struct Link {
-    stream: TokioIo<TcpStream>,
-    orderly: bool,
-}
-
-impl Connection for Link {
-    fn connected(&self) -> Connected {
-        self.stream.connected()
-    }
-}
-
-impl Read for Link {
-    fn poll_read(
-        mut self: Pin<&mut Self>,
-        cx: &mut Context<'_>,
-        buffer: ReadBufCursor<'_>,
-    ) -> Poll<io::Result<()>> {
-        Pin::new(&mut self.stream).poll_read(cx, buffer)
-    }
-}
-
-impl Write for Link {
-    fn poll_write(
-        mut self: Pin<&mut Self>,
-        cx: &mut Context<'_>,
-        bytes: &[u8],
-    ) -> Poll<io::Result<usize>> {
-        Pin::new(&mut self.stream).poll_write(cx, bytes)
-    }
-
-    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
-        Pin::new(&mut self.stream).poll_flush(cx)
-    }
-
-    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
-        if self.orderly {
-            Pin::new(&mut self.stream).poll_shutdown(cx)
-        } else {
-            Poll::Ready(Ok(()))
+impl Drop for Unanswered<'_> {
+    fn drop(&mut self) {
+        if let Some(place) = self.place.take()
+            && let Some(connection) = self.connection.connection_metadata().as_ref()
+        {
+            let mut extras = Extensions::new();
+            connection.get_extras(&mut extras);
+            if let Some(kept) = extras.get::<Kept>() {
+                kept.keep(place);
+            }
         }
     }
+}
 
-    fn is_write_vectored(&self) -> bool {
-        self.stream.is_write_vectored()
-    }
-
-    fn poll_write_vectored(
-        mut self: Pin<&mut Self>,
-        cx: &mut Context<'_>,
-        parts: &[io::IoSlice<'_>],
-    ) -> Poll<io::Result<usize>> {
-        Pin::new(&mut self.stream).poll_write_vectored(cx, parts)
-    }
+/// Opens connections to the one port of Python, whatever the address says.
+#[derive(Clone)]
+struct Connector {
+    links: Links,
+    is_tunnel: bool,
 }
 
 impl Service<Uri> for Connector {
-    type Response = Link;
+    type Response = TokioIo<Link>;
     type Error = io::Error;
-    type Future = Pin<Box<dyn Future<Output = io::Result<Link>> + Send>>;
+    type Future = Pin<Box<dyn Future<Output = io::Result<TokioIo<Link>>> + Send>>;
 
     fn poll_ready(&mut self, _cx: &mut Context<'_>) -> Poll<io::Result<()>> {
         Poll::Ready(Ok(()))
     }
 
     fn call(&mut self, _address: Uri) -> Self::Future {
-        let orderly = self.orderly;
-        let connecting = TcpStream::connect((Ipv4Addr::LOCALHOST, self.port));
-        Box::pin(async move {
-            let stream = timeout(CONNECT_TIMEOUT, connecting).await??;
-            stream.set_nodelay(true)?;
-            stream.set_zero_linger()?;
-            Ok(Link {
-                stream: TokioIo::new(stream),
-                orderly,
-            })
-        })
+        let opening = self.links.clone().open(self.is_tunnel);
+        Box::pin(async move { opening.await.map(TokioIo::new) })
     }
 }
 

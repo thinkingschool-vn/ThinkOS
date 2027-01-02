@@ -24,6 +24,7 @@ Usage: thinkos-server [options]
   --python <path>     Python of the server (THINKOS_PYTHON, default .venv in the app root)
   --app-root <dir>    folder holding server/ and dashboard/ (THINKOS_APP_ROOT, default searched upwards)
   -h, --help          show this text
+  --version           show the build id: the same sources give the same one
 
 A value can also be written as --port=8000. A flag wins over its variable.
 THINKOS_RUST_READS=0 leaves every read to Python.
@@ -43,6 +44,8 @@ pub struct Config {
     pub rust_reads: bool,
     /// Which parts of the work of Python this server does.
     pub rust_engine: RustEngine,
+    /// Which proxies may say where a request comes from, the way uvicorn reads `FORWARDED_ALLOW_IPS`.
+    pub forwarded_allow_ips: String,
 }
 
 /// What the command line asked for.
@@ -50,6 +53,7 @@ pub struct Config {
 pub enum Launch {
     Run(Config),
     Help,
+    Version,
 }
 
 #[derive(Debug, Error, PartialEq, Eq)]
@@ -66,6 +70,13 @@ pub enum ConfigError {
     AppRootNotFound,
     #[error("no Python at {0:?}: pass --python or set THINKOS_PYTHON")]
     PythonNotFound(PathBuf),
+}
+
+/// The command line, read.
+enum Asked {
+    Help,
+    Version,
+    Run(Flags),
 }
 
 /// The values given on the command line.
@@ -108,19 +119,20 @@ fn with_process<T>(run: impl FnOnce(&Surroundings) -> T) -> T {
 
 fn resolve(args: Vec<OsString>, around: &Surroundings) -> Result<Launch, ConfigError> {
     match parse(args)? {
-        None => Ok(Launch::Help),
-        Some(flags) => build(flags, around).map(Launch::Run),
+        Asked::Help => Ok(Launch::Help),
+        Asked::Version => Ok(Launch::Version),
+        Asked::Run(flags) => build(flags, around).map(Launch::Run),
     }
 }
 
-/// `None` when help was asked for.
-fn parse(args: Vec<OsString>) -> Result<Option<Flags>, ConfigError> {
+fn parse(args: Vec<OsString>) -> Result<Asked, ConfigError> {
     let mut flags = Flags::default();
     let mut args = args.into_iter();
     while let Some(arg) = args.next() {
         let unknown = || ConfigError::UnknownArgument(arg.to_string_lossy().into_owned());
         let (name, inline) = match arg.to_str() {
-            Some("-h" | "--help") => return Ok(None),
+            Some("-h" | "--help") => return Ok(Asked::Help),
+            Some("--version") => return Ok(Asked::Version),
             Some(text) => match text.split_once('=') {
                 Some((name, value)) => (name, Some(OsString::from(value))),
                 None => (text, None),
@@ -145,7 +157,7 @@ fn parse(args: Vec<OsString>) -> Result<Option<Flags>, ConfigError> {
             *slot = Some(value);
         }
     }
-    Ok(Some(flags))
+    Ok(Asked::Run(flags))
 }
 
 fn build(flags: Flags, around: &Surroundings) -> Result<Config, ConfigError> {
@@ -195,6 +207,11 @@ fn build(flags: Flags, around: &Surroundings) -> Result<Config, ConfigError> {
         app_root,
         rust_reads: !is_off((around.env)("THINKOS_RUST_READS")),
         rust_engine: rust_engine((around.env)("THINKOS_RUST_ENGINE"))?,
+        // Blank trusts nobody, as in uvicorn.
+        forwarded_allow_ips: (around.env)("FORWARDED_ALLOW_IPS").map_or_else(
+            || DEFAULT_HOST.into(),
+            |list| list.to_string_lossy().into_owned(),
+        ),
     })
 }
 
@@ -298,7 +315,7 @@ mod tests {
         let files = [bridge(ROOT), venv_python(ROOT)];
         match launch(args, env, &files, ROOT, "bin/thinkos-server")? {
             Launch::Run(config) => Ok(config),
-            Launch::Help => panic!("help was not asked for"),
+            other => panic!("{other:?}"),
         }
     }
 
@@ -382,6 +399,14 @@ mod tests {
     }
 
     #[test]
+    fn the_trusted_proxies_are_those_of_uvicorn() {
+        let trusted = |env: &[(&str, &str)]| run(&[], env).unwrap().forwarded_allow_ips;
+        assert_eq!(trusted(&[]), "127.0.0.1");
+        assert_eq!(trusted(&[("FORWARDED_ALLOW_IPS", "")]), "");
+        assert_eq!(trusted(&[("FORWARDED_ALLOW_IPS", "*")]), "*");
+    }
+
+    #[test]
     fn the_parts_of_a_turn_are_chosen_by_name() {
         let chosen = |env: &[(&str, &str)]| run(&[], env).map(|config| config.rust_engine);
         assert_eq!(chosen(&[]), Ok(RustEngine::default()));
@@ -427,6 +452,8 @@ mod tests {
             let launched = launch(&[flag], &[], &[], "nowhere", "nowhere/x");
             assert_eq!(launched, Ok(Launch::Help));
         }
+        let launched = launch(&["--version"], &[], &[], "nowhere", "nowhere/x");
+        assert_eq!(launched, Ok(Launch::Version));
         for flag in ["--host", "--port", "--python", "--app-root"] {
             assert!(USAGE.contains(flag), "{flag}");
         }

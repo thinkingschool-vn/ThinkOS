@@ -2,7 +2,8 @@ use std::{env, error::Error, process::ExitCode};
 
 use thinkos_config::{Config, Launch, USAGE};
 use thinkos_server::{
-    NOT_ITS_TURN, PythonError, PythonSide, ServeError, bind, run, shutdown_signal,
+    Limits, NOT_ITS_TURN, PythonError, PythonSide, ServeError, bind, raise_open_files, run,
+    shutdown_signal,
 };
 use tracing_subscriber::EnvFilter;
 
@@ -63,8 +64,14 @@ fn start() -> Result<(), Box<dyn Error>> {
             print!("{USAGE}");
             return Ok(());
         }
+        Launch::Version => {
+            println!("thinkos-server {}", env!("THINKOS_BUILD_ID"));
+            return Ok(());
+        }
     };
     thinkos_process::set_guard(vec![env::current_exe()?.into(), GUARD.into()]);
+    // Before anything opens one: this process holds the sockets of every caller.
+    let limits = Limits::for_open_files(raise_open_files());
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()?;
@@ -72,16 +79,8 @@ fn start() -> Result<(), Box<dyn Error>> {
         let shutdown = shutdown_signal()?;
         let listeners = bind(&config).await?;
         let port = listeners.local_addr()?.port();
-        let python = PythonSide::new(config.python, &config.app_root, &config.host, port);
-        Ok(run(
-            listeners,
-            python,
-            &config.app_root,
-            config.rust_reads,
-            config.rust_engine,
-            shutdown,
-        )
-        .await?)
+        let python = PythonSide::new(&config, port);
+        Ok(run(listeners, python, &config, limits, shutdown).await?)
     });
     // Not waiting for blocking threads: one may read the output of a process that Python left behind.
     runtime.shutdown_background();

@@ -41,17 +41,16 @@ check("the Conversations tab shows the 'Needs you' count as its badge", /var can
   /'<span class="ht-badge" title="'/.test(CV));
 check("số liệu vẫn được nạp (who_counts cho lọc nhanh và huy hiệu)", /_whoCounts = d\.who_counts/.test(CV) && /_stats = /.test(CV));
 
-// ---- 2. đầu trang: tiêu đề cùng hàng với tab ----
-check("tiêu đề và tab cùng một hàng .ht-top", /<div class="ht-top">/.test(CV) && /<div class="ht-title">/.test(CV) &&
-  CV.indexOf('class="ht-title"') < CV.indexOf('class="ht-tabs"'));
-check("tiêu đề lấy từ từ điển của trang (page.conversations.label)", /window\.t\("page\.conversations\.label"\)/.test(CV) && VI["page.conversations.label"] === "Chatbot");
+// ---- 2. the tabs alone: the section header above the page carries the name (2027-01-01) ----
+check("the page draws its tabs and no title of its own", /<div class="ht-top">/.test(CV) && /<div class="ht-tabs">/.test(CV)
+  && !/ht-title/.test(CV) && !/\.ht-title/.test(CSS) && !/page\.conversations\.label/.test(CV));
 // 2026-12-14 (owner): no page has the shared heading any more, the element left index.html.
 check("đầu trang chung bị ẩn cho trang này",
   !/class="cview-head"/.test(fs.readFileSync(path.join(__dirname, "../../dashboard/index.html"), "utf8")));
 check("CANARY: lớp cview-hoi-thoai được bật/tắt ở MỌI lần renderPage, trước khi rẽ nhánh theo trang",
   /cv\.classList\.toggle\("cview-hoi-thoai", id === "conversations" \|\| id === "chatbots"\)/.test(CON) &&
   CON.indexOf('cv.classList.toggle("cview-hoi-thoai"') < CON.indexOf('if (id === "chat")     return renderChat(el);'));
-check("thân trang không cuộn (từng tab tự cuộn) và đệm gọn hơn", /\.cview\.cview-hoi-thoai \.cview-body \{ padding: 10px 20px 14px; overflow: hidden;/.test(CSS) &&
+check("thân trang không cuộn (từng tab tự cuộn) và đệm gọn hơn", /\.cview\.cview-hoi-thoai \.cview-body \{ padding: 10px 26px 14px; overflow: hidden;/.test(CSS) &&
   /\.ht-tab-body \{[^}]*overflow-y: auto/.test(CSS));
 
 // ---- 3. vùng làm việc lấp đầy ----

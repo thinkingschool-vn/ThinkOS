@@ -115,10 +115,10 @@ check("trang Webhook & API gắn mục đó vào tab Token API", /renderTokenPan
 check("trang Tài khoản không còn mục Token API", khoiAcc.length > 500 && !/tkCreate|cs\.ac_tk_head/.test(khoiAcc));
 // The rail gave a label about 90px: "API & Webhook" was cut to "API & Webh...", so the page was called "Tích hợp"
 // (Integrations). 2026-12-14 (owner): the page is named "Webhook & API" in both languages, and the rail grew from 160
-// to 176px so that label fits; its sub line still names both doors.
+// to 176px so that label fits (232px since 2027-01-01); its sub line still names both doors.
 const EN = JSON.parse(fs.readFileSync(path.join(ROOT, "dashboard", "i18n", "en.json"), "utf8"));
 check("tên trang nói rõ hai cửa, rail đủ rộng cho nhãn đó",
-  VI["page.webhooks.label"] === "Webhook & API" && EN["page.webhooks.label"] === "Webhook & API" && /--rail-w: 176px;/.test(CSS) && /webhook/i.test(VI["page.webhooks.sub"] || "") && /token API/.test(VI["page.webhooks.sub"] || ""));
+  VI["page.webhooks.label"] === "Webhook & API" && EN["page.webhooks.label"] === "Webhook & API" && Number((/--rail-w: (\d+)px;/.exec(CSS) || [])[1]) >= 176 && /webhook/i.test(VI["page.webhooks.sub"] || "") && /token API/.test(VI["page.webhooks.sub"] || ""));
 
 const NOI = [
   ["cli/javis_cli/client.py", "thông báo 401 của CLI"],

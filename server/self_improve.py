@@ -72,6 +72,7 @@ from fastapi import APIRouter, Form, Query
 
 from claude_cli import claude_engine, cancel_all, _empty_mcp_file
 import accepted_brains
+import git_brain
 import damaged_store
 import schedule_clock
 import thinkos_line
@@ -439,6 +440,8 @@ class LoopFeature:
         if not d.is_dir():
             return out
         for fp in sorted(d.glob("*.md")):
+            if git_brain.CONFLICT_MARK in fp.name:      # what the GitHub sync kept of an edit, not a loop of its own
+                continue
             try:
                 m = _FM_RE.match(fp.read_text(encoding="utf-8"))
                 if not m:

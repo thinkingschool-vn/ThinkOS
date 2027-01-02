@@ -79,8 +79,8 @@ def test_a_loader_out_of_sight_does_not_hold_the_splash():
 
 def test_an_early_splash_never_uncovers_bare_keys():
     """2026-11-12: now that the splash goes as soon as the first page has its data, the dictionary must be there too,
-    or labels drawn by scripts show as keys. The splash waits for it (same cap), and the background strip, whose first
-    answer can beat the dictionary, draws itself again when the words arrive."""
+    or labels drawn by scripts show as keys. The splash waits for it (same cap). (The background strip, which had to draw
+    itself again when the words arrived, left with the old top bar on 2027-01-02.)"""
     got = _node_json("[b.wordsReady({JavisI18n:{ready:()=>false}}),b.wordsReady({JavisI18n:{ready:()=>true}}),"
                      "b.wordsReady({}),b.wordsReady(null),b.wordsReady({JavisI18n:{ready(){throw new Error('x')}}})]")
     if got is None:
@@ -89,9 +89,7 @@ def test_an_early_splash_never_uncovers_bare_keys():
     assert got == [False, True, True, True, True]
     splash = _read("boot-splash.js")
     assert 'if (loaderVisible(document.querySelectorAll(".pg-loading")) || !wordsReady(window)) quietSince = 0;' in splash
-    strip = _read("background-strip.js")
-    assert 'window.addEventListener("javis:i18n", function () { if (lastData) render(lastData); });' in strip
-    assert re.search(r"function render\(d\) \{\n\s*var e = el\(\);\n\s*if \(!e\) return;\n\s*lastData = d;", strip)
+    assert "innerHTML" not in _read("background-strip.js")
 
 
 def test_splash_goes_soon_after_the_data_and_never_waits_long_for_a_slow_list():
@@ -141,7 +139,7 @@ def test_graph_counts_sit_inside_the_graph_not_the_top_bar():
     """2026-11-09, owner: the Node / Link counter leaves the top bar and shows inside the graph."""
     html = _read("index.html")
     assert html.count('id="graphStats"') == 1
-    top_bar = html.split('<header class="hud-top">', 1)[1].split("</header>", 1)[0]
+    top_bar = html.split('<header class="phone-top" id="phoneTop">', 1)[1].split("</header>", 1)[0]   # 2027-01-02: phones only
     assert 'id="graphStats"' not in top_bar
     center = html.split('<div class="hud-center">', 1)[1].split('<div class="note-editor"', 1)[0]
     assert '<span class="graph-stats" id="graphStats">' in center

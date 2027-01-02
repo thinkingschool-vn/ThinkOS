@@ -6,14 +6,22 @@
     reason = "test helpers, and no test file uses all of them"
 )]
 
-use std::{net::SocketAddr, sync::Arc, time::Duration};
+use std::{
+    net::SocketAddr,
+    path::Path,
+    sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    },
+    time::Duration,
+};
 
 use thinkos_config::SettingsReader;
-use thinkos_server::{App, Upstream, reads::Worker, serve_with};
+use thinkos_server::{App, Limits, Upstream, reads::Worker, serve};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::{TcpListener, TcpSocket, TcpStream},
-    sync::{oneshot, watch},
+    sync::{Mutex, mpsc, oneshot, watch},
     task::JoinHandle,
     time::timeout,
 };
@@ -24,12 +32,69 @@ pub const PATIENCE: Duration = Duration::from_secs(10);
 /// Long enough to be sure that something does not happen.
 pub const QUIET: Duration = Duration::from_millis(200);
 
+pub const HANDSHAKE: &str =
+    "GET /ws HTTP/1.1\r\nHost: a\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n";
+pub const ACCEPTED: &str =
+    "HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n";
+
 pub struct Rig {
     pub address: SocketAddr,
-    python: TcpListener,
+    python: FakePython,
     pub server: JoinHandle<()>,
     pub stop: Option<oneshot::Sender<()>>,
     pub upstream: watch::Sender<Option<Arc<Upstream>>>,
+}
+
+/// Takes connections all the time, as the real one does, unless told to pause.
+struct FakePython {
+    port: u16,
+    accepted: Mutex<mpsc::UnboundedReceiver<TcpStream>>,
+    takes: watch::Sender<bool>,
+    failed: Arc<AtomicUsize>,
+}
+
+impl FakePython {
+    async fn start() -> Self {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let (hand_over, accepted) = mpsc::unbounded_channel();
+        let (takes, mut may_take) = watch::channel(true);
+        let failed = Arc::new(AtomicUsize::new(0));
+        let failures = Arc::clone(&failed);
+        tokio::spawn(async move {
+            while may_take.wait_for(|takes| *takes).await.is_ok() {
+                let stream = tokio::select! {
+                    accepted = listener.accept() => accepted,
+                    _ = may_take.changed() => continue,
+                };
+                let Ok((stream, _)) = stream else {
+                    failures.fetch_add(1, Ordering::Relaxed);
+                    continue;
+                };
+                let (hand_over, failures) = (hand_over.clone(), Arc::clone(&failures));
+                tokio::spawn(async move {
+                    match stream.peek(&mut [0; 1]).await {
+                        // The server only looked whether somebody is here. Python closes such a connection too.
+                        Ok(0) => {}
+                        Ok(_) => drop(hand_over.send(stream)),
+                        Err(_) => {
+                            failures.fetch_add(1, Ordering::Relaxed);
+                        }
+                    }
+                });
+            }
+        });
+        Self {
+            port,
+            accepted: Mutex::new(accepted),
+            takes,
+            failed,
+        }
+    }
+
+    async fn next(&self) -> TcpStream {
+        self.accepted.lock().await.recv().await.unwrap()
+    }
 }
 
 impl Rig {
@@ -38,19 +103,40 @@ impl Rig {
     }
 
     pub async fn with(change: impl FnOnce(App) -> App, header_read_timeout: Duration) -> Self {
-        Self::build(change, |upstream| upstream, header_read_timeout).await
+        Self::build(
+            "no-such-folder",
+            change,
+            |upstream| upstream,
+            header_read_timeout,
+        )
+        .await
+    }
+
+    /// A server with other limits, and with the files below `app_root`.
+    pub async fn limited(app_root: impl AsRef<Path>, change: impl FnOnce(&mut Limits)) -> Self {
+        let mut limits = Limits::default();
+        change(&mut limits);
+        let change = |app: App| app.with_limits(limits);
+        Self::build(app_root, change, |upstream| upstream, limits.head_time).await
     }
 
     /// A server whose reads are over after `longest`.
     pub async fn with_worker_for(worker: Arc<dyn Worker>, longest: Duration) -> Self {
         let patience = Duration::from_secs(30);
         let change = |app: App| app.with_longest_read(longest);
-        Self::build(change, |upstream| upstream.with_worker(worker), patience).await
+        let change_upstream = |upstream: Upstream| upstream.with_worker(worker);
+        Self::build("no-such-folder", change, change_upstream, patience).await
+    }
+
+    /// A server where new connections wait once `most` without a caller are held.
+    pub async fn holding_at_most(most: usize) -> Self {
+        let change = |upstream: Upstream| upstream.with_most_held(most);
+        Self::build("no-such-folder", |app| app, change, Duration::from_secs(30)).await
     }
 
     /// Puts another run of Python, with another key, in the place of this one. It listens on the same port.
     pub fn restart_python(&self, key: &str) {
-        let port = self.python.local_addr().unwrap().port();
+        let port = self.python.port;
         let settings = SettingsReader::new("no-such-folder");
         let ready = Arc::new(Upstream::new(port, key, settings).unwrap());
         self.upstream.send_replace(Some(ready));
@@ -59,25 +145,32 @@ impl Rig {
     /// `worker` does what the plans of Python ask for.
     pub async fn with_worker(worker: Arc<dyn Worker>) -> Self {
         let patience = Duration::from_secs(30);
-        Self::build(|app| app, |upstream| upstream.with_worker(worker), patience).await
+        let change_upstream = |upstream: Upstream| upstream.with_worker(worker);
+        Self::build("no-such-folder", |app| app, change_upstream, patience).await
     }
 
     async fn build(
+        app_root: impl AsRef<Path>,
         change: impl FnOnce(App) -> App,
         change_upstream: impl FnOnce(Upstream) -> Upstream,
         header_read_timeout: Duration,
     ) -> Self {
-        let python = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let port = python.local_addr().unwrap().port();
+        let python = FakePython::start().await;
+        let port = python.port;
         let settings = SettingsReader::new("no-such-folder");
         let ready = Arc::new(change_upstream(Upstream::new(port, KEY, settings).unwrap()));
         let (upstream, current) = watch::channel(Some(ready));
-        let app = change(App::new(current, "no-such-folder"));
+        let app = change(App::new(current, app_root));
+        let limits = Limits {
+            head_time: header_read_timeout,
+            ..*app.limits()
+        };
+        let app = app.with_limits(limits);
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
         let (stop, stopped) = oneshot::channel::<()>();
         let server = tokio::spawn(async move {
-            serve_with(listener, app, header_read_timeout, async {
+            serve(listener, app, async {
                 stopped.await.ok();
             })
             .await
@@ -99,6 +192,21 @@ impl Rig {
         peer
     }
 
+    /// The status of a request that is answered here, without Python.
+    pub async fn status_of(&self, request: &str) -> u16 {
+        self.call(request).await.read_head().await.status()
+    }
+
+    /// Both ends of an open WebSocket: the caller and Python.
+    pub async fn websocket(&self) -> (Peer, Peer) {
+        let mut caller = self.call(HANDSHAKE).await;
+        let mut python = self.accept().await;
+        python.read_head().await;
+        python.send(ACCEPTED).await;
+        caller.read_head().await;
+        (caller, python)
+    }
+
     /// [`Rig::call`] from another loopback address. macOS has only 127.0.0.1.
     pub async fn call_from(&self, source: [u8; 4], bytes: impl AsRef<[u8]>) -> Peer {
         let socket = TcpSocket::new_v4().unwrap();
@@ -108,17 +216,26 @@ impl Rig {
         peer
     }
 
-    /// The next connection the server opens to Python.
+    /// From now on connections to Python wait, or are taken again.
+    pub fn python_takes_connections(&self, takes: bool) {
+        self.python.takes.send_replace(takes);
+    }
+
+    /// Connections to Python that were broken before it took them, or before it read from them.
+    pub fn broken_connections(&self) -> usize {
+        self.python.failed.load(Ordering::Relaxed)
+    }
+
+    /// The next connection with a request that the server opens to Python.
     pub async fn accept(&self) -> Peer {
-        let (stream, _) = timeout(PATIENCE, self.python.accept())
+        let stream = timeout(PATIENCE, self.python.next())
             .await
-            .expect("the server opened no connection to Python")
-            .unwrap();
+            .expect("the server opened no connection to Python");
         Peer::new(stream)
     }
 
     pub async fn expect_no_connection(&self) {
-        let accepted = timeout(QUIET, self.python.accept()).await;
+        let accepted = timeout(QUIET, self.python.next()).await;
         assert!(accepted.is_err(), "the server connected to Python");
     }
 }
@@ -159,6 +276,17 @@ impl Peer {
             }
             assert!(self.fill().await > 0, "closed before the end of the head");
         }
+    }
+
+    /// The path of the next request, or `None` when the connection has ended.
+    pub async fn next_path(&mut self) -> Option<String> {
+        while find(&self.unread, b"\r\n\r\n").is_none() {
+            if self.fill().await == 0 {
+                return None;
+            }
+        }
+        let head = self.read_head().await;
+        head.first.split(' ').nth(1).map(str::to_owned)
     }
 
     pub async fn read(&mut self, length: usize) -> Vec<u8> {

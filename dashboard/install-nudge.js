@@ -24,7 +24,7 @@
       "Cài" trên Safari là hứa một thứ không tồn tại, nên bên đó phải chỉ đường Chia sẻ →
       Thêm vào MH chính.
 
-   Nút "Cài lên điện thoại" ở chân menu (0.450.0, chủ repo 04/11/2026): lời nhắc mỗi ngày
+   Nút "Cài lên điện thoại" trong menu người dùng (0.450.0, chủ repo 04/11/2026): lời nhắc mỗi ngày
    một lần thì ai đã bấm "Đừng nhắc nữa" hay lỡ đóng mất sẽ không còn đường nào mở lại hướng
    dẫn. Nút này luôn có trên điện thoại khi Javis CHƯA chạy dạng app, bấm là mở đúng popup ở
    trên. Đã cài (mở từ màn hình chính) thì nút không hiện, cài xong ngay trong phiên thì nút
@@ -136,9 +136,9 @@
     });
   }
 
-  // Màn đăng nhập, bộ cài đặt lần đầu và mọi hộp .modal-overlay đang mở, hay ngăn kéo menu: chưa phải lúc dùng app.
+  // The sign-in screen, the first setup, any open .modal-overlay box or the "More" sheet: not the moment to interrupt.
   function dangBiChe() {
-    return !!document.querySelector(".modal-overlay.open") || document.body.classList.contains("nav-open");
+    return !!document.querySelector(".modal-overlay.open") || document.body.classList.contains("more-open");
   }
   function dangGo() {
     var a = document.activeElement;
@@ -165,43 +165,32 @@
   function moHuongDan() {
     if (daLaApp()) return;
     dong(document.querySelector(".inud-wrap"));
-    // Ngăn kéo menu trên điện thoại đang mở thì đóng lại, để hướng dẫn không nằm đè lên nó.
-    // Đóng thẳng chứ không bấm hộ nền mờ: nền mờ bỏ qua cú chạm trong 400ms đầu (mobile-chat.js).
-    document.body.classList.remove("nav-open");
-    var nen = document.getElementById("navBackdrop");
-    if (nen) nen.hidden = true;
+    // The button sits in the user menu: close it, so the guide is not drawn under it.
+    if (window.JavisShell) window.JavisShell.closeUserMenu();
     ve(true);
   }
 
-  // ---- Nút "Cài lên điện thoại" ở chân menu ----
+  // ---- Nút "Cài lên điện thoại" trong menu người dùng ----
   function veNutMenu(b) {
-    var chu = window.t("instl.rail");
-    // A touch tablet or laptop shows this in the 176px computer rail, where "Install on phone" does not fit (owner,
-    // 2026-11-09: "nút install app bị vỡ"). CSS shows the short label there and the long one in the phone drawer.
-    b.innerHTML = (typeof window.ic === "function" ? window.ic("download") : "")
-      + '<span class="rf-install-chu">' + chu + "</span>"
-      + '<span class="rf-install-short">' + window.t("instl.rail_short") + "</span>";
-    b.title = chu;
-    b.setAttribute("aria-label", chu);
+    b.innerHTML = (typeof window.ic === "function" ? window.ic("download") : "") + "<span>" + window.t("instl.rail") + "</span>";
   }
   function ganNutMenu() {
     if (!laDienThoai() || daLaApp()) return;
-    var chan = document.querySelector(".rail-foot");
-    if (!chan || chan.querySelector(".rf-install")) return;
+    var menu = document.getElementById("userMenu");
+    if (!menu || menu.querySelector(".rf-install")) return;
     var b = document.createElement("button");
     b.type = "button";
-    b.className = "rf-install";
+    b.className = "um-row rf-install";
     veNutMenu(b);
     b.onclick = moHuongDan;
-    // Đứng trên "Tặng sao" nếu nút đó đã có (thứ tự nạp script không được quyết định chỗ đứng).
-    chan.insertBefore(b, chan.querySelector(".rf-star"));
+    menu.insertBefore(b, document.getElementById("installAppBtn"));
   }
-  function goNutMenu() { dong(document.querySelector(".rail-foot .rf-install")); }
+  function goNutMenu() { dong(document.querySelector(".user-menu .rf-install")); }
 
   // Cài xong thì không bao giờ nhắc nữa, kể cả khi lần sau lỡ mở lại bằng tab trình duyệt.
   window.addEventListener("appinstalled", function () { ghi(KEY_TAT, "1"); goNutMenu(); });
   window.addEventListener("javis:i18n", function () {
-    var b = document.querySelector(".rail-foot .rf-install");
+    var b = document.querySelector(".user-menu .rf-install");
     if (b) veNutMenu(b);
   });
 

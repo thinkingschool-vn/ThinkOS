@@ -9,12 +9,15 @@ const vm = require("node:vm");
 // "settings"); what this test pins about them is read from both files together.
 const src = fs.readFileSync(path.join(__dirname, "../../dashboard/console.js"), "utf8") + "\n" +
   fs.readFileSync(path.join(__dirname, "../../dashboard/console-settings.js"), "utf8");
-const railCtx = { ICON: {}, GICON: {}, t: k => k };
-vm.createContext(railCtx);
-vm.runInContext(src.slice(src.indexOf("  const RAIL_ITEMS ="), src.indexOf("  // Nhãn nhóm chứa")) + "\nglobalThis.groups = railGroups();", railCtx);
-assert.deepEqual(Array.from(railCtx.groups.find(g => g.foot).items, i => i.id), ["models", "resources", "settings", "account"]);  // Models moved under System (owner, 2026-10-28); share left for Brain (2026-12-13)
-assert.ok(!railCtx.groups.flatMap(g => g.items).some(i => ["pet", "usage", "logs", "chatbots"].includes(i.id)),
-  "legacy targets must not reappear through the ungrouped-items fallback");
+// 2027-01-01: the menu is the sections of nav-map.js; the old targets have no tab of their own and light General.
+const NAV = require("../../dashboard/nav-map.js");
+const menu = NAV.build({ member: false, canOpen: () => true, plugins: [], locked: [], order: null });
+const tabs = menu.flatMap(s => s.tabs.map(x => x.id));
+for (const id of ["pet", "usage", "logs"]) {
+  assert.ok(!tabs.includes(id), id + " must not reappear in the menu");
+  assert.deepEqual(NAV.sectionOf(id, menu), { section: "settings", tab: "settings" });
+}
+assert.ok(!tabs.includes("chatbots"));
 function fn(name) {
   const start = src.search(new RegExp("  (?:async )?function " + name + "\\("));
   assert.ok(start >= 0, "missing " + name);

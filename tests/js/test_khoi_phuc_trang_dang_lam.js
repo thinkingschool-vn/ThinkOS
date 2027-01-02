@@ -28,7 +28,7 @@ function storage(seed = {}) {
 // First launch opens the graph. Only chat/workspace can become the next launch target.
 function navCase(seed, expected) {
   const localStorage = storage(seed);
-  const route = { active: "home", openGroup: "" };
+  const route = { active: "home" };
   const rendered = [];
   const classes = new Set();
   const ctx = {
@@ -39,7 +39,6 @@ function navCase(seed, expected) {
     TRANG_CUOI_KEY: "javis_last_page",
     // The owner (member dashboard, 2026-12-17): every page is open. tests/js/test_member_dashboard.js covers members.
     isMember: () => false, pageOpen: () => true, OWNER_ONLY_PAGE: "owner-only",
-    groupLabelOf: id => "group:" + id,
     document: { body: { classList: {
       toggle: (c, on) => on ? classes.add(c) : classes.delete(c),
     } } },
@@ -53,7 +52,6 @@ function navCase(seed, expected) {
   ctx.khoiPhucTrang();
   assert.equal(route.active, expected);
   assert.equal(rendered.at(-1), expected === "home" ? undefined : expected);
-  assert.equal(route.openGroup, "group:" + expected);
   assert.equal(classes.has("in-console"), expected !== "home");
   ctx.navigateTo("chat");
   assert.equal(localStorage.data.javis_last_page, "chat");

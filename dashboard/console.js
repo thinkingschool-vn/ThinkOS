@@ -2,7 +2,7 @@
 // JAVIS OS - Console layer (sidebar + router)
 // Bọc ngoài cockpit: rail điều hướng + trang quản lý. KHÔNG sửa app.js.
 // Đồ thị tự pause khi rời cockpit (qua window.__javisGraph). Alpine cho UI.
-// Thêm trang mới = thêm 1 mục vào RAIL_ITEMS + 1 case trong renderPage().
+// Thêm trang mới = thêm 1 mục vào RAIL_ITEMS, một chỗ trong nav-map.js và 1 case trong renderPage().
 // ============================================
 (function () {
   "use strict";
@@ -14,8 +14,6 @@
   // Cập nhật xong: tải lại khi máy chủ đã lên hẳn (freshness.js, 0.415.0), không thì trang mới mở ra giữa lúc nó còn
   // khởi động và kẹt với chữ mã khoá.
   const _taiLaiKhiSan = () => (window.JavisReloadWhenReady ? window.JavisReloadWhenReady() : location.reload());
-  // ---- Khai báo các mục trên rail (mở rộng = thêm dòng ở đây) ----
-  // type 'view' = render trong cview ; có launch() = nút mở overlay/modal sẵn có.
   const APP_VERSION = "0.4.3";   // fallback hiển thị tức thời; nguồn thật là /version (file VERSION)
 
   // Icon của TỪNG TRANG, khai MỘT LẦN ở đây. Cả thanh rail (ICON) lẫn tiêu đề
@@ -72,22 +70,6 @@
     // 0.251.0: login vault, the owner's stored sign-ins (login-vault.js). 0.261.0: renamed Cookies, cookie icon.
     logins: "cookie",
   };
-  // Cỡ icon rail do CSS lo (.rail-ico svg { width: 19px }), độ ưu tiên chọn tử
-  // cao hơn .ic nên không cần truyền cỡ ở đây.
-  const ICON = Object.fromEntries(
-    Object.entries(VIEW_ICON).map(([id, name]) => [id, ic(name)])
-  );
-
-  // Icon cho TẦNG 1 (nhãn nhóm) - chỉ dùng ở header nhóm rail. Khoá theo `id` nhóm trong
-  // RAIL_GROUPS, không theo tên nhóm: tên là chữ hiện ra, đã nằm ở từ điển (nav.group.*).
-  const GICON_NAME = {
-    bo_nao: "brain",
-    nang_luc: "lightbulb",
-    viec: "clipboard-check",
-    ket_noi: "link",
-    he_thong: "sliders-horizontal",
-  };
-  const GICON = Object.fromEntries(Object.entries(GICON_NAME).map(([id, name]) => [id, ic(name)]));
   // Icon nút thu/mở sidebar: kiểu "panel sidebar". Tĩnh, không xoay.
   const COLLAPSE_ICON = ic("panel-left");
 
@@ -111,89 +93,21 @@
   const SAVE_ICON = ic("save");
   const X_ICON = ic("x");
 
-  // Nhãn rail lấy từ TỪ ĐIỂN (thư mục dashboard/i18n) chứ không viết cứng. `t()` suy biến về
-  // tiếng Việt khi thiếu key, nên một bản dịch làm dở không bao giờ để lại key trần trên rail.
+  // Every page id, in the order server/ui_targets.py and ui-actions.js list them. Labels come from the dictionary at read
+  // time. Where a page sits in the menu is nav-map.js.
   const RAIL_ITEMS = [
     "home", "chat", "settings", "workspace", "teams", "skills", "chatbots", "conversations", "files",
     "terminal", "coding", "browser", "tasks", "webhooks", "learn", "models", "resources", "channels", "mcp", "plugins",
     "packs", "logs", "account", "usage", "logins", "pet", "share",
-  ].map(id => ({ id, icon: ICON[id], get label() { return t(`page.${id}.label`); } }));
-
-  // ---- Gom rail thành nhóm theo chức năng (dễ tìm hơn danh sách phẳng 18 mục) ----
-  // Nhóm cuối (foot:true) được ghim xuống ĐÁY rail; các nhóm còn lại cuộn ở giữa.
-  // Thứ tự & thành viên đổi ở đây; RAIL_ITEMS vẫn là nguồn icon/label + tra cứu cho go().
-  const RAIL_GROUPS = [
-    // Voice commands use stable group ids. Keep Work first and System pinned at the bottom.
-    { id: "viec", get label() { return t("nav.group.viec"); },        icon: GICON.viec,        ids: ["tasks", "workspace", "teams", "conversations", "share"] },
-    // 2026-12-21: Sharing moved from Brain to Work. It lists everything handed to other people (public links, and
-    // what a plugin shared with a team or a person), which is part of working with others, not of the brain.
-    { id: "bo_nao", get label() { return t("nav.group.bo_nao"); },      icon: GICON.bo_nao,      ids: ["home", "files", "learn"] },
-    // 0.347.0: the "Code" group is gone (owner, 27/10/2026): every chat now works in a folder and
-    // can code, so a separate Coding area is redundant. Terminal lives here; Coding stays a real
-    // page (old links, voice commands) but is hidden from the rail, see RAIL_AN.
-    { id: "nang_luc", get label() { return t("nav.group.nang_luc"); },    icon: GICON.nang_luc,    ids: ["skills", "plugins", "terminal", "browser"] },
-    { id: "ket_noi", get label() { return t("nav.group.ket_noi"); },     icon: GICON.ket_noi,     ids: ["mcp", "packs", "channels", "logins", "webhooks"] },
-    { id: "he_thong", get label() { return t("nav.group.he_thong"); },    icon: GICON.he_thong,    ids: ["models", "resources", "settings", "account"], foot: true },
-  ];
-  // 2026-12-14 (owner): one group open at a time. Opening a group folds the others, so the menu never grows longer than
-  // the window. The saved value is the id of the open group ("" when the owner folded them all); the key is new because
-  // the value of the day before (one true/false per group) means something else.
-  const RAIL_OPEN_KEY = "javis_rail_open_one";
-  const RAIL_OPEN_DEFAULT = "viec";
-  function railOpenSaved() {
-    try {
-      const v = localStorage.getItem(RAIL_OPEN_KEY);
-      if (v === null) return RAIL_OPEN_DEFAULT;
-      return RAIL_GROUPS.some(g => g.id === v) ? v : "";
-    } catch (e) { return RAIL_OPEN_DEFAULT; }
-  }
-  const railGroupByLabel = (label) => RAIL_GROUPS.find(g => g.label === label);
+  ].map(id => ({ id, get label() { return t(`page.${id}.label`); } }));
   const RAIL_BY_ID = Object.fromEntries(RAIL_ITEMS.map(i => [i.id, i]));
-  // 2026-12-20: own profile picture as the Account icon.
-  Object.defineProperty(RAIL_BY_ID.account, "icon", { get() {
-    const u = typeof window !== "undefined" && window.JavisAccount ? window.JavisAccount.avatar() : "";
-    return u ? '<img class="rail-av" src="' + esc(u) + '" alt="">' : ICON.account;
-  } });
-  // Rows that stand ALONE at the very top of the rail, outside every group: no header, never folded, always on screen.
-  // 2026-11-05 (owner): "phần trò chuyện tách luôn ra làm mục đầu tiên". Not a group, so voice commands that open a
-  // group (ui_targets.GROUPS) never see it; opening the page itself works as before.
-  const RAIL_TOP = ["chat"];
-
-  // Hidden pages keep their ids, icons and labels for voice commands, old links and settings tabs.
-  const RAIL_AN = new Set(["chatbots", "usage", "pet", "logs", "coding"]);
-  // E2 (2026-12-17): the plugins' items (one per plugin, in one of the five groups), from GET /ui/plugin-menu through
-  // rail-layout.js. Each opens the plugin's own page inside the Javis frame (renderPluginPage). None: the menu is as
-  // it always was.
+  // E2 (2026-12-17): the plugins' items, from GET /ui/plugin-menu through rail-layout.js. Each opens the plugin's own
+  // page inside the Javis frame (renderPluginPage). None: the menu is as it always was.
   let _railPlugins = [];
-  const _pluginRailItems = {};
   // 2026-12-21: the owner's locked items for paid features (server/locked_slots.py, rail-layout.js lockedItems). A tap
   // opens the slot's intro page (locked-page.js); a plugin item that unlocks the slot takes its place.
   let _railLocked = [];
-  const _lockRailItems = {};
-  function railItem(id) {
-    if (RAIL_BY_ID[id]) return RAIL_BY_ID[id];
-    const l = _railLocked.find(x => x.id === id);
-    if (l) {
-      if (!_lockRailItems[id] || _lockRailItems[id].src !== l) {
-        _lockRailItems[id] = { id, src: l, locked: true, icon: ic(l.icon), get label() { return t(`lock.${this.src.slot}.label`); } };
-      }
-      return _lockRailItems[id];
-    }
-    const p = _railPlugins.find(x => x.id === id);
-    if (!p) return null;
-    if (!_pluginRailItems[id] || _pluginRailItems[id].src !== p) {
-      _pluginRailItems[id] = {
-        id, src: p, plugin: true, path: p.path, icon: ic(p.icon),
-        get label() {
-          const k = this.src.labelKey;
-          const s = k ? t(k) : "";
-          return s && s !== k ? s : this.src.label;
-        },
-      };
-    }
-    return _pluginRailItems[id];
-  }
-  // D7 (2026-12-17): an account that is not the owner keeps its own order inside each group (GET /me/prefs,
+  // D7 (2026-12-17): an account that is not the owner keeps its own order inside each section (GET /me/prefs,
   // `menu_order`). The owner keeps the app's order: null here.
   let _menuOrder = null;
   // Member dashboard (2026-12-17): an account that is not the owner sees and opens only the pages it can use
@@ -204,14 +118,9 @@
     const L = window.JavisRailLayout;
     return L ? L.memberPage(id) : id === "chat" || id === "account";
   }
-  function railGroupIds(useOrder = true) {
-    const L = typeof window !== "undefined" ? window.JavisRailLayout : null;
-    if (!L) return RAIL_GROUPS.map(g => ({ id: g.id, ids: (g.ids || []).filter(pageOpen) }));
-    const base = L.groupIds(RAIL_GROUPS, _railPlugins, isMember() ? [] : _railLocked);
-    const out = useOrder && _menuOrder ? L.applyOrder(base, _menuOrder) : base;
-    return isMember() ? L.memberGroups(out) : out;
-  }
-  function _railTick() { try { const s = Alpine.store("nav"); s.i18nTick++; } catch (e) {} }
+  // What nav-map.js builds the menu from.
+  const shellEnv = () => ({ member: isMember(), canOpen: pageOpen, plugins: _railPlugins, locked: _railLocked, order: _menuOrder });
+  function _railTick() { try { Alpine.store("nav").i18nTick++; window.JavisGoTo.refresh(); } catch (e) {} }
   async function loadMenuOrder() {
     const who = window.JavisAccount ? await window.JavisAccount.ready : null;
     if (!who || !who.member) return;
@@ -225,7 +134,7 @@
     _railTick();
     memberLang(me);
   }
-  // A member's language (2026-12-17): its account's `ui_lang`, saved there by the rail box. I.init, not setLang, which
+  // A member's language (2026-12-17): its account's `ui_lang`, saved there by the user menu. I.init, not setLang, which
   // writes the browser's shared key (the owner's on a shared device).
   function memberLang(me) {
     const I = window.JavisI18n, langs = (me && me.ui_langs) || [];
@@ -244,29 +153,34 @@
     };
     wrap.hidden = false;
   }
-  // The box that orders the menu (reorder-dialog.js with groups), opened from the account's Account page. Rows move
-  // inside their group, Chat stays first, the groups keep their order; "Back to the default order" and Save.
+  // The box that orders the menu (reorder-dialog.js with groups), opened from the account's Account page. Tabs move
+  // inside their section, Chat stays first, the sections keep their order; "Back to the default order" and Save. The
+  // workflow tab follows Partners (nav-map.js), so it is not a row. Plugins that stand alone share one group.
+  function menuOrderGroups(order) {
+    const row = (x, icon) => ({ id: x.id, label: JavisShell.word(x), icon: icon || VIEW_ICON[x.id] || "" });
+    const icons = Object.fromEntries(_railPlugins.map(p => [p.id, p.icon]));
+    const groups = [], own = { id: "ext", label: t("nav.group.khac"), icon: "puzzle", items: [] };
+    JavisNavMap.build({ ...shellEnv(), order }).forEach(s => {
+      if (s.id === "chat") return;
+      if (s.id.startsWith("ext:")) { own.items.push(row(s, s.icon)); return; }
+      groups.push({ id: s.id, label: JavisShell.word(s), icon: s.icon,
+        items: s.tabs.filter(x => x.id !== "workspace:workflow").map(x => row(x, icons[x.id])) });
+    });
+    return own.items.length ? groups.concat(own) : groups;
+  }
   function openMenuOrder() {
     const R = window.JavisReorder, L = window.JavisRailLayout;
     if (!R || !L) return;
-    const toBox = (gs) => gs.map(g => {
-      const def = RAIL_GROUPS.find(x => x.id === g.id) || {};
-      const items = g.ids.filter(id => !RAIL_AN.has(id)).map(railItem).filter(Boolean)
-        .map(it => ({ id: it.id, label: it.label, icon: it.plugin ? it.src.icon : (VIEW_ICON[it.id] || "") }));
-      return { id: g.id, label: def.label || g.id, icon: GICON_NAME[g.id] || "", items };
-    }).filter(g => g.items.length);
     const info = "<ul><li>" + esc(t("menu_order.tip_1")) + "</li><li>" + esc(t("menu_order.tip_2")) + "</li><li>" +
       esc(t("menu_order.tip_3")) + "</li></ul>";
     R.open({
       title: t("menu_order.title"), info,
-      groups: toBox(railGroupIds()), defaults: toBox(railGroupIds(false)),
-      fixed: RAIL_TOP.map(id => ({ label: t(`page.${id}.label`), icon: VIEW_ICON[id] || "" })),
+      groups: menuOrderGroups(_menuOrder), defaults: menuOrderGroups(null),
+      fixed: [{ label: t("nav.section.chat"), icon: VIEW_ICON.chat }],
       fixedLabel: t("menu_order.always_first"),
       save: async (ids, groups) => {
-        const mine = groups.map(g => ({ id: g.id, ids: g.items.map(x => x.id) }));
-        // Both sides without hidden pages, so the default order still saves as null.
-        const shown = railGroupIds(false).map(g => ({ id: g.id, ids: g.ids.filter(id => !RAIL_AN.has(id)) }));
-        const order = L.orderToSave(mine, shown);
+        const flat = gs => gs.map(g => ({ id: g.id, ids: g.items.map(x => x.id) }));
+        const order = L.orderToSave(flat(groups), flat(menuOrderGroups(null)));
         try {
           const r = await fetch("/me/prefs", { method: "POST", credentials: "same-origin",
             headers: { "Content-Type": "application/json" }, body: JSON.stringify({ menu_order: order.length ? order : null }) });
@@ -282,8 +196,8 @@
   }
   // The pages the server opens for a member (rail-layout.js MEMBER_OPTIONAL). A read that failed changes nothing.
   const _memberHas = {};
-  // The first answer is in; the page refused last (navigateTo); the group boot opened, the saved one being empty.
-  let _memberRead = false, _refusedPage = "", _railFell = "";
+  // The first answer is in; the page refused last (navigateTo).
+  let _memberRead = false, _refusedPage = "";
   async function loadMemberPages() {
     const L = window.JavisRailLayout, who = window.JavisAccount && await window.JavisAccount.ready;
     if (!who || !who.member || !L) return;
@@ -301,9 +215,7 @@
       ask("settings", "/me/brain/managed", d => (d.brains || []).length > 0)]);
     L.setMemberExtra(Object.keys(_memberHas).filter(id => _memberHas[id]));
     _memberRead = true;
-    const nav = Alpine.store("nav"), want = railOpenSaved(), ids = g => railGroupIds().find(x => x.id === g)?.ids || [];
-    // The saved group has items now: it opens, unless the person opened another or is on a page of this one.
-    if (_railFell && nav.opened === _railFell && ids(want)[0] && !ids(_railFell).includes(nav.active)) nav.opened = want;
+    const nav = Alpine.store("nav");
     _railTick();
     if (nav.active === OWNER_ONLY_PAGE) {      // a link came before the answer
       if (pageOpen(_refusedPage)) nav.go(_refusedPage); else if (first) renderOwnerOnly(body());
@@ -338,40 +250,6 @@
     _railPlugins.forEach(p => { try { if (window.JavisI18n && JavisI18n.addStrings) JavisI18n.addStrings(p.strings); } catch (e) {} });
     try { const s = Alpine.store("nav"); s.i18nTick++; } catch (e) {}
   }
-  // Trả về [{label, foot, items:[...]}], bỏ id không tồn tại. Mục nào chưa xếp nhóm → dồn vào "Khác".
-  function railGroups() {
-    const seen = new Set(RAIL_TOP);
-    const top = RAIL_TOP.filter(pageOpen).map(id => RAIL_BY_ID[id]).filter(Boolean);
-    const idsOf = Object.fromEntries(railGroupIds().map(g => [g.id, g.ids]));
-    const groups = RAIL_GROUPS.map(g => {
-      const items = (idsOf[g.id] || g.ids || [])
-        .map(id => { seen.add(id); return RAIL_AN.has(id) ? null : railItem(id); })
-        .filter(Boolean);
-      return { label: g.label, icon: g.icon || "", foot: !!g.foot, items };
-    }).filter(g => g.items.length);
-    // Mục chưa xếp nhóm cũng phải đi qua RAIL_AN. Thiếu chỗ này là một lỗi thật, sống từ
-    // 0.61.0 tới 0.62.4: `chatbots` nằm trong RAIL_AN nhưng KHÔNG nằm trong `ids` của nhóm
-    // nào, nên `seen` không bao giờ chứa nó, nên nó rơi vào nhánh "dồn vào nhóm cuối" và
-    // hiện ra ở cuối nhóm Hệ thống - đúng chỗ chẳng ai ngờ (chủ repo thấy 21/09). Chú thích
-    // của RAIL_AN thì vẫn khẳng định nó đã bị ẩn.
-    const rest = RAIL_ITEMS.filter(i => !seen.has(i.id) && !RAIL_AN.has(i.id)).filter(i => pageOpen(i.id));
-    if (rest.length) {
-      const foot = groups.find(g => g.foot);
-      if (foot) foot.items.push(...rest); else groups.push({ label: t("nav.group.khac"), foot: false, items: rest });
-    }
-    // The top rows ride along as one headerless "solo" block, first in the list (index.html hides its header).
-    if (top.length) groups.unshift({ label: "solo:" + RAIL_TOP.join(","), icon: "", foot: false, solo: true, items: top });
-    return groups;
-  }
-  // Nhãn nhóm chứa một mục id (cho accordion: mở đúng nhóm của trang đang xem).
-  function groupLabelOf(id) {
-    if (RAIL_TOP.includes(id)) return "";   // a top row belongs to no group: leave the open group as it is
-    if (["pet", "usage", "logs", "runtime"].includes(id)) id = "settings";
-    const p = _railPlugins.find(x => x.id === id) || _railLocked.find(x => x.id === id);
-    const g = RAIL_GROUPS.find(gr => (p ? gr.id === p.group : (gr.ids || []).includes(id)));
-    return g ? g.label : (RAIL_GROUPS.find(gr => gr.id === "bo_nao") || RAIL_GROUPS[0] || {}).label || "";
-  }
-
   // icon lấy từ VIEW_ICON ở đầu file - đừng khai icon riêng ở đây, hai bảng
   // lệch nhau là lỗi đã xảy ra một lần rồi.
   // Tiêu đề + phụ đề của mỗi trang, lấy từ TỪ ĐIỂN. Dùng getter chứ không đọc `t()` một lần
@@ -389,9 +267,9 @@
 
   // E2 (2026-12-17): a plugin's page, opened from its menu item, inside the Javis frame (top bar, bell and menu stay).
   // The page is the plugin's own, same origin, so it reads the dashboard's theme and font itself (javis.gate 2.2.2
-  // shows how); a theme change here is passed on to it at once. The page draws no title: the menu item is lit.
+  // shows how); a theme change here is passed on to it at once.
   function renderPluginPage(el, id) {
-    const item = railItem(id);
+    const item = _railPlugins.find(x => x.id === id);
     el.classList.add("cview-flush");
     _pageLeave = () => { el.classList.remove("cview-flush"); };
     if (!item) {
@@ -403,7 +281,7 @@
     window.JavisExtHash = null;
     // The frame always loads the item's own page; only a fragment is added, and only to a path that has none.
     const frag = /^#[^\s"'<>]{0,300}$/.test(want) && String(item.path || "").indexOf("#") < 0 ? want : "";
-    el.innerHTML = '<iframe class="plugin-frame" src="' + esc(item.path) + esc(frag) + '" title="' + esc(item.label) + '"></iframe>';
+    el.innerHTML = '<iframe class="plugin-frame" src="' + esc(item.path) + esc(frag) + '" title="' + esc(JavisShell.word(item)) + '"></iframe>';
     const frame = el.querySelector("iframe");
     const passTheme = () => {
       try {
@@ -469,6 +347,7 @@
 
   let _settings = null;
   let _renderGen = 0;         // token chống race: mỗi lần đổi trang tăng 1; render async cũ tự bỏ
+  let _fmLast = null;          // { brain, path }: the folder open on the Files page, for the way back from another tab
   let _fmPending = null;       // { dir, file } - vị trí mở sẵn cho trang Tệp tin (khi bấm link file/thư mục trong chat)
   let _fmSauKhiDong = null;    // việc trang Tệp tin cần làm khi đóng trình sửa (nạp lại danh sách)
   let graphEnabled = true;
@@ -700,9 +579,6 @@
       // A member's saved page that it cannot open (an owner's "workspace" on a shared browser) lands on Chat.
       if ((resolved === "chat" || resolved === "workspace") && pageOpen(resolved)) id = resolved;
     } catch (e) {}
-    const store = Alpine.store("nav");
-    // The menu shows where the owner lands. Chat stands alone, so it keeps the group that was open last.
-    const landGroup = groupLabelOf(id); if (landGroup) store.openGroup = landGroup;
     navigateTo(id);
   }
   // Local diagnostic ring: time to the first frame after a page renderer returns.
@@ -974,11 +850,11 @@
   for (const id in MEMBER_VIEWS) Object.defineProperty(NHOM_TRANG, id, { enumerable: true, get: () => [MEMBER_VIEWS[id][isMember() ? 0 : 1]] });
   // 2026-12-21: every locked item's intro page ("lock:<slot>") is drawn by locked-page.js. Never for a member.
   const pageGroupsOf = (id) => NHOM_TRANG[id] || (String(id).indexOf("lock:") === 0 && !isMember() ? ["locked"] : null);
-  // Performance (2026-11-05): pointing at (or touching) a page in the side rail starts loading that page's code, so by the
+  // Performance (2026-11-05): pointing at (or touching) a menu item or a tab starts loading that page's code, so by the
   // time the click lands it is usually there. Costs nothing on a group that is already loaded.
   document.addEventListener("pointerover", (e) => {
-    const b = e.target && e.target.closest ? e.target.closest(".rail-item[data-page]") : null;
-    const nhom = b && pageGroupsOf(b.dataset.page);
+    const b = e.target && e.target.closest ? e.target.closest(".rail-item[data-page], .bar-item[data-page], .sec-head [data-tab]") : null;
+    const nhom = b && pageGroupsOf((b.dataset.page || b.dataset.tab).split(":")[0]);
     if (nhom && window.JavisNapCham && !window.JavisNapCham.daXong(nhom)) window.JavisNapCham.cho(nhom);
   }, { passive: true });
   // Tab Hội thoại cần chọn khi conversations.js còn chưa nạp (navigateTo("chatbots") lúc đầu): renderPage chọn hộ sau khi nạp.
@@ -1063,20 +939,13 @@
     // visit there the Chat page, which borrows the chat into this same node, ignored every dropped file. A new page starts
     // without the mark; a page with its own drop zone sets it again while it renders.
     el.removeAttribute("data-localdrop");
-    // Trang Chatbot (0.65.10) tự vẽ tiêu đề cùng hàng với tab và chiếm trọn khung, nên đầu trang chung phải ẩn. Lớp nằm trên
-    // #cview (KHÔNG bị clone như cviewBody) nên phải bật/tắt ở MỌI lần đổi trang, không thì trang sau mất đầu trang.
+    // The Chatbot page fills the frame and each of its tabs scrolls on its own. The class sits on #cview, which is not
+    // cloned like cviewBody, so it is set or cleared on EVERY page change.
     const cv = document.getElementById("cview");
     if (cv) cv.classList.toggle("cview-hoi-thoai", id === "conversations" || id === "chatbots");
-    // 0.422.0: the Tasks page carries its own title at the top of its left column (owner's design), no page header.
-    if (cv) cv.classList.toggle("cview-nv", id === "tasks" && !isMember());
-    // 2026-11-20: the Plugins page took the Tasks page's shape, its own title at the top of its left column.
-    if (cv) cv.classList.toggle("cview-pl", id === "plugins");
     // 2026-11-09 (owner): the Account page's own Account | Security tabs sit at the very top, no page header above them.
     // The Webhook page does the same with its Webhook | Token API tabs.
     if (cv) cv.classList.toggle("cview-tk", id === "account" || id === "webhooks");
-    // 2026-12-05 (owner): the Browser page gives the page header's height to the web page; the rail already says
-    // Trình duyệt, and a blank tab shows its own address box in the middle.
-    if (cv) cv.classList.toggle("cview-brw", id === "browser");
     _renderGen++;   // đổi trang → vô hiệu mọi render async đang dở (guard bổ sung cho renderer đã có)
     // 0.417.0: code của trang này có thể chưa nạp (nap-cham.js). Chờ ĐỦ nhóm rồi mới vẽ; trong lúc chờ mà người dùng đã
     // sang trang khác thì dừng hẳn, đừng vẽ (renderWorkspace mượn khung chat: vẽ vào trang đã tháo là mất khung chat).
@@ -1098,6 +967,7 @@
     if (id === OWNER_ONLY_PAGE || !pageOpen(id)) return renderOwnerOnly(el);
     if (MEMBER_VIEWS[id] && isMember()) return window[MEMBER_VIEWS[id][2]]?.render(el);
     if (id === "chat")     return renderChat(el);
+    if (id === "advanced") return JavisShell.renderAdvanced(el);
     if (String(id).indexOf("ext:") === 0) return renderPluginPage(el, id);
     if (String(id).indexOf("lock:") === 0) return renderLockPage(el, id);
     if (id === "resources") {
@@ -1262,7 +1132,7 @@
   }
 
   // Các trang thuộc nhóm Code, đều do code-term.js dựng. Thêm chức năng Code mới thì thêm id
-  // vào đây (và vào RAIL_ITEMS + RAIL_GROUPS + VIEW_META + CHUC_NANG bên code-term.js).
+  // vào đây (và vào RAIL_ITEMS + nav-map.js + VIEW_META + CHUC_NANG bên code-term.js).
   const CODE_PAGES = ["terminal"];
 
   // Trang Code do code-term.js dựng (uỷ quyền như trang Chatbot). Trang này KHÁC mọi trang
@@ -1621,7 +1491,9 @@
 
     // upTarget: đường dẫn nút "Lên" sẽ tới (null = đã ở trần → ẩn nút). Do server tính (parent).
     let upTarget = null;
-    async function load(path) {
+    // `again`: the folder of the last visit. One that cannot be opened any more gives way to the brain, without a word.
+    async function load(path, again) {
+      const brain = fbrain();
       // path === undefined → điểm vào mặc định (brain); "" = trần (ổ đĩa); chuỗi = tương đối trần
       resetSearchUi();
       const seq = searchSeq;
@@ -1630,13 +1502,14 @@
       listEl.innerHTML = `<div class="pg-loading">${esc(window.t("common.loading"))}</div>`;
       const qp = (path === undefined || path === null) ? "" : `&path=${encodeURIComponent(path)}`;
       let resp, d;
-      try { resp = await fetch(`/files/list?brain=${encodeURIComponent(fbrain())}${qp}`); d = await resp.json().catch(() => ({})); }
+      try { resp = await fetch(`/files/list?brain=${encodeURIComponent(brain)}${qp}`); d = await resp.json().catch(() => ({})); }
       catch (e) {
         if (seq !== searchSeq || !el.isConnected) return null;
         listEl.innerHTML = `<div class="empty" style="padding:20px;color:var(--red)">${window.t("cs.fm_conn_err")} ${esc(e.message)}</div>`;
         return null;
       }
       if (seq !== searchSeq || !el.isConnected) return null;
+      if (again && (!resp.ok || d.error || d.missing || d.focus)) return load(undefined);
       if (!resp.ok || d.error) {
         const msg = d.error || (resp.status === 404
           ? window.t("cs.fm_err_404")
@@ -1655,6 +1528,7 @@
         return null;
       }
       cur = d.path || ""; upTarget = d.parent; homeRel = d.home || homeRel;
+      _fmLast = { brain, path: cur };
       const upBtn = el.querySelector("#fmUp"); if (upBtn) upBtn.style.display = (upTarget === null || upTarget === undefined) ? "none" : "";
       crumb(d.root);
       const items = d.items || [];
@@ -1980,6 +1854,7 @@
     }
     const pend = _fmPending; _fmPending = null;
     if (pend) openVaultTarget(pend.dir, pend.file);
+    else if (_fmLast && _fmLast.brain === fbrain()) load(_fmLast.path, true);
     else load();   // undefined → điểm vào mặc định = brain (dù trần duyệt có thể là cả ổ đĩa)
     soiMdHong();   // chạy nền: im lặng nếu không có file nào hỏng
   }
@@ -2004,7 +1879,6 @@
     .pl-root .ic{width:18px;height:18px;flex:none}
     .pl-desk{display:grid;grid-template-columns:240px minmax(0,1fr);gap:24px;align-items:start}
     .pl-side{position:sticky;top:0;display:flex;flex-direction:column;gap:2px;padding-bottom:12px}
-    .pl-title{font-size:22px;font-weight:700;margin:4px 10px 10px}
     .pl-li{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:0 10px;border:0;border-radius:var(--radius-sm);background:none;color:var(--text);font:inherit;font-size:16px;text-align:left;cursor:pointer}
     .pl-li:hover{background:var(--surface-2)}
     .pl-li[aria-current="true"]{background:var(--surface-3);font-weight:600}
@@ -2015,7 +1889,7 @@
     .pl-n{color:var(--text3);font-size:14px;font-variant-numeric:tabular-nums}
     .pl-sec{margin:16px 10px 6px;font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--text3)}
     .pl-sfoot{margin-top:14px;padding-top:12px;border-top:1px solid var(--hairline)}
-    .pl-main{min-width:0;padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+    .pl-main{min-width:0;padding-bottom:calc(24px + env(safe-area-inset-bottom,0px))}
     .pl-top{position:sticky;top:-24px;z-index:3;margin-top:-24px;padding:24px 0 12px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
     .pl-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}
     .pl-head h2{flex:1;min-width:0;margin:0;font-size:21px}
@@ -2082,7 +1956,6 @@
     .pl-mst.ok{color:var(--green)} .pl-mst.busy{color:var(--info-ink)} .pl-mst.none{color:var(--text3)}
     .pl-why{color:var(--text3);font-size:13.5px;overflow-wrap:anywhere}
     .pl-why.busy{color:var(--info-ink)} .pl-why.bad{color:var(--red)}
-    .pl-fab{display:none}
     .pl-scrim{position:fixed;inset:0;z-index:60;background:var(--scrim)}
     .pl-drawer{position:fixed;top:0;right:0;bottom:0;z-index:61;width:min(440px,100vw);overflow-y:auto;background:var(--panel-solid);border-left:1px solid var(--hairline);box-shadow:var(--shadow-3);padding:16px 22px calc(28px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:16px;font-size:16px;color:var(--text)}
     .pl-dh{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--text3);font-size:14px}
@@ -2120,7 +1993,7 @@
     .pl-sheet-foot{display:flex;padding:8px 12px 2px;color:var(--text3);font-size:14px}
     .pl-confirm p{margin:6px 6px 14px;color:var(--text2)}
     .pl-confirm .pl-acts{justify-content:flex-end}
-    .pl-toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:80;max-width:calc(100vw - 32px);padding:12px 16px;border-radius:var(--radius-md);background:var(--text);color:var(--bg);font-size:15px;box-shadow:var(--shadow-2);display:flex;align-items:center;gap:14px}
+    .pl-toast{position:fixed;left:50%;bottom:calc(24px + max(env(safe-area-inset-bottom,0px),var(--bar-h,0px)));transform:translateX(-50%);z-index:80;max-width:calc(100vw - 32px);padding:12px 16px;border-radius:var(--radius-md);background:var(--text);color:var(--bg);font-size:15px;box-shadow:var(--shadow-2);display:flex;align-items:center;gap:14px}
     .pl-toast[hidden]{display:none}
     .pl-toast button{border:0;background:none;color:var(--accent);font:inherit;font-weight:700;cursor:pointer;padding:4px}
     @media (max-width: 860px){
@@ -2128,7 +2001,6 @@
       .pl-side{display:none}
       .pl-top{top:-16px;margin-top:-16px;padding-top:12px}
       .pl-head h2{font-size:22px}
-      .pl-head .pl-addbtn{display:none}
       .pl-head .pl-btn{min-height:40px;padding:0 12px;font-size:15px}
       .pl-chips{display:flex;gap:8px;overflow-x:auto;margin:12px -14px 0;padding:0 14px 2px;scrollbar-width:none}
       .pl-chips::-webkit-scrollbar{display:none}
@@ -2140,10 +2012,8 @@
       .pl-rmain{padding:14px 4px 14px 14px}
       .pl-mrow{flex-wrap:wrap}
       .pl-mrow > .pl-btn{margin-left:54px}
-      .pl-fab{display:grid;place-items:center;position:fixed;right:max(18px,env(safe-area-inset-right,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:20;width:56px;height:56px;border-radius:50%;border:0;background:var(--accent-solid);color:var(--on-accent);cursor:pointer;box-shadow:var(--shadow-2)}
-      .pl-fab .ic{width:26px;height:26px}
       .pl-drawer{top:auto;left:0;width:100vw;max-height:88vh;border-left:0;border-top:1px solid var(--hairline);border-radius:var(--radius-md) var(--radius-md) 0 0;padding-top:10px}
-      .pl-toast{bottom:calc(90px + env(safe-area-inset-bottom,0px))}
+      .pl-toast{bottom:calc(90px + max(env(safe-area-inset-bottom,0px),var(--bar-h,0px)))}
     }
     @media (prefers-reduced-motion: reduce){.pl-tr,.pl-kn,.pl-fold .ic{transition:none}}`;
     const st = document.createElement("style"); st.id = "pl-css"; st.textContent = css; document.head.appendChild(st);
@@ -2272,7 +2142,7 @@
       if (!side || !chips) return;
       const views = VIEWS.filter(v => !((v.k === "err" || v.k === "machine") && !count(v.k)));
       if (!views.some(v => v.k === _plView)) _plView = "all";
-      let h = `<div class="pl-title">${esc(tt("page.plugins.label"))}</div>`;
+      let h = "";
       views.forEach(v => {
         if (v.sec) h += `<div class="pl-sec">${esc(tt(v.sec))}</div>`;
         h += `<button type="button" class="pl-li${v.k === "err" ? " err" : ""}" data-view="${v.k}" aria-current="${_plView === v.k}">${ic(v.icon)}<span class="pl-lbl">${esc(tt(v.label))}</span><span class="pl-n">${count(v.k)}</span></button>`;
@@ -2500,7 +2370,6 @@
       }
       if (d.sw) { const p = findP(d.sw); if (p) toggle(p, b); return; }
       if (d.open) { const p = findP(d.open); if (p) openDetail(p); return; }
-      if (d.add !== undefined) { openAdd(); return; }
       if (d.close !== undefined) { closeLayer(); return; }
       if (d.zip !== undefined) { closeLayer(true); pickZip(); return; }
       if (d.store !== undefined) { closeLayer(true); goStore(); return; }
@@ -2533,13 +2402,13 @@
         + `<nav class="pl-side" id="plSide" aria-label="${esc(tt("cs.pl_filter_aria"))}"></nav>`
         + `<div class="pl-main"><div class="pl-top">`
         +   `<div class="pl-head"><h2 id="plTitle"></h2>`
-        +     `<button type="button" class="pl-btn" data-zip>${ic("file-up")}<span>${esc(tt("plzip.btn"))}</span></button>`
-        +     `<button type="button" class="pl-btn pri pl-addbtn" data-add>${ic("plus")}<span>${esc(tt("cs.pl_add"))}</span></button></div>`
+        +     `<button type="button" class="pl-btn" data-zip>${ic("file-up")}<span>${esc(tt("plzip.btn"))}</span></button></div>`
         +   `<label class="pl-search" id="plSearchBox">${ic("search")}<input type="search" id="plSearch" autocomplete="off" spellcheck="false" placeholder="${ph}" aria-label="${ph}">`
         +     `<button type="button" class="pl-clear" id="plClear" aria-label="${esc(tt("cs.pl_clear"))}" title="${esc(tt("cs.pl_clear"))}" hidden>${ic("x")}</button></label>`
         +   `<div class="pl-chips" id="plChips" role="group" aria-label="${esc(tt("cs.pl_filter_aria"))}"></div>`
         + `</div><div id="plGate"></div><div id="plCards"></div><div id="plRemoved"></div></div></div>`
-        + `<button type="button" class="pl-fab" data-add aria-label="${esc(tt("cs.pl_add"))}">${ic("plus")}</button></div>`;
+        + `</div>`;
+      JavisShell.setAction("plugins", () => JavisShell.mainButton("plus", tt("cs.pl_add")), openAdd);
       el.addEventListener("click", onClick);
       const inp = el.querySelector("#plSearch");
       inp.addEventListener("input", () => setQuery(inp.value));
@@ -2904,7 +2773,7 @@
           ? `<div style="color:var(--text3);font-size:12.5px;margin-top:3px">${esc(window.t("cs.bk_text_skipped", { so: r.text_skipped, mb: r.text_max_mb || 50 }))}${tm.length ? ": " + esc(tm.slice(0, 3).join(", ")) + (r.text_skipped > 3 ? "..." : "") : ""}</div>` : "";
         const uw = (r.oversized_dropped || []).length
           ? `<div style="color:var(--text3);font-size:12.5px;margin-top:3px">${esc(window.t("cs.bk_unwedged", { so: r.oversized_dropped.length }))}</div>` : "";
-        el.querySelector("#bkStatus").innerHTML = `<span style="color:var(--green)">${CHECK_ICON} ${esc(window.t("cs.bk_sync_done"))}${bits.length ? " - " + esc(bits.join(", ")) : " - " + esc(window.t("cs.bk_synced_same"))}.</span>${cf}${mq}${tq}${uw}`;
+        el.querySelector("#bkStatus").innerHTML = `<span style="color:var(--green)">${CHECK_ICON} ${esc(window.t("cs.bk_sync_done"))}${bits.length ? " - " + esc(bits.join(", ")) : " - " + esc(window.t("cs.bk_synced_same"))}.</span>${cf}${window.JavisBackupLink?.notCopied(r) || ""}${mq}${tq}${uw}`;
       } else {
         el.querySelector("#bkStatus").innerHTML = `<span style="color:var(--red)">${ic("circle-x")} ${esc(r.error || window.t("app.err_low"))}</span>`;
       }
@@ -4421,7 +4290,6 @@
   // rời trang. Cùng một cuộc trò chuyện hiển thị ở cả màn Javis lẫn tab này.
   // ============================================
   // attachBar lives INSIDE #hudVoice since 0.153.0, so it is no longer borrowed on its own.
-  // bgStrip left this list on 2026-11-29: it lives in the header status line now, the same on every page.
   const CHAT_NODE_IDS = ["callBar", "chatArea", "goalBar", "modelBar", "hudVoice"];
   let _chatSlots = [];        // vị trí gốc từng node để trả về đúng chỗ trong HUD
 
@@ -4431,7 +4299,7 @@
     body.on-chat .cview-body{ padding:0; overflow:hidden; }
     /* Ẩn hẳn THÂN HUD (metrics/graph/panels) khi ở tab chat. cview fade-in 200ms của Alpine
        + canvas WebGL bị đẩy lớp compositing có thể để lộ HUD phía sau (loé orb) lúc mở tab. Giữ
-       .hud-top (thanh trên toàn cục) hiển thị. Rời tab (bỏ .on-chat) HUD tự hiện lại + graph thức. */
+       .phone-top (đầu trang điện thoại) hiển thị. Rời tab (bỏ .on-chat) HUD tự hiện lại + graph thức. */
     body.on-chat .hud-body{ visibility:hidden; }
     .chatpage{ display:flex; height:100%; min-height:0; position:relative; }
     .chatpage-side{ width:var(--cp-side-w, 280px); flex:none; display:flex; flex-direction:column; gap:10px;
@@ -4796,9 +4664,7 @@
     // Cửa chuyển trang cho module ngoài (vd nút "Tạo Agent" ở trang Chatbot). Phơi navigateTo
     // chứ không để module tự đặt store.active: navigateTo còn dọn trang cũ, cất #quickSet và
     // vẽ lại đồ thị - bỏ qua mấy bước đó là để lại rác của trang trước trên trang sau.
-    // `go` đi qua store Alpine chứ không gọi thẳng `navigateTo`: store còn BUNG NHÓM chứa trang
-    // vừa mở. Gọi thẳng thì mở trang bằng lời xong thanh bên vẫn gập, người dùng tưởng Javis
-    // không hiểu "mở dropdown". Không có store (trang chưa dựng xong) thì lui về navigateTo.
+    // `go` goes through the Alpine store; without it (the page is still starting) straight to navigateTo.
     function _navStore() {
       try { return window.Alpine && window.Alpine.store("nav"); } catch (e) { return null; }
     }
@@ -4807,14 +4673,11 @@
       iconName(id) { return VIEW_ICON[id] || ""; },
       has(id) { return Object.prototype.hasOwnProperty.call(VIEW_META, id); },
       go(id) { const s = _navStore(); if (s && typeof s.go === "function") s.go(id); else navigateTo(id); },
-      // Bung một NHÓM trên thanh bên mà KHÔNG đổi trang. Trả false nếu không có nhóm đó.
+      // A voice command names one of the five groups of server/ui_targets.py: open the section that stands for it. False
+      // when there is no such group, or this account has nothing in it.
       openGroup(groupId) {
-        const g = RAIL_GROUPS.find(gr => gr.id === groupId);
-        const s = _navStore();
-        if (!g || !s) return false;
-        s.toggleGroup(g.label, true);
-        if (s.collapsed) s.toggleCollapsed();   // đang thu gọn thì bung ra, không thì mở nhóm cũng vô hình
-        return true;
+        const map = JavisNavMap.LEGACY_GROUP;
+        return Object.prototype.hasOwnProperty.call(map, groupId) && JavisShell.openSection(map[groupId]);
       },
       setCollapsed(thu) {
         const s = _navStore();
@@ -4822,7 +4685,7 @@
         if (!!s.collapsed !== !!thu) s.toggleCollapsed();
         return true;
       },
-      groupIds() { return RAIL_GROUPS.map(g => g.id).filter(Boolean); },
+      groupIds() { return Object.keys(JavisNavMap.LEGACY_GROUP); },
       // Trang đang mở. app.js hỏi để biết có nên nạp lại cockpit ngay hay hoãn tới lúc về
       // màn chính (xem capNhatManChinh bên app.js).
       active() { const s = _navStore(); return (s && s.active) || "home"; },
@@ -4944,14 +4807,10 @@
   document.addEventListener("alpine:init", () => {
     Alpine.store("nav", {
       active: "home",
-      items: RAIL_ITEMS,
-      opened: railOpenSaved(),   // id of the one open group, "" when every group is folded
-      // "openGroup = label" (a page opened) reveals its group, which folds the others like a tap on its header does.
-      get openGroup() { return ""; },
-      set openGroup(label) { const g = railGroupByLabel(label); if (g && this.opened !== g.id) this.setOpen(g.id); },
+      kind: JavisShell.savedKind(),   // the partners page shows "agent" or "workflow"
+      kindUnread: null,               // while that page is open: {agent, workflow}, which of the two holds an unread chat
       collapsed: (() => { try { return localStorage.getItem("javis_rail_collapsed") === "1"; } catch (e) { return false; } })(),
       collapseIcon: COLLAPSE_ICON,
-      lockIcon: ic("lock"),   // the lock at the right edge of a locked item (2026-12-21)
       // Alpine không biết từ điển i18n đổi (nó là object thuần), nên phải có một biến
       // ĐẾM phản ứng để đá vào getter. Thiếu nó thì đổi ngôn ngữ xong rail vẫn chữ cũ
       // cho tới khi F5 - một kiểu hỏng nhìn như "lưu không ăn".
@@ -4960,35 +4819,28 @@
       // place of a bell notification for every answer. 2026-12-14 (owner): the dot is the only mark on the rail. The
       // number that sat next to Tasks for one day is gone, and Tasks carries no mark at all.
       unread: {},
-      groupUnread(g) { return !!(g && g.items && g.items.some(it => this.unread[it.id])); },
-      get groups() { void this.i18nTick; return railGroups(); },
+      tabUnread(id) { return JavisShell.tabUnread(this, id); },
+      sectionUnread(s) { return s.tabs.some(x => this.tabUnread(x.id)); },
+      get phone() { return JavisShell.phoneItems(this.sections); },   // the bottom bar and what "More" holds
+      inBar(s) { return this.phone.bar.some(x => x.id === s.id); },
+      get sections() { void this.i18nTick; return JavisShell.menu(); },
+      get lit() { return JavisShell.lit(this.active, this.kind, this.sections); },
+      get section() { return this.lit.section; },
+      get tab() { return this.lit.tab; },
+      // What a screen reader says for a menu button: the button's name hides the dot inside it.
+      spoken(s) { return this.sectionUnread(s) ? s.label + ", " + t("nav.unread") : s.label; },
+      landing(s) { void this.tab; return JavisShell.landing(s); },
+      openSection(id) { JavisShell.openSection(id); },
       get meta() { void this.i18nTick; return VIEW_META[this.active] || VIEW_META.home; },
-      isOpen(label) {
-        const g = railGroupByLabel(label);
-        return !!g && this.opened === g.id;
-      },
-      toggleGroup(label, force) {
-        const g = railGroupByLabel(label);
-        if (!g) return;
-        const open = force === undefined ? !this.isOpen(label) : !!force;
-        if (open) { if (this.opened !== g.id) this.setOpen(g.id); }
-        else if (this.opened === g.id) this.setOpen("");
-      },
-      setOpen(id) {
-        this.opened = id;
-        try { localStorage.setItem(RAIL_OPEN_KEY, id); } catch (e) {}
-      },
       toggleCollapsed() {   // thu/mở sidebar: thu → chỉ còn icon; mở → đầy chữ. Nhớ lựa chọn qua localStorage.
         this.collapsed = !this.collapsed;
         try { localStorage.setItem("javis_rail_collapsed", this.collapsed ? "1" : "0"); } catch (e) {}
       },
       go(id) {
-        const item = railItem(id);
-        if (item && item.launch) { item.launch(); recomputeGraph(); return; }  // launcher: không đổi view
-        const gl = groupLabelOf(id); if (gl) this.openGroup = gl;   // giữ nhóm chứa mục vừa mở luôn bung ra
         navigateTo(id);
       },
     });
+    JavisShell.connect({ env: shellEnv, nav: Alpine.store("nav") });
   });
 
   // ============================================================
@@ -6394,7 +6246,7 @@
       }
     } catch (e) { /* dựng lại hỏng thì giữ khung cũ, phần quét nhãn tĩnh bên dưới vẫn phải chạy */ }
     try { window.JavisI18n && JavisI18n.applyDom(); } catch (e) { /* noop */ }
-    // Hai ô chọn ngôn ngữ (đáy rail + trang Cài đặt) phải chỉ cùng một giá trị: đổi ở đâu
+    // Hai ô chọn ngôn ngữ (menu người dùng + trang Cài đặt) phải chỉ cùng một giá trị: đổi ở đâu
     // thì ô kia tự nhảy theo, không cần F5.
     try {
       for (const id of ["railLang", "vpUiLang"]) {
@@ -6433,48 +6285,68 @@
     });
   }
 
-  // ── Đèn báo não: bộ não (Claude/Codex) mất đăng nhập thì thắp dải đỏ trên thanh trạng thái.
-  // Não chết thì chính não không tự báo được, nên server probe + cắm cờ, UI chỉ việc hỏi.
-  // Thông báo phải NGẮN và nói được VIỆC CẦN LÀM. Bản cũ ghép tên engine với câu báo lỗi
-  // của server rồi nối thêm hướng dẫn, ra một chuỗi dài hơn cả thanh trạng thái nên bị cắt
-  // cụt, và nó còn chỉ sai chỗ ("mở terminal gõ /login") vì giờ kết nối ở trang Models.
-  // Người dùng cũng không cần biết "bộ não claude" là gì: với họ chỉ có một sự thật là chưa
-  // dùng được Javis, và một việc phải làm là vào Models.
-  // The dead engines of the last health answer, kept so the banner can be redrawn without asking the server again.
+  // AI warning (design of 2027-01-01, section 6): a strip on every page while the chat's model is not connected.
   let _engineDead = [];
-  // `shared` (2026-12-13) is the read at start-up only: the composer's + menu asks /connect/health at the same moment,
-  // and the two then share one request (fetch-gop.js). Every later poll asks for the newest answer on its own.
+  let _engineRead = 0, _engineDone = 0, _engineHtml = "", _engineState = "|", _bannerH = "0px";
+  // The AI tab's card of the dead engine, or "".
+  function aiProvider() {
+    const name = _engineDead.length ? _engineDead[0][0] : "";
+    return { claude: "anthropic-cli", codex: "openai-oauth" }[name] || name;
+  }
+  // `shared` (2026-12-13): the start-up read shares the + menu's request. A failed or old read changes nothing.
   async function refreshEngineBanner(shared) {
-    const b = document.getElementById("engineBanner");
     // /connect/health is the owner's (member dashboard, 2026-12-17).
-    if (!b || (window.JavisAccount && window.JavisAccount.member())) return;
+    if (window.JavisAccount && window.JavisAccount.member()) return;
+    const read = ++_engineRead;
     let d;
     try {
       const r = await fetch("/connect/health", shared === true ? undefined : { cache: "no-store" });
-      if (!r.ok) return;   // chưa đăng nhập dashboard thì thôi, đừng nháy lỗi
+      if (!r.ok) return;
       d = await r.json();
     } catch (e) { return; }
+    if (read < _engineDone) return;
+    _engineDone = read;
     _engineDead = Object.entries(d.engines || {}).filter(([, rec]) => rec && rec.ok === false);
     drawEngineBanner();
   }
 
-  // Drawing is separate from fetching: the health answer often lands BEFORE the dictionary on a cold load, and the
-  // banner then showed the raw key `cs.eng_nomodel` until the next 90 second poll. The dictionary event (first load
-  // and every language change) redraws it from the kept answer.
+  // A live region: written only on a change, never with a raw key.
   function drawEngineBanner() {
-    const b = document.getElementById("engineBanner");
-    if (!b) return;
-    const dead = _engineDead;
-    if (!dead.length) { b.hidden = true; return; }
-    b.innerHTML = WARN_ICON + " " + esc(window.t("cs.eng_nomodel"));
-    // Chi tiết kỹ thuật (engine nào, lỗi gì) chuyển vào tooltip: cần khi đi hỏi, nhưng
-    // không đáng chiếm chỗ trên thanh trạng thái.
-    const [name, rec] = dead[0];
-    b.title = window.t("cs.eng_dead", { ten: name, loi: rec.message || window.t("cs.eng_noresp") })
-      + " " + window.t("cs.eng_gotomodels");
-    b.hidden = false;
+    const bar = document.getElementById("aiBanner");
+    if (!bar) return;
+    const [name, rec] = _engineDead[0] || ["", null];
+    const message = (rec && rec.message) || "", title = window.t("cs.ai_down_title");
+    const why = rec ? window.t("cs.eng_dead", { ten: name, loi: message || window.t("cs.eng_noresp") }) : "";
+    const html = rec && title !== "cs.ai_down_title"
+      ? WARN_ICON + '<p title="' + esc(why) + '"><strong>' + esc(title) + "</strong> " + esc(window.t("cs.ai_down_text"))
+        + '</p><button type="button" class="uk-btn">' + esc(window.t("cs.ai_reconnect")) + "</button>"
+      : "";
+    if (html !== _engineHtml) { bar.innerHTML = _engineHtml = html; sizeEngineBanner(); }
+    if (_engineState === name + "|" + message) return;
+    _engineState = name + "|" + message;
+    window.dispatchEvent(new CustomEvent("javis:ai-health", { detail: { down: !!rec, engine: name, message: message } }));
+  }
+  // --banner-h is part of --topbar-h, above every page.
+  function sizeEngineBanner() {
+    const bar = document.getElementById("aiBanner"), h = bar.offsetHeight + "px";
+    if (h === _bannerH) return;
+    document.documentElement.style.setProperty("--banner-h", _bannerH = h);
+    window.dispatchEvent(new Event("resize"));   // graph and popovers measure again
+  }
+  // Its button opens the AI tab; already there, it shows the card to sign in.
+  function fixAi() {
+    if (Alpine.store("nav").active !== "models") return navigateTo("models");
+    const pid = aiProvider(), find = (s) => body().querySelector(s);
+    const card = find('.ord-card[data-p="' + pid + '"]') || find('[data-offp="' + pid + '"]');
+    if (!card) { const tab = find('[data-mtab="cloud"]'); if (tab) tab.click(); return; }
+    if (card.closest("#ordOff[hidden]")) find("#ordMore").click();   // folded: not signed in
+    card.scrollIntoView({ block: "center" });
+    // "See" opens the sign-in; other buttons only get focus, not a press.
+    const see = card.querySelector("[data-panel-open]"), first = see || card.querySelector("button");
+    if (see) see.click(); else if (first) first.focus({ preventScroll: true });
   }
   window.addEventListener("javis:i18n", drawEngineBanner);
+  window.JavisAiHealth = { down: () => _engineDead.length > 0, provider: aiProvider, check: refreshEngineBanner };
 
   function boot() {
     document.body.classList.add("has-rail");
@@ -6500,9 +6372,11 @@
     const member = isMember();
     refreshEngineBanner(true);
     setInterval(refreshEngineBanner, 90000);
-    // Báo "chưa kết nối" mà không đưa được người ta tới chỗ kết nối thì chỉ là than phiền.
-    const _eb = document.getElementById("engineBanner");
-    if (_eb) _eb.addEventListener("click", () => navigateTo("models"));
+    const bar = document.getElementById("aiBanner");
+    if (bar) {
+      bar.addEventListener("click", (e) => { if (e.target.closest("button")) fixAi(); });
+      if (window.ResizeObserver) new ResizeObserver(sizeEngineBanner).observe(bar);
+    }
     const ver = document.getElementById("railVersion");
     if (ver) {
       // Hiện tạm, thay ngay bằng phiên bản thật từ server. Số tạm lấy từ khối javis-fresh mà index.html (luôn mới) mang
@@ -6522,6 +6396,7 @@
     const gs = document.getElementById("graphSource");
     if (gs) gs.addEventListener("change", () => {
       viewports.clear();
+      _fmLast = null;   // a brain opens at its root
       if (window.JavisFetchGop && window.JavisFetchGop.forget) window.JavisFetchGop.forget();
       const active = Alpine.store("nav").active;
       if (active !== "home") renderPage(active);
@@ -6593,12 +6468,6 @@
     window.addEventListener("hashchange", runDeepLink);
 
     if (member) {
-      // A group the member does not have: the first one it has opens, so Account is in sight.
-      try {
-        const nav = Alpine.store("nav"), mine = railGroupIds().filter(g => g.ids.length).map(g => g.id), was = nav.opened;
-        if (nav.opened && mine.indexOf(nav.opened) < 0) nav.opened = mine[0] || "";
-        if (nav.opened !== was) _railFell = nav.opened;
-      } catch (e) {}
       graphEnabled = false;
       recomputeGraph();
       runDeepLink();
@@ -6629,7 +6498,7 @@
           }
         }
       } catch (e) { /* lỗi thì giữ ngôn ngữ đang hiện, không chặn phần còn lại */ }
-      // Ô đổi ngôn ngữ giao diện dưới đáy rail. Danh sách từ sổ đăng ký phía server
+      // Ô đổi ngôn ngữ giao diện trong menu người dùng. Danh sách từ sổ đăng ký phía server
       // (s.lang_list) - cùng nguồn với trang Cài đặt, không khai lại ở client. Chỉ hiện khi
       // có từ 2 ngôn ngữ: một ngôn ngữ thì ô chọn là đồ trang trí.
       try {

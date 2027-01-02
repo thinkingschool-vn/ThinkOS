@@ -558,7 +558,8 @@ def _free_folder(base: Path, wanted: str) -> str:
     return ""
 
 
-# What each folder `create` made held when it was done, for `take_back`: {path: (inode, contents)}, the latest few.
+# What each folder `create` made held when it was done, for `take_back`: {path: (inode, contents, whether its name was
+# accepted before)}, the latest few.
 _just_made: dict = {}
 _JUST_MADE_MAX = 32
 
@@ -576,9 +577,9 @@ def _contents(root) -> list:
     return sorted(out)
 
 
-def _remember_made(root) -> None:
+def _remember_made(root, was_accepted: bool) -> None:
     try:
-        _just_made[str(root)] = (_ino(root), _contents(root))
+        _just_made[str(root)] = (_ino(root), _contents(root), was_accepted)
         while len(_just_made) > _JUST_MADE_MAX:
             _just_made.pop(next(iter(_just_made)))
     except OSError:
@@ -603,14 +604,15 @@ def take_back(folder, brains_dir=None) -> bool:
     with _lock:
         made = _just_made.pop(str(root), None)
         try:
-            if made is None or made != (_ino(root), _contents(root)):
+            if made is None or made[:2] != (_ino(root), _contents(root)):
                 return False
             shutil.rmtree(root)
         except OSError as e:
             print(f"[own sub brain] cannot take back {root.name}: {type(e).__name__}: {e}", file=sys.stderr)
             return False
         forget_folder(root)
-        accepted_brains.forget(root.name)
+        if not made[2]:
+            accepted_brains.forget(root.name)
     _tell_changed()
     return True
 
@@ -646,6 +648,7 @@ def create(user_id, parent, name="", brains_dir=None) -> dict:
             raise OwnSubBrainError("no_name")
         root = base / folder
         root.mkdir(parents=True)
+        was_accepted = accepted_brains.accepts_name(folder)
         try:
             scaffold = _hooks.get("scaffold")
             if scaffold is not None:
@@ -656,12 +659,13 @@ def create(user_id, parent, name="", brains_dir=None) -> dict:
             since = float(rec.get("created") or 0)
             _write_key(root, {"id": uid, "since": since})
             _set_record(root, {"id": uid, "since": since, "ino": _ino(root)})
-            _remember_made(root)
+            _remember_made(root, was_accepted)
         except BaseException:
             # The folder was made a moment ago, by this call. Left half made it would be an ordinary brain of the list.
             shutil.rmtree(root, ignore_errors=True)
             forget_folder(root)
-            accepted_brains.forget(folder)
+            if not was_accepted:
+                accepted_brains.forget(folder)
             raise
         finally:
             _tell_changed()

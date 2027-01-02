@@ -51,6 +51,12 @@ _CO_Y = {
     ("updater.py", "start_server"),
     # The same nohup start, moved into its own function so the launchd path can fall back to it (PR 1609).
     ("updater.py", "_start_nohup"),
+    # The launcher waits for the server and hands it the console it was started with: the hidden one of start-javis.vbs,
+    # or the window of setup.bat, where the server prints and Ctrl+C ends it. _fetch_beside runs on Linux and macOS only.
+    ("launch.py", "_run_beside"),
+    ("launch.py", "_fetch_beside"),
+    # `updater.py --rollback` typed in a terminal: the same command again with the Python of the venv, in that terminal.
+    ("update_env.py", "load"),
     # Bench dev, chạy tay từ terminal có sẵn.
     ("bench_hotpath.py", None),
 }

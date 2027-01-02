@@ -38,7 +38,7 @@ const VI = JSON.parse(fs.readFileSync(path.join(D, "i18n", "vi.json"), "utf8"));
 
 // file -> tên hàm rào của nó
 const RAO = {
-  "background-strip.js": "tw", "chat-acts.js": "tw", "chat-ask.js": "tw",
+  "chat-acts.js": "tw", "chat-ask.js": "tw",
   "chat-render.js": "tw", "chat-slash.js": "tw", "dataview.js": "tw",
   "file-editor.js": "tw", "task-suggest.js": "tw", "ui-actions.js": "tw",
   "reactions.js": "tw", "chat-reactions.js": "tw",
@@ -74,12 +74,12 @@ for (const ten of Object.keys(RAO)) {
 }
 
 // Gọi vào vài hàm thật sự chạm từ điển, để chắc nhánh window.t được đi vào.
+// 2027-01-02: background-strip.js draws nothing any more; the toast of ui-kit.js reads its words the same way.
 try {
-  const bs = require(path.join(D, "background-strip.js"));
-  const r = bs.quyetDinh({ items: [{ id: 1, title: "x" }], running_count: 2, orchestration: "off" });
-  check("background-strip: quyetDinh() lấy chữ QUA window.t", String(r.dau).includes("«"));
+  const kit = require(path.join(D, "ui-kit.js"));
+  check("ui-kit: skeleton() lấy chữ QUA window.t", kit.skeleton(1).includes("«common.loading»"));
 } catch (e) {
-  check("background-strip: quyetDinh() lấy chữ QUA window.t", false, String(e.message).slice(0, 90));
+  check("ui-kit: skeleton() lấy chữ QUA window.t", false, String(e.message).slice(0, 90));
 }
 try {
   const cr = require(path.join(D, "chat-render.js"));

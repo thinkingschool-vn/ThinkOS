@@ -15,6 +15,7 @@
     toast, saveSetting, navigateTo, freshSettings, parkQuickSet, recomputeGraph, renderPage, fbrain,
     uiLangChoices, uiLangForServer, _taiLaiKhiSan, _updCause,
   } = K;
+  let _verMeta = null;   // the version and who makes ThinkOS: one element of index.html, moved into the Updates tab
 
   // ============================================
   // Trang Mức dùng (token & chi phí Javis tự đo, có đồ thị 14 ngày)
@@ -307,7 +308,7 @@
     const myGen = K.renderGen();
     el.innerHTML = `<div class="cl-wrap">
       <section class="upd-card" aria-label="${window.t("cs.upd_aria")}">
-        <div class="upd-title"><span class="upd-name">ThinkOS</span><span class="gcard-tag" id="updVerTag">…</span></div>
+        <div class="upd-title"><span class="upd-name">ThinkOS</span><span id="updVerSlot"></span></div>
         <div class="gcard-meta" id="updVerMeta">${window.t("cs.upd_checking")}</div>
         <div class="upd-changes" id="updVerChangelog"></div>
         <div class="js-actions">
@@ -321,6 +322,8 @@
       </section>
       <div id="clTimeline"><div class="cl-note">${window.t("cs.cl_loading")}</div></div>
     </div>`;
+    _verMeta = _verMeta || document.getElementById("verMeta");   // off the page between two visits of this tab
+    el.querySelector("#updVerSlot").replaceWith(_verMeta);
     // Thẻ "Ủng hộ Javis" (star-nudge.js): ai muốn tặng sao lúc nào cũng tìm được ở đây.
     const _snGo = el.querySelector(".sn-ho .sn-go");
     if (_snGo) _snGo.onclick = () => window.JavisStar.open();
@@ -346,6 +349,21 @@
     if (timeline) await _clRenderPage(timeline, 0);
     }
   }
+
+  // What the owner should know beside the version: why Python runs in place of the Rust server, what a backup left out.
+  window.updateNotes = async () => {
+    try {
+      const said = await (await fetch("/update/status", { cache: "no-store" })).json();
+      return (said.notes || []).map((note) => '<div class="upd-why">' + esc(note) + "</div>").join("");
+    } catch (e) { return ""; }
+  };
+  // The last update stopped because the data could not be copied: ask whether to go on without a copy this time.
+  window.updateWithoutBackup = async () => {
+    try {
+      const last = (await (await fetch("/update/status", { cache: "no-store" })).json()).state || {};
+      return !!last.backup_failed && confirm((last.error || "") + "\n\n" + window.t("cs.upd_no_backup"));
+    } catch (e) { return false; }
+  };
 
   const UPDATE_STEPS = [
     ["preparing", "cs.upd_step_prepare"], ["pulling", "cs.upd_step_pull"], ["installing", "cs.upd_step_install"],
@@ -418,7 +436,7 @@
       }).join("");
     };
     const loadVersion = async () => {
-      const tag = q("updVerTag"), meta = q("updVerMeta"), update = q("updVerUpdate"), changes = q("updVerChangelog");
+      const tag = q("railVersion"), meta = q("updVerMeta"), update = q("updVerUpdate"), changes = q("updVerChangelog");
       if (!tag || !meta || !update) return;
       meta.textContent = window.t("cs.upd_checking");
       let j = {}; try { j = await (await fetch("/version", { cache: "no-store" })).json(); }
@@ -441,6 +459,8 @@
         meta.innerHTML = j.update_channel === false ? `v${esc(j.current)} · ${esc(mode)}<br>${window.t("cs.upd_no_channel")}` : j.latest ? `${OK_ICON} ${window.t("cs.upd_latest", { ver: esc(j.current) })} · ${esc(mode)}` : `v${esc(j.current)} · ${esc(mode)}${j.error ? " · " + window.t("cs.upd_nocompare") : ""}`;
         update.style.display = "none";
       }
+      const notes = await window.updateNotes();
+      meta.innerHTML += notes;
     };
     // Trước bản này nút chỉ gọi loadVersion, tức chỉ vẽ lại KHUNG TRÊN. Danh sách phiên bản
     // bên dưới chỉ được nạp ĐÚNG MỘT LẦN lúc mở trang, nên bấm "Kiểm tra lại" bao nhiêu lần
@@ -463,12 +483,13 @@
       const oldCur = root.dataset.currentVersion || "";
       update.disabled = true; if (rollback) { rollback.style.display = "none"; rollback.innerHTML = ""; }
       progress("preparing", window.t("cs.upd_preparing")); status.textContent = "";
-      let resp; try { resp = await (await fetch("/update", { method: "POST" })).json(); }
+      const body = await window.updateWithoutBackup() ? { no_backup: true } : {};
+      let resp; try { resp = await (await fetch("/update", { method: "POST", body: JSON.stringify(body) })).json(); }
       catch (e) { resp = { ok: true }; }
       // C2: a pack or plugin the new version cannot run. The owner decides: update anyway, or wait.
       if (resp && resp.packs_conflict && confirm(resp.error + "\n\n" + window.t("cs.upd_packs_anyway"))) {
         try { resp = await (await fetch("/update", { method: "POST", headers: { "Content-Type": "application/json" },
-                                                     body: JSON.stringify({ accept_packs: true }) })).json(); }
+                                                     body: JSON.stringify({ ...body, accept_packs: true }) })).json(); }
         catch (e) { resp = { ok: true }; }
       }
       if (resp && resp.ok === false) {
@@ -1037,6 +1058,7 @@
       <section id="settings-panel" class="settings-tab-content" role="tabpanel"
         aria-labelledby="settings-tab-${tab}" tabindex="0" data-settings-tab="${tab}"></section>
     </div>`;
+    JavisUiKit.revealTab(el);
     const select = (id) => {
       navigateTo("settings", true, id);
       const btn = document.getElementById("settings-tab-" + id);

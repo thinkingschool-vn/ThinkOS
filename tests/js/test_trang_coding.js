@@ -321,7 +321,7 @@ check("coding có trong RAIL_ITEMS", /"terminal", "coding"/.test(CON));
 // 0.347.0: the Code group left the rail; coding happens in any chat with a folder. The page still
 // exists (old links, voice commands) but is hidden from the rail.
 check("Coding is hidden from the rail but still a real page",
-  /const RAIL_AN = new Set\(\[[^\]]*"coding"/.test(CON) && !/ids: \[[^\]]*"coding"/.test(CON)
+  !require("../../dashboard/nav-map.js").SECTIONS.some((s) => s.tabs.includes("coding"))
   && /if \(id === "coding"\)\s+return renderCoding\(el\)/.test(CON));
 check("index.html nạp coding.js TRƯỚC console.js",
   HTML.indexOf("coding.js") > 0 && HTML.indexOf("coding.js") < HTML.indexOf("console.js?"));

@@ -1,37 +1,39 @@
 //! Answers one request: here, or by forwarding it to Python and streaming the answer back.
 
 use std::{
-    convert::Infallible, error::Error, net::SocketAddr, path::Path, sync::Arc, time::Duration,
+    convert::Infallible, error::Error, io, net::SocketAddr, path::Path, sync::Arc, time::Duration,
 };
 
 use http_body_util::BodyExt;
 use hyper::{
     Method, Request, Response, StatusCode, Version,
     body::{Body, Incoming},
-    header::{CONTENT_TYPE, HeaderName, HeaderValue, RETRY_AFTER},
+    header::HeaderName,
     http::{request, uri::PathAndQuery},
     upgrade::{self, OnUpgrade},
 };
-use serde_json::json;
 use thinkos_types::{bridge::SIGN_IN_HEADER, plan::CAN_HEADER};
 use tokio::sync::watch;
 
 use crate::{
-    body::{Patient, RequestBody, ResponseBody, empty, full, no_request_body},
-    gate::{Gate, Held, Place},
+    body::{Patient, RequestBody, ResponseBody, Upload, empty, no_request_body},
+    exchange::Call,
+    gate::{Held, Place},
     headers, health,
+    limits::Limits,
     reads::{Kind, Offer, Reads, is_plan},
+    refusal::{Refusal, is_page_view},
+    room::{HealthPlaces, Room},
     sign_in::{Judge, SignIn, is_sign_in},
     static_files::{self, StaticFiles},
     tunnel,
     upstream::Upstream,
+    visitor::{TrustedProxies, is_forwarded},
 };
 
 /// Asked by watchdogs and container health checks. Answered by Python.
 const HEALTH: &str = "/health";
 const NO_BODY: &str = "the body did not arrive";
-/// How long a caller may pause in the middle of sending a body.
-const BODY_PATIENCE: Duration = Duration::from_secs(120);
 const FOREIGN_PLAN: &str = "it sent a plan that was not asked for";
 
 /// The Python side as it is now: `None` until it is ready, and again after it has gone.
@@ -44,9 +46,9 @@ pub struct App {
     static_files: StaticFiles,
     sign_in: SignIn,
     reads: Reads,
-    gate: Gate,
-    health_gate: Gate,
-    body_patience: Duration,
+    room: Room,
+    for_health: HealthPlaces,
+    proxies: TrustedProxies,
 }
 
 impl App {
@@ -56,10 +58,35 @@ impl App {
             static_files: StaticFiles::new(app_root.as_ref()),
             sign_in: SignIn::default(),
             reads: Reads::default(),
-            gate: Gate::default(),
-            health_gate: Gate::for_health(),
-            body_patience: BODY_PATIENCE,
+            room: Room::new(Limits::default()),
+            for_health: HealthPlaces::default(),
+            proxies: TrustedProxies::parse("127.0.0.1"),
         }
+    }
+
+    /// Replaces how much callers may use.
+    pub fn with_limits(self, limits: Limits) -> Self {
+        Self {
+            room: Room::new(limits),
+            ..self
+        }
+    }
+
+    pub fn limits(&self) -> &Limits {
+        self.room.limits()
+    }
+
+    pub(crate) fn room(&self) -> &Room {
+        &self.room
+    }
+
+    /// Replaces who may say where a request comes from, 127.0.0.1 unless told otherwise.
+    pub fn with_proxies(self, proxies: TrustedProxies) -> Self {
+        Self { proxies, ..self }
+    }
+
+    pub(crate) fn proxies(&self) -> &TrustedProxies {
+        &self.proxies
     }
 
     /// Replaces the password check.
@@ -72,18 +99,21 @@ impl App {
 
     /// Replaces how many requests may be on their way to Python, in all and for one caller.
     pub fn with_room_for(self, all: usize, one_caller: usize) -> Self {
-        Self {
-            gate: Gate::new(all, one_caller),
-            ..self
-        }
+        let limits = Limits {
+            requests: all,
+            requests_of_one: one_caller,
+            ..*self.limits()
+        };
+        self.with_limits(limits)
     }
 
     /// Replaces how long a caller may pause in the middle of sending a body.
-    pub fn with_body_patience(self, body_patience: Duration) -> Self {
-        Self {
-            body_patience,
-            ..self
-        }
+    pub fn with_body_patience(self, upload_pause: Duration) -> Self {
+        let limits = Limits {
+            upload_pause,
+            ..*self.limits()
+        };
+        self.with_limits(limits)
     }
 
     /// Whether to do the reads that Python hands over. On unless told otherwise.
@@ -102,30 +132,44 @@ impl App {
         }
     }
 
-    /// Answers a request of `peer`, the address at the other end of the socket. Dropping the future, which happens when
-    /// the caller hangs up, also ends the request to Python.
-    pub async fn answer(
+    /// Answers a request. Dropping the future also ends the request to Python.
+    pub(crate) async fn answer(
         self,
-        peer: SocketAddr,
-        request: Request<Incoming>,
+        call: Call,
+        request: Request<Upload>,
     ) -> Result<Response<ResponseBody>, Infallible> {
         let method = request.method().clone();
-        Ok(self.route(peer, request).await.unwrap_or_else(|refusal| {
+        // Taken out in any case, so that it does not travel on with the request.
+        let mut request = request;
+        let caller = upgrade::on(&mut request);
+        let (head, body) = request.into_parts();
+        let to_a_person = is_page_view(&head);
+        let answer = self.route(call, caller, head, body).await;
+        Ok(answer.unwrap_or_else(|refusal| {
             refusal.log(&method);
-            refusal.into_response()
+            refusal.into_response(to_a_person)
         }))
     }
 
     async fn route(
         &self,
-        peer: SocketAddr,
-        mut request: Request<Incoming>,
+        call: Call,
+        caller: OnUpgrade,
+        mut head: request::Parts,
+        mut body: Upload,
     ) -> Result<Response<ResponseBody>, Refusal> {
-        // Taken out in any case, so that it does not travel on with the request.
-        let caller = upgrade::on(&mut request);
-        let (mut head, body) = request.into_parts();
+        let Call {
+            peer,
+            only_health,
+            line,
+        } = call;
         if let Some(response) = health::answer(&head, self.upstream.borrow().is_some()) {
             return Ok(response);
+        }
+        let is_health =
+            head.method == Method::GET && head.uri.path() == HEALTH && body.is_end_stream();
+        if only_health && !is_health {
+            return Err(Refusal::Crowded);
         }
         // This server is no way to other hosts. "GET host:80" has no path to forward either.
         let target = match head.uri.path_and_query() {
@@ -138,19 +182,32 @@ impl App {
         }
         let upstream = self.python()?;
 
+        let visitor = self.proxies.visitor(peer.ip(), &head.headers);
+        let counted = self.proxies.counted(visitor);
+        let place = if forwarded.websocket {
+            self.room.websockets().enter(counted)
+        } else {
+            self.room.requests().enter(counted)
+        };
+        let asks_itself = is_health && !is_forwarded(&head.headers);
+        let reserved = || asks_itself.then(|| self.for_health.enter(peer.ip()))?;
+        let place = place.or_else(reserved).ok_or(Refusal::Busy)?;
+        line.answers(&place);
+        // Goes with the request, for its connection to Python, see `Upstream::send`.
+        head.extensions.insert(place.clone());
+        // Else the socket of a caller who has left would stay open for as long as its request goes on.
+        drop(line);
+        let mut seats = vec![place.seat()];
+        if !body.is_end_stream() {
+            let arriving = place.arriving().ok_or(Refusal::Busy)?;
+            seats.push(arriving.seat());
+            body.holds(arriving);
+        }
         if !forwarded.websocket
             && let Some(response) = self.static_file(&head, &upstream).await
         {
-            return Ok(response);
+            return Ok(hold(response, place));
         }
-        let is_health =
-            head.method == Method::GET && head.uri.path() == HEALTH && body.is_end_stream();
-        let reserved = || is_health.then(|| self.health_gate.enter(peer.ip()))?;
-        let place = self
-            .gate
-            .enter(peer.ip())
-            .or_else(reserved)
-            .ok_or(Refusal::Busy)?;
         // Without a body the request can be sent once more, should the work fail here.
         let is_plain = !forwarded.websocket && body.is_end_stream();
         if let Some(kind) = Kind::of(&head).filter(|_| is_plain && self.reads.is_enabled()) {
@@ -159,11 +216,11 @@ impl App {
             let answer = self.read(kind, peer, head, target).await?;
             return Ok(hold(answer, place));
         }
-        let attempt = is_sign_in(&head).then(|| self.sign_in.attempt(peer.ip()));
+        let attempt = is_sign_in(&head).then(|| self.sign_in.attempt(visitor));
         let body = if attempt.is_some() {
             let (verdict, body) = self
                 .sign_in
-                .examine(peer.ip(), &head, body, upstream.settings())
+                .examine(visitor, &head, body, upstream.settings())
                 .await
                 .map_err(|_| Refusal::BadRequest(NO_BODY))?;
             if let Some(verdict) = verdict {
@@ -180,7 +237,7 @@ impl App {
         head.headers = forwarded.headers;
         // An HTTP/1.0 caller has no say in how this server talks to Python. Its own answer stays HTTP/1.0.
         head.version = Version::HTTP_11;
-        let (body, broken) = Patient::new(body, self.body_patience);
+        let (body, broken) = Patient::new(body, &self.room, seats);
         let answer = match send(&upstream, head, target, body.boxed_unsync()).await {
             Err(_) if broken.is_set() => return Err(Refusal::BadRequest(NO_BODY)),
             answer => answer?,
@@ -252,7 +309,7 @@ impl App {
         let again = self.once_more(peer, head, target).await;
         let mut answer = again.unwrap_or_else(|refusal| {
             refusal.log(&method);
-            refusal.into_response()
+            refusal.into_response(false)
         });
         headers::keep_cookies(&plan.headers, answer.headers_mut());
         Ok(answer)
@@ -285,10 +342,23 @@ async fn send(
     target: PathAndQuery,
     body: RequestBody,
 ) -> Result<Response<Incoming>, Refusal> {
-    upstream
-        .send(head, target, body)
-        .await
-        .map_err(|error| Refusal::BadGateway(chain(&error)))
+    let answer = upstream.send(head, target, body).await;
+    answer.map_err(|error| {
+        // Without a connection nothing of the request has left.
+        if error.is_connect() && upstream.is_retired() {
+            Refusal::NotReady
+        } else if error.is_connect() && is_timeout(&error) {
+            Refusal::Busy
+        } else {
+            Refusal::BadGateway(chain(&error))
+        }
+    })
+}
+
+fn is_timeout(error: &dyn Error) -> bool {
+    causes(error)
+        .filter_map(|cause| cause.downcast_ref::<io::Error>())
+        .any(|cause| cause.kind() == io::ErrorKind::TimedOut)
 }
 
 /// An answer of Python as the caller gets it. `websocket` is the connection of a caller who asked for one.
@@ -325,51 +395,14 @@ fn hold(answer: Response<ResponseBody>, place: Place) -> Response<ResponseBody> 
     answer.map(|body| Held::new(body, place).boxed_unsync())
 }
 
-/// A request that neither this server nor Python answers.
-enum Refusal {
-    Busy,
-    BadRequest(&'static str),
-    Headers(headers::HeaderError),
-    NotReady,
-    BadGateway(String),
-}
-
-impl Refusal {
-    /// Never the path or a header: both can hold secrets.
-    fn log(&self, method: &Method) {
-        match self {
-            Self::BadRequest(reason) => tracing::debug!(%method, reason, "refused a request"),
-            Self::Headers(reason) => tracing::debug!(%method, %reason, "refused a request"),
-            Self::Busy => tracing::debug!(%method, "no room for another request"),
-            Self::NotReady => tracing::debug!(%method, "the Python side is not ready"),
-            Self::BadGateway(reason) => {
-                tracing::warn!(%method, reason, "the Python side did not answer");
-            }
-        }
-    }
-
-    fn into_response(self) -> Response<ResponseBody> {
-        let (status, error) = match self {
-            Self::BadRequest(_) | Self::Headers(_) => (StatusCode::BAD_REQUEST, "bad request"),
-            Self::Busy => (StatusCode::SERVICE_UNAVAILABLE, "busy"),
-            Self::NotReady => (StatusCode::SERVICE_UNAVAILABLE, "starting"),
-            Self::BadGateway(_) => (StatusCode::BAD_GATEWAY, "the server did not answer"),
-        };
-        let mut response = Response::new(full(json!({ "error": error }).to_string()));
-        *response.status_mut() = status;
-        let headers = response.headers_mut();
-        headers.insert(CONTENT_TYPE, HeaderValue::from_static("application/json"));
-        if status == StatusCode::SERVICE_UNAVAILABLE {
-            headers.insert(RETRY_AFTER, HeaderValue::from_static("1"));
-        }
-        response
-    }
+fn causes(error: &dyn Error) -> impl Iterator<Item = &(dyn Error + 'static)> {
+    std::iter::successors(error.source(), |&error| error.source())
 }
 
 /// An error with its causes. The errors of the client name no address, header or body.
 fn chain(error: &dyn Error) -> String {
-    std::iter::successors(Some(error), |&error| error.source())
-        .map(ToString::to_string)
+    std::iter::once(error.to_string())
+        .chain(causes(error).map(ToString::to_string))
         .collect::<Vec<_>>()
         .join(": ")
 }

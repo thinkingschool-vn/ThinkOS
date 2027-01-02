@@ -554,7 +554,7 @@
     var r = anchor.getBoundingClientRect();
     var vv = W.visualViewport;
     var vh = vv ? vv.offsetTop + vv.height : (W.innerHeight || 800);   // bàn phím mở thì đáy thật là đáy vùng nhìn thấy
-    var hdr = document.querySelector(".hud-top");
+    var hdr = document.querySelector(".phone-top");
     var tran = 8;
     if (hdr) { var rh = hdr.getBoundingClientRect(); if (rh.height && rh.bottom < r.top) tran = Math.max(8, rh.bottom + 6); }
     var tren = Math.max(0, r.top - tran - 6);

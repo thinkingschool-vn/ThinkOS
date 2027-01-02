@@ -114,7 +114,6 @@
     host.innerHTML =
       '<div class="cview-section ht-page mi-page">' +
         '<div class="ht-top">' +
-          '<div class="ht-title">' + ic("messages-square") + ' <span>' + esc(t("page.conversations.label")) + '</span></div>' +
           '<div class="ht-tabs"><button type="button" class="ht-tab on" aria-current="page" title="' + esc(t("mi.tab")) + '">' +
             ic("messages-square") + ' <span class="ht-tab-t">' + esc(t("mi.tab")) + '</span></button>' + setupTab() + '</div>' +
         '</div>' +

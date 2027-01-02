@@ -1,23 +1,12 @@
-use std::{
-    collections::HashSet,
-    future::{Future, poll_fn},
-    io,
-    net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
-    sync::{
-        Arc,
-        atomic::{AtomicUsize, Ordering},
-    },
-    task::Poll,
-    time::Duration,
-};
+//! Takes the connections of callers and runs the parts of the server together.
+
+use std::{future::Future, io, net::SocketAddr, sync::Arc, time::Duration};
 
 use hyper::{server::conn::http1, service::service_fn};
 use hyper_util::rt::{TokioIo, TokioTimer};
-use socket2::{Domain, Protocol, Socket, Type};
-use thinkos_config::RustEngine;
 use thiserror::Error;
 use tokio::{
-    net::{TcpListener, TcpStream, lookup_host},
+    net::TcpStream,
     signal,
     sync::watch,
     task::{JoinHandle, JoinSet},
@@ -25,15 +14,21 @@ use tokio::{
 };
 
 use crate::{
-    App, Config,
+    App, Config, Limits, Listeners, RustEngine,
+    caller::{Caller, turn_away},
+    exchange::{self, Call},
+    gate::Place,
     line::{Crates, Line},
     python::{PythonError, PythonSide, RestartPolicy, stopped, supervise},
+    refusal::warn_busy,
+    room::HealthPlaces,
+    visitor::TrustedProxies,
 };
 
-/// How long a caller may take to send the head of a request. An unused connection ends after this time too.
-const HEADER_READ_TIMEOUT: Duration = Duration::from_secs(30);
 /// Python takes any number; hyper stops at 100 unless told otherwise.
 const MAX_HEADERS: usize = 512;
+/// What is kept of a request or an answer on its way. Enough for the fastest line, and little for a thousand slow ones.
+const BUFFER: usize = 128 * 1024;
 /// Without free sockets every accept fails at once. Waiting keeps that from using a whole core.
 const ACCEPT_PAUSE: Duration = Duration::from_millis(500);
 /// For the last bytes to callers after Python has ended.
@@ -53,158 +48,24 @@ pub enum ServeError {
     Python(#[from] PythonError),
 }
 
-/// The public sockets: one, or one for each address of a name such as `localhost`.
-#[derive(Debug)]
-pub struct Listeners {
-    all: Vec<TcpListener>,
-    /// Who is asked first. It moves on, so that one that is busy or broken cannot keep the others waiting.
-    first: AtomicUsize,
-}
-
-impl From<TcpListener> for Listeners {
-    fn from(listener: TcpListener) -> Self {
-        vec![listener].into()
-    }
-}
-
-impl From<Vec<TcpListener>> for Listeners {
-    fn from(all: Vec<TcpListener>) -> Self {
-        Self {
-            all,
-            first: AtomicUsize::new(0),
-        }
-    }
-}
-
-impl Listeners {
-    /// The first address. All of them have the same port.
-    pub fn local_addr(&self) -> io::Result<SocketAddr> {
-        let first = self.all.first().ok_or(io::ErrorKind::AddrNotAvailable)?;
-        first.local_addr()
-    }
-
-    async fn accept(&self) -> io::Result<(TcpStream, SocketAddr)> {
-        let first = self.first.fetch_add(1, Ordering::Relaxed) % self.all.len().max(1);
-        let (later, sooner) = self.all.split_at(first);
-        poll_fn(|cx| {
-            sooner
-                .iter()
-                .chain(later)
-                .map(|listener| listener.poll_accept(cx))
-                .find(Poll::is_ready)
-                .unwrap_or(Poll::Pending)
-        })
-        .await
-    }
-}
-
-/// Opens the listening sockets, on every address that the host stands for, as Python does. One that is taken is an error:
-/// the tools of this machine call 127.0.0.1, and must not reach another program there.
-pub async fn bind(config: &Config) -> Result<Listeners, ServeError> {
-    listen_on_all(&config.host, config.port)
-        .await
-        .map_err(|source| ServeError::Bind {
-            host: config.host.clone(),
-            port: config.port,
-            source,
-        })
-}
-
-async fn listen_on_all(host: &str, mut port: u16) -> io::Result<Listeners> {
-    let mut listeners = Vec::new();
-    // A hosts file can name the same address twice.
-    let mut seen = HashSet::new();
-    let mut unavailable = io::Error::from(io::ErrorKind::AddrNotAvailable);
-    for mut address in lookup_host((host, port)).await? {
-        if !seen.insert(address.ip()) {
-            continue;
-        }
-        address.set_port(port);
-        match listen(address) {
-            Ok(listener) => {
-                // Port 0 means any: the other addresses then get the same one.
-                port = listener.local_addr()?.port();
-                listeners.push(listener);
-            }
-            // A name can stand for ::1 on a machine without IPv6.
-            Err(error)
-                if address.is_ipv6()
-                    && matches!(
-                        error.kind(),
-                        io::ErrorKind::AddrNotAvailable | io::ErrorKind::Unsupported
-                    ) =>
-            {
-                unavailable = error;
-            }
-            Err(error) => return Err(error),
-        }
-    }
-    if listeners.is_empty() {
-        return Err(unavailable);
-    }
-    Ok(listeners.into())
-}
-
-fn loopback_is_free(address: SocketAddr) -> io::Result<()> {
-    let loopback: IpAddr = if address.is_ipv6() {
-        Ipv6Addr::LOCALHOST.into()
-    } else {
-        Ipv4Addr::LOCALHOST.into()
-    };
-    let address = SocketAddr::new(loopback, address.port());
-    let socket = Socket::new(Domain::for_address(address), Type::STREAM, None)?;
-    #[cfg(unix)]
-    socket.set_reuse_address(true)?;
-    #[cfg(windows)]
-    socket.set_exclusive_address(true)?;
-    socket.bind(&address.into())
-}
-
-pub(crate) fn listen(address: SocketAddr) -> io::Result<TcpListener> {
-    let socket = Socket::new(
-        Domain::for_address(address),
-        Type::STREAM,
-        Some(Protocol::TCP),
-    )?;
-    if address.is_ipv6() {
-        // As asyncio: "::" does not take IPv4 callers too, who would look like ::ffff:127.0.0.1 and count as strangers.
-        socket.set_only_v6(true)?;
-    }
-    // On Unix it allows a quick restart. On Windows it would let two programs share the port.
-    #[cfg(unix)]
-    socket.set_reuse_address(true)?;
-    #[cfg(windows)]
-    socket.set_exclusive_address(true)?;
-    // "Every address" can succeed next to a program that holds the port on loopback only, where the tools of this machine
-    // call. Seen on Windows, and macOS allows it too.
-    if address.ip().is_unspecified() {
-        loopback_is_free(address)?;
-    }
-    socket.bind(&address.into())?;
-    socket.listen(1024)?;
-    socket.set_nonblocking(true)?;
-    TcpListener::from_std(socket.into())
-}
-
 /// Serves `listeners` with the Python side behind it, until `shutdown` completes or Python cannot be kept running.
 pub async fn run(
     listeners: Listeners,
     mut python: PythonSide,
-    app_root: &std::path::Path,
-    rust_reads: bool,
-    rust_engine: RustEngine,
+    config: &Config,
+    limits: Limits,
     shutdown: impl Future<Output = ()>,
 ) -> Result<(), ServeError> {
     let (current, upstream) = watch::channel(None);
     let (stop, stopping) = watch::channel(false);
-    let server = tokio::spawn(serve(
-        listeners,
-        App::new(upstream, app_root).with_rust_reads(rust_reads),
-        until(stopping.clone()),
-    ));
+    let app = App::new(upstream, &config.app_root)
+        .with_rust_reads(config.rust_reads)
+        .with_limits(limits)
+        .with_proxies(TrustedProxies::parse(&config.forwarded_allow_ips));
+    let server = tokio::spawn(serve(listeners, app, until(stopping.clone())));
     // Apart from `stop`: Python ends its turns first, which still need their lines.
     let (hang_up, hung_up) = watch::channel(false);
-    let line = open_line(rust_engine, &mut python, hung_up).await;
+    let line = open_line(config.rust_engine, &mut python, hung_up).await;
     let policy = RestartPolicy::default();
     let supervisor = supervise(&python, &policy, &current, stopping);
     tokio::pin!(supervisor);
@@ -264,26 +125,11 @@ pub async fn serve(
     app: App,
     shutdown: impl Future<Output = ()> + Send + 'static,
 ) -> Result<(), ServeError> {
-    serve_with(listeners, app, HEADER_READ_TIMEOUT, shutdown).await
-}
-
-/// [`serve`] with another limit for reading the head of a request.
-pub async fn serve_with(
-    listeners: impl Into<Listeners>,
-    app: App,
-    header_read_timeout: Duration,
-    shutdown: impl Future<Output = ()> + Send + 'static,
-) -> Result<(), ServeError> {
     let listeners = listeners.into();
-    for listener in &listeners.all {
-        tracing::info!(address = %listener.local_addr()?, "listening");
+    for address in listeners.addresses() {
+        tracing::info!(address = %address?, "listening");
     }
-    let mut http = http1::Builder::new();
-    http.timer(TokioTimer::new())
-        .header_read_timeout(header_read_timeout)
-        .max_headers(MAX_HEADERS)
-        .preserve_header_case(true);
-    let http = Arc::new(http);
+    let crowd = Crowd::new(app);
     let (stop, stopping) = watch::channel(false);
     let mut connections = JoinSet::new();
     tokio::pin!(shutdown);
@@ -291,11 +137,15 @@ pub async fn serve_with(
         tokio::select! {
             () = &mut shutdown => break,
             accepted = listeners.accept() => match accepted {
-                Ok((stream, peer)) => {
-                    let connection =
-                        connection(Arc::clone(&http), stream, peer, app.clone(), stopping.clone());
-                    connections.spawn(connection);
-                }
+                Ok((stream, peer)) => match crowd.let_in(peer) {
+                    Some(guest) => {
+                        connections.spawn(connection(guest, stream, stopping.clone()));
+                    }
+                    None => {
+                        warn_busy("connections");
+                        turn_away(stream);
+                    }
+                },
                 Err(error) => {
                     tracing::warn!(%error, "cannot accept a connection");
                     sleep(ACCEPT_PAUSE).await;
@@ -313,6 +163,73 @@ pub async fn serve_with(
     Ok(())
 }
 
+/// Everybody who is connected.
+struct Crowd {
+    app: App,
+    for_health: HealthPlaces,
+    usual: Arc<http1::Builder>,
+    hurried: Arc<http1::Builder>,
+    /// For a question about the health of the server: one, and soon.
+    one_question: Arc<http1::Builder>,
+}
+
+/// Somebody who may connect.
+struct Guest {
+    app: App,
+    peer: SocketAddr,
+    http: Arc<http1::Builder>,
+    /// It may only ask whether the server is alive.
+    only_health: bool,
+    place: Place,
+}
+
+impl Crowd {
+    fn new(app: App) -> Self {
+        let limits = *app.room().limits();
+        let http = |head_time, keep_alive| {
+            let mut http = http1::Builder::new();
+            http.timer(TokioTimer::new())
+                .header_read_timeout(head_time)
+                .max_headers(MAX_HEADERS)
+                .max_header_size(limits.head_size)
+                .max_buf_size(BUFFER)
+                .preserve_header_case(true)
+                .keep_alive(keep_alive);
+            Arc::new(http)
+        };
+        let soon = limits.head_time_when_crowded.min(limits.head_time);
+        Self {
+            for_health: HealthPlaces::default(),
+            usual: http(limits.head_time, true),
+            hurried: http(soon, true),
+            one_question: http(soon, false),
+            app,
+        }
+    }
+
+    fn let_in(&self, peer: SocketAddr) -> Option<Guest> {
+        let connections = self.app.room().connections();
+        let is_crowded = connections.is_half_full();
+        let counted = self.app.proxies().counted_peer(peer.ip());
+        let place = connections.enter(counted);
+        let only_health = place.is_none();
+        let http = if only_health {
+            &self.one_question
+        } else if is_crowded {
+            &self.hurried
+        } else {
+            &self.usual
+        };
+        Some(Guest {
+            place: place.or_else(|| self.for_health.enter(peer.ip()))?,
+            app: self.app.clone(),
+            peer,
+            http: Arc::clone(http),
+            only_health,
+        })
+    }
+}
+
 fn report(ended: Result<(), tokio::task::JoinError>) {
     if let Err(error) = ended
         && error.is_panic()
@@ -321,27 +238,34 @@ fn report(ended: Result<(), tokio::task::JoinError>) {
     }
 }
 
-/// Serves one connection. When it ends, so does everything that was running for it, the request to Python included.
-async fn connection(
-    http: Arc<http1::Builder>,
-    stream: TcpStream,
-    peer: SocketAddr,
-    app: App,
-    mut stop: watch::Receiver<bool>,
-) {
-    if let Err(error) = stream.set_nodelay(true) {
-        tracing::debug!(%error, "cannot turn off send delays");
-    }
-    let service = service_fn(move |request| app.clone().answer(peer, request));
-    let connection = http
-        .serve_connection(TokioIo::new(stream), service)
+/// Serves one connection. When it ends, so does everything that was running for it, see [`exchange::answer`].
+async fn connection(guest: Guest, stream: TcpStream, mut stop: watch::Receiver<bool>) {
+    let room = guest.app.room();
+    let caller = Caller::new(stream, room, guest.place);
+    let line = caller.line();
+    let left = line.left(room.limits().look_after);
+    let service = service_fn(|request| {
+        let call = Call {
+            peer: guest.peer,
+            only_health: guest.only_health,
+            line: Arc::clone(&line),
+        };
+        exchange::answer(guest.app.clone(), call, request)
+    });
+    let connection = guest
+        .http
+        .serve_connection(TokioIo::new(caller), service)
         .with_upgrades();
-    tokio::pin!(connection);
+    tokio::pin!(connection, left);
     let ended = tokio::select! {
         ended = connection.as_mut() => ended,
+        () = left.as_mut() => return,
         () = stopped(&mut stop) => {
             connection.as_mut().graceful_shutdown();
-            connection.await
+            tokio::select! {
+                ended = connection => ended,
+                () = left => return,
+            }
         }
     };
     if let Err(error) = ended {
@@ -366,30 +290,4 @@ pub fn shutdown_signal() -> io::Result<impl Future<Output = ()> + Send + 'static
         }
         tracing::info!("shutting down");
     })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_program_on_loopback_keeps_every_address_from_being_taken() {
-        let taken = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let everywhere = SocketAddr::from(([0, 0, 0, 0], taken.local_addr().unwrap().port()));
-        // Only the check: listening on every address would make a firewall ask.
-        assert!(loopback_is_free(everywhere).is_err());
-        drop(taken);
-        assert!(loopback_is_free(everywhere).is_ok());
-    }
-
-    #[test]
-    fn ipv6_does_not_take_ipv4_callers() {
-        let address = "[::1]:0".parse().unwrap();
-        let runtime = tokio::runtime::Runtime::new().unwrap();
-        let _inside = runtime.enter();
-        // Not on a machine without IPv6.
-        if let Ok(listener) = listen(address) {
-            assert!(socket2::SockRef::from(&listener).only_v6().unwrap());
-        }
-    }
 }
