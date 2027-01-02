@@ -57,6 +57,8 @@ const read = (f) => fs.readFileSync(path.join(D, f), "utf8");
 const boxes = L.BOXES.split(",").map((s) => s.trim());
 check("main chat box is covered", boxes.includes("#chatInput") && /<textarea id="chatInput"/.test(read("index.html")));
 check("Team chat box is covered", boxes.includes(".tm-input") && /<textarea class="tm-input"/.test(read("teams.js")));
+check("the group chat of an account that is not the owner is covered", boxes.includes(".gchat-in")
+  && /<textarea class="gchat-in"/.test(read("member-groups.js")));
 check("customer reply box and its AI draft are covered", boxes.includes(".ib-cin textarea") && boxes.includes(".ib-draft-t")
   && /<div class="ib-cin">' \+\s*'<textarea /.test(read("conversations.js")) && /<textarea class="ib-draft-t"/.test(read("inbox-v5.js")));
 check("background-job answer box is covered", boxes.includes(".viec-tl-o") && /<textarea class="viec-tl-o"/.test(read("chat-viec.js")));

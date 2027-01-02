@@ -49,7 +49,7 @@ module.exports = function makeDocument() {
     el.parentNode = null;
   }
   class El {
-    constructor(tag) { this.tagName = tag.toUpperCase(); this.attrs = {}; this.childNodes = []; this.parentNode = null; this.style = {}; this.on = {}; listen(this);
+    constructor(tag) { this.tagName = tag.toUpperCase(); this.attrs = {}; this.childNodes = []; this.parentNode = null; this.style = {}; this.scrollTop = 0; this.on = {}; listen(this);
       this.dataset = new Proxy({}, { get: (t, k) => this.attrs["data-" + kebab(String(k))], set: (t, k, v) => { this.attrs["data-" + kebab(k)] = String(v); return true; },
         has: (t, k) => "data-" + kebab(String(k)) in this.attrs, ownKeys: () => Object.keys(this.attrs).filter((a) => a.startsWith("data-")).map((a) => camel(a.slice(5))),
         getOwnPropertyDescriptor: () => ({ enumerable: true, configurable: true }) });
@@ -62,6 +62,7 @@ module.exports = function makeDocument() {
     get className() { return this.attrs.class || ""; } set className(v) { this.attrs.class = v; }
     get children() { return this.childNodes.filter((c) => c instanceof El); }
     get firstElementChild() { return this.children[0] || null; }
+    get nextElementSibling() { const all = this.parentNode ? this.parentNode.children : []; return all[all.indexOf(this) + 1] || null; }
     get parentElement() { return this.parentNode; }
     get isConnected() { return this === doc.body || !!(this.parentNode && this.parentNode.isConnected); }
     get disabled() { return "disabled" in this.attrs; } set disabled(v) { if (v) this.attrs.disabled = ""; else delete this.attrs.disabled; }
@@ -119,7 +120,7 @@ module.exports = function makeDocument() {
     querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
     getClientRects() { return this.isConnected ? [1] : []; }
     getBoundingClientRect() { return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }; }
-    get offsetHeight() { return 0; } get scrollHeight() { return 0; }
+    get offsetHeight() { return 0; } get scrollHeight() { return 0; } get clientHeight() { return 0; }
     scrollIntoView() {}
     focus() {
       if (!this.isConnected || this.disabled) return;

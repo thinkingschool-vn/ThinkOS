@@ -55,6 +55,27 @@
     timer = setTimeout(refresh, ms == null ? 600 : ms);
   }
 
+  // The groups of an account that is not the owner (2027-01-02): the number at Groups in the menu. Asked only when the
+  // server sent something about a group, and not while the Groups page is open, which reads the same list itself.
+  var groupTimer = null;
+  // The answer of GET /me/teams: sets the number, and says whether the menu has the entry.
+  function groups(d) {
+    var st = nav(), n = window.JavisRailLayout.unreadTotal(d.teams);
+    if (st && st.groupUnread !== n) st.groupUnread = n;
+    return (d.teams || []).length > 0 || !!d.may_create;
+  }
+  function readGroups() {
+    var page = window.JavisMemberGroups, L = window.JavisRailLayout;
+    if (page && page.shown()) return;
+    getJson("/me/teams").then(function (d) { if (d && groups(d) !== L.memberPage("teams")) window.JavisReloadMemberMenu(); });
+  }
+  window.addEventListener("javis:team-event", function (e) {
+    var type = (e.detail || {}).type, A = window.JavisAccount;
+    if (!A || !A.member() || type === "team_answers" || (type !== "team_changed" && !window.JavisRailLayout.memberPage("teams"))) return;
+    clearTimeout(groupTimer);
+    groupTimer = setTimeout(readGroups, 800);
+  });
+
   ["javis:session-read", "javis:agent-read", "javis:team-event", "javis:chat-activity"].forEach(function (name) {
     window.addEventListener(name, function () { soon(); });
   });
@@ -72,5 +93,5 @@
   setInterval(function () { if (document.visibilityState === "visible") refresh(); }, 60000);
   soon(1500);
 
-  window.JavisRailUnread = { refresh: refresh };
+  window.JavisRailUnread = { refresh: refresh, groups: groups };
 })();

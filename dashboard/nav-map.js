@@ -13,6 +13,8 @@
     { id: "knowledge", icon: "brain", tabs: ["files", "home", "learn", "share"] },
     { id: "settings", icon: "sliders-horizontal", tabs: ["settings", "models", "mcp", "channels", "packs", "account", "advanced"] },
   ];
+  // For an account that is not the owner the group chats stand alone, right after Chat: they are where its people talk.
+  var MEMBER_GROUPS = { id: "groups", icon: "messages-square", tabs: ["teams"] };
   // The five groups of server/plugin_menu.py (and of voice commands) -> the section that stands for each.
   var LEGACY_GROUP = { viec: "work", bo_nao: "knowledge", nang_luc: "team", ket_noi: "settings", he_thong: "settings" };
   var ADVANCED = ["webhooks", "logins", "terminal", "browser", "resources"];
@@ -66,15 +68,15 @@
     });
 
     var out = [];
-    SECTIONS.forEach(function (s) {
-      var ids = s.tabs.filter(open);
+    (member ? [].concat(SECTIONS.slice(0, 2), MEMBER_GROUPS, SECTIONS.slice(2)) : SECTIONS).forEach(function (s) {
+      var ids = s.tabs.filter(function (id) { return open(id) && !(member && id === "teams" && s !== MEMBER_GROUPS); });
       if (s.id === "settings") ids.splice.apply(ids, [ids[0] === "settings" ? 1 : 0, 0].concat(afterGeneral));
       var tail = last[s.id] || [];
       // In Team the plugins stay last, whatever the saved order says.
       ids = s.id === "team" ? teamOrder(ids, opts.order).concat(ordered(tail, opts.order)) : ordered(ids.concat(tail), opts.order);
       if (ids.length) {
         out.push({ id: s.id, icon: s.icon, labelKey: "nav.section." + s.id,
-          tabs: ids.map(function (id) { return extra[id] || { id: id, labelKey: TAB_KEY[id] || "page." + id + ".label" }; }) });
+          tabs: ids.map(function (id) { return extra[id] || { id: id, labelKey: s === MEMBER_GROUPS ? "nav.section.groups" : TAB_KEY[id] || "page." + id + ".label" }; }) });
       }
       if (s.id !== "customers") return;
       ordered(own.map(function (p) { return p.id; }), opts.order).forEach(function (id) {

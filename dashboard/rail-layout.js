@@ -112,12 +112,13 @@
   // owner routes only (server/route_access.json), so it would open on a wall of refused requests: the member's menu
   // leaves it out and opening it by link shows a short "only the owner" line (console.js navigateTo). Chat is the
   // member chat (D3, WS /ws), Account is their own page (D6, D7). A plugin's item is already checked by the server for
-  // this account (GET /ui/plugin-menu), so every "ext:" id stays. Teams is not here: the member routes of G1
-  // (/me/teams) have no screen yet. Add a page here only once everything it calls is a member route.
+  // this account (GET /ui/plugin-menu), so every "ext:" id stays. Add a page here only once everything it calls is a
+  // member route.
   var MEMBER_PAGES = ["chat", "account"];
   // Only once the server says so: C6 the member holds an inbox; "workspace" (Partners) it may use a partner or workflow;
-  // "tasks" it may make background work, or has some; "models" a plugin runs AI accounts for staff; "settings" it runs a brain.
-  var MEMBER_OPTIONAL = ["conversations", "workspace", "tasks", "models", "settings"];
+  // "tasks" it may make background work, or has some; "models" a plugin runs AI accounts for staff; "settings" it runs a brain;
+  // "teams" it is in a group chat or may make one (its own page, member-groups.js, "Groups" in the menu).
+  var MEMBER_OPTIONAL = ["conversations", "workspace", "tasks", "models", "settings", "teams"];
   var memberExtra = [];
   function setMemberExtra(ids) {
     memberExtra = (ids || []).filter(function (x) { return MEMBER_OPTIONAL.indexOf(x) >= 0; });
@@ -126,7 +127,11 @@
     var s = String(id || "");
     return MEMBER_PAGES.indexOf(s) >= 0 || memberExtra.indexOf(s) >= 0 || ID_RE.test(s);
   }
-  var api = { GROUPS: GROUPS, pluginItems: pluginItems, lockedItems: lockedItems, applyOrder: applyOrder, orderToSave: orderToSave,
+  // The messages a member has not read in the groups they are in (GET /me/teams): the number at Groups.
+  function unreadTotal(teams) {
+    return (teams || []).reduce(function (n, g) { return n + (g.inside && g.unread ? Number(g.unread.n) || 0 : 0); }, 0);
+  }
+  var api = { GROUPS: GROUPS, unreadTotal: unreadTotal, pluginItems: pluginItems, lockedItems: lockedItems, applyOrder: applyOrder, orderToSave: orderToSave,
     MEMBER_PAGES: MEMBER_PAGES, memberPage: memberPage, setMemberExtra: setMemberExtra };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root) root.JavisRailLayout = api;
