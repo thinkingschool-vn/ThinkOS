@@ -87,6 +87,7 @@ def contract() -> dict:
     import identity
     import locked_slots
     import plugins_host
+    import work_counts
     ctx = plugins_host.PluginContext
     methods = {name: _parameters(fn) for name, fn in vars(ctx).items()
                if callable(fn) and not name.startswith("_")}
@@ -163,7 +164,11 @@ def contract() -> dict:
                      "usage_account_keys": list(account_activity.USAGE_ACCOUNT_KEYS),
                      # 2027-01-02: what a day holds only when there is some, and the keys around the accounts.
                      "usage_day_keys": list(account_activity.USAGE_DAY_KEYS),
-                     "usage_answer_keys": list(account_activity.USAGE_ANSWER_KEYS)},
+                     "usage_answer_keys": list(account_activity.USAGE_ANSWER_KEYS),
+                     # 2027-01-02: `ctx.connection_counts`, `ctx.group_activity`, `ctx.background_counts`.
+                     "connection_count_keys": list(account_activity.CONNECTION_COUNT_KEYS),
+                     "group_keys": list(account_activity.GROUP_KEYS),
+                     "background_keys": list(work_counts.KEYS)},
     }
 
 
@@ -197,7 +202,8 @@ def broken_promises(stored: dict, now: dict) -> list:
             elif after[:len(before)] != before:
                 out.append(f"{group}.{name}: parameters changed from {before} to {after}")
     act, act_now = stored.get("activity") or {}, now.get("activity") or {}
-    for key in ("audit_keys", "usage_keys", "usage_account_keys", "usage_day_keys", "usage_answer_keys"):
+    for key in ("audit_keys", "usage_keys", "usage_account_keys", "usage_day_keys", "usage_answer_keys",
+                "connection_count_keys", "group_keys", "background_keys"):
         gone("activity " + key[:-1].replace("_", " "), act.get(key), act_now.get(key))
     a, b = stored.get("access") or {}, now.get("access") or {}
     gone("access question key", a.get("question_keys"), b.get("question_keys"))

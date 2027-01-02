@@ -1,15 +1,17 @@
 """What each account did, without what it said (C10, Javis Business v4, approved 2026-12-20).
 
-The plugin that manages people shows managers and Admins usage and an action log, never content. Two read-only views
-over logs the core already keeps, offered to plugins as `ctx.connection_audit` and `ctx.usage_for`:
+The plugin that manages people shows managers and Admins usage and an action log, never content. Read-only views
+over logs the core already keeps, offered to plugins as methods of `ctx` with the same names:
 
 - `connection_audit(user_ids, since, limit)`: the connection calls of the hub audit (`mcp_audit.jsonl`, written by
   `mcp_hub._guard`), newest first: when, whose turn, which connection and tool, at which level, allowed or not. Never
   the arguments (their key names at most), never the error text or the result, which can carry content.
 - `usage_for(user_ids, days, since)`: per account per day, runs of the AI ("asks"), model calls, tokens and cost from
   `usage-events.jsonl` (each line carries `who.user`, E4a), plus when each account was last active.
+- `connection_counts(since, days)` (2027-01-02): the calls of that audit as numbers, per account, day and connection.
+- `group_activity(business_teams, days, owner_groups)` (2027-01-02): how many messages staff wrote in which group chat.
 
-Both read their file from the end and stop at the start of the window, so a long history costs nothing: the audit is
+The first three read their file from the end and stop at the start of the window, so a long history costs nothing: the audit is
 two files of at most 5 MB, the usage log grows without end and is never read whole here.
 
 An audit line with no `user_id` is the owner's (the hub only stamps accounts that are not the owner), and so are the
@@ -43,6 +45,9 @@ USAGE_ACCOUNT_KEYS = ("days", "total", "last_used")
 # 2027-01-02: what a day holds only when there is some, and the answer around the accounts ("gone" only with `since`).
 USAGE_DAY_KEYS = ("ai_accounts", "groups")
 USAGE_ANSWER_KEYS = ("from", "to", "accounts", "log_from", "readable", "gone")
+# 2027-01-02: one connection of a day (`connection_counts`) and one group (`group_activity`).
+CONNECTION_COUNT_KEYS = ("label", "reads", "writes", "failed")
+GROUP_KEYS = ("team_id", "name", "business_team", "brain", "status", "people", "days", "last")
 # How far before a window (or before the mark of an account) a run can have begun and still be told apart from one that
 # began inside it.
 _ASK_LOOKBACK_S = 6 * 3600
@@ -64,32 +69,41 @@ def _lines_backwards(path: Path) -> Iterator[bytes]:
     except FileNotFoundError:
         return
     with fh:
-        fh.seek(0, os.SEEK_END)
-        pos = fh.tell()
-        rest = b""
-        while pos > 0:
-            step = min(_CHUNK, pos)
-            pos -= step
-            fh.seek(pos)
-            block = fh.read(step) + rest
-            parts = block.split(b"\n")
-            rest = parts[0]
-            for line in reversed(parts[1:]):
-                if line.strip():
-                    yield line
-        if rest.strip():
-            yield rest
+        yield from _lines_of(fh)
+
+
+def _lines_of(fh) -> Iterator[bytes]:
+    """The lines of an open file, last first."""
+    fh.seek(0, os.SEEK_END)
+    pos = fh.tell()
+    rest = b""
+    while pos > 0:
+        step = min(_CHUNK, pos)
+        pos -= step
+        fh.seek(pos)
+        block = fh.read(step) + rest
+        parts = block.split(b"\n")
+        rest = parts[0]
+        for line in reversed(parts[1:]):
+            if line.strip():
+                yield line
+    if rest.strip():
+        yield rest
+
+
+def _parsed(lines: Iterable[bytes]) -> Iterator[dict]:
+    for raw in lines:
+        try:
+            rec = json.loads(raw.decode("utf-8"))
+        except (ValueError, UnicodeDecodeError):
+            continue
+        if isinstance(rec, dict):
+            yield rec
 
 
 def _records_backwards(paths: Iterable[Path]) -> Iterator[dict]:
     for path in paths:
-        for raw in _lines_backwards(path):
-            try:
-                rec = json.loads(raw.decode("utf-8"))
-            except (ValueError, UnicodeDecodeError):
-                continue
-            if isinstance(rec, dict):
-                yield rec
+        yield from _parsed(_lines_backwards(path))
 
 
 def _audit_records() -> Iterator[dict]:
@@ -293,6 +307,23 @@ def _day_names(tz):
     return name
 
 
+class _Window:
+    """The last `days` days (today included, clamped to 1..90) in the configured time zone: `first` and `last` as
+    "YYYY-MM-DD", `start` and `end` as epoch seconds, `day_of(ts)`."""
+
+    def __init__(self, days):
+        import localefmt
+        days = max(1, min(int(7 if days is None else days), MAX_USAGE_DAYS))
+        tz, today = localefmt.tz(), localefmt.now().date()
+
+        def midnight(date) -> float:
+            return datetime.combine(date, datetime.min.time(), tzinfo=tz).timestamp()
+        begins = today - timedelta(days=days - 1)
+        self.first, self.last = begins.strftime("%Y-%m-%d"), today.strftime("%Y-%m-%d")
+        self.start, self.end = midnight(begins), midnight(today + timedelta(days=1))
+        self.day_of = _day_names(tz)
+
+
 def _first_day(path: Path, day_of) -> str:
     """The day of the first line of a log that can be read, "" for a log without one. Raises OSError like
     `_lines_backwards`."""
@@ -472,15 +503,10 @@ def usage_for(user_ids=None, days: int = 7, *, last_used: bool = True, since=Non
     Never raises: a log that cannot be read gives {"from": "", "to": "", "accounts": {}, "log_from": "",
     "readable": False}. No log at all is an empty one, readable."""
     try:
-        import localefmt
-        days = max(1, min(int(7 if days is None else days), MAX_USAGE_DAYS))
-        want, marks = _wanted(user_ids), _marks(since)
-        tz, today = localefmt.tz(), localefmt.now().date()
-        first, last = (today - timedelta(days=days - 1)).strftime("%Y-%m-%d"), today.strftime("%Y-%m-%d")
-        start = datetime.combine(today - timedelta(days=days - 1), datetime.min.time(), tzinfo=tz).timestamp()
-        path, day_of, usage = _state_dir() / "usage-events.jsonl", _day_names(tz), _Usage(want, marks)
+        window, want, marks = _Window(days), _wanted(user_ids), _marks(since)
+        path, usage = _state_dir() / "usage-events.jsonl", _Usage(want, marks)
         if want is None or want or marks is not None:
-            _scan_usage(path, usage, start, first, last, day_of)
+            _scan_usage(path, usage, window)
         usage.finish()
         for uid, entry in usage.accounts.items():
             chat = _last_chat(uid) if last_used else None
@@ -490,11 +516,11 @@ def usage_for(user_ids=None, days: int = 7, *, last_used: bool = True, since=Non
                 entry["last_used"] = chat
             if entry["last_used"] is not None:
                 entry["last_used"] = int(entry["last_used"])
-        out = {"from": first, "to": last, "accounts": usage.accounts, "log_from": "", "readable": True}
+        out = {"from": window.first, "to": window.last, "accounts": usage.accounts, "log_from": "", "readable": True}
         if marks is not None:
             out["gone"] = usage.gone
         try:
-            out["log_from"] = _first_day(path, day_of)
+            out["log_from"] = _first_day(path, window.day_of)
         except OSError:
             out["readable"] = False
         return out
@@ -503,9 +529,9 @@ def usage_for(user_ids=None, days: int = 7, *, last_used: bool = True, since=Non
         return {"from": "", "to": "", "accounts": {}, "log_from": "", "readable": False}
 
 
-def _scan_usage(path: Path, usage: _Usage, start: float, first: str, last: str, day_of) -> None:
-    """Feed `usage` the lines of the window from `start` on (days `first` to `last`), and as many before it as can hold
-    the start of a run."""
+def _scan_usage(path: Path, usage: _Usage, window: _Window) -> None:
+    """Feed `usage` the lines of the window, and as many before it as can hold the start of a run."""
+    start, day_of = window.start, window.day_of
     by_time = usage.marks is not None
     old = 0                             # lines before the window in a row
     for rec in _records_backwards([path]):
@@ -521,9 +547,142 @@ def _scan_usage(path: Path, usage: _Usage, start: float, first: str, last: str, 
             continue
         old = 0
         day = (day_of(ts) if by_time else str(rec.get("day") or "")[:10]) or day_of(ts)
-        if not day or (by_time and day > last):
+        if not day or (by_time and day > window.last):
             continue                    # no time a calendar has, or a clock that was ahead
-        if day < first:
+        if day < window.first:
             usage.before(rec, ts)
             continue
         usage.take(rec, ts, day)
+
+
+# ---- connections and group chats as numbers (2027-01-02) ----
+
+def _say_unreadable(what: str, e: Exception) -> None:
+    """The kind of the error only: its text may quote what the store holds."""
+    print(f"[account activity] {what}: {type(e).__name__}", file=__import__("sys").stderr)
+
+
+def connection_counts(since, days: int = 7) -> dict:
+    """How often each account used which connection over the last `days` days (today included, clamped to 1..90).
+
+    {"readable": bool, "covers_from": "YYYY-MM-DD" or "", "people": {user_id: {day: {connection id: {"label", "reads",
+    "writes", "failed"}}}}}. `since` {user_id: time}: whose calls, and from when on they are theirs (ids are given out
+    again); nobody else is in the answer, and the owner never is. A call that did not go through is in `failed` only,
+    whatever it was. `label` is the connection's newest name in the log, "" when it has none. The log keeps about the
+    last 5 to 10 MB: `covers_from` is the first day it still holds (maybe not all of it) once older calls were dropped,
+    "" before. No tool, argument or error text. Blocking: call it from a thread. Never raises: a log that cannot be
+    read, in whole or in part, gives {"readable": False, "covers_from": "", "people": {}}."""
+    try:
+        marks = {uid: at for uid, at in (_marks(since) or {}).items() if uid != identity.OWNER_ID}
+        calls = _Calls(_Window(days), marks)
+        base, older = _audit_paths()
+        read = calls.scan(base)
+        covers_from = _first_day(older, calls.window.day_of)
+        if not calls.done:
+            calls.scan(older, skip=read)
+        return {"readable": True, "covers_from": covers_from, "people": calls.finish()}
+    except Exception as e:  # noqa: BLE001
+        _say_unreadable("connection counts", e)
+        return {"readable": False, "covers_from": "", "people": {}}
+
+
+class _Calls:
+    """The sums of connection_counts, fed with the audit from its end."""
+
+    def __init__(self, window: _Window, marks: dict):
+        self.window, self.marks = window, marks
+        self.people: dict = {}
+        self.labels: dict = {}          # connection -> its newest name
+        self.done = False               # a scan reached the start of the window
+        self._old = 0                   # lines before the window in a row
+
+    def scan(self, path: Path, skip=None):
+        """Count one file, unless it is the file `skip` (what an earlier scan returned): the log turns over by renaming,
+        so the file just read may have become the older one."""
+        try:
+            fh = open(path, "rb")
+        except FileNotFoundError:
+            return None
+        with fh:
+            this = os.fstat(fh.fileno())
+            if skip is not None and this.st_ino and os.path.samestat(this, skip):
+                return this
+            for rec in _parsed(_lines_of(fh)):
+                if not self._take(rec):
+                    self.done = True
+                    break
+        return this
+
+    def _take(self, rec: dict) -> bool:
+        """Count one line. False when the rest is older than the window."""
+        ts = _epoch(rec.get("ts"))
+        if ts is None:
+            return True
+        if ts < self.window.start:
+            self._old += 1
+            return ts >= self.window.start - _ORDER_SLACK_S or self._old <= _OLD_LINES
+        self._old = 0
+        conn, uid = str(rec.get("conn_id") or ""), _audit_user(rec.get("user_id"))
+        if not conn or conn in _NOT_CONNECTIONS or ts >= self.window.end or ts < self.marks.get(uid, math.inf):
+            return True
+        if rec.get("label") and conn not in self.labels:
+            self.labels[conn] = str(rec["label"])[:120]
+        entry = self.people.setdefault(uid, {}).setdefault(self.window.day_of(ts), {}).setdefault(
+            conn, {"label": "", "reads": 0, "writes": 0, "failed": 0})
+        entry["failed" if not rec.get("ok") else "reads" if rec.get("cls") == "read" else "writes"] += 1
+        return True
+
+    def finish(self) -> dict:
+        for days in self.people.values():
+            for connections in days.values():
+                for conn, entry in connections.items():
+                    entry["label"] = self.labels.get(conn, "")
+        return self.people
+
+
+def group_activity(business_teams, days: int = 7, owner_groups: bool = False) -> dict:
+    """How many messages staff wrote in which group chat over the last `days` days (today included, clamped to 1..90).
+
+    {"readable": bool, "groups": [{"team_id", "name", "business_team", "brain", "status", "people", "days": {day:
+    {user_id: messages}}, "last": epoch seconds or None}]}: the groups of these teams of people (by the teams' ids; an
+    empty or unknown id matches none) and, with `owner_groups`, the groups of no team that somebody is in now. An
+    archived group is there only with messages in the window. Messages of the owner, of assistants and of the system are
+    not counted. Those of an account that is gone are under "", also when its id was given out again. `people`: how many
+    are in the group now. `brain`: the name the permission provider knows its brain by, "" when it has none. `last`: when
+    staff last wrote there, also before the window. No text. Blocking: call it from a thread. Never raises: a store that
+    cannot be read gives {"readable": False, "groups": []}."""
+    try:
+        window = _Window(days)
+        path = _state_dir() / "team.sqlite3"
+        if not path.is_file():
+            return {"readable": True, "groups": []}
+        import account_agents
+        import sessions
+        import team_store
+        groups = team_store.TeamStore(path).staff_groups(business_teams, bool(owner_groups))
+        written, last = sessions.get_store().staff_messages([g["session_id"] for g in groups], window.start, window.end)
+        counted = _by_author(written, window.day_of)
+        brains = {root: account_agents.brain_name(root) for root in {g["brain_id"] for g in groups}}
+        return {"readable": True, "groups": [
+            {"team_id": g["team_id"], "name": g["name"], "business_team": g["business_team"],
+             "brain": brains[g["brain_id"]], "status": g["status"], "people": g["people"],
+             "days": counted.get(g["session_id"], {}), "last": last.get(g["session_id"])}
+            for g in groups if g["status"] != "archived" or g["session_id"] in counted]}
+    except Exception as e:  # noqa: BLE001
+        _say_unreadable("group messages", e)
+        return {"readable": False, "groups": []}
+
+
+def _by_author(written: Iterable, day_of) -> dict:
+    """{session: {day: {user_id: messages}}} of (session, author, time), the author "" when the account of that time is
+    gone."""
+    import accounts
+    made: dict = {}
+    out: dict = {}
+    for sid, author, ts in written:
+        if author not in made:
+            made[author] = accounts.since(author) or math.inf
+        day = out.setdefault(sid, {}).setdefault(day_of(ts), {})
+        uid = author if ts >= made[author] else ""
+        day[uid] = day.get(uid, 0) + 1
+    return {sid: dict(sorted(d.items())) for sid, d in out.items()}

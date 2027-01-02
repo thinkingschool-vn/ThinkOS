@@ -3,6 +3,9 @@
  "context_methods": {
   "accounts": [],
   "ai_accounts": [],
+  "background_counts": [
+   "user_ids"
+  ],
   "call_tool": [
    "name",
    "args="
@@ -19,10 +22,19 @@
    "since=",
    "limit="
   ],
+  "connection_counts": [
+   "since",
+   "days="
+  ],
   "create_invite": [
    "account_id",
    "reset=",
    "deliver="
+  ],
+  "group_activity": [
+   "business_teams",
+   "days=",
+   "owner_groups="
   ],
   "hand_over": [
    "account_id",
@@ -426,6 +438,29 @@
    "log_from",
    "readable",
    "gone"
+  ],
+  "connection_count_keys": [
+   "label",
+   "reads",
+   "writes",
+   "failed"
+  ],
+  "group_keys": [
+   "team_id",
+   "name",
+   "business_team",
+   "brain",
+   "status",
+   "people",
+   "days",
+   "last"
+  ],
+  "background_keys": [
+   "running",
+   "waiting",
+   "failed",
+   "asks",
+   "stopped_loops"
   ]
  }
 }

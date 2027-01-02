@@ -523,6 +523,21 @@ class TeamStore:
                 f"SELECT * FROM teams WHERE business_team IN ({','.join('?' * len(uids))}) ORDER BY updated_at DESC",
                 uids).fetchall()]
 
+    def staff_groups(self, business_teams: Iterable, owner_groups: bool = False) -> list:
+        """The groups of these teams of people as `_team`, archived ones too, newest activity first, each with `people`:
+        how many are in it now. With `owner_groups` also the groups of no team, when somebody is in them."""
+        uids = [u for u in business_teams if isinstance(u, str) and u]
+        where = [f"business_team IN ({','.join('?' * len(uids))})"] if uids else []
+        if owner_groups:
+            where.append("(business_team='' AND people>0)")
+        if not where:
+            return []
+        with closing(self._conn()) as c:
+            return [{**self._team(r), "people": int(r["people"])} for r in c.execute(
+                "SELECT * FROM (SELECT t.*, (SELECT COUNT(*) FROM team_people p WHERE p.team_id=t.team_id AND "
+                f"p.status='active') AS people FROM teams t) WHERE {' OR '.join(where)} ORDER BY updated_at DESC",
+                uids).fetchall()]
+
     def find_by_request(self, brain_id: str, client_req_id: str) -> Optional[dict]:
         req = str(client_req_id or "").strip()[:80]
         if not req:

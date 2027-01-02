@@ -1168,7 +1168,17 @@ Chỉ chủ máy đọc được chat của một người, mỗi lần đọc �
     (`{tài khoản: thời điểm lập}`): dòng cũ hơn mốc là của người trước dùng cùng mã, gộp vào `gone` cùng các mã không có
     trong `since`, không bao giờ gồm chủ. Có `since` thì ngày tính lại theo múi giờ đang đặt. Gọi từ luồng phụ. Test:
     `tests/python/test_activity_usage.py`.
-  - Cả hai đọc file từ cuối lên và dừng ở đầu khung giờ (`_lines_backwards`, chừa `_ORDER_SLACK_S` cho dòng ghi lệch),
+  - Ba phép đếm gộp từ 2027-01-02, chỉ trả số, không tên việc, tham số, chữ báo lỗi; đều có `readable` (False: không đọc
+    được, đừng hiện số 0), không ném lỗi, gọi từ luồng phụ, không hỏi quyền (plugin tự quyết ai thấy gì):
+    - `ctx.connection_counts(since, days=7)`: `people[tài khoản][ngày][kết nối]` = `label`, `reads`, `writes`, `failed`.
+      Lần không thành chỉ vào `failed`. Chỉ các tài khoản trong `since`, từ mốc của họ, không bao giờ có chủ.
+      `covers_from`: ngày sớm nhất còn giữ, chỉ khi nhật ký đã xoay vòng.
+    - `ctx.group_activity(business_teams, days=7, owner_groups=False)`: tin nhân viên viết trong nhóm chat theo ngày và
+      người; tin của tài khoản không còn (kể cả khi mã đã cấp lại) nằm dưới khoá `""`.
+    - `ctx.background_counts(user_ids)` (`server/work_counts.py`): việc trên bảng `running`, `waiting` (hàng đợi, chờ hạn
+      mức, vừa chuyển giao), `asks` (chờ người trả lời hay duyệt), `failed`; `stopped_loops`: vòng lặp tự dừng vì lỗi.
+    Test: `tests/python/test_activity_counts.py`.
+  - Các phép đọc nhật ký đọc file từ cuối lên và dừng ở đầu khung giờ (`_lines_backwards`, chừa `_ORDER_SLACK_S` cho dòng ghi lệch),
     nên lịch sử dài không tốn gì. Hợp đồng plugin (`plugin_api.contract()["activity"]`) ghi các khoá này.
 - **Chủ xem như một người** (`server/view_as.py`, route ở `server/routes/view_as.py`, lớp `owner`, route tự kiểm chủ
   lần nữa): `GET /accounts/{id}/sessions` (danh sách chat của người đó, trang theo `next`) và

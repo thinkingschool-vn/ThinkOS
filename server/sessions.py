@@ -1228,6 +1228,21 @@ class SessionStore:
             return int(cur.lastrowid), True
         return self._write(_do)
 
+    def staff_messages(self, session_ids: List[str], start: float, end: float) -> Tuple[List[tuple], Dict[str, int]]:
+        """What people who are not the owner wrote in these group chats, without the text: [(session id, account id,
+        time)] from `start` to before `end`, and {session id: when one of them last wrote}, also before `start`."""
+        written: List[tuple] = []
+        last: Dict[str, int] = {}
+        for sid in session_ids:
+            rows = self._read("SELECT author_ref, ts FROM messages WHERE session_id = ? AND ts >= ? AND ts < ? "
+                              "AND author_kind = 'member' ORDER BY ts", (sid, start, end))
+            written += [(sid, str(r[0] or ""), float(r[1])) for r in rows]
+            newest = rows[-1:] or self._read("SELECT author_ref, ts FROM messages WHERE session_id = ? AND ts < ? "
+                                             "AND author_kind = 'member' ORDER BY ts DESC LIMIT 1", (sid, start))
+            if newest:
+                last[sid] = int(newest[0][1])
+        return written, last
+
     @staticmethod
     def _team_msg(r: sqlite3.Row) -> Dict[str, Any]:
         d = dict(r)

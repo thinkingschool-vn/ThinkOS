@@ -658,6 +658,33 @@ class PluginContext:
         import account_activity
         return account_activity.usage_for(user_ids, days, last_used=last_used, since=since)
 
+    def connection_counts(self, since, days: int = 7) -> dict:
+        """How often each account of `since` ({id: from when on calls are its own}) used which connection, per day:
+        {"readable", "covers_from", "people": {id: {day: {connection: {"label", "reads", "writes", "failed"}}}}}. Shape
+        and rules: account_activity.connection_counts. Blocking: call it from a thread. Only for a bundled plugin or a
+        plugin of an installed pack."""
+        self._account_manager("count connection calls")
+        import account_activity
+        return account_activity.connection_counts(since, days)
+
+    def group_activity(self, business_teams, days: int = 7, owner_groups: bool = False) -> dict:
+        """How many messages staff wrote in the group chats of these teams of people, per day and person ("" for an
+        account that is gone): {"readable", "groups": [{"team_id", "name", "business_team", "brain", "status", "people",
+        "days", "last"}]}. `owner_groups` adds the groups of no team that somebody is in. It asks no permission: the
+        plugin decides who sees which group. Shape and rules: account_activity.group_activity. Blocking: call it from a
+        thread. Only for a bundled plugin or a plugin of an installed pack."""
+        self._account_manager("count group messages")
+        import account_activity
+        return account_activity.group_activity(business_teams, days, owner_groups)
+
+    def background_counts(self, user_ids) -> dict:
+        """How much background work each account has, by what it waits for: {"readable", "people": {id: {"running",
+        "waiting", "failed", "asks", "stopped_loops"}}}. Rules: work_counts.background_counts. Blocking: call it from a
+        thread. Only for a bundled plugin or a plugin of an installed pack."""
+        self._account_manager("count background work")
+        import work_counts
+        return work_counts.background_counts(user_ids)
+
     def cloud_code(self) -> str:
         """The activation code the owner saved on the Javis Store for paid packs (the token of packs_fetch.CLOUD_HOST), or "".
         A paid pack's plugin activates itself with it instead of asking again. Never log it or put it in a URL. After a
