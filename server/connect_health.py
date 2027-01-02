@@ -69,6 +69,7 @@ _EN = {
         "The Claude Code session has expired and could not refresh itself.",
     "Chưa kết nối ChatGPT (OAuth).": "ChatGPT (OAuth) is not connected.",
     "Chưa đăng nhập Grok Build trên máy này.": "Grok Build is not signed in on this machine.",
+    "Chưa cài Grok CLI trên máy này.": "The Grok CLI is not installed on this machine.",
     "Tài khoản Grok này không có quyền dùng Grok Build.": "This Grok account has no access to Grok Build.",
     "Token dài hạn của Claude đã hết hạn.": "The long-lived Claude token has expired.",
     "Đang khởi động (lần chạy đầu có thể phải tải gói cài đặt) - chưa phải lỗi. Chờ một lát rồi "
@@ -491,7 +492,8 @@ def looks_like_error_line(text) -> bool:
     return bool(t) and len(t) <= 300 and t.count("\n") <= 2
 
 
-def _set_engine(name, ok, message="", source="probe"):
+def _set_engine(name, ok, message="", source="probe", tell=True):
+    """`tell=False`: only the light, no notice outside."""
     prev = _engines.get(name) or {}
     rec = {"ok": ok, "message": message, "source": source, "ts": time.time(),
            "notified": bool(prev.get("notified")) or bool(_engine_notified_saved().get(name))}
@@ -499,7 +501,7 @@ def _set_engine(name, ok, message="", source="probe"):
         rec["notified"] = False   # hồi sinh → lần chết sau lại được báo
         _engine_notified_set(name, False)
     _engines[name] = rec
-    if not ok and not rec["notified"] and on_engine_down:
+    if tell and not ok and not rec["notified"] and on_engine_down:
         # Chỉ báo Telegram khi bộ não này ĐANG là Main Model. Đèn của bộ não khác (vd lượt
         # chạy việc nền bằng Claude phát hiện mất đăng nhập trên máy Main Codex) vẫn được
         # ghi lại, nhưng câu "Javis chưa dùng được" là SAI với người dùng đó - việc nền đã
@@ -750,19 +752,24 @@ def probe_engines() -> None:
 
 def _probe_grok() -> None:
     """Grok Build keeps its sign-in in a file: read it, never start `grok`. What a real run said weighs more, both ways:
-    the file stays after the session died, and a CLI that renamed its file still answers."""
+    the file stays after the session died, and a CLI that renamed its file still answers. A file is a guess, so it only
+    lights the strip: the notice outside waits for a run that was refused. A file nobody can read lights nothing."""
     if (_engines.get("grok-cli") or {}).get("source") == "run":
         return
     try:
-        import config as _cfg
         import grok_cli
         import plan_accounts
-        ok = bool(grok_cli.auth_status().get("connected")
-                  or plan_accounts.usable(_cfg.read_settings().get("model") or {}, "grok-cli"))
+        state = grok_cli.sign_in_state()
+        if state in ("out", "unknown") and plan_accounts.owner_has_other("grok-cli"):
+            state = "in"
     except Exception as e:  # noqa: BLE001 - unknown is not signed out
         print(f"[engine health] grok: {type(e).__name__}: {e}", file=sys.stderr)
         return
-    _set_engine("grok-cli", ok, "" if ok else "Chưa đăng nhập Grok Build trên máy này.", "probe")
+    if state == "unknown":
+        _engines.pop("grok-cli", None)
+        return
+    _set_engine("grok-cli", state == "in", {"out": "Chưa đăng nhập Grok Build trên máy này.",
+                                            "none": "Chưa cài Grok CLI trên máy này."}.get(state, ""), "probe", tell=False)
 
 
 def engine_reconnected(name) -> None:

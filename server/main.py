@@ -5203,8 +5203,10 @@ def _note_signin_lost(provider: str, account: str = None, now: float = None, tex
     if first:
         print(f"[routing] {prov} lost its sign-in: turns use the next card for {int(signin_loss.RETRY_S)} s",
               file=sys.stderr)
-    if prov == "grok-cli":
-        connect_health.engine_refused(prov)     # no other account of the card can run; Claude's engine says it itself
+    if prov == "grok-cli":      # Claude's engine says it itself
+        aid = account or _PLAN_ACCOUNT_LAST.get(prov, plan_accounts.MAIN)
+        if plan_accounts.is_owners(prov, aid) and not plan_accounts.owner_has_other(prov, aid):
+            connect_health.engine_refused(prov)
     if now - float(_SIGNED_OUT_TOLD.get(prov, 0) or 0) < SIGNED_OUT_NOTICE_EVERY_S:
         return
     _SIGNED_OUT_TOLD[prov] = now
@@ -9832,8 +9834,7 @@ def _grok_light(check: dict) -> None:
     """The light after "Check again" on the Grok card, which is a real run of account 1."""
     if check.get("ok"):
         connect_health.engine_run_ok("grok-cli")
-    elif check.get("refused") and not [a for a in plan_accounts.usable(cfgmod.read_settings().get("model") or {},
-                                                                      "grok-cli") if a["id"] != plan_accounts.MAIN]:
+    elif check.get("refused") and not plan_accounts.owner_has_other("grok-cli"):
         connect_health.engine_refused("grok-cli", *(
             ["Tài khoản Grok này không có quyền dùng Grok Build."] if check["refused"] == "plan" else []))
 
