@@ -49,7 +49,7 @@ INSTALL_FILES = [
     "Start ThinkOS.command", "Stop ThinkOS.command",
     "bin/javis-start.sh", "bin/javis-stop.sh", "bin/javis-autostart.sh",
     "packaging/publish-desktop.sh", "packaging/windows/bootstrap.ps1", "packaging/windows/get-javis.ps1",
-    "packaging/windows/javis-setup.iss", "packaging/windows/before-install.en.txt",
+    "packaging/windows/javis-setup.iss", "packaging/windows/open-thinkos.pyw", "packaging/windows/before-install.en.txt",
     "packaging/windows/before-install.vi.txt", "packaging/macos/bootstrap.sh", "packaging/macos/launcher.sh",
     "packaging/macos/build-dmg.sh", "packaging/macos/build-zip.sh", "packaging/macos/get-javis.sh",
 ]

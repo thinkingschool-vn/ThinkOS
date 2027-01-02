@@ -25,12 +25,14 @@ import file_lock
 import open_app
 
 WINDOWS = os.name == "nt"
+REAL_STOP = open_app._stop_leftovers
+ICON = ROOT / "packaging" / "windows" / "open-thinkos.pyw"
 
 
 class Site:
     """A program on a port of this machine. `pages`: what it answers, None for 503."""
 
-    def __init__(self, **pages):
+    def __init__(self, host="127.0.0.1", **pages):
         self.pages = pages
         site = self
 
@@ -44,7 +46,7 @@ class Site:
             def log_message(self, *_):
                 pass
 
-        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.server = http.server.ThreadingHTTPServer((host, 0), Handler)
         self.port = self.server.server_port
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
 
@@ -101,7 +103,7 @@ def did(monkeypatch, tmp_path):
     monkeypatch.setattr(open_app, "_start_server", lambda: steps.append("start") or Server())
     monkeypatch.setattr(open_app, "_show", lambda url: steps.append(url))
     monkeypatch.setattr(open_app, "_tell", lambda text: steps.append("told: " + text))
-    for name in ("JAVIS_PORT", "JAVIS_STATE_DIR"):
+    for name in ("JAVIS_PORT", "JAVIS_HOST", "JAVIS_STATE_DIR", "CLAUDE_CWD"):
         monkeypatch.delenv(name, raising=False)
     return steps
 
@@ -176,7 +178,7 @@ def test_a_server_that_is_down_is_started_and_waited_for(did, monkeypatch):
     port = free_port()
     url = use(monkeypatch, port)
     answers = []
-    monkeypatch.setattr(open_app, "_answers", lambda _port, path: path == "/health" and "start" in did
+    monkeypatch.setattr(open_app, "_answers", lambda _address, path: path == "/health" and "start" in did
                         and (answers.append(1) or len(answers) > 3))
     assert open_app.main() == 0
     assert did == ["stop", "start", url]
@@ -207,6 +209,69 @@ def test_a_port_that_another_program_uses_is_told_and_nothing_is_started(did, si
     assert str(port) in did[1] and "JAVIS_PORT" in did[1]
 
 
+def test_a_server_of_another_folder_is_told_and_nothing_is_stopped(did, site, monkeypatch, tmp_path):
+    """Javis OS, or a second ThinkOS, that was given the same port. To this computer /health names its folder."""
+    other = tmp_path / "JavisOS"
+    port = site(health=json.dumps({"status": "ok", "cwd": str(other)})).port
+    use(monkeypatch, port)
+    assert open_app.main() == 1
+    assert len(did) == 1 and str(port) in did[0] and str(other) in did[0]
+
+
+@pytest.mark.parametrize("setting", ["", "elsewhere"])
+def test_the_folder_that_this_server_names_is_its_own(did, site, monkeypatch, tmp_path, setting):
+    """CLAUDE_CWD changes the folder that /health names."""
+    monkeypatch.setenv("CLAUDE_CWD", setting and str(tmp_path / setting))
+    named = str(tmp_path / setting) if setting else str(tmp_path)
+    url = use(monkeypatch, site(health=json.dumps({"status": "ok", "cwd": named.upper() if WINDOWS else named})).port)
+    assert open_app.main() == 0
+    assert did == [url]
+
+
+@pytest.fixture
+def stop_script(did, monkeypatch, tmp_path, request):
+    """The real _stop_leftovers, with a stand-in for PowerShell that leaves the mark of stop-javis.ps1."""
+    run, asked = subprocess.run, []
+    monkeypatch.setattr(open_app, "_stop_leftovers", REAL_STOP)
+    (tmp_path / "data").mkdir()
+    monkeypatch.setenv("JAVIS_STATE_DIR", str(tmp_path / "data"))
+    mark = tmp_path / "data" / "stopped-on-purpose"
+
+    def stand_in(command, **options):
+        asked.append(command)
+        mark.write_text("now")
+        return run([sys.executable, "-c", f"import time; time.sleep({request.param})"], **options)
+    monkeypatch.setattr(open_app.subprocess, "run", stand_in)
+    return mark, asked
+
+
+@pytest.mark.parametrize("stop_script", [0], indirect=True)
+def test_a_port_in_use_does_not_silence_the_watchdog(did, site, monkeypatch, stop_script):
+    mark, asked = stop_script
+    use(monkeypatch, site().port)
+    assert open_app.main() == 1
+    assert len(asked) == 1 and not mark.exists() and did[-1].startswith("told: ")
+
+
+@pytest.mark.parametrize("stop_script", [30], indirect=True)
+def test_a_stop_script_that_hangs_ends_in_a_message(did, monkeypatch, stop_script):
+    """It would block this click for ever, and every later one would wait for this one."""
+    mark, _ = stop_script
+    use(monkeypatch, free_port())
+    monkeypatch.setattr(open_app, "STOP_S", 0.5)
+    began = time.monotonic()
+    assert open_app.main() == 1
+    assert time.monotonic() - began < 20
+    assert len(did) == 1 and "stop-javis.bat" in did[0] and not mark.exists()
+    assert file_lock.take(open_app.TURN).state == file_lock.TAKEN
+    file_lock.release(open_app.TURN)
+
+
+def test_a_server_that_somebody_else_started_gets_the_time_the_updater_gives():
+    import updater
+    assert open_app.BOOT_S >= updater.HEALTH_WAIT_S and open_app.START_S >= updater.HEALTH_WAIT_S
+
+
 def test_after_a_failure_the_next_click_may_try_again(did, monkeypatch):
     """The message stays on the screen until it is closed, and must not keep the turn meanwhile."""
     use(monkeypatch, free_port())
@@ -217,9 +282,11 @@ def test_after_a_failure_the_next_click_may_try_again(did, monkeypatch):
 
 def test_an_unexpected_error_is_told_too(did, monkeypatch):
     """pythonw has no console: an error nobody is told about looks like an icon that does nothing."""
-    monkeypatch.setenv("JAVIS_PORT", "not a number")
+    def breaks():
+        raise RuntimeError("something nobody thought of")
+    monkeypatch.setattr(open_app, "_address", breaks)
     assert open_app.main() == 1
-    assert did[0].startswith("told: ") and "not a number" in did[0]
+    assert did[0].startswith("told: ") and "something nobody thought of" in did[0]
 
 
 # ---- port ----
@@ -229,7 +296,40 @@ def test_an_unexpected_error_is_told_too(did, monkeypatch):
 def test_the_port_is_the_one_the_server_uses(monkeypatch, environment, env_file, port):
     monkeypatch.setenv("JAVIS_PORT", environment)
     monkeypatch.setattr(open_app.env_file, "read", lambda: env_file)
-    assert open_app._port() == port
+    assert open_app._address().port == port
+
+
+@pytest.mark.parametrize("port", ["abc", "0", "70000", "-1", "77.5"])
+def test_a_port_that_is_no_port_is_told_in_plain_words(did, monkeypatch, port):
+    monkeypatch.setenv("JAVIS_PORT", port)
+    assert open_app.main() == 1
+    assert len(did) == 1 and port in did[0] and "JAVIS_PORT" in did[0] and ".env" in did[0] and "Error" not in did[0]
+
+
+@pytest.mark.parametrize("bound, asked", [
+    ("", "127.0.0.1"), ("127.0.0.1", "127.0.0.1"), ("localhost", "127.0.0.1"), ("0.0.0.0", "127.0.0.1"),
+    ("192.168.1.20", "192.168.1.20"), ("::", "[::1]"), ("::1", "[::1]")])
+def test_the_address_is_the_one_the_server_listens_on(monkeypatch, bound, asked):
+    """A server that listens on one address of the network does not answer on 127.0.0.1, and was started again on every click."""
+    monkeypatch.setenv("JAVIS_HOST", bound)
+    monkeypatch.setenv("JAVIS_PORT", "8123")
+    assert open_app._address().url == f"http://{asked}:8123"
+
+
+def test_a_server_on_another_address_only_gets_a_window(did, monkeypatch):
+    with socket.socket() as probe:
+        try:
+            probe.bind(("127.0.0.2", 0))
+        except OSError:
+            pytest.skip("this system has only 127.0.0.1")
+    here = Site("127.0.0.2", health=OK)
+    try:
+        monkeypatch.setenv("JAVIS_HOST", "127.0.0.2")
+        use(monkeypatch, here.port)
+        assert open_app.main() == 0
+    finally:
+        here.close()
+    assert did == [f"http://127.0.0.2:{here.port}"]
 
 
 # ---- the window ----
@@ -298,6 +398,82 @@ def test_the_old_entry_point_only_calls_the_launcher():
     assert not [word for word in ("http", "xml", "cmd", "powershell", ", 0", "sleep", "chr(", "start-javis") if word in text]
 
 
+# ---- the message ----
+
+@pytest.mark.skipif(not WINDOWS, reason="the message box of Windows")
+def test_the_message_box_really_appears():
+    """Closed again by this test. Only a box of this process is looked at."""
+    import ctypes
+    from ctypes import wintypes
+    user32 = ctypes.windll.user32
+    user32.FindWindowExW.restype = wintypes.HWND
+    user32.FindWindowExW.argtypes = [wintypes.HWND, wintypes.HWND, wintypes.LPCWSTR, wintypes.LPCWSTR]
+    user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+    user32.GetDlgItemTextW.argtypes = [wintypes.HWND, ctypes.c_int, wintypes.LPWSTR, ctypes.c_int]
+    user32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+    words, text_item, close = "Cổng 7787 đang bận / is in use", 0xFFFF, 0x0010
+
+    def own_box():
+        box, owner = None, wintypes.DWORD()
+        while box := user32.FindWindowExW(None, box, "#32770", "ThinkOS"):
+            user32.GetWindowThreadProcessId(box, ctypes.byref(owner))
+            if owner.value == os.getpid():
+                return box
+        return None
+
+    telling = threading.Thread(target=open_app._tell, args=(words,), daemon=True)
+    telling.start()
+    shown, until = "", time.monotonic() + 20
+    while telling.is_alive() and time.monotonic() < until:
+        if box := own_box():
+            buffer = ctypes.create_unicode_buffer(200)
+            user32.GetDlgItemTextW(box, text_item, buffer, 200)
+            shown = shown or buffer.value
+            user32.PostMessageW(box, close, 0, 0)
+        time.sleep(0.1)
+    assert not telling.is_alive() and shown == words
+
+
+# ---- the icon that Setup makes ----
+
+@pytest.fixture
+def icon(monkeypatch):
+    """packaging/windows/open-thinkos.pyw, which Setup puts beside its own files: (module, what it opened or told)."""
+    import importlib.machinery
+    import importlib.util
+    loader = importlib.machinery.SourceFileLoader("open_thinkos_icon", str(ICON))
+    module = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+    monkeypatch.setattr(sys, "dont_write_bytecode", True)
+    loader.exec_module(module)
+    done = []
+    monkeypatch.setattr(os, "startfile", lambda path: done.append(Path(path).name), raising=False)
+    monkeypatch.setattr(module, "tell", lambda text: done.append("told: " + text))
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    return module, done
+
+
+def test_the_icon_follows_the_version_in_the_folder(icon, tmp_path):
+    """Setup leaves an existing folder as it is, so that can be older than Setup, be updated, and go back again."""
+    module, done = icon
+    launcher = tmp_path / "server" / "open_app.py"
+    launcher.parent.mkdir()
+    (tmp_path / "ThinkOS.bat").write_text("")
+    module.main([str(tmp_path)])
+    launcher.write_text("import pathlib, sys\nassert __name__ == '__main__' and sys.path[0] == str(pathlib.Path(__file__).parent)\n"
+                        "pathlib.Path(__file__).with_name('ran').write_text('x')\n")
+    module.main([str(tmp_path)])
+    assert (launcher.parent / "ran").exists() and done == ["ThinkOS.bat"]
+    launcher.unlink()
+    module.main([str(tmp_path)])
+    assert done == ["ThinkOS.bat"] * 2
+
+
+def test_the_icon_says_so_when_thinkos_is_gone(icon, tmp_path):
+    module, done = icon
+    module.main([str(tmp_path / "nothing here")])
+    assert len(done) == 1 and done[0].startswith("told: ") and "ThinkOS-Setup.exe" in done[0]
+
+
 # ---- the real thing, on Windows ----
 
 MAIN = """
@@ -315,8 +491,8 @@ http.server.ThreadingHTTPServer(("127.0.0.1", int(os.environ["JAVIS_PORT"])), Ha
 
 
 @pytest.mark.skipif(not WINDOWS, reason="the shortcut of Windows")
-@pytest.mark.parametrize("old_shortcut", [False, True])
-def test_two_clicks_start_one_server_and_open_two_windows(tmp_path, old_shortcut):
+@pytest.mark.parametrize("shortcut", ["Setup", "open_app.py", "open-javis.vbs"])
+def test_two_clicks_start_one_server_and_open_two_windows(tmp_path, shortcut):
     """In a folder with a space and Vietnamese letters, with a stand-in for Edge."""
     root = tmp_path / "Thư mục của tôi"
     server = root / "server"
@@ -332,8 +508,9 @@ def test_two_clicks_start_one_server_and_open_two_windows(tmp_path, old_shortcut
     env = {name: value for name, value in os.environ.items() if not name.startswith(("THINKOS_", "JAVIS_"))}
     env.update({"JAVIS_PORT": str(port), "SEEN": str(tmp_path / "server"), "ProgramFiles(x86)": str(tmp_path / "x86")})
     windows = Path(f"{seen}.starts")
-    command = (["wscript.exe", "//B", "//nologo", str(root / "open-javis.vbs")] if old_shortcut
-               else [str(root / ".venv" / "Scripts" / "pythonw.exe"), str(server / "open_app.py")])
+    pythonw = str(root / ".venv" / "Scripts" / "pythonw.exe")
+    command = {"Setup": [pythonw, str(ICON), str(root)], "open_app.py": [pythonw, str(server / "open_app.py")],
+               "open-javis.vbs": ["wscript.exe", "//B", "//nologo", str(root / "open-javis.vbs")]}[shortcut]
     try:
         for clicks in (1, 2):
             subprocess.run(command, cwd=tmp_path, env=env, check=True, timeout=90)

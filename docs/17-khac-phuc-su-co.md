@@ -69,6 +69,9 @@ Muốn đổi sang cổng khác (khi 7787 đụng phần mềm khác), đặt bi
 3. Nếu lần cập nhật này báo **sửa đổi cục bộ chưa khôi phục được** và bạn chưa từng sửa mã của ThinkOS, thì thứ được nhắc tới chỉ là tệp đã bị xoá. Bản mới vẫn đã cài xong. Nếu bạn có sửa mã, phần sửa vẫn nằm trong `git stash`.
 4. Nếu cập nhật dừng vì **cây git chưa sạch**, Defender vừa xoá tệp thêm lần nữa. Bấm cập nhật lại.
 
+5. Chạy lại `ThinkOS-Setup.exe` cũng được: biểu tượng mới mở được cả bản cũ lẫn bản mới. Bộ cài giữ nguyên bản ThinkOS đang có, nên vẫn cần bấm **Cập nhật** trong ThinkOS.
+6. Nếu bạn quay về một bản cũ, biểu tượng do bộ cài mới tạo vẫn mở được. Biểu tượng cũ hơn lại dùng tệp `open-javis.vbs` cũ và có thể bị xoá lần nữa: mở bằng `ThinkOS.bat`.
+
 Không cần tắt Defender hay thêm ngoại lệ.
 
 ## Hostinger không pull được image

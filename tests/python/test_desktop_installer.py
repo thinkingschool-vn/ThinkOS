@@ -58,11 +58,17 @@ check("javis-setup.iss starts with a UTF-8 BOM (Vietnamese messages)", iss_raw.s
 # ---- open without restarting ----
 # How it opens, and that it never restarts a server that runs, is tested by running it: test_open_app.py.
 shortcut_lines = [ln for ln in iss.splitlines() if ln.startswith('Name: "{auto') and "{cm:StopApp}" not in ln]
-LAUNCH = r'Filename: "{code:CodeDir}\.venv\Scripts\pythonw.exe"; Parameters: """{code:CodeDir}\server\open_app.py""";'
-check("every shortcut in the installer runs server/open_app.py with the Python of ThinkOS, without a console",
+LAUNCH = (r'Filename: "{code:CodeDir}\.venv\Scripts\pythonw.exe"; Parameters: """{app}\open-thinkos.pyw"" ""{code:CodeDir}""";'
+          r' WorkingDir: "{code:CodeDir}";')
+check("every shortcut in the installer runs open-thinkos.pyw with the Python of ThinkOS, without a console",
       len(shortcut_lines) == 2 and all(LAUNCH in ln for ln in shortcut_lines), shortcut_lines)
 check("the 'open now' checkbox does the same, and only after a good bootstrap",
       any(ln.startswith(LAUNCH) and "postinstall" in ln and "Check: BootstrapOk" in ln for ln in iss.splitlines()))
+old_copy = iss.split("procedure CurStepChanged", 1)[1].split("procedure CurPageChanged", 1)[0]
+check("Setup says to press Update when the folder it left as it is has no server/open_app.py",
+      re.search(r"if BootOk and not FileExists\(CodeDir\(''\) \+ '\\server\\open_app\.py'\) then\s+SuppressibleMsgBox\("
+                r"CustomMessage\('OldCopyKept'\)", old_copy) is not None
+      and all(f"{lang}.OldCopyKept=" in iss for lang in ("en", "vi")))
 check("CANARY: the installer starts nothing through Windows Script Host (antivirus programs deleted that script)",
       not [ln for ln in iss.splitlines() if not ln.startswith(";") and re.search(r"[wc]script|\.vbs", ln, re.I)])
 check("CANARY: macOS launcher hands an installed Javis to bin/javis-start.sh (opens, never restarts)",
@@ -280,9 +286,9 @@ check("the desktop release never becomes 'latest'", "--latest=false" in publish)
 iss_sources = set(re.findall(r'^Source: "([^"]+)"', iss, re.M))
 info_pages = set(re.findall(r'InfoBeforeFile: "([^"]+)"', iss))
 check("the fingerprint covers every file the installer packs",
-      iss_sources == {"bootstrap.ps1", "..\\assets\\javis.ico"}
+      iss_sources == {"bootstrap.ps1", "open-thinkos.pyw", "..\\assets\\javis.ico"}
       and info_pages == {"before-install.en.txt", "before-install.vi.txt"}
-      and all(f"packaging/windows/{n}" in publish for n in ("javis-setup.iss", "bootstrap.ps1", *sorted(info_pages)))
+      and all(f"packaging/windows/{n}" in publish for n in ("javis-setup.iss", "bootstrap.ps1", "open-thinkos.pyw", *sorted(info_pages)))
       and '"${inputs[@]}" packaging/assets' in publish,
       (iss_sources, info_pages))
 in_git = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True).returncode == 0

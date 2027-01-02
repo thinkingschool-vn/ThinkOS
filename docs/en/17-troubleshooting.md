@@ -69,6 +69,9 @@ In older versions the Desktop icon runs the file `open-javis.vbs`. Windows Defen
 3. If that update says that **local changes could not be restored** and you never changed the code of ThinkOS, it only means the removed file. The new version is installed. If you did change code, your changes are still in `git stash`.
 4. If the update stops because **the git tree is not clean**, Defender has just removed the file once more. Update again.
 
+5. Running `ThinkOS-Setup.exe` again works too: the new icon opens an older and a newer ThinkOS. Setup keeps the ThinkOS you have, so you still need to press **Update** inside ThinkOS.
+6. If you go back to an older version, an icon made by the new Setup still works. An older icon uses the old `open-javis.vbs` again, which may be removed once more: open `ThinkOS.bat` instead.
+
 There is no need to turn Defender off or to add an exclusion.
 
 ## Hostinger cannot pull the image
