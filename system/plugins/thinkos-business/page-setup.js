@@ -84,7 +84,7 @@
 
   function needsPassword() {
     return el("div", { class: "st-first" }, el("h2", {}, w("password_title")), el("p", {}, w("password_text")),
-      el("div", { class: "st-actions" }, el("a", { class: "uk-btn uk-btn-pri", href: "/#p=settings", target: "_top" }, w("password_go")),
+      el("div", { class: "st-actions" }, el("a", { class: "uk-btn uk-btn-pri", href: "/#p=account", target: "_top" }, w("password_go")),
         P.button(w("password_done"), "", function () { P.reload(); })));
   }
 

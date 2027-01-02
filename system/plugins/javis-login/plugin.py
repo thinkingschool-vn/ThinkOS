@@ -45,7 +45,7 @@ def _list() -> str:
         return err
     rows = [v.view(r) for r in v.store.list()]
     if not rows:
-        return ("The Cookies page is empty. The user adds a sign-in there (sidebar, Connections group): sign in on "
+        return ("The Cookies page is empty. The user adds a sign-in there (Settings > Advanced > Cookies): sign in on "
                 "their own browser, export the cookies with Cookie-Editor, then paste them or upload the file.")
     return "\n".join(_line(x) for x in rows)
 

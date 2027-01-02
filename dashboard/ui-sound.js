@@ -77,7 +77,7 @@
     var b = document.getElementById("soundToggle");
     if (!b) return;
     var o = on(), key = o ? "top.sound_on" : "top.sound_off", txt = window.t ? window.t(key) : key;
-    if (txt === key) txt = o ? "Sound effects are on - click to turn them off" : "Sound effects are off - click to turn them on";
+    if (!txt || txt === key) txt = o ? "Sound effects are on - click to turn them off" : "Sound effects are off - click to turn them on";
     b.setAttribute("aria-pressed", o ? "true" : "false");
     b.title = txt;
     b.setAttribute("aria-label", txt);

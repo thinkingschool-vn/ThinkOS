@@ -240,6 +240,17 @@ codes = {x["ma"] for x in p.get("ui_langs") or []}
 check("GET /me/prefs serves the languages on offer", {"vi", "en"} <= codes, codes)
 check("ui_lang saves for a language on offer", lan.post("/me/prefs", json={"ui_lang": "en"}).json()["prefs"]["ui_lang"] == "en")
 check("and is the account's own", user_prefs.get("lan").get("ui_lang") == "en" and "ui_lang" not in user_prefs.get("minh"))
+
+
+def page_hint(who):
+    import re
+    return json.loads(re.search(r'<script id="javis-fresh" type="application/json">(.*?)</script>', who.get("/").text, re.S).group(1))
+
+
+check("the page starts in it", page_hint(lan).get("me_lang") == "en", page_hint(lan).get("me_lang"))
+user_prefs.update("minh", {"ui_lang": "vi"})
+check("another account's page keeps its own, the owner's has none",
+      page_hint(client("minh")).get("me_lang") == "vi" and "me_lang" not in page_hint(owner))
 check("a malformed code is refused", lan.post("/me/prefs", json={"ui_lang": "<b>"}).status_code == 400)
 check("a code the app does not offer is refused", lan.post("/me/prefs", json={"ui_lang": "xx"}).status_code == 400)
 check("null clears it", "ui_lang" not in lan.post("/me/prefs", json={"ui_lang": None}).json()["prefs"])

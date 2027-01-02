@@ -235,6 +235,12 @@ function strip({ member = false, page = "chat", card = null } = {}) {
   page = await load(false, [DOWN], page.store);
   check("reconnect and reload: the covered notice does not float", page.toasts.length === 0, page.toasts);
   check("... and is still unread in the inbox", page.inbox.length === 1 && !page.inbox[0].read);
+  // The first load of the inbox failed: it comes later, as news, with the strip already gone.
+  page = await load(false, [], page.store);
+  await page.arrive([DOWN]);
+  check("... nor when the inbox comes only later", page.toasts.length === 0, page.toasts);
+  await page.arrive([{ id: "n", source: "connections", level: "important", title: "Gmail lỗi", ts: 8 }]);
+  check("... while other news still does", page.toasts.length === 1 && /Gmail/.test(page.toasts[0]), page.toasts);
   const OLDER = { id: "o", source: "connections", level: "important", title: "Gmail lỗi", ts: 4 };
   page = await load(true, [OLDER, DOWN]);
   page = await load(false, [OLDER, DOWN], page.store);

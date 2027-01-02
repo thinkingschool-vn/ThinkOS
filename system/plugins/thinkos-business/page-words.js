@@ -117,7 +117,7 @@
     not_ready: "Chủ máy chưa chọn bộ não công ty, nên bạn chưa mời được ai.",
     limit_now: "Hiện đang là {limit}.", limit_all: "Hạn mức chung", limit_all_hint: "Dùng cho ai chưa có hạn mức riêng hay hạn mức của team.",
     password_title: "Đặt mật khẩu cho bạn trước", password_text: "Mời người khác vào thì máy phải có mật khẩu của chủ, để không ai khác vào được phần của bạn.",
-    password_go: "Mở Cài đặt", password_done: "Đã đặt, kiểm tra lại",
+    password_go: "Mở Tài khoản", password_done: "Đã đặt, kiểm tra lại",
 
     // letting somebody go
     leave_title: "Cho {name} nghỉ", leave_text: "Người này bị khóa ngay, việc của họ chuyển về bạn, rồi tài khoản bị xóa. Xóa rồi không lấy lại được.",
@@ -238,7 +238,7 @@
     not_ready: "The owner has not chosen a company brain, so you cannot invite anybody yet.",
     limit_now: "It is {limit} now.", limit_all: "Common limit", limit_all_hint: "For everybody without a limit of their own or of a team.",
     password_title: "Set your own password first", password_text: "Before others can come in, the owner needs a password, so that nobody else gets into your part.",
-    password_go: "Open Settings", password_done: "Done, check again",
+    password_go: "Open Account", password_done: "Done, check again",
 
     leave_title: "Let {name} go", leave_text: "They are locked out at once, their work moves to you, then the account is deleted. It cannot be brought back.",
     leave_again: "Last time it was not finished. This is what is left.", leave_moves: "Moves to you", leave_nothing: "There is no work to move.",

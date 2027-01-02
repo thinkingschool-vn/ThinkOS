@@ -94,7 +94,7 @@
     var key = auto ? (light ? "top.theme_auto_light" : "top.theme_auto_dark")
                    : (light ? "top.theme_light" : "top.theme_dark");
     var txt = window.t ? window.t(key) : key;
-    if (txt === key) {
+    if (!txt || txt === key) {
       txt = auto
         ? (light ? "Auto by time, light now - click to pick dark by hand"
                  : "Auto by time, dark now - click to pick light by hand")

@@ -143,7 +143,7 @@ def test_graph_counts_sit_inside_the_graph_not_the_top_bar():
     assert html.count('id="graphStats"') == 1
     top_bar = html.split('<header class="phone-top" id="phoneTop">', 1)[1].split("</header>", 1)[0]   # 2027-01-02: phones only
     assert 'id="graphStats"' not in top_bar
-    center = html.split('<div class="hud-center">', 1)[1].split('<div class="note-editor"', 1)[0]
+    center = html.split('<div class="hud-center" id="hudCenter">', 1)[1].split('<div class="note-editor"', 1)[0]
     assert '<span class="graph-stats" id="graphStats">' in center
     css = _read("style.css")
     rule = css.split("\n.graph-stats {", 1)[1].split("}", 1)[0]

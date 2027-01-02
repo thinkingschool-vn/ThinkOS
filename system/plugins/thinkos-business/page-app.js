@@ -1,6 +1,7 @@
 /* page-app.js - the Staff page itself: what it knows (P.S), loading it, which tab and whom it shows, and drawing that.
 
-   The open tab and person are in the address after "#", so a phone's Back button leaves a person for the list. */
+   The open tab and person are in the address after "#". On a phone Back leaves a person for the list: through the dashboard
+   when the page is in it (P.backCloses, S.out), else with an entry of its own (S.stepped). */
 (function (root) {
   "use strict";
 
@@ -9,7 +10,7 @@
   var LOOK_AGAIN_MS = 30000;
   var phone = root.matchMedia("(max-width: 860px)");
   // state: api/state; options: api/options, the owner's only; failed: why there is no state; notices: what has to be read.
-  var S = P.S = { state: null, options: null, owner: false, failed: null, notices: [], route: P.routeOf(root.location.hash), stepped: false };
+  var S = P.S = { state: null, options: null, owner: false, failed: null, notices: [], route: P.routeOf(root.location.hash), stepped: false, out: null };
 
   P.ctx = function () { return Object.assign({ lang: P.lang() }, S.options, S.state); };
 
@@ -92,7 +93,9 @@
     S.kept = null;              // a form of the page is left for good with its tab
     S.route = route;
     S.notices = S.notices.filter(function (n) { return n.kind !== "error"; });
-    if (into) { S.stepped = true; root.history.pushState(null, "", P.hashOf(route)); }
+    if (into) S.out = P.backCloses(toList);
+    else if (!route.id && S.out) { S.out(); S.out = null; }
+    if (into && !S.out) { S.stepped = true; root.history.pushState(null, "", P.hashOf(route)); }
     else root.history.replaceState(null, "", P.hashOf(route));
     draw();
     if (route.id && phone.matches) toDetail();
@@ -103,16 +106,22 @@
     if (title) title.focus({ preventScroll: true });
   }
   function back() {
-    if (S.stepped) { root.history.back(); return; }
-    P.go({ tab: S.route.tab, id: "" });
+    if (S.stepped) root.history.back();
+    else toList();
+  }
+  function toList() {
+    var left = S.route;
+    P.go({ tab: left.tab, id: "" });
+    focusRow(left);
   }
   function moved() {
     var left = S.route;
     S.stepped = false;
     S.route = P.routeOf(root.location.hash);
     draw();
-    if (left.id && !S.route.id) focusOn((left.tab === "teams" ? "team-" : "person-") + left.id);
+    if (left.id && !S.route.id) focusRow(left);
   }
+  function focusRow(left) { focusOn((left.tab === "teams" ? "team-" : "person-") + left.id); }
 
   // ---- drawing ----
 

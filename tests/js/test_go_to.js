@@ -333,8 +333,8 @@ function load({ member = null, plugins = [], platform = "Win32", lazyFails = fal
 
   // ---- a layer that holds the screen: Ctrl K does nothing ----
   // What the browser finds at a point, and the boxes around it.
-  const node = (position, rect, parentElement) => ({ position, parentElement: parentElement || null,
-    getBoundingClientRect: () => rect });
+  const node = (position, rect, parentElement, modal) => ({ position, parentElement: parentElement || null,
+    getBoundingClientRect: () => rect, getAttribute: (k) => (k === "aria-modal" && modal !== undefined ? String(modal) : null) });
   const full = { left: 0, top: 0, right: 1000, bottom: 800 };
   const pressAt = (hit) => {
     const q = load();
@@ -354,6 +354,10 @@ function load({ member = null, plugins = [], platform = "Win32", lazyFails = fal
   check("one that is 2px short does not", !!pressAt(() => node("fixed", { left: 0, top: 0, right: 998, bottom: 800 })).overlay());
   check("a page that fills the screen but is not fixed holds nothing", !!pressAt(() => node("static", full)).overlay());
   check("nor does a side column or a small floating box", !!pressAt(() => node("fixed", { left: 0, top: 0, right: 240, bottom: 800 })).overlay());
+  // The panel of the Self-improvement page: its dim is a shadow, which no point of the screen belongs to.
+  const middle = (modal) => pressAt((x, y) => (x > 100 && x < 900 && y > 24 && y < 776 ? node("static", {}, node("fixed", { left: 100, top: 24, right: 900, bottom: 776 }, null, modal)) : null));
+  check("a modal panel in the middle that does not reach the edges holds it too", !middle(true).overlay());
+  check("one that says it is not modal does not", !!middle(false).overlay());
   p = load();
   p.doc.querySelector = (sel) => (sel === "dialog[open]" ? {} : null);
   p.press("k", { ctrlKey: true });

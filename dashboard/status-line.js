@@ -119,11 +119,10 @@
   try { covered = [].concat(JSON.parse(localStorage.getItem(COVERED_KEY)) || []); } catch (e) {}
   function isCovered(x) { return covered.indexOf(String(x.id)) >= 0; }
   function underStrip(x) {
+    if (isCovered(x)) return true;   // also when the strip has gone since
     if (!isAiNotice(x) || !window.JavisAiHealth || !window.JavisAiHealth.down()) return false;
-    if (!isCovered(x)) {
-      covered = covered.concat(String(x.id)).slice(-20);
-      try { localStorage.setItem(COVERED_KEY, JSON.stringify(covered)); } catch (e) {}
-    }
+    covered = covered.concat(String(x.id)).slice(-20);
+    try { localStorage.setItem(COVERED_KEY, JSON.stringify(covered)); } catch (e) {}
     return true;
   }
 
@@ -161,7 +160,8 @@
   }
   function pump() {
     if (!queue.length || away()) return;   // away: presence() comes back here
-    if (window.JavisUiKit.toastOpen() || overlaid()) { pumpIn(BUSY_MS); return; }
+    // A toast is written once: it waits for the words of its button too.
+    if ((window.JavisI18n && !window.JavisI18n.ready()) || window.JavisUiKit.toastOpen() || overlaid()) { pumpIn(BUSY_MS); return; }
     // Judged again at show time: the tab may have been hidden when they came (rule 2 could not apply), the owner may have
     // read them since, an appointment may have started.
     var vs = viewingSid(), have = inboxItems();
