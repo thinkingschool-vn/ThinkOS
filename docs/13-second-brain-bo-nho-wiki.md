@@ -39,7 +39,7 @@ Biến `BRAIN_PATH` chỉ còn là biến cũ từ thời Javis có một brain 
 
 ## Mở ở đâu trong Javis
 
-Second Brain không nằm gọn trong một trang riêng mà rải ở vài chỗ trên dashboard (cổng mặc định `7787`).:
+Second Brain không nằm gọn trong một trang riêng mà rải ở vài chỗ trên dashboard (cổng mặc định `7787`):
 
 1. **Đầu menu bên trái**: ô chọn brain. Bấm vào là chọn, tạo, đổi tên hoặc xoá brain.
 2. **Khung chat** (trang **Trò chuyện**, hoặc **Tri thức > Nơ-ron**): nơi thả file để INGEST và ra lệnh "nhớ điều này".

@@ -2,7 +2,7 @@
 
 *[Tiếng Việt](../08-viec-dinh-ky.md) · **English***
 
-The **Recurring jobs** page is where you hand Javis work that runs while you are not at the computer: jobs that repeat on a cycle (called **loops**) and reminders at a set time. Each loop wakes on its cycle, does exactly the one task you described, verifies itself, writes a log entry and messages the result to you on Telegram.
+The **Recurring** list in **Work** is where you hand Javis work that runs while you are not at the computer: jobs that repeat on a cycle (called **loops**) and reminders at a set time. Each loop wakes on its cycle, does exactly the one task you described, verifies itself, writes a log entry and messages the result to you on Telegram.
 
 This page aggregates jobs from **every brain**, not just the one selected at the top of the menu.
 
@@ -193,7 +193,7 @@ This used to be the biggest source of confusion: Javis would build a "report ema
 
 If you still want to create it (planning to connect Telegram later), click **Create anyway** next to the warning. The job runs on time and its result is stored in Javis, it simply goes nowhere.
 
-When the Recurring jobs page detects that no reporting channel exists, it shows a warning strip at the top, because jobs created earlier are still running and still not reaching you.
+When the **Recurring** list detects that no reporting channel exists, it shows a warning strip at the top, because jobs created earlier are still running and still not reaching you.
 
 Scheduling in words through chat follows the same rule: Javis must check first whether the data sources are connected and whether there is a place to report to, and if something is missing it says so and asks, rather than creating something for the sake of it.
 
@@ -270,7 +270,7 @@ Javis uses the `javis_schedule` tool (a bundled plugin) to pick the right store:
 
 Two hard safety rails on this path, which no parameter can change:
 
-- A loop created through chat is **always** `enabled: false`, and defaults to `mode: full` (say "read only" or "drafts only" for a lighter one). You must open the Recurring jobs page and click **Enable** for it to run for real.
+- A loop created through chat is **always** `enabled: false`, and defaults to `mode: full` (say "read only" or "drafts only" for a lighter one). You must open **Work**, the **Recurring** list, and click **Enable** for it to run for real.
 - If the cycle is unclear (you said "every morning" without a time), the tool reports an error and asks back, never guessing.
 
 ## Webhooks: outside systems start work in Javis

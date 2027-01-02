@@ -156,7 +156,7 @@ Cách so của "Tuần này" và "Tháng này" là cố ý: kỳ đang chạy d�
 
 Trước 0.107.0 mỗi lần hội thoại dài được nén sang mạch mới thì mạch cũ bị tính thành Nền, nên Nền phình to giả (đo 07-13/10/2026: 514,6 triệu trong 722,9 triệu token "nền" thật ra là chat). Bản 0.107.0 nhớ mọi mạch của một hội thoại và quét lại chỉ số một lần để chia lại cho đúng.
 
-Cột **Nền (loop/lịch)** phình to là dấu hiệu rõ nhất rằng bạn đang có loop chạy quá dày. Xem lại chúng ở trang **Việc định kỳ** ([Việc định kỳ & Nhắc hẹn](08-viec-dinh-ky.md)) hoặc trang **Việc** ([Việc / Kanban](21-viec-kanban.md)).
+Cột **Nền (loop/lịch)** phình to là dấu hiệu rõ nhất rằng bạn đang có loop chạy quá dày. Xem lại chúng ở **Công việc**, danh sách **Lặp lại** ([Việc định kỳ & Nhắc hẹn](08-viec-dinh-ky.md)) hoặc trang **Công việc** ([Việc / Kanban](21-viec-kanban.md)).
 
 Một hạn chế cần biết: **cách chia này chỉ chính xác với Claude Code.** Với ChatGPT/Codex, Javis chưa tách được nền khỏi chat nên mọi lượt đều rơi vào "Javis (tự chạy)" + "Chat". Nhánh API cũng vậy.
 
@@ -206,7 +206,7 @@ Từ bản này, hub xử lý kết quả trước khi model đọc, giống nha
 
 Ba tính năng đi kèm:
 
-- **Trinh sát (`javis_scout`).** Việc đọc nhiều nguồn có thể được model chính giao cho **model việc nền** bạn đã chọn ở trang Models. Trinh sát chỉ được đọc, và chỉ kết luận quay về khung chat. Không chạy được thì model chính tự làm như trước.
+- **Trinh sát (`javis_scout`).** Việc đọc nhiều nguồn có thể được model chính giao cho **model việc nền** bạn đã chọn ở **Cài đặt > AI**. Trinh sát chỉ được đọc, và chỉ kết luận quay về khung chat. Không chạy được thì model chính tự làm như trước.
 - **Chạy code đọc dữ liệu (`javis_code`).** Model viết một đoạn Python ngắn, gọi nhiều tool đọc nối tiếp nhau (lật trang, tra chi tiết từng đơn, ghép hai nguồn), tự tính rồi chỉ in ra kết quả. Dữ liệu thô không đi qua khung chat. Đoạn code chạy trong tiến trình riêng, không có khoá, không đọc file, không ra mạng, và chỉ gọi được tool đọc rõ ràng.
 - **Công thức cho việc định kỳ.** Sau hai lần chạy giống nhau ở hai ngày khác nhau, Javis tự lấy sẵn dữ liệu trước khi model bắt đầu. Javis chỉ làm vậy khi mọi cách hiểu về ngày tháng đều cho cùng một kết quả trong hôm đó, còn không thì chạy như cũ. Chỉ các lệnh đọc rõ ràng mới được lặp lại, và việc nào dùng kỳ không ở dạng `YYYY-MM-DD` (tháng `2026-11`, số tuần, `01/11/2026`) thì không bao giờ được ghi thành công thức. Nếu model vẫn phải tự gọi lại nguồn sau khi đã có dữ liệu lấy sẵn, công thức bị loại sau hai lần. Mỗi công thức là một file trong `<brain>/Javis/recipes/`, xoá file là quên.
 

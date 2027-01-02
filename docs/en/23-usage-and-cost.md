@@ -154,7 +154,7 @@ This is where you learn **what is eating your quota**, and it is exactly what th
 | **Subagent** | Turns from a child agent the engine spawned for a side job |
 | **Manual** | Turns from sessions you typed yourself outside Javis |
 
-A swelling **Background (loop/schedule)** bar is the clearest sign you have loops running too often. Review them on the **Recurring jobs** page ([Recurring jobs and reminders](08-recurring-jobs.md)) or the **Work** page ([Work / Kanban](21-kanban-work.md)).
+A swelling **Background (loop/schedule)** bar is the clearest sign you have loops running too often. Review them in **Work**, the **Recurring** list ([Recurring jobs and reminders](08-recurring-jobs.md)) or the **Work** page ([Work / Kanban](21-kanban-work.md)).
 
 One limitation to know: **this split is only accurate for Claude Code.** For ChatGPT/Codex, Javis cannot yet separate background from chat, so every turn falls into "Javis (running itself)" + "Chat". The API branch is the same.
 
@@ -204,7 +204,7 @@ From this version the hub shapes a result before the model reads it, the same wa
 
 Three features come with it:
 
-- **Scout (`javis_scout`).** The main model can hand a read across several sources to the **background model** you chose on the Models page. A scout can only read, and only its findings return to the chat. If it cannot run, the main model does the reading itself as before.
+- **Scout (`javis_scout`).** The main model can hand a read across several sources to the **background model** you chose in **Settings > AI**. A scout can only read, and only its findings return to the chat. If it cannot run, the main model does the reading itself as before.
 - **Read-only scripts (`javis_code`).** The model writes a short Python script that chains several read calls (paging, looking up each order, joining two sources), computes, and prints only the result. The raw data never passes through the chat. The script runs in its own process with no keys, no files and no network, and can call only plainly read-only tools.
 - **Recipes for recurring jobs.** After the same run on two different days, Javis fetches the data itself before the model starts. It does so only when every reading of the dates gives the same result that day; otherwise the job runs as before. Only calls that are plainly reads are repeated, and a job whose period is not written as `YYYY-MM-DD` (a month `2026-11`, a week number, `01/11/2026`) is never turned into a recipe. If the model still has to call a source again after the data was fetched for it, the recipe is dropped after two such runs. Each recipe is a file in `<brain>/Javis/recipes/`; delete the file to forget it.
 

@@ -6,7 +6,7 @@
 
 ## Tính năng này là gì
 
-- **Agent** là một "nhân viên AI" có vai trò cố định. Mỗi agent gồm: một cái tên, một mô tả vai trò, một hướng dẫn làm việc chi tiết (system prompt), danh sách kỹ năng (skill) được phép dùng, một **model chạy**, và một **bộ nhớ riêng** tích luỹ theo thời gian. Model chọn được từ **mọi nhà cung cấp bạn đã kết nối** ở trang Models: Claude (Claude Code), ChatGPT (Codex), Grok Build CLI, Antigravity CLI, OpenRouter, Anthropic API, OpenAI, Google Gemini, Groq. Danh sách trong ô chọn lấy thẳng từ các nhà đã kết nối, nên kết nối thêm là có thêm lựa chọn. Nhà nào cũng đọc/ghi được file trong vault và dùng được MCP; riêng Claude Code và Codex có thêm lệnh máy cùng khả năng tự mở web. Nhà đã chọn trục trặc lúc chạy thì Javis tự lùi sang bộ não khác thay vì để agent chết lặng. (Ollama chưa chạy được agent nên không xuất hiện ở đây.) Model của agent được áp THẬT khi workflow chạy.
+- **Agent** là một "nhân viên AI" có vai trò cố định. Mỗi agent gồm: một cái tên, một mô tả vai trò, một hướng dẫn làm việc chi tiết (system prompt), danh sách kỹ năng (skill) được phép dùng, một **model chạy**, và một **bộ nhớ riêng** tích luỹ theo thời gian. Model chọn được từ **mọi nhà cung cấp bạn đã kết nối** ở **Cài đặt > AI**: Claude (Claude Code), ChatGPT (Codex), Grok Build CLI, Antigravity CLI, OpenRouter, Anthropic API, OpenAI, Google Gemini, Groq. Danh sách trong ô chọn lấy thẳng từ các nhà đã kết nối, nên kết nối thêm là có thêm lựa chọn. Nhà nào cũng đọc/ghi được file trong vault và dùng được MCP; riêng Claude Code và Codex có thêm lệnh máy cùng khả năng tự mở web. Nhà đã chọn trục trặc lúc chạy thì Javis tự lùi sang bộ não khác thay vì để agent chết lặng. (Ollama chưa chạy được agent nên không xuất hiện ở đây.) Model của agent được áp THẬT khi workflow chạy.
   - Lưu ý an toàn: khi workflow chạy **nền tự động** (dispatcher Kanban, chế độ giới hạn công cụ file), agent dùng Claude Code để giữ giới hạn công cụ an toàn, kể cả khi bạn chọn nhà khác. Model bạn chọn áp khi bạn gửi tin ở trang **Cộng sự**.
   - Riêng agent chọn **ChatGPT** thì bước nền giới hạn đó chạy đúng bằng ChatGPT (Codex): chỉ được gọi đúng danh sách công cụ của bước qua Javis Hub, giữ mức quyền của việc, còn lệnh máy, web, tác tử con và ứng dụng ngoài Hub đều tắt; ghi file đi qua Hub. Máy chưa có Codex hoặc không dựng được môi trường giới hạn thì bước đó chạy bằng Claude Code như trước.
   - Agent chọn **Ollama** (trên máy hoặc Ollama Cloud) cũng vậy: bước nền giới hạn chạy đúng bằng Ollama, chỉ thấy đúng các công cụ bước đó được cấp, không có lệnh máy. Ollama chưa cài hoặc không kết nối được thì bước đó báo lỗi rõ, không âm thầm chuyển sang Claude Code.
@@ -77,7 +77,7 @@ Bảo Javis hay một trợ lý "cải tiến chính em", "sửa lại skill vi�
 - **Sửa trong brain có sao lưu.** Vai trò, hướng dẫn, skill, model của chính trợ lý (`agents/<slug>.md`), trợ lý khác, skill, workflow, vòng lặp, bộ nhớ và `CLAUDE.md` của brain. Mỗi lần sửa có một mã, kèm vài dòng cho thấy đổi gì.
 - **Hoàn tác bằng lời.** Nói "hoàn tác #12" là file về đúng bản trước; file vừa tạo thì bị xoá. Lần hoàn tác cũng có mã nên hoàn tác ngược lại được.
 - **Sửa cả mã nguồn Javis.** Cần thẻ GitHub đã kết nối với token có quyền vào repo `blogminhquy/javis-os`. Trợ lý tự gắn repo vào khung chat, sửa trên nhánh riêng; hết lượt Javis tự kiểm ở máy, mở PR, theo dõi CI và merge khi xanh (mục [GitHub ngay trong khung chat](34-github-trong-chat.md)). Workflow Release ra số phiên bản mới.
-- **Lên bản mới do bạn bấm.** Javis không tự cập nhật. Khi bản mới đã phát hành, Javis chỉ báo số phiên bản và nhắc bạn vào **Cài đặt → Cập nhật** để tự bấm nút Cập nhật; bản mới không lên thì máy tự lùi về bản cũ như mọi lần.
+- **Lên bản mới do bạn bấm.** Javis không tự cập nhật. Khi bản mới đã phát hành, Javis chỉ báo số phiên bản và nhắc bạn vào **Cài đặt > Chung**, tab **Cập nhật** để tự bấm nút Cập nhật; bản mới không lên thì máy tự lùi về bản cũ như mọi lần.
 
 Chỉ **bạn ra lệnh** mới sửa được: chat của bạn, hay việc Kanban và nhắc hẹn bạn đã giao. Lượt tự thức của Auto và bot nói với khách không tự sửa, chỉ đề xuất. Plugin vẫn đi đường riêng (`javis_plugin`, luôn tắt cho tới khi bạn bật).
 
@@ -144,7 +144,7 @@ Ghi chú về ô Skills: danh sách skill lấy từ thư mục skill của vaul
 
 Dưới ô Model có dòng ghi chú: "Agent chạy qua CLI của nhà cung cấp: chọn Claude → Claude Code; chọn ChatGPT → Codex (cần đã đăng nhập ChatGPT ở máy/VPS). Cả hai đều đọc/ghi file vault + dùng MCP."
 
-**"Mặc định (theo CLI)" thật ra làm gì:** để trống thì Javis lấy **model phụ** bạn đặt ở trang **Models** trước (chỉ khi model phụ là một model Claude); không có model phụ Claude nào thì mới rơi về model mặc định của CLI. Nếu bạn muốn một agent luôn chạy đúng một model bất kể cấu hình chung, hãy chọn thẳng model cho nó thay vì để trống.
+**"Mặc định (theo CLI)" thật ra làm gì:** để trống thì Javis lấy **model phụ** bạn đặt ở **Cài đặt > AI** trước (chỉ khi model phụ là một model Claude); không có model phụ Claude nào thì mới rơi về model mặc định của CLI. Nếu bạn muốn một agent luôn chạy đúng một model bất kể cấu hình chung, hãy chọn thẳng model cho nó thay vì để trống.
 
 ### Tài liệu và link của một trợ lý
 

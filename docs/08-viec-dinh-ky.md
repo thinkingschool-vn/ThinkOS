@@ -2,7 +2,7 @@
 
 ***Tiếng Việt** · [English](en/08-recurring-jobs.md)*
 
-Trang **Việc định kỳ** là nơi bạn giao cho Javis những việc tự chạy khi bạn không ngồi trước máy: việc lặp theo chu kỳ (gọi là **loop**) và nhắc hẹn theo mốc giờ. Mỗi việc lặp tự thức dậy đúng chu kỳ, làm đúng một nhiệm vụ bạn mô tả, tự kiểm chứng rồi ghi nhật ký và nhắn kết quả về Telegram cho bạn.
+Danh sách **Lặp lại** trong **Công việc** là nơi bạn giao cho Javis những việc tự chạy khi bạn không ngồi trước máy: việc lặp theo chu kỳ (gọi là **loop**) và nhắc hẹn theo mốc giờ. Mỗi việc lặp tự thức dậy đúng chu kỳ, làm đúng một nhiệm vụ bạn mô tả, tự kiểm chứng rồi ghi nhật ký và nhắn kết quả về Telegram cho bạn.
 
 Trang này gộp việc của **mọi brain**, không chỉ brain đang chọn ở đầu menu.
 
@@ -193,7 +193,7 @@ Nhắc hẹn và việc "tự làm rồi báo" chỉ có giá trị khi tới gi
 
 Nếu bạn vẫn muốn tạo (ví dụ định đấu Telegram sau), bấm **Vẫn tạo** ngay cạnh lời cảnh báo. Việc sẽ chạy đúng giờ, kết quả lưu trong Javis, chỉ là chưa gửi đi đâu.
 
-Khi trang Việc định kỳ phát hiện chưa có kênh báo, nó hiện một dải cảnh báo ở đầu trang, vì các việc đã tạo từ trước vẫn đang chạy mà không tới tay bạn.
+Khi danh sách **Lặp lại** phát hiện chưa có kênh báo, nó hiện một dải cảnh báo ở trên cùng, vì các việc đã tạo từ trước vẫn đang chạy mà không tới tay bạn.
 
 Đặt lịch bằng lời qua chat cũng theo luật này: Javis phải soát trước xem nguồn dữ liệu đã đấu chưa và có chỗ báo kết quả chưa, thiếu thì nói thẳng rồi hỏi bạn, không tạo cho xong.
 
@@ -270,7 +270,7 @@ Javis dùng công cụ `javis_schedule` (một plugin đi kèm app) để tự c
 
 Hai rào an toàn cứng của đường này, không tham số nào đổi được:
 
-- Việc lặp tạo qua chat **luôn** ở `enabled: false`, và mặc định `mode: full` (nói "chỉ đọc" hoặc "chỉ ghi nháp" nếu muốn nhẹ hơn). Bạn phải vào trang Việc định kỳ bấm **Bật** thì nó mới chạy thật.
+- Việc lặp tạo qua chat **luôn** ở `enabled: false`, và mặc định `mode: full` (nói "chỉ đọc" hoặc "chỉ ghi nháp" nếu muốn nhẹ hơn). Bạn phải vào **Công việc**, danh sách **Lặp lại**, bấm **Bật** thì nó mới chạy thật.
 - Không rõ chu kỳ (ví dụ bạn chỉ nói "mỗi sáng" mà không kèm giờ) thì công cụ báo lỗi và hỏi lại, tuyệt đối không tự đoán.
 
 ## Webhook: hệ thống bên ngoài gọi Javis làm việc

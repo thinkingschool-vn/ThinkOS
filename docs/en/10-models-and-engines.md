@@ -2,7 +2,7 @@
 
 *[Tiếng Việt](../10-models-va-engine.md) · **English***
 
-The **Models** page is where you pick Javis's "brain": signing into AI providers, ordering them by use (the top card is the main model, the cards below are fallbacks), choosing a model and a thinking level for each provider, and choosing a cheap model for background work. This page decides how smart Javis is and whose quota it spends.
+**Settings > AI** is where you pick Javis's "brain": signing into AI providers, ordering them by use (the top card is the main model, the cards below are fallbacks), choosing a model and a thinking level for each provider, and choosing a cheap model for background work. This page decides how smart Javis is and whose quota it spends.
 
 If you are just starting, read [Getting started & first-run setup](01-getting-started.md) first. To attach external tools to Javis, see [Connections & business data](09-connections-and-business-data.md).
 
@@ -50,10 +50,10 @@ In short: **capability lives in Javis, not in the model.** The three CLI engines
 ## Where to find it in Javis
 
 1. Open the Javis dashboard (port `7787` by default).
-2. In the menu, open **Settings** and choose the **AI** tab. This guide calls it the Models page.
+2. In the menu, open **Settings** and choose the **AI** tab.
 3. The **Cloud Model** tab shows 2 blocks in order: **◆ Usage order** ("signed-in providers, the top card is MAIN") and **◆ Background model** ("loops · Kanban tasks · reminders · self-learning"). At the bottom is a **＋ Connect another provider (N)** button, which reveals the providers not yet connected. Since 0.406.0, when no provider is signed in yet (a first visit), this button moves to the **top** with the provider list already open. Each block has an (i) button next to its name for a short explanation.
 
-> **The Models page was slimmed down in 0.351.0.** Before that it had 4 blocks (**◆ Main Model**, **◆ Providers**, **◆ Background model**, **◆ Reasoning**) plus a Telegram model box. Main Model and Providers are now merged into **Usage order**, the global Reasoning level is replaced by an **Effort** chip on each card, and Telegram follows MAIN (see [Telegram](11-telegram.md) to pin a model for a single conversation with `/model`).
+> **This page was slimmed down in 0.351.0.** Before that it had 4 blocks (**◆ Main Model**, **◆ Providers**, **◆ Background model**, **◆ Reasoning**) plus a Telegram model box. Main Model and Providers are now merged into **Usage order**, the global Reasoning level is replaced by an **Effort** chip on each card, and Telegram follows MAIN (see [Telegram](11-telegram.md) to pin a model for a single conversation with `/model`).
 
 ## The ten available providers
 
@@ -63,7 +63,7 @@ The table below lists the available providers. **Connected** providers sit in th
 |---|---|---|
 | **Claude Code** | Click **Connect Claude** to get a long-lived token for your Claude plan (lasts a year), no key needed | Full MCP/skills/shell. Usually the default MAIN card |
 | **OpenAI OAuth (ChatGPT)** | Device code (ChatGPT plan sign-in) | Runs through Codex, wires the Connections store through the hub and uses skills through the router |
-| **xAI Grok Build CLI** | Sign in **on the Models page itself** (device code), no key needed | Uses your existing **SuperGrok / X Premium+** plan. Runs through the `grok` binary. Full MCP/skills/shell, and can resume a conversation thread. It is the **only CLI card that can sign in while Javis runs on a VPS**, see [B1a](#b1a-connecting-grok-build-cli-using-a-supergrok--x-premium-plan) |
+| **xAI Grok Build CLI** | Sign in **right in Settings > AI** (device code), no key needed | Uses your existing **SuperGrok / X Premium+** plan. Runs through the `grok` binary. Full MCP/skills/shell, and can resume a conversation thread. It is the **only CLI card that can sign in while Javis runs on a VPS**, see [B1a](#b1a-connecting-grok-build-cli-using-a-supergrok--x-premium-plan) |
 | **Google Antigravity CLI** | Type `agy` **once in a terminal**, no key needed | Google's designated replacement for Gemini CLI. Runs through the `agy` binary. Full MCP/skills/shell, and can pick **exactly the Antigravity IDE model lineup** (non-Google models included) |
 | **OpenRouter** | Paste an API key | Many models in one place, MCP + file tools + skills through the hub |
 | **Anthropic (API)** | Paste an API key | MCP + file tools + skills through the hub (since 0.9) |
@@ -92,7 +92,7 @@ One sign-in cannot give both: Anthropic gives a long-lived token chat access onl
 
 **An old Claude Code is updated at sign-in** (since 30/11/2026). Signing in on the card needs Claude Code **2.1.126** or newer (the first version whose sign-in takes a pasted code). On an older one the card shows an amber "Claude Code ... is too old" line, and **Connect Claude** runs `claude update` first (1 to 2 minutes) and then gives the link, even with the **Update Claude Code automatically every day** switch off. The update runs in the background and the card asks again every few seconds, so nothing times out midway. When it cannot update (Claude Code installed with Homebrew, npm without permission, a machine set to `JAVIS_CLAUDE_AUTO_UPDATE=0`), the claude.ai sign-in stops and the card gives the exact command to run; getting the long-lived token still goes on, since `setup-token` works on older versions.
 
-1. Open **Models** and find the **Claude Code** card (while it is not connected, it sits behind the **＋ Connect another provider** button at the bottom of the page).
+1. Open **Settings > AI** and find the **Claude Code** card (while it is not connected, it sits behind the **＋ Connect another provider** button at the bottom of the page).
 2. If it is not connected, the card reads **○ Not signed in** with an **Account name** box and the buttons **Connect Claude**, **Paste a token** and **↻ Check again**. If the machine running Javis has no `claude` command, the card reads **○ Claude Code not installed**, shows one install box (Docker build: update Javis; manual install: one command to copy) and offers only **↻ Check again**.
 3. Type a name in the **Account name** box (for example "Work Gmail") so it is never mixed up later, then click **Connect Claude**. The card shows "**Step 1 of 2: sign in to claude.ai**" with the link.
 4. Open that link and sign in to your claude.ai account.
@@ -146,13 +146,13 @@ Note: this is an experimental channel (running Codex underneath). For maximum st
 
 ### B1a. Connecting Grok Build CLI (using a SuperGrok / X Premium+ plan)
 
-This is the **xAI** route on the plan you already pay for, rather than buying a separate API key. The big difference from the two Google CLI cards: **you finish the sign-in on the Models page**, even when Javis runs on a browserless VPS.
+This is the **xAI** route on the plan you already pay for, rather than buying a separate API key. The big difference from the two Google CLI cards: **you finish the sign-in right in Settings > AI**, even when Javis runs on a browserless VPS.
 
 1. Install the CLI once on the machine running Javis:
    - Linux/macOS: `curl -fsSL https://x.ai/cli/install.sh | bash`
    - Windows PowerShell: `irm https://x.ai/cli/install.ps1 | iex`
    - Docker edition (from 0.85.1): **skip this step**, Javis installs it by itself at startup. While it does, the card says "Javis is installing"; click **Check again** about a minute later.
-2. Open **Models**, press **＋ Connect another provider** at the bottom of the page, find the **xAI Grok Build CLI** card and click **Sign in**. It shows a link and a code. Open that link on your machine (a phone works too), enter the code and confirm. The card switches to **● Signed in** with nothing else to click.
+2. Open **Settings > AI**, press **＋ Connect another provider** at the bottom of the page, find the **xAI Grok Build CLI** card and click **Sign in**. It shows a link and a code. Open that link on your machine (a phone works too), enter the code and confirm. The card switches to **● Signed in** with nothing else to click.
 3. The newly signed-in card joins the end of the **Usage order**. Drag it to the top (or press the up arrow on the card) so it becomes MAIN, then tap the card and pick a model in its window.
 
 **Which plan you need:** Grok Build comes with **SuperGrok** or **X Premium+**. With only an `XAI_API_KEY` the CLI technically runs, but Grok Build access is tied to the PLAN rather than the key, so a card reporting *"the signed-in account has no Grok Build access"* is a plan issue, not a configuration error. Click **Re-check** to be sure: that button runs a real chat turn rather than just inspecting files.
@@ -181,7 +181,7 @@ This is the route **Google designated** after cutting Gemini CLI off from person
 2. Type `agy` once **in a terminal on the machine running Javis** (the **Code** page inside Javis is the safest spot - it runs as the exact user Javis runs as). A desktop with a screen opens a browser. A server with no screen (VPS, Docker - including Docker on your own Mac) prints a link instead: open it in a browser on your machine, sign into Google, and the browser then jumps to an `http://localhost:...` address that **fails to load, which is the right step** - copy that whole address from the URL bar and paste it back into the terminal, then Enter. The session lives in the operating system keyring, so this is a one-time step.
 
    > Why the manual paste: `agy` collects the code through a loopback port on the machine running it, and your browser sits on another machine. Since 0.55.46 the Javis terminal declares itself a remote session (`SSH_CONNECTION`) so `agy` asks where to paste instead of waiting in silence. If your `agy` is older and never asks, open a second terminal session and run `curl "<the localhost address you copied>"`. Unusual setups (X11 forwarding, a desktop with a screen) can turn this off with `JAVIS_TERMINAL_REMOTE=0`.
-3. Return to **Models**, press **＋ Connect another provider** at the bottom of the page, find the **Google Antigravity CLI** card and click **Re-check** (it runs a real chat turn). The card switches to **● Signed in**.
+3. Return to **Settings > AI**, press **＋ Connect another provider** at the bottom of the page, find the **Google Antigravity CLI** card and click **Re-check** (it runs a real chat turn). The card switches to **● Signed in**.
 4. The newly signed-in card joins the end of the **Usage order**. Drag it to the top (or press the up arrow on the card) so it becomes MAIN, then tap the card and pick a model in its window.
 
 The model list **asks `agy models` directly** rather than using a hand-written table, so you see exactly the models your account is granted, and Google renaming models does not make the picker stale. A new model only appears once `agy` itself is on a build that knows it, so since 0.137.0 Javis runs `agy update` once a day, Docker included (turn it off with the environment variable `JAVIS_AGY_AUTO_UPDATE=0`). If `agy` is up to date and a model is still missing, your Google account has not been granted that model.
@@ -204,7 +204,7 @@ A few things worth knowing up front, to avoid confusion:
 
   The consequence to know: the HOME file is **yours** and shared with the Antigravity IDE, so the IDE will see Javis's tools too; and two brains running `agy` at once means the later one overwrites the earlier. To keep Javis out of HOME, set `JAVIS_AGY_MCP_HOME=0` (leaving only the workspace path, which means only builds that fixed issue #60). To point at another file, set `JAVIS_AGY_MCP_CONFIG=/path/to/mcp_config.json`. If your `agy` build rejects the configuration over an unknown key, set `JAVIS_AGY_MCP_KEY=serverUrl` (or `=url` for older 1.0.x builds) so Javis writes exactly one key.
 
-  **A 10-second self-check:** open **Models**, the **Google Antigravity CLI** card, and click **Re-check**. It rewrites the configuration, rereads that file, and reports one of three things: *Javis tools wired*, *Javis tools not wired*, or *the connection hub is off*. To see the file itself: `cat ~/.gemini/config/mcp_config.json`, which must contain an entry named `javis` with a `serverUrl` pointing at `/hub/mcp`.
+  **A 10-second self-check:** open **Settings > AI**, the **Google Antigravity CLI** card, and click **Re-check**. It rewrites the configuration, rereads that file, and reports one of three things: *Javis tools wired*, *Javis tools not wired*, or *the connection hub is off*. To see the file itself: `cat ~/.gemini/config/mcp_config.json`, which must contain an entry named `javis` with a `serverUrl` pointing at `/hub/mcp`.
 
 - **Vietnamese accents no longer break in transit** (since 0.33.6). The old symptom: the word "gồm" arriving as `g<?><?>m`, each 3-byte Vietnamese character becoming exactly 3 `<?>` marks. That is the signature of a reader chopping the pipe mid-character and decoding each fragment separately. Javis's own side was measured and ruled out (its reader uses incremental decoding, so a byte split mid-character still reassembles correctly), so the break is in `agy`'s reader. Javis cannot patch the CLI, but it can adjust where it places its own boundaries: it now feeds the prompt in chunks ending exactly on character boundaries, so however the other side reads, nothing breaks. If text still comes back with broken characters, Javis switches to the file route and retries once; if that still breaks, it says plainly that the fault is inside the CLI.
 
@@ -214,7 +214,7 @@ A few things worth knowing up front, to avoid confusion:
 
 ### C. Connecting a provider with an API key (OpenRouter / Anthropic API / OpenAI API / Gemini / Groq / DeepSeek)
 
-1. Open **Models**, press **＋ Connect another provider** at the bottom of the page and find the provider card.
+1. Open **Settings > AI**, press **＋ Connect another provider** at the bottom of the page and find the provider card.
 2. Paste the API key into the field (labelled "Paste an API key to connect").
 3. Click **Connect**.
 4. The card switches to **● Connected** with a model count and joins the end of the **Usage order**. To chat with it, drag the card to the top (or press the up arrow on the card) so it becomes MAIN, then tap the card and pick a model in its window.
@@ -252,7 +252,7 @@ Use this when you bought a Claude key (or another model) from a reseller that of
 
 **Connect:**
 
-1. Open **Models**, choose the **Cloud Model** tab, press **＋ Connect another provider** at the bottom of the page and find the **Anthropic Compatible** card.
+1. Open **Settings > AI**, choose the **Cloud Model** tab, press **＋ Connect another provider** at the bottom of the page and find the **Anthropic Compatible** card.
 2. Fill the 3 boxes from top to bottom: Base URL, model names (separate several with commas), API key.
 3. Click **Connect**. Javis sends one very short test message to the seller first; on success the card shows **● Connected** with a model count.
 4. Make it the main model as in section D: the **Anthropic Compatible** card has just joined the end of the Usage order, so drag it to the top (or press the up arrow on the card) then tap the card and pick the model name. Send a test message; a small line under the reply reading "Anthropic Compatible · model-name" means it went the right way.
@@ -410,7 +410,7 @@ Javis has three places to set a model, and the most common question is "which on
 
 If the provider an assistant picked has its key removed, Javis falls back to the main model rather than leaving the assistant or bot dead silent.
 
-The **Model** field in the assistant's settings uses the same picker as the model bar under the chat: type to search, and providers without an API key still appear with a lock, clicking which takes you to the Models page to unlock them. (The picker in the chat composer itself now lists connected providers only.)
+The **Model** field in the assistant's settings uses the same picker as the model bar under the chat: type to search, and providers without an API key still appear with a lock, clicking which takes you to **Settings > AI** to unlock them. (The picker in the chat composer itself now lists connected providers only.)
 
 ### F. Setting the thinking level (Effort)
 
@@ -439,7 +439,7 @@ It applies differently per engine:
 
 ### G. Local Model: Ollama on your machine or your VPS
 
-The **Local Model** tab (next to Cloud Model on the Models page) connects Javis to an Ollama you run yourself: open-source models, offline, no usage caps. The matching provider in the model picker is **Ollama (Local)**, distinct from **Ollama Cloud** on the Cloud tab (the paid service through ollama.com).
+The **Local Model** tab (next to Cloud Model in **Settings > AI**) connects Javis to an Ollama you run yourself: open-source models, offline, no usage caps. The matching provider in the model picker is **Ollama (Local)**, distinct from **Ollama Cloud** on the Cloud tab (the paid service through ollama.com).
 
 **Javis running directly on your machine (Windows/Mac/Linux):** install Ollama with the command the tab shows, then click Connect with the prefilled `http://127.0.0.1:11434`. Done.
 
@@ -490,9 +490,9 @@ Since 0.55.44, when the provider states the **reset time**, a card **"Auto-resum
 
 ## Switching model quickly
 
-On the Models page: drag the provider you want to the top of the **Usage order** (or press the up arrow on the card) and tap that card to pick a model. The top card becomes MAIN immediately. The **◆ Background model** block has its own **Change model ▾** (opening **BACKGROUND MODEL**), and the **Effort** chip on each card applies as soon as you pick a level.
+In **Settings > AI**: drag the provider you want to the top of the **Usage order** (or press the up arrow on the card) and tap that card to pick a model. The top card becomes MAIN immediately. The **◆ Background model** block has its own **Change model ▾** (opening **BACKGROUND MODEL**), and the **Effort** chip on each card applies as soon as you pick a level.
 
-You do not even need the Models page: pick a model on the model chip under the chat. Picking a model from another provider moves that provider's card to the top of the Usage order.
+You do not even need **Settings > AI**: pick a model on the model chip under the chat. Picking a model from another provider moves that provider's card to the top of the Usage order.
 
 ## Switching model mid-conversation
 

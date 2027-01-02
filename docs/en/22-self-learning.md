@@ -291,7 +291,7 @@ Once git is installed, turn self-learning off and back on once so Javis git-init
 - **Keep `MEMORY.md` compact.** This file is loaded into every chat turn. Once the metric passes about 150 lines, it is time to merge small memories into a larger one.
 - **For quality Wiki knowledge, state the source.** Anything Javis merely inferred does not enter the Wiki. It is written only when you assert it or cite a named source.
 - **Run Dry run for a few days before opening Write automatically** if your brain already holds many handwritten notes and you want to be sure Javis does not disturb your naming.
-- **Switch the background work model to a cheap one** on the **Models** page if self-learning eats too much quota. Self-learning does not need the strongest model.
+- **Switch the background work model to a cheap one** in **Settings > AI** if self-learning eats too much quota. Self-learning does not need the strongest model.
 
 ## Common problems
 

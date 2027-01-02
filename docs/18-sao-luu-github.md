@@ -73,7 +73,7 @@ Mỗi lượt đồng bộ làm 4 việc theo thứ tự:
 3. **Áp kết quả** về thư mục brains của máy (file vừa sửa tay ngay trong lúc đồng bộ sẽ không bị đè - máy giữ bản của bạn, vòng sau tự hoà tiếp).
 4. **Đẩy lên** GitHub (đẩy thường, KHÔNG force). Nếu máy khác vừa đẩy chen ngang, Javis tự kéo về hoà tiếp rồi đẩy lại.
 
-Lần đầu một lượt đồng bộ mang việc tự chạy (vòng lặp, nhắc hẹn, việc trên trang Việc) từ máy khác vào một bộ não, bộ não đó chờ bạn cho phép trên máy này: mở trang **Việc** và bấm **Cho phép tự chạy**. Các lượt sau không hỏi lại.
+Lần đầu một lượt đồng bộ mang việc tự chạy (vòng lặp, nhắc hẹn, việc trên trang **Công việc**) từ máy khác vào một bộ não, bộ não đó chờ bạn cho phép trên máy này: mở trang **Công việc** và bấm **Cho phép tự chạy**. Các lượt sau không hỏi lại.
 
 Ghi chú an toàn của cơ chế:
 

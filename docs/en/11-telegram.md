@@ -129,8 +129,8 @@ Hold the microphone button in Telegram, speak, and release. Javis transcribes it
 
 **You need one ear** (the part that turns speech into text). Any one of these is enough:
 
-- A **ChatGPT plan** connected on the **Models** page: signing in is all it takes, no key.
-- An **API key** from Groq (from [console.groq.com](https://console.groq.com), with a free tier), OpenAI or Google Gemini, pasted on the **Models** page.
+- A **ChatGPT plan** connected in **Settings > AI**: signing in is all it takes, no key.
+- An **API key** from Groq (from [console.groq.com](https://console.groq.com), with a free tier), OpenAI or Google Gemini, pasted in **Settings > AI**.
 - The **offline ear**: install it on the **Tools** page to transcribe on the machine itself, no key.
 
 With none of them, a voice message makes Javis reply that an ear is needed, with instructions, rather than staying silent. Once one is there, the next voice message is understood immediately, with **no bot restart**.
@@ -215,7 +215,7 @@ Details on typing `/model`:
 
 - The button picker from `/model`: pick a CONNECTED provider (the one in use has a ✓ and a model count), then a 2-column model grid, 8 models per page, with ◀ ▶ to page. The model list comes DIRECTLY from the provider (OpenRouter shows all several hundred, Antigravity shows exactly the Antigravity IDE lineup) rather than a hardcoded list.
 - Typing a name works too: a name with a `/` (for example `openai/gpt-4o`) is an OpenRouter model; `gpt-...` or `...-codex` is a ChatGPT model (requiring OAuth); anything else (`opus`, `sonnet`, `fable`) is a Claude model.
-- Since 0.33.7 the picker shows **all 10 providers** like the dashboard Models page, **Antigravity CLI** included; before that it was a hand-written 5-row list, so later providers could not be switched to from a phone. Providers listing no models (commonly: the CLI is installed but not signed in) are hidden for tidiness, except the one in use.
+- Since 0.33.7 the picker shows **all 10 providers** like the dashboard **Settings > AI**, **Antigravity CLI** included; before that it was a hand-written 5-row list, so later providers could not be switched to from a phone. Providers listing no models (commonly: the CLI is installed but not signed in) are hidden for tidiness, except the one in use.
 - Typing `/model <model name>` makes Javis look that name up in the real lists of connected providers and switch to the right one. If the name exists at several providers and none is currently in use, it asks rather than guessing, because guessing wrong silently changes which account pays (a subscription versus per-call API billing).
 - **Since 0.350.0, changing the model in Telegram pins THAT chat only.** It no longer changes the main model on the web, and other Telegram chats keep following the main model. A chat without a pin follows every model change you make on the web. `/model theo` removes the pin, `/model ghim` pins the model the chat runs now; `/status` says whether the chat is pinned or follows the main model.
 
@@ -312,7 +312,7 @@ The **System** group at the top of the **Settings** page also shows Telegram as 
 
 **You sent a file and Javis says it cannot read it.** Check 2 things: whether the file is over 20MB (the Telegram bot API download ceiling), and whether it is a video or video note (Javis cannot watch those; send it as a document or type instead).
 
-**Sending a voice message reports that an ear is needed.** Nothing on this machine turns speech into text yet. Connect a ChatGPT plan on the **Models** page, or paste a Groq key (console.groq.com, free tier), an OpenAI or a Gemini key, or install the **offline ear** on the **Tools** page. No bot restart needed.
+**Sending a voice message reports that an ear is needed.** Nothing on this machine turns speech into text yet. Connect a ChatGPT plan in **Settings > AI**, or paste a Groq key (console.groq.com, free tier), an OpenAI or a Gemini key, or install the **offline ear** on the **Tools** page. No bot restart needed.
 
 **Javis mishears you.** Record closer to the microphone, speak slowly, and avoid noise. Very short utterances (one or two words) are also easy to mishear; a full sentence is far more accurate. For actions with outside effects Javis reads back what it heard before acting, so you get a chance to catch it.
 

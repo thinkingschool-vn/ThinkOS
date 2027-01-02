@@ -4,7 +4,7 @@
 
 This guide walks through every click, for people doing it the first time. The first setup takes about 20 minutes, mostly setting up the app on Meta's site. Each extra Page later is a few clicks.
 
-> **Connect once, use it for three jobs:** the bot answers messages, replies to comments, and Javis posts to the Page (when you ask or automatically on a schedule). Everything in Javis happens in one place: the **Facebook Messenger** card on the **Apps** page. Once connected, the Page is already in the channel list on the Chatbot page; there is nothing to add anywhere else.
+> **Connect once, use it for three jobs:** the bot answers messages, replies to comments, and Javis posts to the Page (when you ask or automatically on a schedule). Everything in Javis happens in one place: the **Facebook Messenger** card on the **Apps** page. Once connected, the Page is already in the channel list in **Customers**, tab **Bots**; there is nothing to add anywhere else.
 
 Before you start you need:
 
@@ -170,7 +170,7 @@ Meta's documentation says an app serving only your own Pages needs no review. If
 - `pages_read_engagement`, `pages_read_user_content`, `pages_manage_engagement`
 - `pages_manage_metadata`
 
-Open "App Review", **Request permissions**, describe the use and record the demo video Meta asks for. Meanwhile the bot may **not receive ordinary customers' messages at all**: Meta only delivers messages from people with a role on the app or Page, and what the Page itself sends. Customers can still message the Page; answer them from Meta Business Suite. When the Page writes to 3 or more people in 24 hours and none of their messages arrive, Javis shows a warning on the bot card of the Chatbot page; it goes away once an ordinary customer's message arrives.
+Open "App Review", **Request permissions**, describe the use and record the demo video Meta asks for. Meanwhile the bot may **not receive ordinary customers' messages at all**: Meta only delivers messages from people with a role on the app or Page, and what the Page itself sends. Customers can still message the Page; answer them from Meta Business Suite. When the Page writes to 3 or more people in 24 hours and none of their messages arrive, Javis shows a warning on the bot card in **Customers**, tab **Bots**; it goes away once an ordinary customer's message arrives.
 
 **Template for `pages_messaging`** (replace the Page name):
 

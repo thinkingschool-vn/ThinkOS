@@ -10,7 +10,6 @@ title: The Today page, and the app opens on it
 
 ### Sửa lỗi
 - **Tải lại trang thì ở nguyên trang đang xem.** Trước đây tải lại ở Công việc, Tệp tin hay Cài đặt thì bị đưa về Trò chuyện hoặc Cộng sự.
-- **Duyệt quy trình sau khi tải lại trang.** Nút Duyệt của quy trình đang chờ vẫn còn, và bấm vào thì quy trình chạy tiếp.
 
 ### Cải thiện
 - **Mở app là vào Hôm nay.** Tài khoản nhân viên vẫn vào Trò chuyện.
@@ -24,7 +23,6 @@ title: The Today page, and the app opens on it
 
 ### Fixed
 - **Reloading stays on the page you are on.** Before, reloading Work, Files or Settings took you to Chat or Partners.
-- **Approve a workflow after a reload.** The Approve button of a waiting workflow is still there, and pressing it lets the workflow go on.
 
 ### Improved
 - **The app opens on Today.** Staff accounts still open on Chat.

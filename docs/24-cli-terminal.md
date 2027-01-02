@@ -140,7 +140,7 @@ javis brain cat "Memory/MEMORY.md"
 javis loops                                          # loop nào đang bật, mức quyền gì
 ```
 
-Việc giao xong chạy nền trên máy chủ. Kết quả tự về đúng nơi bạn giao việc, xem tiến độ ở trang **Việc** trên dashboard hoặc gõ lại `javis tasks`.
+Việc giao xong chạy nền trên máy chủ. Kết quả tự về đúng nơi bạn giao việc, xem tiến độ ở trang **Công việc** trên dashboard hoặc gõ lại `javis tasks`.
 
 ### Bật Javis trên chính máy này
 

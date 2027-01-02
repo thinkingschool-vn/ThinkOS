@@ -64,7 +64,7 @@ Kết quả việc nền và nhắc hẹn đặt từ Zalo sẽ **tự về đú
 
 Bấm giữ micro trong Zalo, nói, thả tay. Javis nghe câu đó thành chữ và làm y như bạn gõ tay.
 
-**Cần một bộ nghe** (thứ chuyển giọng nói thành chữ): gói ChatGPT đã nối ở trang **Models**, một API key Groq ([console.groq.com](https://console.groq.com), có gói miễn phí), OpenAI hay Gemini dán ở trang **Models**, hoặc **Bộ nghe offline** cài ở trang **Công cụ**. Chưa có bộ nào thì gửi tin thoại Javis sẽ nói rõ là cần một bộ nghe, không im lặng. Có rồi là dùng được ngay, không cần tắt bật lại bot.
+**Cần một bộ nghe** (thứ chuyển giọng nói thành chữ): gói ChatGPT đã nối ở **Cài đặt > AI**, một API key Groq ([console.groq.com](https://console.groq.com), có gói miễn phí), OpenAI hay Gemini dán ở **Cài đặt > AI**, hoặc **Bộ nghe offline** cài ở trang **Công cụ**. Chưa có bộ nào thì gửi tin thoại Javis sẽ nói rõ là cần một bộ nghe, không im lặng. Có rồi là dùng được ngay, không cần tắt bật lại bot.
 
 Đây là **cùng các bộ nghe với kênh Telegram**: cài một lần là hai kênh cùng nghe được.
 

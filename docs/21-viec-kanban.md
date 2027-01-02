@@ -2,7 +2,7 @@
 
 ***Tiếng Việt** · [English](en/21-kanban-work.md)*
 
-Trang **Việc** là chỗ bạn giao một mục tiêu ("goal") rồi để Javis tự làm ở nền, không cần bạn ngồi canh khung chat. Bạn viết một câu mô tả việc cần xong, AI tự chuẩn hoá thành đặc tả, tự chọn loại worker, tự nhận việc và chạy; xong thì bắn kết quả về Telegram cho đúng người đã giao.
+Trang **Công việc** là chỗ bạn giao một mục tiêu ("goal") rồi để Javis tự làm ở nền, không cần bạn ngồi canh khung chat. Bạn viết một câu mô tả việc cần xong, AI tự chuẩn hoá thành đặc tả, tự chọn loại worker, tự nhận việc và chạy; xong thì bắn kết quả về Telegram cho đúng người đã giao.
 
 Điểm dễ hiểu nhầm nhất: đây **không phải bảng Trello kéo thả**. Bạn không kéo thẻ, không bấm chạy từng thẻ. Màn hình này để **quan sát hàng đợi và xử lý ngoại lệ**, phần chạy do dispatcher lo.
 
@@ -10,7 +10,7 @@ Trang **Việc** là chỗ bạn giao một mục tiêu ("goal") rồi để Jav
 
 Javis coi hàng đợi việc như một runtime cho AI. Một việc đi qua vòng đời sau:
 
-1. **Bạn giao goal** (từ trang Việc, hoặc nói trong chat, hoặc do trang Tự học đề xuất).
+1. **Bạn giao goal** (từ trang **Công việc**, hoặc nói trong chat, hoặc do trang Tự học đề xuất).
 2. **AI đặc tả (triage)**: một lượt chạy ngắn của model nền đọc goal thô rồi trả về JSON gồm intent rõ ràng, một **capability** (`files`, `research`, `mcp-read`, `code`, `external-write`, `image`), một **execution_mode** (`suggest`, `auto`, `full`) và danh sách **điều kiện hoàn thành**. Bước này không thực thi gì cả.
 3. **Vào hàng đợi**: task chuyển sang trạng thái sẵn sàng, chờ tới lượt.
 4. **Dispatcher claim task**: mỗi task được đúng một worker giữ (khoá bằng transaction trong SQLite), có thời hạn giữ 90 giây và nhịp báo sống 20 giây một lần.
@@ -130,7 +130,7 @@ Gặp một chỗ chỉ bạn mới biết (gửi cho khách nào, giá đã g�
 Có ba chỗ để trả lời, chỗ nào cũng như nhau:
 
 - Gõ vào ô ngay dưới câu hỏi trong khung chat web rồi bấm **Gửi**.
-- Gõ vào ô trả lời trên thẻ việc ở trang Việc rồi bấm **Gửi trả lời**.
+- Gõ vào ô trả lời trên thẻ việc ở trang **Công việc** rồi bấm **Gửi trả lời**.
 - Nhắn bình thường trong chat (Telegram, Zalo cũng được), nói rõ là trả lời việc nào. Javis tự chuyển câu trả lời vào đúng việc.
 
 Trả lời xong, việc tự quay lại hàng đợi và chạy tiếp. Lần chạy sau đọc được câu hỏi, câu trả lời của bạn và phần lần trước đã làm xong, nên không làm lại từ đầu và không hỏi lại điều đã hỏi. Hỏi rồi trả lời **không** tính thêm lượt thử. Một việc hỏi nhiều lần thì ngăn chi tiết có mục **Hỏi đáp với bạn** ghi lại đủ từng lượt.

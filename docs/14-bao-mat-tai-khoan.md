@@ -341,7 +341,7 @@ Bạn đang gọi API Javis từ một trang khác (script, tiện ích, iframe 
 Trên Windows và Mac, thư mục cài Javis có sẵn **`reset-auth.bat`** (Windows) và **`reset-auth.command`** (Mac). Bấm đúp là mật khẩu cũ bị xoá; mở lại Javis rồi vào Tài khoản đặt mật khẩu mới. Đang đăng nhập sẵn thì vào **Tài khoản**, bấm **Quên mật khẩu hiện tại?** để Javis mở đúng thư mục. Nếu không dùng được script: sửa/xoá phần `auth` trong `settings.json` ở thư mục state (Docker: `/data/state`) rồi khởi động lại; hoặc đặt lại admin bằng `JAVIS_ADMIN_PASSWORD` sau khi đã xoá phần `auth` cũ. Xoá tay mà không đặt `JAVIS_ADMIN_PASSWORD` thì chỉ tạo được tài khoản mới từ trình duyệt trên chính máy chạy Javis (xem mục C).
 
 **Đổi máy/khôi phục backup xong thì mọi API key trống trơn.**
-Bạn chép `settings.json` mà không chép `.secret_key` đi cùng. Không có cách khôi phục: nhập lại key ở trang Models, Kênh và Cài đặt. Lần sau nhớ mang cả hai tệp.
+Bạn chép `settings.json` mà không chép `.secret_key` đi cùng. Không có cách khôi phục: nhập lại key ở **Cài đặt > AI**, Kênh và Cài đặt. Lần sau nhớ mang cả hai tệp.
 
 **Tắt đăng nhập rồi mà vẫn bị hỏi tài khoản.**
 Vì server vẫn đang public (hoặc `JAVIS_REQUIRE_LOGIN=1`). Ở chế độ này Javis không cho tắt đăng nhập hoàn toàn, mà bắt tạo lại tài khoản. Muốn dùng không mật khẩu thì phải chạy server nghe thuần localhost.

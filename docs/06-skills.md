@@ -143,7 +143,7 @@ Gõ vào ô **Tìm skill…** ở đầu danh sách. Javis lọc ngay khi bạn 
 
 ## Bật và tắt skill (từng cái)
 
-1. Vào trang **Skills**.
+1. Mở **Đội AI > Kỹ năng**.
 2. Tìm skill cần đổi trạng thái.
 3. Bấm vào ô đánh dấu (checkbox) ở đầu thẻ skill. Có dấu tích là bật, bỏ tích là tắt.
 
@@ -155,7 +155,7 @@ Nếu có lỗi khi đổi trạng thái, Javis báo "Không đổi được tr�
 
 ## Thêm skill mới (từng bước)
 
-1. Ở trang **Skills**, bấm **+ Skill**.
+1. Ở **Đội AI > Kỹ năng**, bấm **+ Skill**.
 2. Điền các ô trong biểu mẫu:
    - **Tên skill**: tên dễ nhớ, ví dụ "Viết email bán hàng".
    - **Nhóm**: gõ tên nhóm, ví dụ "Marketing". Ô này có gợi ý sẵn các nhóm bạn đã dùng để bấm chọn cho nhất quán. Không nên để trống (sẽ vào "Chung").
@@ -212,7 +212,7 @@ Khi tạo skill mới, Javis được hướng dẫn tự xếp vào đúng nhó
 
 ## Skill và Agent
 
-Trong trang **Agents**, khi tạo hoặc sửa một agent, bạn thấy phần **Skills** liệt kê các skill có sẵn để tích chọn gán cho agent đó. Agent chỉ liệt kê được skill khi brain đã có skill trong `skills/`; nếu chưa có, phần này hiện ghi chú "Vault chưa có skill trong skills/ - vẫn tạo agent được, gán skill sau". Chi tiết ở [Agents & Workflows](07-agents-va-workflows.md).
+Ở **Đội AI > Cộng sự**, khi tạo hoặc sửa một agent, bạn thấy phần **Skills** liệt kê các skill có sẵn để tích chọn gán cho agent đó. Agent chỉ liệt kê được skill khi brain đã có skill trong `skills/`; nếu chưa có, phần này hiện ghi chú "Vault chưa có skill trong skills/ - vẫn tạo agent được, gán skill sau". Chi tiết ở [Agents & Workflows](07-agents-va-workflows.md).
 
 ## Bảng tra nhanh nút và trạng thái
 

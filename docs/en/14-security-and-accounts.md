@@ -341,7 +341,7 @@ A VPS installed directly with `install.sh` (systemd): SSH in, set the `JAVIS_ADM
 On Windows and Mac the Javis install folder ships **`reset-auth.bat`** (Windows) and **`reset-auth.command`** (Mac). Double-click it and the old password is gone; open Javis again and set a new one on the Account page. Still signed in? Go to **Account** and click **Forgot your current password?** so Javis opens the right folder. If the script is not usable: edit or delete the `auth` section of `settings.json` in the state folder (Docker: `/data/state`) then restart; or set the admin again with `JAVIS_ADMIN_PASSWORD` after deleting the old `auth` section. Delete it by hand without `JAVIS_ADMIN_PASSWORD` and only a browser on the machine running Javis can create the new account (see section C).
 
 **After changing machines or restoring a backup, every API key is empty.**
-You copied `settings.json` without `.secret_key`. There is no recovery: re-enter the keys on the Models page, the Admin channels page and Settings. Next time bring both files.
+You copied `settings.json` without `.secret_key`. There is no recovery: re-enter the keys in **Settings > AI**, the Admin channels page and Settings. Next time bring both files.
 
 **Login is turned off but it still asks for an account.**
 Because the server is still public (or `JAVIS_REQUIRE_LOGIN=1`). In that mode Javis does not allow login to be turned off entirely, it forces the account to be recreated. To run without a password the server must listen purely on localhost.

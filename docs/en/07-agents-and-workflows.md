@@ -6,7 +6,7 @@ This is where you create specialised AI assistants (Agents) and chain them into 
 
 ## What this feature is
 
-- **An Agent** is an "AI employee" with a fixed role. Each agent has: a name, a role description, a detailed working instruction (system prompt), a list of skills it may use, a **model to run on**, and its **own memory** that accumulates over time. The model can come from **any provider you connected** on the Models page: Claude (Claude Code), ChatGPT (Codex), Grok Build CLI, Antigravity CLI, OpenRouter, Anthropic API, OpenAI, Google Gemini, Groq. The picker reads straight from your connected providers, so connecting more adds more choices. Every provider can read and write vault files and use MCP; Claude Code and Codex additionally have shell commands and can browse the web. If the chosen provider fails at runtime, Javis falls back to another brain rather than leaving the agent silent. (Ollama cannot run agents yet, so it does not appear here.) An agent's model is REALLY applied when the workflow runs.
+- **An Agent** is an "AI employee" with a fixed role. Each agent has: a name, a role description, a detailed working instruction (system prompt), a list of skills it may use, a **model to run on**, and its **own memory** that accumulates over time. The model can come from **any provider you connected** in **Settings > AI**: Claude (Claude Code), ChatGPT (Codex), Grok Build CLI, Antigravity CLI, OpenRouter, Anthropic API, OpenAI, Google Gemini, Groq. The picker reads straight from your connected providers, so connecting more adds more choices. Every provider can read and write vault files and use MCP; Claude Code and Codex additionally have shell commands and can browse the web. If the chosen provider fails at runtime, Javis falls back to another brain rather than leaving the agent silent. (Ollama cannot run agents yet, so it does not appear here.) An agent's model is REALLY applied when the workflow runs.
   - Safety note: when a workflow runs **automatically in the background** (the Kanban dispatcher, restricted file-tool mode), the agent uses Claude Code to keep the safe tool restrictions, even if you picked another provider. Your chosen model applies when you send a message on the **Partners** page.
   - The one exception is an agent set to **ChatGPT**: its restricted background step really runs on ChatGPT (Codex). It can call only the step's own tool list through Javis Hub, at the job's permission level; shell commands, web, sub-agents and apps outside the Hub are off, and file writes go through the Hub. If Codex is not installed or the restricted environment cannot be built, that step runs on Claude Code as before.
   - An agent set to **Ollama** (local or Ollama Cloud) works the same way: its restricted background step runs on Ollama with only the tools the step grants and no shell. If Ollama is not set up or cannot be reached, the step fails with a clear error instead of moving to Claude Code without a word.
@@ -27,7 +27,7 @@ On narrow screens, use the list and details buttons to open the side drawers. Sw
 
 ## Chatting with an agent
 
-1. Choose **Agents**, then select an agent in the left column.
+1. Open the **Partners** tab, then select an agent in the left column.
 2. Send a message in the centre. Replies use the agent's configured role, instructions and private memory.
 3. Edit its name, role, instructions, skills or model on the right and click **Save changes** (or Ctrl+S). The save bar stays at the bottom of the form: it says "Unsaved changes" with a yellow dot while something is unsaved, and "Saved" after.
 4. Use the new conversation button to start a separate chat with the same agent. Each agent can have several conversations; reopen recent conversations on the right to continue.
@@ -77,7 +77,7 @@ Tell Javis or an assistant "improve yourself", "rework the email skill", "improv
 - **Changes in the brain, with a backup.** The assistant's own role, instructions, skills and model (`agents/<slug>.md`), other assistants, skills, workflows, loops, memory and the brain's `CLAUDE.md`. Every change gets an id and a few lines showing what changed.
 - **Undo by saying so.** "Undo #12" puts the file back as it was; a file it created is removed. The undo has an id too, so it can be undone.
 - **Javis's own code too.** Needs the GitHub card connected with a token that can reach `blogminhquy/javis-os`. The assistant attaches the repo to the chat and works on its own branch; after the turn Javis checks locally, opens a PR, follows CI and merges on green (see [GitHub in chat](34-github-in-chat.md)). The Release workflow numbers the new version.
-- **You press Update.** Javis never updates itself. Once a new version is released, Javis only tells you its number and points you to **Settings → Updates**, where you press Update yourself; if the new version does not come up, the machine rolls back as always.
+- **You press Update.** Javis never updates itself. Once a new version is released, Javis only tells you its number and points you to **Settings > General**, tab **Updates**, where you press Update yourself; if the new version does not come up, the machine rolls back as always.
 
 Only **you** can order it: your own chat, or a Kanban job or reminder you set up. Auto's own wake-ups and customer-facing bots never change themselves; they only suggest. Plugins keep their own path (`javis_plugin`, always off until you turn them on).
 
@@ -154,7 +154,7 @@ A Team's picture (in the team settings) works the same way: fit it when you uplo
 
 Under the Model field there is a note: agents run through the provider's CLI, so choosing Claude means Claude Code and choosing ChatGPT means Codex (which requires being signed into ChatGPT on the machine or VPS). Both read and write vault files and use MCP.
 
-**What "Default (per CLI)" really does:** left empty, Javis takes the **auxiliary model** you set on the **Models** page first (only when that auxiliary model is a Claude model); with no Claude auxiliary model it falls back to the CLI's default. If you want an agent to always run on one specific model regardless of the global configuration, pick that model explicitly instead of leaving it empty.
+**What "Default (per CLI)" really does:** left empty, Javis takes the **auxiliary model** you set in **Settings > AI** first (only when that auxiliary model is a Claude model); with no Claude auxiliary model it falls back to the CLI's default. If you want an agent to always run on one specific model regardless of the global configuration, pick that model explicitly instead of leaving it empty.
 
 ### An agent's own memory and run log
 
@@ -175,7 +175,7 @@ To be clear: this memory belongs to **one agent**; Javis's shared memory about y
 
 ## Creating a Workflow (step by step, through the form)
 
-Create at least one agent in the **Agents** tab before creating a workflow.
+Create at least one agent in the **Partners** tab before creating a workflow.
 
 1. Open **Partners > Workflows**.
 2. Click the create workflow button at the bottom left.

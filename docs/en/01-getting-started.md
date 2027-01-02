@@ -76,7 +76,7 @@ Sign in to ChatGPT or Claude, save an OpenRouter API key or choose an installed 
 
 ### Step 4. Finish
 
-Review your choices. Select **Start using Javis** to enter the dashboard or **Set up 2FA** to finish and open **Account → Security**. Follow the instructions there to enable two-factor authentication.
+Review your choices. Select **Start using Javis** to enter the dashboard or **Set up 2FA** to finish and open **Settings > Account**, the **Security** tab. Follow the instructions there to enable two-factor authentication.
 
 ### Step 5: Connect Claude as the brain
 

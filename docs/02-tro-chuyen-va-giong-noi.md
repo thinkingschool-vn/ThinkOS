@@ -304,7 +304,7 @@ Bên dưới, Javis gọi tool `javis_generate_image` (thuộc plugin đi kèm a
 
 Vài điều cần biết:
 
-- **Phải kết nối ChatGPT trước.** Chưa kết nối thì tool trả lời thẳng "Chưa kết nối ChatGPT (OAuth)." kèm hướng dẫn vào trang **Models** đăng nhập ChatGPT. Xem [Models & engine](10-models-va-engine.md).
+- **Phải kết nối ChatGPT trước.** Chưa kết nối thì tool trả lời thẳng "Chưa kết nối ChatGPT (OAuth)." kèm hướng dẫn vào **Cài đặt > AI** đăng nhập ChatGPT. Xem [Models & engine](10-models-va-engine.md).
 - Tạo ảnh là thao tác mức `safe` (ghi file + tiêu quota), nên việc nền đang chạy ở chế độ chỉ-đọc sẽ không tự tạo ảnh.
 - Ảnh do AI sinh ra mang sẵn dấu nguồn gốc (Content Credentials). Trong **Cài đặt → Giao diện & Brain → Dấu nguồn gốc ảnh AI** có hai nút **Giữ dấu** / **Gỡ dấu**; mặc định là giữ.
 - Ngoài chat, còn gọi trực tiếp được qua `POST /image/generate` với các trường `prompt`, `aspect_ratio`, `quality`, `brain`.
@@ -417,7 +417,7 @@ Thẻ có hai thứ:
 - **Dòng "Đang dùng: ..."**: đường gọi đang chạy là **ChatGPT Live**, **Live (tên hãng)** qua API key hay **Cơ bản**. Ở đường Cơ bản, dòng này nói thêm bộ não nào trả lời nhanh, ví dụ "Trả lời nhanh bằng Antigravity CLI (gói Google)".
 - **Giọng Javis**: danh sách giọng đổi theo đường gọi, xem bên dưới.
 
-Khi Javis phải lùi xuống đường thấp hơn, dòng "Đang dùng" nói vì sao và cần làm gì, ví dụ nối ChatGPT ở trang **Models**, cài Codex CLI, hoặc cập nhật Codex CLI lên bản 0.153 trở lên.
+Khi Javis phải lùi xuống đường thấp hơn, dòng "Đang dùng" nói vì sao và cần làm gì, ví dụ nối ChatGPT ở **Cài đặt > AI**, cài Codex CLI, hoặc cập nhật Codex CLI lên bản 0.153 trở lên.
 
 ### Giọng Javis
 
@@ -425,7 +425,7 @@ Danh sách giọng tuỳ đường gọi:
 
 - **ChatGPT Live**: 9 giọng juniper (mặc định), maple, spruce, ember, vale, breeze, arbor, sol, cove. **▶ Nghe thử** phát một đoạn mẫu thu sẵn.
 - **Live qua API key**: các giọng của hãng đang dùng, không có nút nghe thử.
-- **Cơ bản**: 7 giọng Edge miễn phí là Emma (mặc định), Hoài My, Nam Minh, Ava, Andrew, Brian, William. Có OpenAI API key ở trang **Models** thì có thêm 11 giọng OpenAI (alloy, ash, ballad, coral, echo, fable, nova, onyx, sage, shimmer, verse). Cuối danh sách là **Giọng ElevenLabs của bạn**. **▶ Nghe thử** đọc một câu mẫu.
+- **Cơ bản**: 7 giọng Edge miễn phí là Emma (mặc định), Hoài My, Nam Minh, Ava, Andrew, Brian, William. Có OpenAI API key ở **Cài đặt > AI** thì có thêm 11 giọng OpenAI (alloy, ash, ballad, coral, echo, fable, nova, onyx, sage, shimmer, verse). Cuối danh sách là **Giọng ElevenLabs của bạn**. **▶ Nghe thử** đọc một câu mẫu.
 
 Chọn giọng là chọn luôn nhà cung cấp (Edge, OpenAI hay ElevenLabs). Từ 0.298.0 giọng Edge được lưu cả trên máy chủ, nên chọn trên máy tính thì điện thoại và ghi chú giọng nói gửi qua Telegram, Zalo cũng dùng đúng giọng đó. Tốc độ đọc vẫn lưu trên từng thiết bị.
 
@@ -445,11 +445,11 @@ Nếu giọng trả phí gặp lỗi (hết hạn mức, sai key, mất mạng),
 - **Tốc độ đọc**: từ 0,85× tới 1,45×, mặc định 1,10×. Chỉ hiện ở đường Cơ bản.
 - **API key ElevenLabs** và **Voice ID** (lấy ở ElevenLabs → Voices): chỉ hiện khi bạn chọn giọng ElevenLabs. Để trống ô key là giữ key đã lưu.
 
-Giọng OpenAI cần OpenAI API key ở trang **Models**; trang giọng nói không còn ô nhập key OpenAI.
+Giọng OpenAI cần OpenAI API key ở **Cài đặt > AI**; trang giọng nói không còn ô nhập key OpenAI.
 
 ### ChatGPT Live: gọi Javis qua gói ChatGPT
 
-**ChatGPT Live** dùng gói ChatGPT bạn đã nối ở trang **Models**, không cần API key. Javis tự chọn đường này khi gói ChatGPT đã nối và máy có Codex CLI bản 0.153 trở lên, bạn không phải chọn gì.
+**ChatGPT Live** dùng gói ChatGPT bạn đã nối ở **Cài đặt > AI**, không cần API key. Javis tự chọn đường này khi gói ChatGPT đã nối và máy có Codex CLI bản 0.153 trở lên, bạn không phải chọn gì.
 
 - Bấm mic là bắt đầu nói chuyện: Javis nghe liên tục, đáp sau chưa tới một giây, bạn chen ngang lúc nào cũng được.
 - Chuyện trò thì Javis đáp ngay. Câu cần dữ liệu thật hay hành động (doanh thu, lịch, email, file, mở trang) thì Javis nói một câu đệm kiểu "để xem nhé", giao bộ não chính bạn đã chọn (Claude hay bộ khác) làm với đủ MCP và tool, rồi đọc tóm tắt; bản đầy đủ (có bảng) hiện thành bong bóng trong khung chat. Lời Javis đọc tóm tắt không hiện thành bong bóng thứ hai.
@@ -462,7 +462,7 @@ Giọng OpenAI cần OpenAI API key ở trang **Models**; trang giọng nói kh�
 
 ### Live qua API key
 
-Chưa có ChatGPT Live thì Javis dùng **Gemini Live**, **OpenAI Realtime** hoặc **OpenAI GPT-Live**, bằng API key Gemini hay OpenAI bạn đã dán ở trang **Models**. Giọng có cảm xúc, ngắt lời tự nhiên, bản ghi chữ hai chiều hiện trong khung chat. Khi cần dữ liệu thật, model giao cho bộ não chính chạy nền rồi vẫn trò chuyện tiếp, có kết quả thì thuật lại (Gemini dòng 3.1 còn im chờ vì Google chưa hỗ trợ việc nền).
+Chưa có ChatGPT Live thì Javis dùng **Gemini Live**, **OpenAI Realtime** hoặc **OpenAI GPT-Live**, bằng API key Gemini hay OpenAI bạn đã dán ở **Cài đặt > AI**. Giọng có cảm xúc, ngắt lời tự nhiên, bản ghi chữ hai chiều hiện trong khung chat. Khi cần dữ liệu thật, model giao cho bộ não chính chạy nền rồi vẫn trò chuyện tiếp, có kết quả thì thuật lại (Gemini dòng 3.1 còn im chờ vì Google chưa hỗ trợ việc nền).
 
 ### Đường Cơ bản và trả lời nhanh
 
@@ -479,9 +479,9 @@ Không có cái nào thì lượt nói đi thẳng bộ não chính. Câu cần 
 
 Ở đường Cơ bản, trình duyệt chỉ nghe được một ngôn ngữ, nên câu như "Mở dashboard Facebook ads" hay bị chép thành "Mở double Facebook add". **Tai nghe lại** là một model đa ngôn ngữ nghe lại chính âm thanh câu bạn vừa nói rồi mới chốt chữ vào bong bóng. Chữ tạm của trình duyệt vẫn hiện tức thì trong lúc bạn nói.
 
-- Javis luôn tự chọn tai, bạn không phải cài gì. Tai của **đúng hãng bộ não chính** đi trước: bộ não là ChatGPT thì **gói ChatGPT** nghe (chỉ cần đã nối ChatGPT ở trang **Models**, không cần key), là Groq thì **Groq Whisper**, là OpenAI API thì **gpt-4o-transcribe**.
+- Javis luôn tự chọn tai, bạn không phải cài gì. Tai của **đúng hãng bộ não chính** đi trước: bộ não là ChatGPT thì **gói ChatGPT** nghe (chỉ cần đã nối ChatGPT ở **Cài đặt > AI**, không cần key), là Groq thì **Groq Whisper**, là OpenAI API thì **gpt-4o-transcribe**.
 - Claude, Antigravity và Grok không mở cổng nghe giọng cho gói của họ (phần đọc chữ của Claude chỉ chạy bên trong chương trình Claude Code và chưa có tiếng Việt), nên khi bộ não là một trong ba hãng này Javis dùng tai tốt nhất đang có, theo thứ tự: Groq, gói ChatGPT, rồi key OpenAI. Không có tai nào thì dùng chữ của trình duyệt như trước.
-- **Agent nghe bằng tai của chính nó**: agent chọn model hãng nào thì lời đọc trong khung chat của agent đó và tin thoại gửi bot chuyên trách của nó được hãng ấy nghe. Agent để Mặc định thì theo bộ não chính. Trang Nhóm (nhiều agent cùng lúc) và trang Hội thoại dùng tai của bộ não chính.
+- **Agent nghe bằng tai của chính nó**: agent chọn model hãng nào thì lời đọc trong khung chat của agent đó và tin thoại gửi bot chuyên trách của nó được hãng ấy nghe. Agent để Mặc định thì theo bộ não chính. Trang Nhóm (nhiều agent cùng lúc) và **Khách hàng**, tab **Hội thoại** dùng tai của bộ não chính.
 - **Câu bạn đọc vào ô chat được viết lại bằng đúng model của khung chat đó**: tai nghe xong, một model sửa từ nghe nhầm và thêm dấu câu rồi mới đưa chữ vào ô. Khung chat chạy Claude thì gói Claude viết lại, chạy ChatGPT thì gói ChatGPT, chạy key nào thì key đó, nên không tốn hạn mức của hãng khác. Hãng đó tạm không trả lời được (ví dụ hết hạn mức) thì tới API key khác trên máy, không có nữa thì giữ chữ tai nghe được. Riêng khung chat chạy Grok, Antigravity, hoặc chạy Anthropic API, Ollama, endpoint tự khai mà không phải model chính thì hãng đó không có đường viết lại nhanh: Javis dùng API key khác trên máy, rồi tới gói ChatGPT nếu model chính chạy bằng gói thuê bao.
 - Một tai hỏng (mạng, hết hạn mức, gói từ chối) thì tai kế tiếp nghe thay câu đó. Tin thoại Telegram, Zalo đi cùng thứ tự này.
 - **Model của mỗi tai tự lên đời**: mỗi ngày Javis hỏi Groq, OpenAI và Google danh sách model, rồi dùng bản nghe giọng mới nhất (bản đầy đủ, ổn định, nghe được tiếng Việt; không dùng bản thử nghiệm, bản rút gọn hay bản chỉ nghe tiếng Anh). Gói ChatGPT thì tự chọn model ở phía ChatGPT. Bản mới bị hãng từ chối thì câu đó được bản cũ nghe lại, và Javis để bản mới sang một bên một ngày. Muốn giữ cố định một model Groq thì ghi tên vào `voice.stt_model`.
@@ -574,7 +574,7 @@ Dòng chữ ngay dưới quả cầu cho biết Javis đang làm gì:
 | TẠM DỪNG, ĐANG NGHE BẠN | Nghi bạn chen ngang, Javis dừng đọc 2 giây xem bạn có nói thật không |
 | ĐANG KẾT NỐI LẠI | Mất kết nối với máy chủ, đang nối lại |
 | · MẠNG CHẬM | Hậu tố: một khúc giọng đọc mất hơn 2,5 giây mới phát được |
-| · N VIỆC NỀN | Hậu tố: đang có N việc chạy nền ở trang Việc |
+| · N VIỆC NỀN | Hậu tố: đang có N việc chạy nền ở trang **Công việc** |
 
 ## Bảng tra nhanh nút và phím tắt
 
@@ -626,7 +626,7 @@ Phím tắt:
 - **Bấm nút lựa chọn của Javis mà không ăn gì.** Đó là hàng nút của lượt cũ, đã bị đông cứng khi bạn gửi tin mới. Cứ gõ câu trả lời bằng tay.
 - **Ảnh trong hội thoại thành ô xám "Ảnh đã hết hạn".** File nằm trong vùng cache `attachments/` đã quá 30 ngày hoặc bị dọn do chạm trần 300MB. Nhờ Javis tạo lại, hoặc lần sau chép ảnh quan trọng sang thư mục khác trong brain.
 - **Sơ đồ không vẽ ra, chỉ thấy mã.** Thư viện vẽ sơ đồ tải từ mạng; máy đang offline hoặc bị chặn. Nội dung vẫn còn nguyên ở tab mã nguồn.
-- **Nhờ tạo ảnh thì báo chưa kết nối ChatGPT.** Vào trang **Models** đăng nhập ChatGPT (OAuth), không cần API key, rồi thử lại.
+- **Nhờ tạo ảnh thì báo chưa kết nối ChatGPT.** Vào **Cài đặt > AI** đăng nhập ChatGPT (OAuth), không cần API key, rồi thử lại.
 - **Câu trả lời trống.** Nếu ô trả lời hiện dòng gợi ý thử lại hoặc đổi model, có thể do model đang chọn gặp trục trặc. Xem [Models & engine](10-models-va-engine.md) để đổi model/engine.
 - **File tải mãi không xong.** File lớn hoặc mạng chậm; thẻ file sẽ báo lỗi cụ thể (quá thời gian tải, lỗi máy chủ). Thử lại với file nhỏ hơn hoặc kiểm tra kết nối.
 

@@ -39,7 +39,7 @@ The starting brain is named **Brain Default** and lives at `brains/Brain Default
 
 ## Where to open it in Javis
 
-The Second Brain does not live on one dedicated page but is spread across several places on the dashboard (default port `7787`).:
+The Second Brain does not live on one dedicated page but is spread across several places on the dashboard (default port `7787`):
 
 1. **Top of the left menu**: the brain selector. Click it to choose, create, rename or delete a brain.
 2. **The chat box** (the **Chat** page, or **Knowledge > Neurons**): where you drop files to INGEST and say "remember this".
